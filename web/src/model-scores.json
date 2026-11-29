@@ -81,6 +81,33 @@
       "date": "2026-11-26"
     }
   },
+  "liquid/lfm-3-1.7b:free": {
+    "departures": {
+      "ok": false,
+      "seconds": 14.4,
+      "date": "2026-11-29"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 16,
+      "date": "2026-11-29"
+    },
+    "plan_journey": {
+      "ok": false,
+      "seconds": 7.6,
+      "date": "2026-11-29"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 8.1,
+      "date": "2026-11-29"
+    },
+    "trip_details": {
+      "ok": true,
+      "seconds": 68,
+      "date": "2026-11-29"
+    }
+  },
   "nvidia/nemotron-3-ultra-550b-a55b:free": {
     "alerts": {
       "ok": true,
@@ -183,8 +210,8 @@
     },
     "ambiguous": {
       "ok": true,
-      "seconds": 3.6,
-      "date": "2026-11-08"
+      "seconds": 6.9,
+      "date": "2026-11-29"
     },
     "arrive_by": {
       "ok": true,
@@ -208,13 +235,13 @@
     },
     "local_time": {
       "ok": true,
-      "seconds": 9.2,
-      "date": "2026-11-12"
+      "seconds": 10.4,
+      "date": "2026-11-29"
     },
     "plan_journey": {
       "ok": true,
-      "seconds": 15.4,
-      "date": "2026-11-08"
+      "seconds": 9.7,
+      "date": "2026-11-29"
     },
     "reachability": {
       "ok": true,
