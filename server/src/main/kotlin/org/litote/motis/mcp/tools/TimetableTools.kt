@@ -252,7 +252,8 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
             with real-time delays, cancellations and tracks when available, shown as a departure board.
             For a railway station, the first answer also lists the lines of the whole station (its stops within 200 m):
             to show some of them, call it again with 'station' true and 'modes' or 'lines'.
-            Not for a journey between two places (plan_journey).
+            Not for a journey between two places (plan_journey), nor for the lines and stops around a place on a map
+            (explore_area).
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(DeparturesResult.serializer()),
