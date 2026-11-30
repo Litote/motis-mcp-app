@@ -152,6 +152,8 @@ jobs:
         with:
           name: web-dist
           path: web/dist
+          # .well-known/ (the OpenAI domain verification token) is a hidden directory, left out by default
+          include-hidden-files: true
           retention-days: 7
 
   # ── Terraform plan (PR only) ──────────────────────────────────────────────
