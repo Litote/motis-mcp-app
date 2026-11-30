@@ -65,6 +65,16 @@
       "seconds": 4.3,
       "date": "2026-11-26"
     },
+    "station board": {
+      "ok": true,
+      "seconds": 3.8,
+      "date": "2026-11-30"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 11.9,
+      "date": "2026-11-30"
+    },
     "tram_only": {
       "ok": true,
       "seconds": 6.2,
@@ -124,6 +134,11 @@
       "seconds": 39.3,
       "date": "2026-11-28"
     },
+    "data_sources": {
+      "ok": true,
+      "seconds": 28.2,
+      "date": "2026-11-30"
+    },
     "departures": {
       "ok": true,
       "seconds": 31.4,
@@ -174,6 +189,11 @@
       "seconds": 5.3,
       "date": "2026-11-28"
     },
+    "station board": {
+      "ok": true,
+      "seconds": 26.8,
+      "date": "2026-11-30"
+    },
     "tram_only": {
       "ok": true,
       "seconds": 10.1,
@@ -217,6 +237,11 @@
       "ok": true,
       "seconds": 12.5,
       "date": "2026-11-27"
+    },
+    "data_sources": {
+      "ok": true,
+      "seconds": 10.1,
+      "date": "2026-11-30"
     },
     "departures": {
       "ok": true,
@@ -267,6 +292,16 @@
       "ok": true,
       "seconds": 13.7,
       "date": "2026-11-26"
+    },
+    "station board": {
+      "ok": true,
+      "seconds": 12.2,
+      "date": "2026-11-30"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 27,
+      "date": "2026-11-30"
     },
     "tram_only": {
       "ok": true,
