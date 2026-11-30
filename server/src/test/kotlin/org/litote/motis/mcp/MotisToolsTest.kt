@@ -657,10 +657,17 @@ class MotisToolsTest {
     fun `departures of lines of a station read the pages of the station until enough stop times`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
+            // as a tab of the view: the lines and their modes
             val result =
                 client.callTool(
                     "departures",
-                    mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("TGV INOUI"), "count" to 5),
+                    mapOf(
+                        "stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303",
+                        "station" to true,
+                        "lines" to listOf("TGV INOUI"),
+                        "modes" to listOf("HIGHSPEED_RAIL"),
+                        "count" to 5,
+                    ),
                 )
 
             val requests = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" }
@@ -675,6 +682,37 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `departures of lines of a station asked without modes read the pages of their modes`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result =
+                client.callTool(
+                    "departures",
+                    mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("TGV INOUI"), "count" to 5),
+                )
+
+            val requests = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" }
+            // the lines of the station (one probe per family), then its pages of the family of the TGV INOUI only
+            val pages = requests.filter { it.url.parameters["fetchStops"] == "true" }
+            assertEquals(5, requests.size - pages.size)
+            assertEquals(4, pages.size)
+            assertTrue(pages.all { it.url.parameters["mode"] == "HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL" }, pages.map { it.url.parameters["mode"] }.toString())
+            assertEquals(listOf("6633", "9852", "6602"), result.data(DeparturesResult.serializer()).stopTimes.map { it.trainNumber })
+        }
+    }
+
+    @Test
+    fun `departures of unknown lines of a station asked without modes read the pages of all the modes`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("X")))
+
+            val pages = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["fetchStops"] == "true" }
+            assertTrue(pages.all { it.url.parameters["mode"] == null }, pages.map { it.url.parameters["mode"] }.toString())
+        }
+    }
+
+    @Test
     fun `departures of other lines of a station`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
@@ -685,7 +723,11 @@ class MotisToolsTest {
                 )
 
             assertEquals(emptyList(), result.data(DeparturesResult.serializer()).stopTimes)
-            val cursors = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" }.map { it.url.parameters["pageCursor"] }
+            // the pages of the board, after the probes of the lines of the station (the line A is not one of them)
+            val cursors =
+                motis.requests
+                    .filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["fetchStops"] == "true" }
+                    .map { it.url.parameters["pageCursor"] }
             assertEquals(listOf("EARLIER|1", "EARLIER|1791839700", "EARLIER|1791839700", "EARLIER|1791839700"), cursors)
         }
     }
