@@ -12,6 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.time.Duration.Companion.seconds
 
+private const val MOTIS_BASE_URL = "https://motis.test/"
+
 class StdioTest {
     private fun server() =
         Server(
@@ -25,7 +27,7 @@ class StdioTest {
     fun `the server stops at the end of an input closed at once`() =
         runBlocking {
             repeat(20) {
-                withTimeout(10.seconds) { serveStdio(server(), Buffer(), Buffer()) }
+                withTimeout(10.seconds) { serveStdio(server(), MOTIS_BASE_URL, Buffer(), Buffer()) }
             }
         }
 
@@ -42,7 +44,7 @@ class StdioTest {
                 """.trimIndent().encodeToByteArray(),
             )
             val output = Buffer()
-            withTimeout(10.seconds) { serveStdio(server(), input, output) }
+            withTimeout(10.seconds) { serveStdio(server(), MOTIS_BASE_URL, input, output) }
             val answers = output.readString()
             assertContains(answers, "\"id\":1")
             assertContains(answers, "\"id\":2")

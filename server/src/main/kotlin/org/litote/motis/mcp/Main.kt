@@ -128,11 +128,7 @@ fun main(args: Array<String>) {
             }
         }.start(wait = true)
     } else {
-        runBlocking {
-            serveStdio(create(null, null), System.`in`.asSource().buffered(), System.out.asSink().buffered()) {
-                logger.info { "MCP server running on stdio (MOTIS: ${config.baseUrl})" }
-            }
-        }
+        runBlocking { serveStdio(create(null, null), config.baseUrl) }
     }
 }
 
@@ -141,12 +137,17 @@ fun main(args: Array<String>) {
  * registered before the session starts reading: a short input (the AOT training of the Dockerfile) can reach its end
  * and close the session before createSession returns, a callback added to the session then is never called.
  */
-internal suspend fun serveStdio(server: Server, input: Source, output: Sink, onStarted: () -> Unit = {}) {
+internal suspend fun serveStdio(
+    server: Server,
+    motisBaseUrl: String,
+    input: Source = System.`in`.asSource().buffered(),
+    output: Sink = System.out.asSink().buffered(),
+) {
     val transport = StdioServerTransport(input = input, output = output)
     val closed = CompletableDeferred<Unit>()
     transport.onClose { closed.complete(Unit) }
     server.createSession(transport)
-    onStarted()
+    logger.info { "MCP server running on stdio (MOTIS: $motisBaseUrl)" }
     closed.await()
 }
 
