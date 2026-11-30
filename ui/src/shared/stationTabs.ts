@@ -73,3 +73,14 @@ export function stationTabs(lines: StationLineDto[]): StationTab[] {
 export function inTab(tab: StationTab, st: StopTimeDto): boolean {
   return tab.modes.includes(st.mode) && (!tab.lines || tab.lines.includes(lineName(st.line)));
 }
+
+/**
+ * Tab of the departures asked with [modes] or [lines] (by the model, e.g. the metro line 14): the tab of one of the
+ * lines, else of one of their modes (found in the [stationLines] for lines alone).
+ */
+export function tabOf(tabs: StationTab[], stationLines: StationLineDto[], modes?: string[], lines?: string[]): StationTab | undefined {
+  const byLine = lines?.length ? tabs.find((tab) => tab.lines?.some((l) => lines.includes(l))) : undefined;
+  if (byLine) return byLine;
+  const wanted = modes?.length ? modes : stationLines.filter((l) => lines?.includes(l.line)).map((l) => l.mode);
+  return tabs.find((tab) => tab.modes.some((m) => wanted.includes(m)));
+}
