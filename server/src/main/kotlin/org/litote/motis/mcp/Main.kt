@@ -10,10 +10,13 @@ import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.compression.gzip
 import io.ktor.server.plugins.compression.minimumSize
 import io.ktor.server.plugins.cors.routing.CORS
+import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.Sink
+import kotlinx.io.Source
 import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
@@ -72,7 +75,10 @@ internal fun parseArguments(args: Array<String>): CliOptions {
     return CliOptions(http = "--http" in args, port = port ?: CliOptions.DEFAULT_PORT, host = option("--host") ?: CliOptions.DEFAULT_HOST)
 }
 
-fun main(args: Array<String>) {
+fun main(args: Array<String>) = start(args, System.getenv(), System.`in`.asSource().buffered(), System.out.asSink().buffered())
+
+/** Runs the command line [args] with the environment [env], [input]/[output] being the stdio of the MCP protocol. */
+internal fun start(args: Array<String>, env: Map<String, String>, input: Source, output: Sink) {
     // kotlin-logging prints a startup message on stdout, which carries the MCP protocol in stdio mode
     System.setProperty("kotlin-logging.logStartupMessage", "false")
     if ("--help" in args || "-h" in args) {
@@ -81,10 +87,15 @@ fun main(args: Array<String>) {
     }
     val (options, config) =
         try {
-            parseArguments(args) to MotisMcpConfig.fromEnv()
+            parseArguments(args) to MotisMcpConfig.fromEnv(env)
         } catch (e: IllegalArgumentException) {
             usageError(e.message ?: "invalid arguments")
         }
+    serve(options, config, input, output)
+}
+
+/** Serves the MCP server of [config], over HTTP or on [input]/[output] (stdio), until it stops. */
+internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, output: Sink) {
     val motis = config.clientConfiguration()
     val gateway = MotisGateway(
         motis,
@@ -125,16 +136,22 @@ fun main(args: Array<String>) {
             }
         }.start(wait = true)
     } else {
-        runBlocking {
-            val server = create(null, null)
-            val transport = StdioServerTransport(input = System.`in`.asSource().buffered(), output = System.out.asSink().buffered())
-            val closed = CompletableDeferred<Unit>()
-            // the session is closed at the end of stdin (client gone): the process exits
-            server.createSession(transport).onClose { closed.complete(Unit) }
-            logger.info { "MCP server running on stdio (MOTIS: ${config.baseUrl})" }
-            closed.await()
-        }
+        runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }
     }
+}
+
+/**
+ * Serves [server] on [input]/[output] until the end of [input] (client gone). The end is awaited on the transport,
+ * registered before the session starts reading: a short input (the AOT training of the Dockerfile) can reach its end
+ * and close the session before createSession returns, a callback added to the session then is never called.
+ */
+internal suspend fun serveStdio(server: Server, motisBaseUrl: String, input: Source, output: Sink) {
+    val transport = StdioServerTransport(input = input, output = output)
+    val closed = CompletableDeferred<Unit>()
+    transport.onClose { closed.complete(Unit) }
+    server.createSession(transport)
+    logger.info { "MCP server running on stdio (MOTIS: $motisBaseUrl)" }
+    closed.await()
 }
 
 /** Invalid arguments or configuration: reported on stderr (stdout carries the MCP protocol in stdio mode). */
