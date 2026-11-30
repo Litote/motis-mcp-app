@@ -20,6 +20,7 @@ import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.cities.CityStationsStore
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import java.util.Collections
+import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 
 /** MOTIS API replaced by a [MockEngine]: records the requests and answers with [handler]. */
@@ -65,6 +66,8 @@ fun withMcpClient(
                     cityStations,
                     rediscoverStations = rediscoverStations,
                 )
+            // every structured result of the tests matches the outputSchema of its tool
+            val schemaCheck = OutputSchemaCheck(server)
             val (clientTransport, serverTransport) = InMemoryTransport.pair()
             server.createSession(serverTransport)
             val client = Client(Implementation("tests", "1.0"))
@@ -74,5 +77,6 @@ fun withMcpClient(
             } finally {
                 client.close()
             }
+            assertEquals(emptyList(), schemaCheck.errors.toList(), "structuredContent not matching the outputSchema")
         }
     }

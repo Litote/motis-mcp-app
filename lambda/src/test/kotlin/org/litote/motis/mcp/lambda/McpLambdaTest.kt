@@ -11,6 +11,7 @@ import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.createMotisMcpServer
+import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.viewDomain
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,6 +31,7 @@ class McpLambdaTest {
                     UiView.entries.associateWith { "<html><head></head><body>${it.name}</body></html>" },
                     InMemoryCityStationsStore(),
                     viewDomain(config),
+                    host = mcpHost(),
                 )
             }
         }
@@ -96,6 +98,27 @@ class McpLambdaTest {
         assertNull(viewDomain("/mcp"))
         assertEquals("https://motis.example.org", viewDomain("/mcp/chatgpt"))
         assertEquals(claudeViewDomain("https://abc.lambda-url.eu-west-3.on.aws/mcp/claude"), viewDomain("/mcp/claude"))
+    }
+
+    private fun toolNames(path: String): List<String> =
+        rpc("tools/list", path = path).getValue("tools").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
+
+    @Test
+    fun `server_info only on the generic endpoint, not for the users of an assistant`() {
+        assertTrue("server_info" in toolNames("/mcp"))
+        assertTrue("server_info" !in toolNames("/mcp/chatgpt") && "plan_journey" in toolNames("/mcp/chatgpt"))
+        assertTrue("server_info" !in toolNames("/mcp/claude"))
+        val instructions = { path: String ->
+            lambdaJson.parseToJsonElement(
+                call(
+                    "POST",
+                    """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}""",
+                    path,
+                ).body!!,
+            ).jsonObject.getValue("result").jsonObject.getValue("instructions").jsonPrimitive.content
+        }
+        assertTrue("server_info" in instructions("/mcp"))
+        assertTrue("server_info" !in instructions("/mcp/chatgpt"))
     }
 
     @Test

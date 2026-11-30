@@ -94,7 +94,7 @@ fun main(args: Array<String>) {
     )
     val views = loadViews(config.tiles)
     val cityStations = config.cityStationsStore()
-    val create = { viewDomain: String? -> createMotisMcpServer(gateway, config, views, cityStations, viewDomain) }
+    val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, views, cityStations, viewDomain, host = host) }
 
     if (options.http) {
         val (_, port, host) = options
@@ -121,12 +121,12 @@ fun main(args: Array<String>) {
             // stateless, as the Lambda: the tools keep no state, and the SDK never expires the idle sessions of the
             // stateful mode (a long-running server would keep those of every client in memory)
             mcpStatelessStreamableHttp(path = MCP_ROUTE, allowedHosts = config.allowedHosts?.plus(listOf("localhost", "127.0.0.1"))) {
-                create(viewDomain(config))
+                create(viewDomain(config), mcpHost())
             }
         }.start(wait = true)
     } else {
         runBlocking {
-            val server = create(null)
+            val server = create(null, null)
             val transport = StdioServerTransport(input = System.`in`.asSource().buffered(), output = System.out.asSink().buffered())
             val closed = CompletableDeferred<Unit>()
             // the session is closed at the end of stdin (client gone): the process exits

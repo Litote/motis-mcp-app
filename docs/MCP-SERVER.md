@@ -8,14 +8,26 @@ See the [README](../README.md) for an overview, the AWS Lambda deployment, the w
 | Tool             | MOTIS API                | View                                                                   | Example prompt                                              |
 |------------------|--------------------------|------------------------------------------------------------------------|-------------------------------------------------------------|
 | `search_places`  | geocode, reverse-geocode | —                                                                      | "What is the stop id of Lyon Part-Dieu?"                    |
-| `server_info`    | health, map/initial      | —                                                                      | "Which timetable data does the server use?"                 |
+| `server_info`    | health, map/initial      | — (not on `/mcp/chatgpt` and `/mcp/claude`)                            | "Which timetable data does the server use?"                 |
 | `explore_area`   | map/stops, map/routes    | map of the stops and lines of an area                                  | "Which lines run around Place Bellecour in Lyon?"           |
 | `route_details`  | map/route-details        | map of a line and its stops                                            | "Show me the route of tram T1 in Lyon"                      |
-| `reachability`   | one-to-all               | isochrone map                                                          | "Where can I go in 30 minutes by transit from Lyon Part-Dieu?" |
+| `reachability`   | one-to-all               | map of the reachable stops (isochrone)                                 | "Where can I go in 30 minutes by transit from Lyon Part-Dieu?" |
 | `departures`     | stoptimes                | departure/arrival board (real time), by line tab in railway stations  | "Next departures at Lyon Part-Dieu"                         |
 | `trip_details`   | trip                     | trip timeline                                                          | "Which stops does the next TGV from Lyon Part-Dieu to Paris serve?" |
 | `plan_journey`   | plan                     | itineraries list and map                                               | "How to go from Paris Gare de Lyon to Versailles?"          |
 | `rentals`        | map/rentals              | shared bikes, scooters and cars map                                    | "Shared bikes near Châtelet, Paris"                         |
+| `data_sources`   | map/stops, stoptimes, map/rentals | —                                                             | "Where does the timetable data of Lyon come from?"         |
+
+Each tool has a readable title, the `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` annotations,
+an `outputSchema` generated from the serializer of its result (without the fields for the views only, see
+`OutputSchema`; the tests check every result against it), and the status shown by ChatGPT while it runs
+(`openai/toolInvocation/invoking` and `invoked`, with the pictogram of the tool). Its description starts with when to
+use it, in the words of the user, and says what it is not for. `server_info` describes the server: the dedicated
+endpoints of the assistants (`/mcp/chatgpt`, `/mcp/claude`) leave it out, with its line of the server instructions.
+`data_sources`, on every endpoint, says where the data comes from: the MOTIS server (Transitous and its list of feeds
+with their licenses), the geocoding (OpenStreetMap), the SNCF real time and the maps of the views; with a place, also
+the feeds of its stops (the prefix of the MOTIS stop ids, e.g. `fr-lyon-tcl`), the operators of the departures of the
+main stop of the first feeds (a sample: one stoptimes call per feed, at most 6) and the shared mobility providers.
 
 `departures`, `trip_details` and `plan_journey` give the service alerts of the feeds (GTFS-RT: disruptions, works,
 closed elevators...) active at the time of each departure or leg: those of its line or trip and of the stops where the

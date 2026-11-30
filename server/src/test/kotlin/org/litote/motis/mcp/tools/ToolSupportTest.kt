@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.tools
 
+import org.litote.motis.mcp.dto.SearchResult
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -67,7 +68,12 @@ class ToolSupportTest {
                         Implementation("tests", "1.0"),
                         ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
                     ).apply {
-                        motisTool(name = "broken", title = "Broken", description = "Fails.") { error("secret details") }
+                        motisTool(
+                            name = "broken",
+                            labels = ToolLabels("Broken", "Failing…", "Failed"),
+                            description = "Fails.",
+                            output = OutputSchema(SearchResult.serializer()),
+                        ) { error("secret details") }
                     }
                 val (clientTransport, serverTransport) = InMemoryTransport.pair()
                 server.createSession(serverTransport)

@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import org.litote.motis.mcp.cities.StationPair
 import org.litote.motis.mcp.cities.StationPairsCursor
 import org.litote.motis.mcp.dto.AreaResult
+import org.litote.motis.mcp.dto.DataSourcesResult
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.JourneyResult
 import org.litote.motis.mcp.dto.ReachabilityResult
@@ -21,6 +22,7 @@ import org.litote.motis.mcp.dto.ServerInfoResult
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.StopCallDto
 import org.litote.motis.mcp.dto.TripResult
+import org.litote.motis.mcp.tools.feedOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1419,6 +1421,61 @@ class MotisToolsTest {
             val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
 
             assertEquals("MOTIS server rate limit reached: retry in a minute", result.text())
+        }
+    }
+
+    @Test
+    fun `data_sources without place lists the sources of the server`() {
+        val motis = MockMotis { error("no MOTIS call expected") }
+        withMcpClient(motis) { client ->
+            val result = client.callTool("data_sources", emptyMap())
+
+            val sources = result.data(DataSourcesResult.serializer())
+            assertNull(sources.area)
+            assertEquals(
+                listOf("Transitous", "OpenStreetMap", "SNCF open data (transport.data.gouv.fr)", "© OpenStreetMap (https://www.openstreetmap.org/copyright) contributors"),
+                sources.sources.map { it.name },
+            )
+            assertEquals("https://transitous.org/sources/", sources.sources.first().url)
+            assertTrue(sources.feeds.isEmpty())
+            assertTrue(result.text().contains("Give a place to know the feeds and operators covering it."), result.text())
+        }
+    }
+
+    @Test
+    fun `data_sources of a place lists its feeds, the operators of their main stops and the rental providers`() {
+        val rentals = MotisToolsTest::class.java.getResource("/rentals-paris.json")!!.readText()
+        val motis =
+            MockMotis { request ->
+                when {
+                    request.url.encodedPath == "/api/v1/rentals" -> respondJson(rentals)
+                    // one feed failing does not fail the tool
+                    request.url.parameters["stopId"] == "it-trenitalia_870072319" -> respondJson("""{"error":"failure"}""", HttpStatusCode.InternalServerError)
+                    else -> respondJson(fixture(FIXTURES.getValue(request.url.encodedPath)))
+                }
+            }
+        withMcpClient(motis) { client ->
+            val result = client.callTool("data_sources", mapOf("place" to "45.7605,4.8597", "radiusKm" to 0.5))
+
+            val sources = result.data(DataSourcesResult.serializer())
+            assertEquals("45.7605,4.8597 (0.5 km)", sources.area)
+            assertEquals("fr-lyon-tcl", sources.feeds.first().id)
+            assertEquals(7, sources.feeds.first().stops)
+            assertEquals(listOf("BUS", "TRAM"), sources.feeds.first().modes)
+            assertEquals(5, sources.feeds.size)
+            // the departures of the main stop of the first feeds: one call per feed
+            val sampled = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" }.map { it.url.parameters["stopId"] }
+            assertEquals(5, sampled.size)
+            assertEquals(sources.feeds.map { it.id }.toSet(), sampled.map { feedOf(it) }.toSet())
+            // the operators deduplicated, with the feed of their line; the SNCF real time is kept where the SNCF runs
+            assertEquals(listOf("SNCF VOYAGEURS" to "fr-horaires-sncf"), sources.operators.map { it.name to it.feed })
+            assertNull(sources.operators.single().url)
+            assertTrue(sources.sources.any { it.name.startsWith("SNCF") })
+            assertEquals(listOf("Lime Paris Proper", "Paris", "Zeus Konstanz"), sources.rentalProviders.map { it.name })
+            assertNull(sources.rentalProviders.first().operator)
+            val text = result.text()
+            assertTrue(text.contains("- fr-lyon-tcl: 7 stop(s), BUS,TRAM\n"), text)
+            assertTrue(text.contains("- SNCF VOYAGEURS, feed fr-horaires-sncf\n"), text)
         }
     }
 }

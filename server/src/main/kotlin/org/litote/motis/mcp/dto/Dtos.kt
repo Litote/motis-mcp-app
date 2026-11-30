@@ -97,6 +97,34 @@ data class ServerInfoResult(
     val initialZoom: Double,
 )
 
+// --- data_sources ---
+
+/** Where the data of the tools comes from: the sources of the server and, for an [area], its feeds and operators. */
+@Serializable
+data class DataSourcesResult(
+    val kind: String = "dataSources",
+    val area: String? = null,
+    val sources: List<DataSourceDto>,
+    /** Feeds of the stops of the area, the ones with the most stops first. */
+    val feeds: List<FeedDto> = emptyList(),
+    /** Operators of the departures of a main stop of each feed (a sample, not all the operators of the area). */
+    val operators: List<OperatorDto> = emptyList(),
+    val rentalProviders: List<SourceProviderDto> = emptyList(),
+)
+
+@Serializable
+data class DataSourceDto(val name: String, val role: String, val url: String? = null, val license: String? = null)
+
+/** Feed of a MOTIS dataset, named by the prefix of its ids (e.g. `fr-lyon-tcl` on Transitous). */
+@Serializable
+data class FeedDto(val id: String, val stops: Int, val modes: List<String>)
+
+@Serializable
+data class OperatorDto(val name: String, val url: String? = null, val feed: String? = null)
+
+@Serializable
+data class SourceProviderDto(val name: String, val operator: String? = null, val url: String? = null)
+
 // --- explore_area / route_details ---
 
 @Serializable

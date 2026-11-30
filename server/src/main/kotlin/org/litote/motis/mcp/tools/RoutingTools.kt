@@ -26,26 +26,28 @@ import org.litote.motis.mcp.dto.withStops
 fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys) {
     motisTool(
         name = "plan_journey",
-        title = "🧭",
+        labels = ToolLabels("Plan a journey", "🧭 Planning journeys…", "🧭 Journeys found"),
         description =
             """
-            Computes public transport itineraries between two places (names, stop ids or 'lat,lon'),
-            with walking legs, transfers and real-time data. Shows them as a list and on a map.
-            Give it the place names of the user as they are: no need to search them first.
-            Fails listing the candidates when a name is ambiguous: call it again with the value given for the right one.
-            Between city names (e.g. 'Paris' to 'Nantes'), the long-distance itineraries start and end at the stations,
-            without the local legs to/from the city center; give an address for door-to-door itineraries.
-            The itineraries do not all leave from (or arrive at) the same station: give the user the station of each one
-            (departure, arrival: name, time, local time and track of the boarding in the first vehicle and of the leaving of the last one).
+            Use this when the user asks how to get from one place to another by public transport (itineraries, times,
+            transfers). Give the places as the user said them: names, addresses, stop ids or 'lat,lon'. Returns
+            itineraries with their walking legs, transfers and real-time delays when available, shown as a list and on
+            a map. When a name is ambiguous, it fails with the candidates: call it again with the right one.
+            Between two city names (e.g. 'Paris' to 'Nantes'), the itineraries go from station to station, without the
+            local legs; give an address for door to door. The itineraries may not all leave from or arrive at the same
+            station: give the station, local time and track of the departure and of the arrival of each one.
+            Not for the area reachable within a time (reachability) nor for the departures of a stop (departures).
             $ALERTS_DESCRIPTION
             """.trimIndent(),
+        output = OutputSchema(JourneyResult.serializer()),
         view = UiView.ITINERARY,
         schema = {
             string("from", "Origin: place name, stop id or 'lat,lon'. Default: 'position'.")
             string("to", "Destination: place name, stop id or 'lat,lon'. Names are searched near the origin.", required = true)
             string(
                 "position",
-                "Current position of the user, 'lat,lon': origin when 'from' is missing, else favors the places near it.",
+                "Position of the user, 'lat,lon', only when the user gave or shared it: origin when 'from' is missing, " +
+                    "else favors the places near it.",
             )
             string("time", "Departure (or arrival with arriveBy) date-time, ISO-8601: with offset, or in the local time of the origin. Default: now.")
             boolean("arriveBy", "true: 'time' is the latest arrival time.")
