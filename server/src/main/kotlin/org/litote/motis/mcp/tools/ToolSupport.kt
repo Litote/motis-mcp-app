@@ -27,7 +27,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.MotisToolException
-import org.litote.motis.mcp.apps.UiView
+import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
 import org.litote.motis.mcp.dto.LegPolylines
 import kotlin.time.Instant
@@ -245,7 +245,7 @@ fun Server.motisTool(
     labels: ToolLabels,
     description: String,
     output: OutputSchema,
-    view: UiView? = null,
+    view: AppView? = null,
     schema: SchemaBuilder.() -> Unit = {},
     handler: suspend (Args) -> ToolOutput,
 ) {

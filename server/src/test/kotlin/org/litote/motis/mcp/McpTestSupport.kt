@@ -15,6 +15,7 @@ import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.cities.CityStationsStore
@@ -45,6 +46,9 @@ fun MockRequestHandleScope.respondJson(content: String, status: HttpStatusCode =
 val TEST_VIEWS: Map<UiView, String> =
     UiView.entries.associateWith { "<html><head></head><body>${it.name}</body></html>" }
 
+/** [TEST_VIEWS] with the configuration of the default tiles, as served by [withMcpClient]. */
+val TEST_APP_VIEWS: AppViews = loadViews(MotisMcpConfig(contact = "https://example.org/tests").tiles) { TEST_VIEWS.getValue(it) }
+
 /**
  * Runs [block] with an MCP client connected in memory to a server using [motis].
  * runBlocking rather than runTest: the virtual time of runTest would expire the request timeouts of the SDK.
@@ -62,7 +66,7 @@ fun withMcpClient(
                 createMotisMcpServer(
                     MotisGateway(config.clientConfiguration(motis.engine)),
                     config,
-                    loadViews(config.tiles) { TEST_VIEWS.getValue(it) },
+                    TEST_APP_VIEWS,
                     cityStations,
                     rediscoverStations = rediscoverStations,
                 )

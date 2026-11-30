@@ -9,6 +9,7 @@ import org.litote.motis.mcp.MapTiles
 import org.litote.motis.mcp.RailOverlay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -24,7 +25,7 @@ class AppResourcesTest {
     fun `the bundled views get the tiles`() {
         val views = loadViews(MapTiles())
 
-        views.values.forEach { assertTrue(it.contains("<script type=\"application/json\" id=\"motis-map\">{\"tiles\":{\"url\":\"${MapTiles.OSM_URL}\"")) }
+        views.all.forEach { assertTrue(it.html.contains("<script type=\"application/json\" id=\"motis-map\">{\"tiles\":{\"url\":\"${MapTiles.OSM_URL}\"")) }
     }
 
     @Test
@@ -33,17 +34,28 @@ class AppResourcesTest {
 
         val views = loadViews(tiles) { "<html><head></head><body>${it.name}</body></html>" }
 
-        assertEquals(UiView.entries.toSet(), views.keys)
+        assertEquals(UiView.entries.toSet(), views.all.map { it.view }.toSet())
         assertEquals(
             "<html><head><script type=\"application/json\" id=\"motis-map\">" +
                 "{\"tiles\":{\"url\":\"https://{s}.tiles.example.org/{z}/{x}/{y}.png\"," +
                 "\"attribution\":\"\\u003cb>Tiles & co\\u003c/b>\\u003c/script>\"},\"railOverlays\":[]}" +
                 "</script></head><body>EXPLORER</body></html>",
-            views.getValue(UiView.EXPLORER),
+            views[UiView.EXPLORER].html,
         )
         // the escaped JSON is still the configuration
-        val json = views.getValue(UiView.EXPLORER).substringAfter("id=\"motis-map\">").substringBefore("</script>")
+        val json = views[UiView.EXPLORER].html.substringAfter("id=\"motis-map\">").substringBefore("</script>")
         assertEquals(mapConfig(tiles), Json.parseToJsonElement(json))
+    }
+
+    @Test
+    fun `the URI of a view changes with its HTML only`() {
+        val html = "<html><head></head><body>A</body></html>"
+        val view = AppView(UiView.EXPLORER, html)
+
+        assertTrue(Regex("ui://motis/[0-9a-f]{12}/explorer\\.html").matches(view.uri), view.uri)
+        assertEquals(view.uri, AppView(UiView.EXPLORER, html).uri)
+        assertNotEquals(view.uri, AppView(UiView.EXPLORER, html.replace("A", "B")).uri)
+        assertEquals("ui://motis/explorer.html", UiView.EXPLORER.legacyUri)
     }
 
     @Test

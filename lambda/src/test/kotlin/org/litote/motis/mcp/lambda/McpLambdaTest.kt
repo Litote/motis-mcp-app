@@ -8,6 +8,7 @@ import org.litote.motis.mcp.McpHost
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.claudeViewDomain
 import org.litote.motis.mcp.MotisMcpConfig
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.createMotisMcpServer
@@ -28,7 +29,7 @@ class McpLambdaTest {
                 createMotisMcpServer(
                     MotisGateway(config.clientConfiguration()),
                     config,
-                    UiView.entries.associateWith { "<html><head></head><body>${it.name}</body></html>" },
+                    AppViews(UiView.entries.associateWith { "<html><head></head><body>${it.name}</body></html>" }),
                     InMemoryCityStationsStore(),
                     viewDomain(config),
                     host = mcpHost(),
@@ -85,7 +86,7 @@ class McpLambdaTest {
 
     @Test
     fun `view resources are served`() {
-        val contents = rpc("resources/read", """{"uri":"${UiView.DEPARTURES.uri}"}""").getValue("contents").jsonArray
+        val contents = rpc("resources/read", """{"uri":"${UiView.DEPARTURES.legacyUri}"}""").getValue("contents").jsonArray
         assertTrue(contents.single().jsonObject.getValue("text").jsonPrimitive.content.contains("DEPARTURES"))
     }
 

@@ -5,7 +5,7 @@ import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.types.Icon
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
-import org.litote.motis.mcp.apps.UiView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.addAppResources
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.cities.CityStationsStore
@@ -65,7 +65,7 @@ private fun instructions(serverInfo: Boolean): String =
 fun createMotisMcpServer(
     gateway: MotisGateway,
     config: MotisMcpConfig,
-    views: Map<UiView, String>,
+    views: AppViews,
     cityStations: CityStationsStore,
     viewDomain: String? = null,
     rediscoverStations: () -> Boolean = CityJourneys.ONE_IN_100,
@@ -90,11 +90,11 @@ fun createMotisMcpServer(
             ),
         instructions = instructions(serverInfo = host == null),
     ).apply {
-        addAppResources(config.tiles, viewDomain) { views.getValue(it) }
+        addAppResources(config.tiles, viewDomain, views)
         addPlaceTools(gateway, config.baseUrl, serverInfo = host == null)
-        addAreaTools(gateway)
-        addTimetableTools(gateway)
-        addRoutingTools(gateway, CityJourneys(gateway, cityStations, rediscover = rediscoverStations))
-        addRentalTools(gateway)
+        addAreaTools(gateway, views)
+        addTimetableTools(gateway, views)
+        addRoutingTools(gateway, CityJourneys(gateway, cityStations, rediscover = rediscoverStations), views)
+        addRentalTools(gateway, views)
         addSourceTools(gateway, config)
     }

@@ -81,7 +81,11 @@ fun main() {
     )
     request("tools/list")
     request("resources/list")
-    UiView.entries.forEach { view -> request("resources/read", buildJsonObject { put("uri", view.uri) }) }
+    request("resources/templates/list")
+    // the URIs without version and of another version: read through the resource templates
+    UiView.entries.forEach { view ->
+        listOf(view.legacyUri, view.uri("0123456789ab")).forEach { uri -> request("resources/read", buildJsonObject { put("uri", uri) }) }
+    }
 
     callTool("server_info")
     callTool("search_places", "text" to PLACE)
