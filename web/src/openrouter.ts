@@ -10,8 +10,8 @@ const KEY_STORAGE = "openrouter-key";
 const VERIFIER_STORAGE = "openrouter-pkce-verifier";
 const MODEL_STORAGE = "openrouter-model";
 
-/** Fallback models accepted by OpenRouter besides the requested one. */
-const MAX_FALLBACKS = 3;
+/** Fallback models accepted by OpenRouter besides the requested one: its `models` array holds 3 models at most. */
+const MAX_FALLBACKS = 2;
 
 /**
  * Free models reliable in the evaluation (modelScores.ts), best first, that are still free in [models]: not any free

@@ -117,10 +117,10 @@ describe("recommended and fallback free models", () => {
     expect(recommendedModel([free("small/model:free")])).toBe("best/model:free");
   });
 
-  it("gives the reliable free models still listed, best first, not the selected one, at most 3", () => {
+  it("gives the reliable free models still listed, best first, not the selected one, at most 2", () => {
     expect(reliableFreeModels(listed)).toEqual(["best/model:free", "second/model:free", "third/model:free", "fourth/model:free", "fifth/model:free"]);
-    expect(freeFallbackModels("best/model:free", listed)).toEqual(["second/model:free", "third/model:free", "fourth/model:free"]);
-    expect(freeFallbackModels("small/model:free", listed)).toEqual(["best/model:free", "second/model:free", "third/model:free"]);
+    expect(freeFallbackModels("best/model:free", listed)).toEqual(["second/model:free", "third/model:free"]);
+    expect(freeFallbackModels("small/model:free", listed)).toEqual(["best/model:free", "second/model:free"]);
     // no more free, or not listed
     expect(freeFallbackModels("small/model:free", [free("small/model:free"), { ...free("best/model:free"), free: false }])).toEqual([]);
   });
