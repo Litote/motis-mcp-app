@@ -113,6 +113,26 @@ class StationLinesTest {
     }
 
     @Test
+    fun `keeps a train of two feeds once when its twins are on two pages`() {
+        // the Frecciarossa 6105 of Paris Gare de Lyon: in the French feed with real time, numbered in the Italian one
+        val first =
+            page(
+                st("ter", "10:05", "REGIONAL_RAIL", "TER 891001", "SNCF"),
+                st("fr", "10:11", "LONG_DISTANCE", "FR", "Trenitalia").copy(time = at("10:14"), realTime = true),
+            )
+        val next =
+            page(
+                st("it", "10:11", "HIGHSPEED_RAIL", "FR 6105", "TRENITALIA", number = "6105"),
+                st("tgv", "10:18", "HIGHSPEED_RAIL", "TGV INOUI 6705", "SNCF VOYAGEURS", number = "6705"),
+            )
+
+        val kept = first.followedBy(next, earlier = false).stopTimes
+        assertEquals(listOf("ter", "it", "tgv"), kept.map { it.tripId })
+        // the numbered train, with the real time of its twin
+        assertEquals(at("10:14"), kept[1].time)
+    }
+
+    @Test
     fun `follows a page by the next or the previous one`() {
         val first = page(st("a1", "17:31", "REGIONAL_RAIL", "A"), previous = "EARLIER|1", next = "LATER|1")
         val next = page(st("a2", "17:50", "REGIONAL_RAIL", "A"), st("a1", "17:31", "REGIONAL_RAIL", "A"), previous = "EARLIER|2", next = "LATER|2")
