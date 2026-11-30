@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.2.0](https://github.com/Litote/motis-mcp-app/compare/v0.1.0...v0.2.0) (2026-11-30)
+
+
+### Features
+
+* **infra:** a CloudWatch dashboard of the Lambda: calls, duration, cold starts and errors, in the free tier ([#222](https://github.com/Litote/motis-mcp-app/issues/222)) ([8431038](https://github.com/Litote/motis-mcp-app/commit/843103835e4d361b2c6b6d84596bc3ed39dc230a))
+* plugin package ([#206](https://github.com/Litote/motis-mcp-app/issues/206)) ([1b09e7c](https://github.com/Litote/motis-mcp-app/commit/1b09e7c845816e03c8ae6d7f7cc580265deadd65))
+* review metadata of the OpenAI plugin ([#208](https://github.com/Litote/motis-mcp-app/issues/208)) ([ee48e3e](https://github.com/Litote/motis-mcp-app/commit/ee48e3ec289301e56c1dbe8416651e770e3af13c))
+* **web:** link previews of the hosted web chat ([#211](https://github.com/Litote/motis-mcp-app/issues/211)) ([ce6b1ad](https://github.com/Litote/motis-mcp-app/commit/ce6b1adf6ed5678a40cf7cab227aa731fd12c8d2))
+* **web:** terms of use and privacy policy dedicated to the MCP apps ([#207](https://github.com/Litote/motis-mcp-app/issues/207)) ([125ccb8](https://github.com/Litote/motis-mcp-app/commit/125ccb82b5ac96349e8e6d3bfb3ce27d37ddf1f1))
+* **web:** the page of Errance for Claude ([#219](https://github.com/Litote/motis-mcp-app/issues/219)) ([0bb5959](https://github.com/Litote/motis-mcp-app/commit/0bb5959c74b76b3079abfabeaebff60681ac43b3))
+
+
+### Bug Fixes
+
+* ChatGPT calls rentals for the shared bikes near a place ([#210](https://github.com/Litote/motis-mcp-app/issues/210)) ([79c1129](https://github.com/Litote/motis-mcp-app/commit/79c1129c1f5e600ea90e587e0254a5ff1358ff2c))
+* **ci:** the hidden .well-known directory in the web dist artifact ([#209](https://github.com/Litote/motis-mcp-app/issues/209)) ([529461a](https://github.com/Litote/motis-mcp-app/commit/529461a6a9ff4b79478bad90276b7b389f3b9f63))
+* **infra:** fix custom origins and endpoint - [#188](https://github.com/Litote/motis-mcp-app/issues/188) ([c05fcd7](https://github.com/Litote/motis-mcp-app/commit/c05fcd76f68938c01ac8611d6dd33306e5eda8ba))
+* keep the data for the views only out of the model context ([#202](https://github.com/Litote/motis-mcp-app/issues/202)) ([908e818](https://github.com/Litote/motis-mcp-app/commit/908e818e19905d9a83e4637efec8eb35fc21af8a))
+* **lambda:** the logo in the native image (serverInfo.icons), and a ChatGPT-sized logo ([#203](https://github.com/Litote/motis-mcp-app/issues/203)) ([87bb560](https://github.com/Litote/motis-mcp-app/commit/87bb560a196f4499f89d6c0f2cc1152e6d3a671e))
+* **server:** a train ends at its announced destination, in departures and trip details ([#217](https://github.com/Litote/motis-mcp-app/issues/217)) ([b99a44f](https://github.com/Litote/motis-mcp-app/commit/b99a44fd8e8978bc0c03845d54ef202edd59727d))
+* **server:** a train of two feeds kept once when its twins are on two pages of a station board ([#213](https://github.com/Litote/motis-mcp-app/issues/213)) ([883d751](https://github.com/Litote/motis-mcp-app/commit/883d7515f64d3ddfc8a8c78ad77e319980e3cb60))
+* **server:** the departures of lines of a station asked without modes read the pages of their modes ([#220](https://github.com/Litote/motis-mcp-app/issues/220)) ([f0f372e](https://github.com/Litote/motis-mcp-app/commit/f0f372e5ad1dfe118dcb31411d7dc5873648cb44))
+* the board of a station asked with modes or lines by the model keeps the tabs of the whole station ([#212](https://github.com/Litote/motis-mcp-app/issues/212)) ([42e7360](https://github.com/Litote/motis-mcp-app/commit/42e7360f653a422e7d8b7068593bbe341d53a5b8))
+* **web:** at most 3 models asked to OpenRouter, the selected one and 2 fallbacks ([#223](https://github.com/Litote/motis-mcp-app/issues/223)) ([22e89d0](https://github.com/Litote/motis-mcp-app/commit/22e89d011e4e22696d534b91be9b50f63008d94d))
+* **web:** serve a favicon ([#204](https://github.com/Litote/motis-mcp-app/issues/204)) ([4859061](https://github.com/Litote/motis-mcp-app/commit/4859061dbbf6d3431f60fbe80ae9875ac5b4ffc8))
+
+
+### Performance Improvements
+
+* **docker:** a Java runtime made with jlink and an AOT cache, the JVM warnings on stderr ([#189](https://github.com/Litote/motis-mcp-app/issues/189)) ([19886a4](https://github.com/Litote/motis-mcp-app/commit/19886a41235003e350c22a7d293635699d10ee50))
+
 ## 0.1.0 (2026-11-27)
 
 First release of Errance: an [MCP server](https://modelcontextprotocol.io) and [MCP App](https://modelcontextprotocol.io/extensions/apps/overview) to explore the public transport data of a [MOTIS](https://github.com/motis-project/motis) server, by default [Transitous](https://transitous.org/), which aggregates open GTFS, GTFS-RT and GBFS feeds worldwide.
