@@ -59,8 +59,39 @@ class MotisMcpServerTest {
             val toolUris = tools.values.mapNotNull { it.meta?.get("ui")?.jsonObject?.get("resourceUri")?.jsonPrimitive?.content }
             assertEquals(viewUris, toolUris.toSet())
             assertEquals(UiView.DEPARTURES.uri, tools.getValue("departures").meta?.get("ui/resourceUri")?.jsonPrimitive?.content)
-            assertNull(tools.getValue("search_places").meta)
+            assertNull(tools.getValue("search_places").meta?.get("ui"))
             assertTrue(tools.values.all { it.annotations?.readOnlyHint == true })
+        }
+    }
+
+    @Test
+    fun `tools have a readable title, a status while they run, an output schema and every annotation`() {
+        withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
+            client.listTools().tools.forEach { tool ->
+                assertTrue(tool.title.orEmpty().first().isLetter(), "title of ${tool.name}: ${tool.title}")
+                assertEquals(tool.title, tool.annotations?.title)
+                assertTrue(tool.description.orEmpty().startsWith("Use this "), "description of ${tool.name}")
+                val annotations = assertNotNull(tool.annotations)
+                assertEquals(listOf(true, false, true, true), with(annotations) { listOf(readOnlyHint, destructiveHint, idempotentHint, openWorldHint) })
+                assertNotNull(tool.outputSchema?.properties, "outputSchema of ${tool.name}")
+                listOf("openai/toolInvocation/invoking", "openai/toolInvocation/invoked").forEach { key ->
+                    assertTrue(tool.meta?.get(key)?.jsonPrimitive?.content.orEmpty().length in 1..64, "$key of ${tool.name}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the view fields are left out of the output schema`() {
+        withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
+            val tools = client.listTools().tools.associateBy { it.name }
+            val explore = assertNotNull(tools.getValue("explore_area").outputSchema)
+            assertNull(explore.properties?.get("polylines"))
+            // the stops left to the model, without their coordinates
+            assertEquals("array", explore.properties?.get("stops")?.jsonObject?.get("type")?.jsonPrimitive?.content)
+            assertNull(tools.getValue("rentals").outputSchema?.properties?.get("vehicles"))
+            assertNull(tools.getValue("reachability").outputSchema?.properties?.get("places"))
+            assertNotNull(tools.getValue("plan_journey").outputSchema?.defs?.get("ItineraryDto"))
         }
     }
 

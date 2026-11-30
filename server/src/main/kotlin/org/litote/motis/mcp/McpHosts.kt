@@ -50,9 +50,12 @@ fun RoutingContext.endpointUrl(): String {
     return "${origin.scheme}://${origin.serverHost}${port.orEmpty()}${call.request.path()}"
 }
 
+/** Host of the dedicated endpoint of the request (`/mcp/<host>`), null for [MCP_PATH]. */
+fun RoutingContext.mcpHost(): McpHost? = McpHost.of(call.parameters[HOST_PARAMETER])
+
 /** Dedicated origin of the views for the endpoint of the request: `/mcp/<host>`, null for [MCP_PATH]. */
 fun RoutingContext.viewDomain(config: MotisMcpConfig): String? {
-    val host = McpHost.of(call.parameters[HOST_PARAMETER]) ?: return null
+    val host = mcpHost() ?: return null
     return config.viewDomains[host] ?: claudeViewDomain(endpointUrl()).takeIf { host == McpHost.CLAUDE }
 }
 

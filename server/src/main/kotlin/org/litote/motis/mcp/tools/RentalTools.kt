@@ -13,12 +13,15 @@ private const val NEAREST_STATIONS = 5
 fun Server.addRentalTools(gateway: MotisGateway) {
     motisTool(
         name = "rentals",
-        title = "🚲",
+        title = "Shared vehicles",
         description =
             """
-            Shared mobility (GBFS) in an area: bike, scooter and car sharing providers, their stations with available
-            vehicles and docks, and free-floating vehicles. Shown on a map.
+            Use this when the user looks for shared bikes, scooters or cars around a place. Returns the sharing
+            providers, their stations with the vehicles and docks available, and the free-floating vehicles, shown on
+            a map. Not for public transport stops and lines (explore_area).
             """.trimIndent(),
+        output = OutputSchema(RentalsResult.serializer(), RENTALS_VIEW_FIELDS),
+        status = ToolStatus("🚲 Finding shared vehicles…", "🚲 Shared vehicles found"),
         view = UiView.RENTALS,
         schema = {
             areaArguments()
@@ -36,9 +39,12 @@ fun Server.addRentalTools(gateway: MotisGateway) {
         val result = body.toDto(title, bbox, dropEmptyProviders = providers == null && withVehicles)
         val summary = rentalsSummary(title, result)
         // the stations and vehicles are for the map (up to a thousand of each): the summary tells the nearest to the model
-        ToolOutput.of(summary, RentalsResult.serializer(), result, viewFields = setOf("stations", "vehicles"))
+        ToolOutput.of(summary, RentalsResult.serializer(), result, viewFields = RENTALS_VIEW_FIELDS)
     }
 }
+
+/** The stations and vehicles are for the map (up to a thousand of each): the summary tells the nearest to the model. */
+private val RENTALS_VIEW_FIELDS = setOf("stations", "vehicles")
 
 /**
  * Summary for the model. Station counts are given per provider, not added up: free-floating operators report their

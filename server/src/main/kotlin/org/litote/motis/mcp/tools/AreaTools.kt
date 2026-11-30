@@ -16,6 +16,8 @@ import org.litote.motis.mcp.dto.toDto
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.math.roundToInt
@@ -68,13 +70,17 @@ private fun ResolvedPlace.toDto(): PlaceDto = PlaceDto(name = name, lat = lat, l
 fun Server.addAreaTools(gateway: MotisGateway) {
     motisTool(
         name = "explore_area",
-        title = "🗺️",
+        title = "Explore an area",
         description =
             """
-            Shows on a map the public transport stops and routes (lines) of an area, given by a place and a radius
-            or by bounds. Use it to discover which transit data is available somewhere; not for a journey (plan_journey).
-            The returned routeIdx values can be passed to route_details, the stopId values to departures.
+            Use this when the user asks which public transport stops and lines there are around a place, or whether
+            public transport data is available somewhere. Shows the stops and lines of the area (a place and a radius,
+            or bounds) on a map. Returns the 'routeIdx' of each line, for route_details, and the 'stopId' of each stop,
+            for departures.
+            Not for a journey (plan_journey) nor for shared bikes, scooters and cars (rentals).
             """.trimIndent(),
+        output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
+        status = ToolStatus("🗺️ Exploring the area…", "🗺️ Area ready"),
         view = UiView.EXPLORER,
         schema = {
             areaArguments()
@@ -94,8 +100,14 @@ fun Server.addAreaTools(gateway: MotisGateway) {
 
     motisTool(
         name = "route_details",
-        title = "🚏 → 🚏",
-        description = "Shows a route (line) on a map with all its stops and its shape. 'routeIdx' comes from explore_area.",
+        title = "Show a line",
+        description =
+            """
+            Use this when the user asks about a line found by explore_area: shows it on a map with its path and all its
+            stops. 'routeIdx' comes from explore_area.
+            """.trimIndent(),
+        output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
+        status = ToolStatus("🚏 Getting the line…", "🚏 Line ready"),
         view = UiView.EXPLORER,
         schema = {
             integer("routeIdx", "Route index returned by explore_area.", required = true, minimum = 0)
@@ -112,12 +124,16 @@ fun Server.addAreaTools(gateway: MotisGateway) {
 
     motisTool(
         name = "reachability",
-        title = "🗺️ ⏱️",
+        title = "Reachable area",
         description =
             """
-            Computes every stop reachable from (or, with arriveBy, to) a place by public transport within a maximum
-            travel time (isochrone), and shows them on a map colored by travel time.
+            Use this when the user asks how far they can go by public transport within a given time (e.g. "where can I
+            go in 30 minutes from here?"), or, with arriveBy, from where a place can be reached within that time.
+            Returns the reachable stops with their travel time, shown on a map colored by travel time.
+            Not for a journey to a given destination (plan_journey).
             """.trimIndent(),
+        output = OutputSchema(ReachabilityResult.serializer(), REACHABILITY_VIEW_FIELDS),
+        status = ToolStatus("⏱️ Computing the reachable area…", "⏱️ Reachable area ready"),
         view = UiView.EXPLORER,
         schema = {
             string("place", "Origin: place name, stop name, stop id or 'lat,lon'.", required = true)
@@ -150,9 +166,36 @@ fun Server.addAreaTools(gateway: MotisGateway) {
                 }
             }.trimEnd()
         // the stops reached, with their coordinates, are for the map: the summary tells them to the model
-        ToolOutput.of(summary, ReachabilityResult.serializer(), result, viewFields = setOf("places"))
+        ToolOutput.of(summary, ReachabilityResult.serializer(), result, viewFields = REACHABILITY_VIEW_FIELDS)
     }
 }
+
+/** The stops reached, with their coordinates, are for the map: the summary tells them to the model. */
+private val REACHABILITY_VIEW_FIELDS = setOf("places")
+
+/** The shapes of the routes and the coordinates of the stops of an area are for the map only. */
+private val AREA_VIEW_FIELDS = setOf("polylines", "stops")
+
+/** The model keeps the names, ids and modes of the stops of an area (stopId for departures): see [output]. */
+private val AREA_MODEL_FIELDS =
+    mapOf(
+        "stops" to
+            buildJsonObject {
+                put("type", "array")
+                putJsonObject("items") {
+                    put("type", "object")
+                    putJsonObject("properties") {
+                        putJsonObject("name") { put("type", "string") }
+                        putJsonObject("stopId") { put("type", "string") }
+                        putJsonObject("modes") {
+                            put("type", "array")
+                            putJsonObject("items") { put("type", "string") }
+                        }
+                    }
+                    putJsonArray("required") { add("name") }
+                }
+            },
+    )
 
 /**
  * Output of an area: the shapes of the routes and the coordinates of the stops are for the map only; the model keeps
@@ -163,7 +206,7 @@ private fun AreaResult.output(text: String): ToolOutput =
         text,
         AreaResult.serializer(),
         this,
-        viewFields = setOf("polylines", "stops"),
+        viewFields = AREA_VIEW_FIELDS,
         modelFields =
             mapOf(
                 "stops" to

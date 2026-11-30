@@ -30,17 +30,20 @@ private fun PlaceMatchDto.summaryLine(): String {
     return "- $name [$type] $use" + (area?.let { " — $it" } ?: "") + lines
 }
 
-fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String) {
+/** Adds search_places, and server_info when [serverInfo] (not for the users of an assistant: it describes the server). */
+fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boolean = true) {
     motisTool(
         name = "search_places",
         title = "Search places",
         description =
             """
-            Searches stops, addresses and points of interest by name (geocoding), or lists what is near coordinates
-            (reverse geocoding when 'text' is 'lat,lon'). Returns what to give to the other tools: the id of a stop, the
-            'lat,lon' of another place (address, point of interest, city).
-            Not needed before the other tools, which take place names: use it when the user asks for places.
+            Use this when the user asks for stops, stations, addresses or places themselves (e.g. "which stations are
+            there in Lyon?", "what is near me?"). Searches them by name, or lists what is near a 'lat,lon'. Returns the
+            id of each stop and the 'lat,lon' of the other places, which the other tools accept.
+            Not needed before planning a journey or showing departures: those tools take the place names directly.
             """.trimIndent(),
+        output = OutputSchema(SearchResult.serializer()),
+        status = ToolStatus("🔎 Searching places…", "🔎 Places found"),
         schema = {
             string("text", "Name to search (e.g. 'Lyon Part-Dieu'), or 'lat,lon' for reverse geocoding.", required = true)
             stringArray("types", "Restricts the result types.", LOCATION_TYPES)
@@ -81,11 +84,17 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String) {
         ToolOutput.of(summary, SearchResult.serializer(), result)
     }
 
+    if (!serverInfo) return
     motisTool(
         name = "server_info",
-        title = "MOTIS server information",
+        title = "Server information",
         description =
-            "Describes the MOTIS server: version, real-time and shared mobility (GBFS) availability, limits, default map position.",
+            """
+            Use this only when the user asks about the server itself: its version, whether real-time data and shared
+            vehicles are available, its limits and default map position. Not needed before the other tools.
+            """.trimIndent(),
+        output = OutputSchema(ServerInfoResult.serializer()),
+        status = ToolStatus("ℹ️ Reading the server information…", "ℹ️ Server information ready"),
     ) {
         val health = gateway.health()
         val initial = gateway.initial()

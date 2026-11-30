@@ -244,15 +244,19 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 fun Server.addTimetableTools(gateway: MotisGateway) {
     motisTool(
         name = "departures",
-        title = "🚉 ⇄",
+        title = "Next departures",
         description =
             """
-            Next departures (or arrivals) at a stop, with real-time delays, cancellations and tracks when available.
-            Give 'stopId' (from search_places or explore_area) or a stop name in 'stop'.
-            For a railway station, the first page also lists the lines of the station (all its stops within 200 m): their
-            departures are given by 'station' true, with 'modes' and 'lines'.
+            Use this when the user asks for the next departures or arrivals of a stop or station (timetable, delays,
+            tracks). Give the stop name in 'stop', or its 'stopId' when another result gave it. Returns the departures
+            with real-time delays, cancellations and tracks when available, shown as a departure board.
+            For a railway station, the first answer also lists the lines of the whole station (its stops within 200 m):
+            to show some of them, call it again with 'station' true and 'modes' or 'lines'.
+            Not for a journey between two places (plan_journey).
             $ALERTS_DESCRIPTION
             """.trimIndent(),
+        output = OutputSchema(DeparturesResult.serializer()),
+        status = ToolStatus("🚉 Getting the departures…", "🚉 Departures ready"),
         view = UiView.DEPARTURES,
         schema = {
             string("stopId", "Exact stop id.")
@@ -276,14 +280,21 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
 
     motisTool(
         name = "trip_details",
-        title = "🚆 ⋯",
-        description = "All the stops of a trip (one vehicle run) with their times. 'tripId' comes from departures or plan_journey. $ALERTS_DESCRIPTION",
+        title = "Trip stops",
+        description =
+            """
+            Use this when the user asks for all the stops and times of a train, bus or other vehicle of a departures or
+            plan_journey result (e.g. "where does this train stop?"). 'tripId' comes from those results.
+            $ALERTS_DESCRIPTION
+            """.trimIndent(),
+        output = OutputSchema(TripResult.serializer()),
+        status = ToolStatus("🚆 Getting the trip…", "🚆 Trip ready"),
         view = UiView.DEPARTURES,
         schema = {
-            string("tripId", "Trip id.", required = true)
+            string("tripId", "Trip id, from departures or plan_journey.", required = true)
             string(
                 "realTimeTripId",
-                "The realTimeTripId of the departure, if it has one: the same train in another feed, which gives its real time.",
+                "The realTimeTripId of the departure, if it has one: the same train in another data source, which gives its real time.",
             )
             string("language", LANGUAGE_DESCRIPTION)
         },

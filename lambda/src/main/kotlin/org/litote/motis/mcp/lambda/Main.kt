@@ -14,6 +14,7 @@ import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.rejectUnknownMcpHosts
+import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.viewDomain
 
 // lazy: created after the level of the logs is set (applyLogLevel)
@@ -83,7 +84,7 @@ fun createMcpLambda(): McpLambda {
     val views = loadViews(config.tiles)
     val cityStations = config.cityStationsStore()
     return McpLambda(RequestGuard.fromEnv(System.getenv())) {
-        createMotisMcpServer(gateway, config, views, cityStations, viewDomain(config))
+        createMotisMcpServer(gateway, config, views, cityStations, viewDomain(config), host = mcpHost())
     }
 }
 

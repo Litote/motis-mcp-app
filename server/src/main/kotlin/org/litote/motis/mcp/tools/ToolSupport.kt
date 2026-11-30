@@ -217,13 +217,36 @@ class Args(private val arguments: JsonObject, private val bounds: Map<String, Lo
 }
 
 /**
- * Registers a read-only tool calling the MOTIS API, optionally rendered by [view].
+ * Status of a tool call shown by ChatGPT while it runs ([invoking]) and once done ([invoked]), at most 64 characters:
+ * the pictogram of the tool, then a few words.
+ */
+class ToolStatus(val invoking: String, val invoked: String) {
+    init {
+        require(invoking.length <= MAX_STATUS_LENGTH && invoked.length <= MAX_STATUS_LENGTH) { "status longer than $MAX_STATUS_LENGTH characters" }
+    }
+
+    fun meta(): JsonObject =
+        buildJsonObject {
+            put("openai/toolInvocation/invoking", invoking)
+            put("openai/toolInvocation/invoked", invoked)
+        }
+
+    private companion object {
+        const val MAX_STATUS_LENGTH = 64
+    }
+}
+
+/**
+ * Registers a read-only tool calling the MOTIS API, optionally rendered by [view]. [output] is the schema of its
+ * `structuredContent`, [status] the text shown while it runs.
  * [MotisToolException]s are returned as tool errors (`isError = true`), the other exceptions as a generic tool error.
  */
 fun Server.motisTool(
     name: String,
     title: String,
     description: String,
+    output: OutputSchema,
+    status: ToolStatus,
     view: UiView? = null,
     visibility: List<ToolVisibility>? = null,
     schema: SchemaBuilder.() -> Unit = {},
@@ -236,8 +259,10 @@ fun Server.motisTool(
             title = title,
             description = description,
             inputSchema = schemaBuilder.build(),
-            annotations = ToolAnnotations(title = title, readOnlyHint = true, destructiveHint = false, openWorldHint = true),
-            meta = view?.toolMeta(visibility),
+            outputSchema = output.schema,
+            annotations =
+                ToolAnnotations(title = title, readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
+            meta = JsonObject(view?.toolMeta(visibility).orEmpty() + status.meta()),
         ),
     ) { request ->
         val arguments = request.arguments ?: JsonObject(emptyMap())

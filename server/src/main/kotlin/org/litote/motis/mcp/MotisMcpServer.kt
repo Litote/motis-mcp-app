@@ -32,20 +32,22 @@ private fun logoIcon(file: String, mimeType: String, size: String): Icon? =
         )
     }
 
-private val INSTRUCTIONS =
-    """
-    Explore the public transport data of a MOTIS server (by default Transitous, which aggregates open GTFS,
-    GTFS-RT and GBFS feeds worldwide).
-    - search_places: find stops/addresses and their ids.
-    - explore_area / route_details: stops and lines available around a place (map).
-    - departures / trip_details: timetables and real-time departures of a stop.
-    - plan_journey: itineraries between two places; reachability: isochrone from a place.
-    - rentals: shared bikes, scooters and cars.
-    - server_info: server version and capabilities.
-    Places can be given by name: they are geocoded, the best match is used. Call the tool answering the question
-    directly with the names of the user (e.g. plan_journey for a journey), without search_places or explore_area first.
-    Dates are ISO-8601, with offset or in the local time of the place; default is now.
-    """.trimIndent()
+/** Instructions of the server, listing server_info when [serverInfo]. */
+private fun instructions(serverInfo: Boolean): String =
+    listOfNotNull(
+        "Public transport information worldwide, from the open data of the transport operators (timetables, real time,",
+        "shared vehicles), through a MOTIS server: by default Transitous, which aggregates it.",
+        "- plan_journey: itineraries between two places by public transport.",
+        "- departures: next departures or arrivals of a stop; trip_details: all the stops of one of them.",
+        "- explore_area: stops and lines around a place, on a map; route_details: one of these lines.",
+        "- reachability: how far one can go by public transport within a given time.",
+        "- rentals: shared bikes, scooters and cars around a place.",
+        "- search_places: stops, stations and addresses, by name or near a position.",
+        "- server_info: version and capabilities of the server.".takeIf { serverInfo },
+        "Give the places as the user said them: the tools search them, the best match is used. Call the tool answering",
+        "the question directly (e.g. plan_journey for a journey), without search_places or explore_area first.",
+        "Dates are ISO-8601, with offset or in the local time of the place; default is now.",
+    ).joinToString("\n")
 
 /**
  * Creates the MCP server: tools calling MOTIS, and the MCP App views as `ui://` resources.
@@ -55,6 +57,8 @@ private val INSTRUCTIONS =
  * @param cityStations stations of the journeys between cities, shared by every server instance (see [CityJourneys])
  * @param viewDomain dedicated origin of the views (`_meta.ui.domain`), null: the default of the host
  * @param rediscoverStations tells the journeys between known cities searching their stations again (see [CityJourneys])
+ * @param host the assistant of a dedicated endpoint (`/mcp/<host>`), null for the generic one: its users get no
+ *   server_info, which describes the server
  */
 fun createMotisMcpServer(
     gateway: MotisGateway,
@@ -63,6 +67,7 @@ fun createMotisMcpServer(
     cityStations: CityStationsStore,
     viewDomain: String? = null,
     rediscoverStations: () -> Boolean = CityJourneys.ONE_IN_100,
+    host: McpHost? = null,
 ): Server =
     Server(
         serverInfo =
@@ -81,10 +86,10 @@ fun createMotisMcpServer(
                         resources = ServerCapabilities.Resources(listChanged = false, subscribe = false),
                     ),
             ),
-        instructions = INSTRUCTIONS,
+        instructions = instructions(serverInfo = host == null),
     ).apply {
         addAppResources(config.tiles, viewDomain) { views.getValue(it) }
-        addPlaceTools(gateway, config.baseUrl)
+        addPlaceTools(gateway, config.baseUrl, serverInfo = host == null)
         addAreaTools(gateway)
         addTimetableTools(gateway)
         addRoutingTools(gateway, CityJourneys(gateway, cityStations, rediscover = rediscoverStations))
