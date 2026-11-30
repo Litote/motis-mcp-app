@@ -32,6 +32,11 @@ The server runs at `https://errance.litote.org/mcp` (Streamable HTTP, no account
 npx add-mcp https://errance.litote.org/mcp --name errance
 ```
 
+**VS Code and Cursor**, in one click:
+
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Errance-0098FF?logo=vscodium&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522errance%2522%252C%2522type%2522%253A%2522http%2522%252C%2522url%2522%253A%2522https%253A%252F%252Ferrance.litote.org%252Fmcp%2522%257D)
+[![Install in Cursor](https://img.shields.io/badge/Cursor-Install_Errance-000000?logo=cursor&logoColor=white)](https://cursor.com/link/mcp/install?name=errance&config=eyJ1cmwiOiJodHRwczovL2VycmFuY2UubGl0b3RlLm9yZy9tY3AifQ%3D%3D)
+
 ## Demo
 
 The [demo site](https://errance.litote.org/) is a static web chat. Users bring their own [OpenRouter](https://openrouter.ai) account (free models are available, 50 requests a day

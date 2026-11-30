@@ -32,8 +32,53 @@ function sandboxCsp(): Plugin {
   };
 }
 
+const DESCRIPTION =
+  "Ask an AI about public transport worldwide: journeys, departure boards, real time and maps, from open data (Transitous).";
+
+const escapeAttribute = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+
+/**
+ * The description of index.html, and its link previews (Open Graph, Twitter card) when the build is given the public URL
+ * of the instance: SITE_URL (e.g. https://errance.litote.org), and SITE_TITLE for its name. The crawlers of the social
+ * networks do not run the JavaScript that reads config.json, hence a build-time setting.
+ */
+function socialMeta(): Plugin {
+  const siteUrl = process.env.SITE_URL?.trim().replace(/\/+$/, "");
+  const title = process.env.SITE_TITLE?.trim();
+  return {
+    name: "social-meta",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        if (ctx.path !== "/index.html") return html;
+        const meta = (attribute: string, key: string, content: string) =>
+          `<meta ${attribute}="${key}" content="${escapeAttribute(content)}" />`;
+        const tags = [meta("name", "description", DESCRIPTION)];
+        if (siteUrl) {
+          const pageTitle = title || "MOTIS explorer";
+          tags.push(
+            `<link rel="canonical" href="${escapeAttribute(siteUrl)}/" />`,
+            meta("property", "og:type", "website"),
+            meta("property", "og:site_name", pageTitle),
+            meta("property", "og:title", pageTitle),
+            meta("property", "og:description", DESCRIPTION),
+            meta("property", "og:url", `${siteUrl}/`),
+            meta("property", "og:image", `${siteUrl}/social-preview.png`),
+            meta("property", "og:image:width", "1280"),
+            meta("property", "og:image:height", "640"),
+            meta("property", "og:image:alt", "A journey from Paris to Frankfurt: the connections, the map and the itinerary"),
+            meta("name", "twitter:card", "summary_large_image"),
+          );
+        }
+        const withTitle = title ? html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttribute(title)}</title>`) : html;
+        return withTitle.replace("</title>", `</title>\n    ${tags.join("\n    ")}`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), sandboxCsp()],
+  plugins: [react(), sandboxCsp(), socialMeta()],
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
   // same origins as the dev server: the built public/config.json applies
   preview: { host: "127.0.0.1", port: 5173, strictPort: true },
