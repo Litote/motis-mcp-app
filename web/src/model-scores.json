@@ -1,14 +1,29 @@
 {
   "baidu/ernie-5.5-flash-preview:free": {
+    "alerts": {
+      "ok": true,
+      "seconds": 4.8,
+      "date": "2026-11-26"
+    },
     "ambiguous": {
       "ok": true,
       "seconds": 6.4,
       "date": "2026-11-24"
     },
+    "arrive_by": {
+      "ok": true,
+      "seconds": 5,
+      "date": "2026-11-26"
+    },
     "departures": {
       "ok": true,
       "seconds": 10.6,
       "date": "2026-11-24"
+    },
+    "english": {
+      "ok": true,
+      "seconds": 13.4,
+      "date": "2026-11-27"
     },
     "explore_area": {
       "ok": true,
@@ -40,17 +55,89 @@
       "seconds": 11.1,
       "date": "2026-11-25"
     },
+    "search_places": {
+      "ok": true,
+      "seconds": 8.1,
+      "date": "2026-11-26"
+    },
+    "server_info": {
+      "ok": true,
+      "seconds": 4.3,
+      "date": "2026-11-26"
+    },
+    "tram_only": {
+      "ok": true,
+      "seconds": 6.2,
+      "date": "2026-11-26"
+    },
     "trip_details": {
       "ok": true,
       "seconds": 22,
       "date": "2026-11-25"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 5.4,
+      "date": "2026-11-26"
+    }
+  },
+  "liquid/lfm-3-1.7b:free": {
+    "departures": {
+      "ok": false,
+      "seconds": 14.4,
+      "date": "2026-11-29"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 16,
+      "date": "2026-11-29"
+    },
+    "plan_journey": {
+      "ok": false,
+      "seconds": 7.6,
+      "date": "2026-11-29"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 8.1,
+      "date": "2026-11-29"
+    },
+    "trip_details": {
+      "ok": true,
+      "seconds": 68,
+      "date": "2026-11-29"
     }
   },
   "nvidia/nemotron-3-ultra-550b-a55b:free": {
+    "alerts": {
+      "ok": true,
+      "seconds": 15.2,
+      "date": "2026-11-28"
+    },
     "ambiguous": {
       "ok": true,
       "seconds": 8.4,
       "date": "2026-11-24"
+    },
+    "arrive_by": {
+      "ok": true,
+      "seconds": 39.3,
+      "date": "2026-11-28"
+    },
+    "departures": {
+      "ok": true,
+      "seconds": 31.4,
+      "date": "2026-11-27"
+    },
+    "english": {
+      "ok": false,
+      "seconds": 34.2,
+      "date": "2026-11-28"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 33.7,
+      "date": "2026-11-27"
     },
     "local_time": {
       "ok": true,
@@ -61,6 +148,46 @@
       "ok": false,
       "seconds": 41.9,
       "date": "2026-11-24"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 31.4,
+      "date": "2026-11-28"
+    },
+    "rentals": {
+      "ok": true,
+      "seconds": 21,
+      "date": "2026-11-28"
+    },
+    "route_details": {
+      "ok": true,
+      "seconds": 20.5,
+      "date": "2026-11-27"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 12.4,
+      "date": "2026-11-28"
+    },
+    "server_info": {
+      "ok": true,
+      "seconds": 5.3,
+      "date": "2026-11-28"
+    },
+    "tram_only": {
+      "ok": true,
+      "seconds": 10.1,
+      "date": "2026-11-28"
+    },
+    "trip_details": {
+      "ok": true,
+      "seconds": 35.3,
+      "date": "2026-11-28"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 51.4,
+      "date": "2026-11-28"
     }
   },
   "nvidia/nemotron-3.5-lightning:free": {
@@ -76,15 +203,30 @@
     }
   },
   "nvidia/nemotron-3.5-super-vl:free": {
+    "alerts": {
+      "ok": true,
+      "seconds": 5,
+      "date": "2026-11-27"
+    },
     "ambiguous": {
       "ok": true,
-      "seconds": 3.6,
-      "date": "2026-11-08"
+      "seconds": 6.9,
+      "date": "2026-11-29"
+    },
+    "arrive_by": {
+      "ok": true,
+      "seconds": 12.5,
+      "date": "2026-11-27"
     },
     "departures": {
       "ok": true,
       "seconds": 13.6,
       "date": "2026-11-25"
+    },
+    "english": {
+      "ok": true,
+      "seconds": 9.9,
+      "date": "2026-11-27"
     },
     "explore_area": {
       "ok": true,
@@ -93,23 +235,53 @@
     },
     "local_time": {
       "ok": true,
-      "seconds": 9.2,
-      "date": "2026-11-12"
+      "seconds": 10.4,
+      "date": "2026-11-29"
     },
     "plan_journey": {
       "ok": true,
-      "seconds": 15.4,
-      "date": "2026-11-08"
+      "seconds": 9.7,
+      "date": "2026-11-29"
     },
     "reachability": {
       "ok": true,
       "seconds": 7.7,
       "date": "2026-11-25"
     },
+    "rentals": {
+      "ok": true,
+      "seconds": 31,
+      "date": "2026-11-26"
+    },
     "route_details": {
       "ok": true,
       "seconds": 9.5,
       "date": "2026-11-25"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 19.8,
+      "date": "2026-11-26"
+    },
+    "server_info": {
+      "ok": true,
+      "seconds": 13.7,
+      "date": "2026-11-26"
+    },
+    "tram_only": {
+      "ok": true,
+      "seconds": 5.6,
+      "date": "2026-11-27"
+    },
+    "trip_details": {
+      "ok": true,
+      "seconds": 63.5,
+      "date": "2026-11-26"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 16.4,
+      "date": "2026-11-27"
     }
   }
 }
