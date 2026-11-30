@@ -29,7 +29,7 @@ describe("rentals view", () => {
     $("#refresh").click();
     await flush();
 
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "rentals", arguments: { place: "Châtelet", radiusKm: 1.5 } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "find_rentals", arguments: { place: "Châtelet", radiusKm: 1.5 } });
     expect(checkbox().checked).toBe(false);
     expect($("#nearby li.selected").dataset.key).toBe("station:6245");
   });
@@ -41,7 +41,7 @@ describe("rentals view", () => {
     app.answer(data);
     $("#refresh").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "rentals", arguments: data.bbox });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "find_rentals", arguments: data.bbox });
   });
 
   it("hides and shows a provider", async () => {

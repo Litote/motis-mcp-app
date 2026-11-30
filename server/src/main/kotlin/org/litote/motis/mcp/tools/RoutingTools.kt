@@ -23,9 +23,10 @@ import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withEndNames
 import org.litote.motis.mcp.dto.withStops
 
-fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys) {
+fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
         name = "plan_journey",
+        names = names,
         labels = ToolLabels("Plan a journey", "🧭 Planning journeys…", "🧭 Journeys found"),
         description =
             """
@@ -36,7 +37,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys) {
             Between two city names (e.g. 'Paris' to 'Nantes'), the itineraries go from station to station, without the
             local legs; give an address for door to door. The itineraries may not all leave from or arrive at the same
             station: give the station, local time and track of the departure and of the arrival of each one.
-            Not for the area reachable within a time (reachability) nor for the departures of a stop (departures).
+            Not for the area reachable within a time (get_reachable_area) nor for the departures of a stop (get_departures).
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(JourneyResult.serializer()),

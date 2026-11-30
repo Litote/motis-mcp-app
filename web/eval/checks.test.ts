@@ -4,7 +4,7 @@ import { argLocalDateTime, evaluate, inOrder, localDateTime, mentionsAlerts, tom
 import { SCENARIOS } from "./scenarios";
 
 const record = (overrides: Partial<RunRecord> = {}): RunRecord => ({
-  calls: [{ tool: "departures", args: { stop: "Lyon Part-Dieu" }, isError: false, result: "ok" }],
+  calls: [{ tool: "get_departures", args: { stop: "Lyon Part-Dieu" }, isError: false, result: "ok" }],
   answer: "Next train at 12:04.",
   complete: true,
   steps: 2,
@@ -47,7 +47,7 @@ describe("evaluation checks", () => {
   });
 
   it("passes a run doing what is expected", () => {
-    expect(failed(record(), { tools: ["departures"], args: [{ tool: "departures", label: "Lyon", check: (a) => a.stop === "Lyon Part-Dieu" }] })).toEqual([]);
+    expect(failed(record(), { tools: ["get_departures"], args: [{ tool: "get_departures", label: "Lyon", check: (a) => a.stop === "Lyon Part-Dieu" }] })).toEqual([]);
   });
 
   it("reports what a run missed", () => {
@@ -116,7 +116,7 @@ describe("scenarios", () => {
     const ids = SCENARIOS.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     const tools = new Set(SCENARIOS.flatMap((s) => s.expect.tools));
-    for (const tool of ["search_places", "server_info", "explore_area", "route_details", "reachability", "departures", "trip_details", "plan_journey", "rentals"]) {
+    for (const tool of ["search_places", "get_server_info", "explore_area", "get_route", "get_reachable_area", "get_departures", "get_trip", "plan_journey", "find_rentals", "list_data_sources"]) {
       expect(tools, tool).toContain(tool);
     }
   });
@@ -127,7 +127,7 @@ describe("report", () => {
     const { report } = await import("./report");
     const scenario = SCENARIOS[0];
     const ok = record();
-    const ko = record({ calls: [{ tool: "departures", args: { stop: "X" }, isError: true, result: "No place found\nmore" }], answer: "" });
+    const ko = record({ calls: [{ tool: "get_departures", args: { stop: "X" }, isError: true, result: "No place found\nmore" }], answer: "" });
     const text = report(
       [
         { model: "a", scenario, record: ok, checks: evaluate(ok, scenario.expect), seconds: 4.2 },
@@ -142,7 +142,7 @@ describe("report", () => {
     expect(text).toContain("| departures | ✓ 7/7 · 2 steps · 4 s | ✗ 4/7 · 2 steps · 9 s |");
     expect(text).toContain("| **Total** | **1/1 scenarios** | **0/1 scenarios** |");
     expect(text).toContain("## ✗ departures — b");
-    expect(text).toContain('- ✗ `departures` `{"stop":"X"}` → No place found');
+    expect(text).toContain('- ✗ `get_departures` `{"stop":"X"}` → No place found');
     expect(text).toContain("> (none)");
     expect(text).not.toContain("## ✗ departures — a");
   });

@@ -193,6 +193,12 @@ private fun polylines(
         .toList()
 }
 
+/** Every line of the routes (variants grouped, main lines first), of the [modes] when given: not limited, unlike an area. */
+fun MapClient.RoutesResponseBody.lines(modes: List<Mode>? = null): List<RouteDto> {
+    val keepMode = routeModeFilter(modes)
+    return groupRoutes(routes.filter { keepMode?.invoke(it.mode) ?: true }).first
+}
+
 /** Display of an area: [clip] clips the route polylines (null: not clipped). */
 private class AreaFrame(val kind: String, val title: String, val bbox: BoundingBox, val zoom: Double, val clip: BoundingBox?)
 

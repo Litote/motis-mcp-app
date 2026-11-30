@@ -66,7 +66,7 @@ describe("departures view", () => {
     // the trains of the tab in the result, before its departures
     expect(trains()).toHaveLength(3);
     expect(app.callServerTool).toHaveBeenCalledWith({
-      name: "departures",
+      name: "get_departures",
       arguments: {
         stopId: "IDFM:73626",
         station: true,
@@ -84,7 +84,7 @@ describe("departures view", () => {
     tabs()[2].click();
     expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
     expect(app.callServerTool).toHaveBeenLastCalledWith({
-      name: "departures",
+      name: "get_departures",
       arguments: { stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"] },
     });
     await flush();
@@ -95,7 +95,7 @@ describe("departures view", () => {
     app.answer(bus);
     $<HTMLButtonElement>("button[data-action=next]").click();
     expect(app.callServerTool).toHaveBeenLastCalledWith({
-      name: "departures",
+      name: "get_departures",
       arguments: { stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"], pageCursor: bus.nextPageCursor },
     });
     await flush();
@@ -113,7 +113,7 @@ describe("departures view", () => {
     // the answer of the model as it is, then the lines of the whole station for the tabs
     expect(rows()).toHaveLength(1);
     expect(app.callServerTool).toHaveBeenCalledWith({
-      name: "departures",
+      name: "get_departures",
       arguments: { stop: "Gare de Lyon, Paris", stopId: metro.stop.stopId, station: true, count: 1 },
     });
     await flush();
@@ -125,7 +125,7 @@ describe("departures view", () => {
     app.answer(sncfBoard());
     tabs()[0].click();
     expect(app.callServerTool).toHaveBeenLastCalledWith({
-      name: "departures",
+      name: "get_departures",
       arguments: expect.objectContaining({ station: true, modes: expect.arrayContaining(["HIGHSPEED_RAIL"]), lines: ["TGV INOUI"] }),
     });
     await flush();
@@ -258,7 +258,7 @@ describe("departures view", () => {
     app.answer(fixture<TripResult>("trip"));
     (trains()[0] as HTMLElement).click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: data().stopTimes[0].tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_trip", arguments: { tripId: data().stopTimes[0].tripId } });
   });
 
   it("brings the top of the view back into view when a trip is opened from the bottom of the board", async () => {
@@ -287,7 +287,7 @@ describe("departures view", () => {
     app.answer(fixture<TripResult>("trip"));
     (trains()[0] as HTMLElement).click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: late.tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_trip", arguments: { tripId: late.tripId } });
   });
 
   it("shows the origin and the previous stops of the arrivals of a French station", async () => {
@@ -348,7 +348,7 @@ describe("departures view", () => {
     app.answer(fixture<TripResult>("trip"));
     (document.querySelector("tr[data-index='1']") as HTMLElement).click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: data.stopTimes[1].tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_trip", arguments: { tripId: data.stopTimes[1].tripId } });
   });
 
   it("opens a train with the trip of the other feed that gives its real time", async () => {
@@ -361,7 +361,7 @@ describe("departures view", () => {
     (trains()[2] as HTMLElement).click();
     await flush();
     expect(app.callServerTool).toHaveBeenLastCalledWith({
-      name: "trip_details",
+      name: "get_trip",
       arguments: { tripId: data.stopTimes[2].tripId, realTimeTripId: "fr-trenitalia-1" },
     });
   });
@@ -377,7 +377,7 @@ describe("departures view", () => {
     await flush();
     const modes = ["HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN"];
     expect(app.callServerTool).toHaveBeenLastCalledWith({
-      name: "departures",
+      name: "get_departures",
       arguments: { stopId: "S1", count: 3, modes, pageCursor: "LATER|1791864300" },
     });
     expect(document.querySelector("h3")).toBeNull();
@@ -385,7 +385,7 @@ describe("departures view", () => {
     app.answer(sncfBoard());
     $("button[data-action=previous]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: expect.objectContaining({ modes }) });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: expect.objectContaining({ modes }) });
   });
 
   it("keeps the generic board at a French stop without trains", async () => {
@@ -405,13 +405,13 @@ describe("departures view", () => {
     app.answer({ ...board(), previousPageCursor: undefined, nextPageCursor: undefined });
     $("button[data-action=next]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, pageCursor: "LATER|1791864300" } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: { stopId: "S1", count: 3, pageCursor: "LATER|1791864300" } });
     expect($<HTMLButtonElement>("button[data-action=next]").disabled).toBe(true);
 
     app.answer({ ...board(), arriveBy: true, stopTimes: [] });
     $("button[data-action=arrivals]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, arriveBy: true } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: { stopId: "S1", count: 3, arriveBy: true } });
     expect($("#subtitle").textContent).toBe("Arrivals");
     expect($("#content").textContent).toContain("No departure in this period.");
 
@@ -441,7 +441,7 @@ describe("departures view", () => {
     // one refresh at a time
     $("#refresh").click();
     expect(app.callServerTool).toHaveBeenCalledTimes(3);
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, arriveBy: true } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: { stopId: "S1", count: 3, arriveBy: true } });
 
     answer({ content: [], structuredContent: { ...board(), arriveBy: true, stopTimes: [] } });
     await flush();
@@ -468,7 +468,7 @@ describe("departures view", () => {
     await flush();
 
     expect(app.callServerTool).toHaveBeenLastCalledWith({
-      name: "trip_details",
+      name: "get_trip",
       arguments: { tripId: "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392" },
     });
     expect($("#title").textContent).toBe("TGV INOUI 6635 → Lyon Perrache");
@@ -482,7 +482,7 @@ describe("departures view", () => {
     app.answer(fixture("trip"));
     $("#refresh").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: "T1", realTimeTripId: "T2" } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_trip", arguments: { tripId: "T1", realTimeTripId: "T2" } });
   });
 
   it("opens a trip from the board, and goes back", async () => {
@@ -496,7 +496,7 @@ describe("departures view", () => {
     await flush();
 
     expect(app.callServerTool).toHaveBeenLastCalledWith({
-      name: "trip_details",
+      name: "get_trip",
       arguments: { tripId: "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392" },
     });
     expect($("#title").textContent).toBe("TGV INOUI 6633 → Lyon Perrache");
@@ -694,7 +694,7 @@ describe("departures view", () => {
 
       await fullscreen(app, "fullscreen");
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: { stopId: "S1", arriveBy: true } });
       expect(columns().map((c) => text(c.querySelector(".board-head")!))).toEqual(["Departures", "Arrivals"]);
       expect($("#subtitle").textContent).toMatch(/^Departures · Arrivals · /);
       expect(document.querySelector("button[data-action=arrivals]")).toBeNull();
@@ -704,8 +704,8 @@ describe("departures view", () => {
       app.answer(arrivals, board());
       $("button[data-action=next]").click();
       await flush();
-      expect(app.callServerTool).toHaveBeenCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true, pageCursor: "LATER|arrivals" } });
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", pageCursor: "LATER|1791864300" } });
+      expect(app.callServerTool).toHaveBeenCalledWith({ name: "get_departures", arguments: { stopId: "S1", arriveBy: true, pageCursor: "LATER|arrivals" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: { stopId: "S1", pageCursor: "LATER|1791864300" } });
 
       await fullscreen(app, "inline");
       expect(columns()).toHaveLength(0);
@@ -757,7 +757,7 @@ describe("departures view", () => {
       app.answer(trip);
       $("#refresh").click();
       await flush();
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: trip.tripId } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_trip", arguments: { tripId: trip.tripId } });
     });
 
     it("refreshes both boards and the trip of the panel", async () => {
@@ -776,9 +776,9 @@ describe("departures view", () => {
       await flush();
 
       expect(app.callServerTool.mock.calls.map(([call]) => call)).toEqual([
-        { name: "departures", arguments: { stopId: "S1" } },
-        { name: "departures", arguments: { stopId: "S1", arriveBy: true } },
-        { name: "trip_details", arguments: { tripId: board().stopTimes[0].tripId } },
+        { name: "get_departures", arguments: { stopId: "S1" } },
+        { name: "get_departures", arguments: { stopId: "S1", arriveBy: true } },
+        { name: "get_trip", arguments: { tripId: board().stopTimes[0].tripId } },
       ]);
       expect(columns()).toHaveLength(2);
       expect($(".trip-panel strong").textContent).toBe("TGV INOUI 6633 → Lyon Perrache");
@@ -967,7 +967,7 @@ describe("departures view at a German station", () => {
     app.answer(fixture<TripResult>("trip"));
     trains()[2].click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: dbBoard().stopTimes[2].tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_trip", arguments: { tripId: dbBoard().stopTimes[2].tripId } });
   });
 
   it("shows the arrivals of a German station on a white timetable, with their origin", async () => {
@@ -991,7 +991,7 @@ describe("departures view at a German station", () => {
     app.answer(dbBoard());
     $("button[data-action=next]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: expect.objectContaining({ modes: expect.arrayContaining(["SUBURBAN"]) }) });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: expect.objectContaining({ modes: expect.arrayContaining(["SUBURBAN"]) }) });
   });
 
   it("keeps the generic board at a German stop without trains", async () => {

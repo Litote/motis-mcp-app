@@ -50,17 +50,50 @@ class MotisMcpServerTest {
             val tools = client.listTools().tools.associateBy { it.name }
             assertEquals(
                 setOf(
-                    "search_places", "server_info", "explore_area", "route_details", "reachability",
-                    "departures", "trip_details", "plan_journey", "rentals", "data_sources",
+                    "search_places", "get_server_info", "explore_area", "get_route", "get_reachable_area",
+                    "get_departures", "get_trip", "plan_journey", "find_rentals", "list_data_sources",
                 ),
                 tools.keys,
             )
             val viewUris = UiView.entries.map { it.uri }.toSet()
             val toolUris = tools.values.mapNotNull { it.meta?.get("ui")?.jsonObject?.get("resourceUri")?.jsonPrimitive?.content }
             assertEquals(viewUris, toolUris.toSet())
-            assertEquals(UiView.DEPARTURES.uri, tools.getValue("departures").meta?.get("ui/resourceUri")?.jsonPrimitive?.content)
+            assertEquals(UiView.DEPARTURES.uri, tools.getValue("get_departures").meta?.get("ui/resourceUri")?.jsonPrimitive?.content)
             assertNull(tools.getValue("search_places").meta?.get("ui"))
             assertTrue(tools.values.all { it.annotations?.readOnlyHint == true })
+        }
+    }
+
+    @Test
+    fun `the endpoints of the assistants keep the first names of the tools, in every text`() {
+        McpHost.entries.forEach { host ->
+            withMcpClient(MockMotis { error("no MOTIS call expected") }, host = host) { client ->
+                val tools = client.listTools().tools
+                assertEquals(
+                    setOf(
+                        "search_places", "explore_area", "route_details", "reachability",
+                        "departures", "trip_details", "plan_journey", "rentals", "data_sources",
+                    ),
+                    tools.map { it.name }.toSet(),
+                )
+                val texts = tools.map { it.description + it.inputSchema.properties } + listOfNotNull(client.serverInstructions)
+                val renamed = Regex("""\b(get_departures|get_trip|get_route|get_reachable_area|find_rentals|list_data_sources|get_server_info)\b""")
+                texts.forEach { assertNull(renamed.find(it), it) }
+                assertTrue("route_details" in tools.single { it.name == "explore_area" }.description.orEmpty())
+
+                val view = client.readResource(ReadResourceRequest(ReadResourceRequestParams(UiView.DEPARTURES.uri)))
+                val html = (view.contents.single() as TextResourceContents).text
+                assertTrue("""<script type="application/json" id="motis-tools">""" in html, html)
+                assertTrue(""""get_trip":"trip_details"""" in html, html)
+            }
+        }
+    }
+
+    @Test
+    fun `the views of the generic endpoint call the tools by their names`() {
+        withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
+            val view = client.readResource(ReadResourceRequest(ReadResourceRequestParams(UiView.DEPARTURES.uri)))
+            assertTrue("motis-tools" !in (view.contents.single() as TextResourceContents).text)
         }
     }
 
@@ -89,8 +122,8 @@ class MotisMcpServerTest {
             assertNull(explore.properties?.get("polylines"))
             // the stops left to the model, without their coordinates
             assertEquals("array", explore.properties?.get("stops")?.jsonObject?.get("type")?.jsonPrimitive?.content)
-            assertNull(tools.getValue("rentals").outputSchema?.properties?.get("vehicles"))
-            assertNull(tools.getValue("reachability").outputSchema?.properties?.get("places"))
+            assertNull(tools.getValue("find_rentals").outputSchema?.properties?.get("vehicles"))
+            assertNull(tools.getValue("get_reachable_area").outputSchema?.properties?.get("places"))
             assertNotNull(tools.getValue("plan_journey").outputSchema?.defs?.get("ItineraryDto"))
         }
     }
@@ -125,7 +158,7 @@ class MotisMcpServerTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stop" to "Part-Dieu", "count" to 5))
+            val result = client.callTool("get_departures", mapOf("stop" to "Part-Dieu", "count" to 5))
 
             assertNull(result.isError)
             val geocode = motis.requests.first { it.url.encodedPath == "/api/v1/geocode" }
@@ -160,7 +193,7 @@ class MotisMcpServerTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("rentals", mapOf("place" to "48.8586,2.3470", "radiusKm" to 1.5))
+            val result = client.callTool("find_rentals", mapOf("place" to "48.8586,2.3470", "radiusKm" to 1.5))
 
             assertNull(result.isError)
             // the stations and vehicles are for the map only (in _meta.view), the model keeps the providers and totals
@@ -187,7 +220,7 @@ class MotisMcpServerTest {
             assertTrue("de-ZeusKonstanz" !in text, text)
 
             // without the vehicles, a free-floating provider has nothing in the area: all the providers are kept
-            val withoutVehicles = client.callTool("rentals", mapOf("place" to "48.8586,2.3470", "withVehicles" to false))
+            val withoutVehicles = client.callTool("find_rentals", mapOf("place" to "48.8586,2.3470", "withVehicles" to false))
             assertTrue((withoutVehicles.content.single() as TextContent).text.lines().first().endsWith(": 3 provider(s)."))
         }
     }
@@ -196,7 +229,7 @@ class MotisMcpServerTest {
     fun `MOTIS errors are returned as tool errors`() {
         val motis = MockMotis { respondJson("""{"error":"unknown stop"}""", HttpStatusCode.BadRequest) }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "nope"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "nope"))
 
             assertEquals(true, result.isError)
             assertEquals("MOTIS error: unknown stop", (result.content.single() as TextContent).text)

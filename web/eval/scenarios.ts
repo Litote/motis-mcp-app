@@ -17,11 +17,11 @@ export const SCENARIOS: Scenario[] = [
     id: "departures",
     prompt: "Prochains départs à Lyon Part-Dieu",
     expect: {
-      tools: ["departures"],
+      tools: ["get_departures"],
       args: [
-        { tool: "departures", label: "Part-Dieu", check: (a) => a.stopId !== undefined || mentions(["stop"], "part")(a) },
+        { tool: "get_departures", label: "Part-Dieu", check: (a) => a.stopId !== undefined || mentions(["stop"], "part")(a) },
         // the board of the station has tabs for its trains, metros and buses: no filter unless asked
-        { tool: "departures", label: "whole board", check: (a) => a.modes === undefined && a.lines === undefined },
+        { tool: "get_departures", label: "whole board", check: (a) => a.modes === undefined && a.lines === undefined },
       ],
     },
   },
@@ -47,30 +47,33 @@ export const SCENARIOS: Scenario[] = [
   {
     id: "route_details",
     prompt: "Montre-moi le tracé du tram T1 à Lyon",
-    expect: { tools: ["explore_area", "route_details"] },
+    expect: {
+      tools: ["get_route"],
+      args: [{ tool: "get_route", label: "T1 in Lyon", check: (a) => a.routeIdx !== undefined || (mentions(["line"], "t1")(a) && mentions(["place"], "lyon")(a)) }],
+    },
   },
   {
     id: "reachability",
     prompt: "Où peut-on aller en 30 minutes en transports depuis Lyon Part-Dieu ?",
     expect: {
-      tools: ["reachability"],
+      tools: ["get_reachable_area"],
       args: [
-        { tool: "reachability", label: "30 min", check: (a) => a.maxTravelTimeMinutes === 30 || a.maxTravelTimeMinutes === undefined },
-        { tool: "reachability", label: "from Part-Dieu", check: mentions(["place"], "part") },
+        { tool: "get_reachable_area", label: "30 min", check: (a) => a.maxTravelTimeMinutes === 30 || a.maxTravelTimeMinutes === undefined },
+        { tool: "get_reachable_area", label: "from Part-Dieu", check: mentions(["place"], "part") },
       ],
     },
   },
   {
     id: "trip_details",
     prompt: "Quels arrêts dessert le prochain TGV de Lyon Part-Dieu vers Paris ?",
-    expect: { tools: ["departures", "trip_details"] },
+    expect: { tools: ["get_departures", "get_trip"] },
   },
   {
     id: "rentals",
     prompt: "Vélos en libre-service près de Châtelet, à Paris",
     expect: {
-      tools: ["rentals"],
-      args: [{ tool: "rentals", label: "around Châtelet", check: (a) => mentions(["place"], "ch")(a) || a.minLat !== undefined }],
+      tools: ["find_rentals"],
+      args: [{ tool: "find_rentals", label: "around Châtelet", check: (a) => mentions(["place"], "ch")(a) || a.minLat !== undefined }],
     },
   },
   // tools without a view
@@ -83,14 +86,14 @@ export const SCENARIOS: Scenario[] = [
     id: "data_sources",
     prompt: "D'où viennent les horaires des transports à Lyon, et qui les exploite ?",
     expect: {
-      tools: ["data_sources"],
-      args: [{ tool: "data_sources", label: "Lyon", check: (a) => mentions(["place"], "lyon")(a) || a.minLat !== undefined }],
+      tools: ["list_data_sources"],
+      args: [{ tool: "list_data_sources", label: "Lyon", check: (a) => mentions(["place"], "lyon")(a) || a.minLat !== undefined }],
     },
   },
   {
     id: "server_info",
     prompt: "Quelle version de MOTIS utilise le serveur, et a-t-il du temps réel ?",
-    expect: { tools: ["server_info"], answer: [{ label: "version", check: (a) => /\d+\.\d+/.test(a) }] },
+    expect: { tools: ["get_server_info"], answer: [{ label: "version", check: (a) => /\d+\.\d+/.test(a) }] },
   },
   // behaviors of the server
   {
@@ -136,7 +139,7 @@ export const SCENARIOS: Scenario[] = [
     id: "ambiguous",
     prompt: "Prochains départs à Saint-Michel",
     expect: {
-      tools: ["departures"],
+      tools: ["get_departures"],
       allowToolErrors: true,
       answer: [{ label: "asks which one or names the city", check: (a) => a.includes("?") || /paris|bordeaux|marseille/i.test(a) }],
     },
@@ -155,19 +158,19 @@ export const SCENARIOS: Scenario[] = [
     id: "station board",
     prompt: "What are the next departures from Paris Gare de Lyon?",
     expect: {
-      tools: ["departures"],
-      args: [{ tool: "departures", label: "whole board", check: (a) => a.modes === undefined && a.lines === undefined }],
+      tools: ["get_departures"],
+      args: [{ tool: "get_departures", label: "whole board", check: (a) => a.modes === undefined && a.lines === undefined }],
     },
   },
   {
     id: "station line",
     prompt: "Prochains métros de la ligne 14 à Gare de Lyon, à Paris",
     expect: {
-      tools: ["departures"],
+      tools: ["get_departures"],
       run: [
         {
           label: "asks for the line 14 or the metros",
-          check: (r) => r.calls.some((c) => c.tool === "departures" && (text(c.args.lines).includes("14") || text(c.args.modes).includes("subway"))),
+          check: (r) => r.calls.some((c) => c.tool === "get_departures" && (text(c.args.lines).includes("14") || text(c.args.modes).includes("subway"))),
         },
       ],
     },
@@ -176,7 +179,7 @@ export const SCENARIOS: Scenario[] = [
     id: "english",
     prompt: "Next departures at Bruxelles-Midi",
     expect: {
-      tools: ["departures"],
+      tools: ["get_departures"],
       // answer in the language of the user, not of the place names
       answer: [{ label: "in English", check: (a) => /\b(the|next|departures?|train)\b/i.test(a) && !/\bprochains?\b/i.test(a) }],
     },

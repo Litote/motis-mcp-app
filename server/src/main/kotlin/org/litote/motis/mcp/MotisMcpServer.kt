@@ -9,6 +9,7 @@ import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.apps.addAppResources
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.cities.CityStationsStore
+import org.litote.motis.mcp.tools.ToolNames
 import org.litote.motis.mcp.tools.addAreaTools
 import org.litote.motis.mcp.tools.addPlaceTools
 import org.litote.motis.mcp.tools.addRentalTools
@@ -33,23 +34,23 @@ private fun logoIcon(file: String, mimeType: String, size: String): Icon? =
         )
     }
 
-/** Instructions of the server, listing server_info when [serverInfo]. */
-private fun instructions(serverInfo: Boolean): String =
+/** Instructions of the server, listing get_server_info when [serverInfo], naming the tools by their [names]. */
+private fun instructions(serverInfo: Boolean, names: ToolNames): String =
     listOfNotNull(
         "Public transport information worldwide, from the open data of the transport operators (timetables, real time,",
         "shared vehicles), through a MOTIS server: by default Transitous, which aggregates it.",
         "- plan_journey: itineraries between two places by public transport.",
-        "- departures: next departures or arrivals of a stop; trip_details: all the stops of one of them.",
-        "- explore_area: stops and lines around a place, on a map; route_details: one of these lines.",
-        "- reachability: how far one can go by public transport within a given time.",
-        "- rentals: shared bikes, scooters and cars available now around a place (real-time stations and vehicles).",
+        "- get_departures: next departures or arrivals of a stop; get_trip: all the stops of one of them.",
+        "- explore_area: stops and lines around a place, on a map; get_route: one line, by its name or from explore_area.",
+        "- get_reachable_area: how far one can go by public transport within a given time.",
+        "- find_rentals: shared bikes, scooters and cars available now around a place (real-time stations and vehicles).",
         "- search_places: stops, stations and addresses, by name or near a position.",
-        "- data_sources: where the data comes from: feeds, operators and shared mobility providers of a place, licenses.",
-        "- server_info: version and capabilities of the server.".takeIf { serverInfo },
+        "- list_data_sources: where the data comes from: feeds, operators and shared mobility providers of a place, licenses.",
+        "- get_server_info: version and capabilities of the server.".takeIf { serverInfo },
         "Give the places as the user said them: the tools search them, the best match is used. Call the tool answering",
         "the question directly (e.g. plan_journey for a journey), without search_places or explore_area first.",
         "Dates are ISO-8601, with offset or in the local time of the place; default is now.",
-    ).joinToString("\n")
+    ).joinToString("\n").let(names::text)
 
 /**
  * Creates the MCP server: tools calling MOTIS, and the MCP App views as `ui://` resources.
@@ -60,7 +61,7 @@ private fun instructions(serverInfo: Boolean): String =
  * @param viewDomain dedicated origin of the views (`_meta.ui.domain`), null: the default of the host
  * @param rediscoverStations tells the journeys between known cities searching their stations again (see [CityJourneys])
  * @param host the assistant of a dedicated endpoint (`/mcp/<host>`), null for the generic one: its users get no
- *   server_info, which describes the server
+ *   get_server_info, which describes the server, and the first names of the tools, which its connector knows ([ToolNames])
  */
 fun createMotisMcpServer(
     gateway: MotisGateway,
@@ -88,13 +89,14 @@ fun createMotisMcpServer(
                         resources = ServerCapabilities.Resources(listChanged = false, subscribe = false),
                     ),
             ),
-        instructions = instructions(serverInfo = host == null),
+        instructions = instructions(serverInfo = host == null, names = ToolNames.of(host)),
     ).apply {
-        addAppResources(config.tiles, viewDomain) { views.getValue(it) }
-        addPlaceTools(gateway, config.baseUrl, serverInfo = host == null)
-        addAreaTools(gateway)
-        addTimetableTools(gateway)
-        addRoutingTools(gateway, CityJourneys(gateway, cityStations, rediscover = rediscoverStations))
-        addRentalTools(gateway)
-        addSourceTools(gateway, config)
+        val names = ToolNames.of(host)
+        addAppResources(config.tiles, viewDomain) { names.view(views.getValue(it)) }
+        addPlaceTools(gateway, config.baseUrl, serverInfo = host == null, names = names)
+        addAreaTools(gateway, names)
+        addTimetableTools(gateway, names)
+        addRoutingTools(gateway, CityJourneys(gateway, cityStations, rediscover = rediscoverStations), names)
+        addRentalTools(gateway, names)
+        addSourceTools(gateway, config, names)
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { structuredData } from "./app";
+import { structuredData, toolName } from "./app";
 
 const path = (points: string) => ({ points, precision: 6 });
 const leg = (mode: string) => ({ mode });
@@ -54,5 +54,23 @@ describe("structuredData", () => {
       stops: [{ name: "A", stopId: "a", lat: 45, lon: 4 }],
       polylines: [{ routeIdx: [1] }],
     });
+  });
+});
+
+describe("toolName", () => {
+  it("is the verb_noun name without table", () => {
+    document.head.innerHTML = "";
+    expect(toolName("get_trip")).toBe("get_trip");
+  });
+
+  it("is the name of the table of the server", () => {
+    document.head.innerHTML = `<script type="application/json" id="motis-tools">{"get_trip":"trip_details"}</script>`;
+    expect(toolName("get_trip")).toBe("trip_details");
+    expect(toolName("plan_journey")).toBe("plan_journey");
+  });
+
+  it("ignores an invalid table", () => {
+    document.head.innerHTML = `<script type="application/json" id="motis-tools">{</script>`;
+    expect(toolName("get_trip")).toBe("get_trip");
   });
 });

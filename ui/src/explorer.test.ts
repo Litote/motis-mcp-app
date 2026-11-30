@@ -39,7 +39,7 @@ describe("explorer view", () => {
     $("#chips [data-route='940073']").click();
     await flush();
 
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "route_details", arguments: { routeIdx: 940073 } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_route", arguments: { routeIdx: 940073 } });
     expect($("#title").textContent).toBe("TRAM T4");
     expect($("#chips").innerHTML).toBe("");
     expect($("#back").hidden).toBe(false);
@@ -71,7 +71,7 @@ describe("explorer view", () => {
     app.answer(fixture("reachability"));
     $("#refresh").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "reachability", arguments: { place: "Lyon", maxTravelTimeMinutes: 10, arriveBy: true } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_reachable_area", arguments: { place: "Lyon", maxTravelTimeMinutes: 10, arriveBy: true } });
     expect($("#subtitle").textContent).toBe("56 stops within 10 min");
   });
 
@@ -94,7 +94,7 @@ describe("explorer view", () => {
     clicks[1]();
     await flush();
 
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "route_details", arguments: { routeIdx: 803145 } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_route", arguments: { routeIdx: 803145 } });
   });
 
   it("shows the next departures of a stop in a popup", async () => {
@@ -113,7 +113,7 @@ describe("explorer view", () => {
     };
 
     expect(await popup()).toMatch(/^LYON-PART-DIEU23:166633Lyon Perrache/);
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "it-trenitalia_870072319", count: 8 } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "get_departures", arguments: { stopId: "it-trenitalia_870072319", count: 8 } });
     expect(await popup()).toBe("LYON-PART-DIEUNo departure soon");
     expect(await popup()).toBe("LYON-PART-DIEUMOTIS error: timeout");
   });

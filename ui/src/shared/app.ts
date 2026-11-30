@@ -220,13 +220,27 @@ export interface CallOptions {
 }
 
 /**
- * Calls a server tool from the view and returns its structured content, and its text for the model.
- * A tool error is thrown as an Error with the message of the tool, also shown in the status bar.
+ * Name of the tool named [name] (verb_noun) in the server of the view: the endpoints of the assistants keep the first
+ * names of the tools, and give them in the `motis-tools` table of the view.
+ */
+export function toolName(name: string): string {
+  try {
+    const table = JSON.parse(document.getElementById("motis-tools")?.textContent ?? "{}") as Record<string, unknown>;
+    const named = table[name];
+    return typeof named === "string" ? named : name;
+  } catch {
+    return name;
+  }
+}
+
+/**
+ * Calls a server tool, by its verb_noun name, from the view and returns its structured content, and its text for the
+ * model. A tool error is thrown as an Error with the message of the tool, also shown in the status bar.
  */
 export async function callToolResult<T>(app: App, name: string, args: Args, options: CallOptions = {}): Promise<{ data: T; text: string }> {
   if (!options.quiet) setStatus(t("loading"), "loading");
   try {
-    const result = (await app.callServerTool({ name, arguments: args })) as ToolResultLike;
+    const result = (await app.callServerTool({ name: toolName(name), arguments: args })) as ToolResultLike;
     if (result.isError) throw new Error(textOf(result) || t("toolFailed", { name }));
     if (!result.structuredContent) throw new Error(t("noData", { name }));
     setStatus("");
