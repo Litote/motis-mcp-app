@@ -115,3 +115,18 @@ tasks.test {
     // of a run without it
     inputs.property("dynamodbLocalEndpoint", providers.environmentVariable("DYNAMODB_LOCAL_ENDPOINT").orElse(""))
 }
+
+// Used by the Dockerfile: downloads, in a layer of its own, only what installDist needs (not the tests nor the tools,
+// unlike resolveAllDependencies)
+tasks.register("resolveInstallDistDependencies") {
+    notCompatibleWithConfigurationCache("resolves configurations")
+    doLast {
+        listOf(
+            "compileClasspath",
+            "runtimeClasspath",
+            "kotlinCompilerClasspath",
+            "kotlinCompilerPluginClasspathMain",
+            "kotlinBuildToolsApiClasspath",
+        ).forEach { configurations.getByName(it).resolve() }
+    }
+}

@@ -59,7 +59,8 @@ jobs:
   docker-platform:
     name: Build Docker image ${{ needs.release-please.outputs.tag_name || inputs.tag }} (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    # built without cache, unlike ci.yml
+    timeout-minutes: 30
     needs: [release-please, sonar]
     if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
     permissions:

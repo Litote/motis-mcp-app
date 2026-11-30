@@ -23,7 +23,7 @@ COPY lambda/build.gradle.kts lambda/
 COPY tools/station-names/build.gradle.kts tools/station-names/
 # the Gradle distribution and the dependencies of the server in a layer of their own, which only the build files
 # change: reused from the cache of the CI (ci.yml) when only the sources change
-RUN ./gradlew --no-daemon --console=plain :server:resolveAllDependencies
+RUN ./gradlew --no-daemon --console=plain :server:resolveInstallDistDependencies
 COPY server server
 COPY web/public/logo.svg web/public/logo-128.png web/public/
 COPY --from=ui /build/ui/dist ui/dist
