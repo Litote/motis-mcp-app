@@ -109,12 +109,34 @@ The [Transitous usage policy](https://transitous.org/api/) requires a way of con
 
 ```bash
 # stdio (Claude Desktop, Claude Code…)
-docker run -i --rm -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app
+docker run -i --rm --pull=always -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app
 
 # Streamable HTTP, endpoint http://127.0.0.1:3001/mcp
-docker run --rm -p 127.0.0.1:3001:3001 -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app \
+docker run --rm --pull=always -p 127.0.0.1:3001:3001 -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app \
   --http --host 0.0.0.0
 ```
+
+#### Docker updates
+
+Without `--pull`, Docker runs the image already downloaded: the server stays on the version of its first start.
+`--pull=always` checks the registry at each start of the container (each start of the server by the MCP client) and
+downloads the image only when `latest` changed: the server is updated after a release, from its next start. Offline,
+the container does not start: Docker has no option to fall back on the downloaded image when the pull fails. A shell
+wrapper does it (Linux, macOS): the update is tried, its failure ignored, and its output kept out of stdout, which
+carries the MCP protocol:
+
+```json
+{
+  "mcpServers": {
+    "errance": {
+      "command": "sh",
+      "args": ["-c", "docker pull -q ghcr.io/litote/motis-mcp-app >/dev/null 2>&1; exec docker run -i --rm -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app"]
+    }
+  }
+}
+```
+
+To update by hand instead, pin a version (`ghcr.io/litote/motis-mcp-app:<version>`, also `<major>.<minor>`).
 
 From source, the same options apply to `server/build/install/server/bin/server`:
 
@@ -219,7 +241,7 @@ Environment variables are passed to the container with `-e`.
 ### Claude Code
 
 ```bash
-claude mcp add errance -- docker run -i --rm -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app
+claude mcp add errance -- docker run -i --rm --pull=always -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app
 ```
 
 ### Claude Desktop
@@ -229,7 +251,7 @@ claude mcp add errance -- docker run -i --rm -e MOTIS_APP_CONTACT=you@example.or
   "mcpServers": {
     "errance": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "-e", "MOTIS_APP_CONTACT=you@example.org", "ghcr.io/litote/motis-mcp-app"]
+      "args": ["run", "-i", "--rm", "--pull=always", "-e", "MOTIS_APP_CONTACT=you@example.org", "ghcr.io/litote/motis-mcp-app"]
     }
   }
 }

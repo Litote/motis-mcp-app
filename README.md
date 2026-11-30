@@ -16,10 +16,12 @@ text.
 
 ```bash
 # any MCP client, with add-mcp
-npx add-mcp "docker run -i --rm -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app" --name errance
+npx add-mcp "docker run -i --rm --pull=always -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app" --name errance
 ```
 
 `MOTIS_APP_CONTACT` (e-mail address) is required by the [Transitous usage policy](https://transitous.org/api/).
+`--pull=always` updates the image at each start of the server, after a release (see
+[Docker updates](docs/MCP-SERVER.md#docker-updates)).
 
 
 ### Hosted server
