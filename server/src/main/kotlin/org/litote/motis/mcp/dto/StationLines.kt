@@ -85,12 +85,13 @@ internal fun delay(time: String?, scheduled: String?): Duration? =
 fun DeparturesResult.onLines(lines: Set<String>): DeparturesResult = copy(stopTimes = stopTimes.filter { it.lineName() in lines })
 
 /**
- * This page followed by the [next] one in the paging direction ([earlier]: the previous page): the stop times of both, the
- * cursors of the pages at both ends.
+ * This page followed by the [next] one in the paging direction ([earlier]: the previous page): the stop times of both, a
+ * train of two feeds kept once also when its twins are on the two pages (see [distinctTrains]), the cursors of the pages
+ * at both ends.
  */
 fun DeparturesResult.followedBy(next: DeparturesResult, earlier: Boolean): DeparturesResult =
     copy(
-        stopTimes = (stopTimes + next.stopTimes).distinctBy { it.key() }.sortedBy { it.instant() },
+        stopTimes = (stopTimes + next.stopTimes).distinctTrains(),
         previousPageCursor = if (earlier) next.previousPageCursor else previousPageCursor,
         nextPageCursor = if (earlier) nextPageCursor else next.nextPageCursor,
     )
