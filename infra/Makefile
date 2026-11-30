@@ -122,6 +122,8 @@ web:
 		--cache-control "public, max-age=31536000, immutable"
 	aws s3 sync $(ROOT)/web/dist s3://$$($(TF) output -raw web_bucket) --delete \
 		--exclude "assets/*" --exclude config.json --cache-control "no-cache"
+	aws s3 cp $(ROOT)/web/dist/.well-known/openai-apps-challenge \
+		s3://$$($(TF) output -raw web_bucket)/.well-known/openai-apps-challenge --content-type text/plain --cache-control "no-cache"
 	for id in $$($(TF) output -json web_distribution_ids | jq -r '.[]'); do \
 		aws cloudfront create-invalidation --distribution-id $$id --paths "/*" --no-cli-pager > /dev/null; done
 	@echo "✓ Web chat: $$($(TF) output -raw web_url)"
