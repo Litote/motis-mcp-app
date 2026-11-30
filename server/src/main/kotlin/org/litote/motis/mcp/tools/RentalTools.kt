@@ -2,6 +2,7 @@ package org.litote.motis.mcp.tools
 
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import org.litote.motis.mcp.MotisGateway
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.dto.RentalsResult
 import org.litote.motis.mcp.dto.toDto
@@ -10,7 +11,7 @@ import kotlin.math.roundToInt
 /** Stations with vehicles listed in the summary, closest first. */
 private const val NEAREST_STATIONS = 5
 
-fun Server.addRentalTools(gateway: MotisGateway) {
+fun Server.addRentalTools(gateway: MotisGateway, views: AppViews) {
     motisTool(
         name = "rentals",
         labels = ToolLabels("Shared vehicles", "🚲 Finding shared vehicles…", "🚲 Shared vehicles found"),
@@ -23,7 +24,7 @@ fun Server.addRentalTools(gateway: MotisGateway) {
             shown on a map. Not for public transport stops and lines (explore_area).
             """.trimIndent(),
         output = OutputSchema(RentalsResult.serializer(), RENTALS_VIEW_FIELDS),
-        view = UiView.RENTALS,
+        view = views[UiView.RENTALS],
         schema = {
             areaArguments()
             stringArray("providers", "Only these provider ids.")

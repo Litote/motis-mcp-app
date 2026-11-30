@@ -8,6 +8,7 @@ import org.litote.motis.mcp.PlanQuery
 import org.litote.motis.mcp.ResolvedPlace
 import org.litote.motis.mcp.TransferMargin
 import org.litote.motis.mcp.WalkingSpeed
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.cities.StationPairsCursor
@@ -23,7 +24,7 @@ import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withEndNames
 import org.litote.motis.mcp.dto.withStops
 
-fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys) {
+fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, views: AppViews) {
     motisTool(
         name = "plan_journey",
         labels = ToolLabels("Plan a journey", "🧭 Planning journeys…", "🧭 Journeys found"),
@@ -40,7 +41,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys) {
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(JourneyResult.serializer()),
-        view = UiView.ITINERARY,
+        view = views[UiView.ITINERARY],
         schema = {
             string("from", "Origin: place name, stop id or 'lat,lon'. Default: 'position'.")
             string("to", "Destination: place name, stop id or 'lat,lon'. Names are searched near the origin.", required = true)
