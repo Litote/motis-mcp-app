@@ -2,7 +2,7 @@ import L from "leaflet";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "./i18n";
 import { type Feature, type LineSymbolizer, type PaintRule, labelRules } from "protomaps-leaflet";
-import { basemapPaintRules, createMap, railLayer, type RailOverlay } from "./map";
+import { basemapPaintRules, createMap, isStraight, railLayer, type RailOverlay } from "./map";
 
 // vector tiles: an empty grid layer keeping the options of protomaps-leaflet (no tile download nor drawing)
 vi.mock("protomaps-leaflet", async (importOriginal) => {
@@ -211,5 +211,19 @@ describe("createMap", () => {
     setTheme("dark");
     expect(vectorLayers()).toHaveLength(1);
     setLocale(undefined);
+  });
+});
+
+describe("isStraight", () => {
+  const montparnasse: L.LatLngTuple = [48.84117, 2.320514];
+  const chantiers: L.LatLngTuple = [48.795826, 2.135883];
+
+  it("tells a leg drawn from stop to stop", () => {
+    expect(isStraight([montparnasse, chantiers], 2)).toBe(true);
+  });
+
+  it("keeps the shapes and the short straight lines", () => {
+    expect(isStraight([montparnasse, [48.83, 2.25], chantiers], 2)).toBe(false);
+    expect(isStraight([montparnasse, [48.842, 2.33]], 2)).toBe(false);
   });
 });

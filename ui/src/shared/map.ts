@@ -294,6 +294,17 @@ export function decode(p: Polyline): L.LatLngExpression[] {
   return polyline.decode(p.points, p.precision) as L.LatLngExpression[];
 }
 
+/**
+ * True when the [points] of a transit leg serving [stops] stops are straight lines from stop to stop (no more points than
+ * stops), at least 2 km long: a trip without shape that the server could not draw along another line (as
+ * LegGeometry.isStraight on the server).
+ */
+export function isStraight(points: L.LatLngExpression[], stops: number): boolean {
+  if (points.length < 2 || points.length > stops) return false;
+  const length = points.slice(1).reduce<number>((sum, p, i) => sum + L.latLng(points[i]!).distanceTo(L.latLng(p)), 0);
+  return length >= 2000;
+}
+
 export function bounds(b: Bbox): L.LatLngBounds {
   return L.latLngBounds([b.minLat, b.minLon], [b.maxLat, b.maxLon]);
 }

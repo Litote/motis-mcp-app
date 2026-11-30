@@ -44,6 +44,23 @@ fun Leg.withRepairedShape(report: (ShapeRepair) -> Unit = {}): Leg {
     )
 }
 
+/** Stops of the leg, in order: its ends and intermediate stops. */
+private fun Leg.stopPoints(): List<Pair<Double, Double>> = (listOf(from) + intermediateStops.orEmpty() + to).map { it.lat to it.lon }
+
+/** True for a transit leg drawn by straight lines from stop to stop, see [LegGeometry.isStraight]. */
+fun Leg.hasStraightShape(): Boolean =
+    tripId != null && LegGeometry.isStraight(PolylineCodec.decode(legGeometry.points, legGeometry.precision.toInt()), stopPoints())
+
+/**
+ * Transit leg drawn straight (see [hasStraightShape]) with the part of one of the [paths] (shapes of other lines)
+ * serving its stops instead, see [LegGeometry.borrow]: kept as is when none serves them.
+ */
+fun Leg.withBorrowedShape(paths: List<List<Pair<Double, Double>>>): Leg {
+    val points = LegGeometry.borrow(stopPoints(), paths) ?: return this
+    val precision = legGeometry.precision.toInt()
+    return copy(legGeometry = legGeometry.copy(points = PolylineCodec.encode(points, precision), length = points.size.toLong()))
+}
+
 /**
  * Repairs the shape of a transit leg: the shapes of the feeds (`shapes.txt`) or matched by MOTIS on the OpenStreetMap
  * rails are sometimes wrong, e.g. the RER A from Gare de Lyon to La Défense drawn via Saint-Denis (25 km for 12 km) in
@@ -91,6 +108,63 @@ internal object LegGeometry {
         if (parts.isEmpty()) return null
         // keeps the walk from/to the platform drawn before the first and after the last stop
         return Repair(points.subList(0, indexes.first()) + result + points.subList(indexes.last() + 1, points.size), parts)
+    }
+
+    /**
+     * A leg drawn straight is shorter than this: below, the straight line is close to the rails (and the search of
+     * another shape not worth it).
+     */
+    private const val MIN_STRAIGHT_KM = 2.0
+
+    /**
+     * Farther than this from a shape, the first or last stop of a leg is not served by it: farther than the
+     * intermediate stops, as the point of a large station may be far from its platforms (e.g. 450 m at Paris
+     * Montparnasse).
+     */
+    private const val MAX_END_DISTANCE_KM = 0.75
+
+    /**
+     * True when the [points] serving the [stops] are straight lines from stop to stop (no more points than stops), at
+     * least [MIN_STRAIGHT_KM] long: the trips of the feeds without shapes that MOTIS does not match on the rails, e.g.
+     * the TER BreizhGo from Paris Montparnasse in November 2026.
+     */
+    fun isStraight(points: List<Pair<Double, Double>>, stops: List<Pair<Double, Double>>): Boolean =
+        points.size in 2..stops.size && length(points) >= MIN_STRAIGHT_KM
+
+    /**
+     * Shape of a leg drawn straight, serving its [stops] (see [isStraight]): the shortest part of the [paths] (shapes of
+     * other lines, in either direction) passing near all its stops in order, without detour between two of them; its
+     * first and last points are the stops. Null when none does.
+     */
+    fun borrow(stops: List<Pair<Double, Double>>, paths: List<List<Pair<Double, Double>>>): List<Pair<Double, Double>>? {
+        if (stops.size < 2) return null
+        return paths
+            .asSequence()
+            // straight shapes have nothing to lend; a path not passing near both ends is not searched further
+            .filter { path -> path.size > stops.size && path.passesNear(stops.first()) && path.passesNear(stops.last()) }
+            .flatMap { sequenceOf(it, it.asReversed()) }
+            .mapNotNull { cut(it, stops) }
+            .minByOrNull { length(it) }
+    }
+
+    private fun List<Pair<Double, Double>>.passesNear(stop: Pair<Double, Double>) = any { distance(it, stop) <= MAX_END_DISTANCE_KM }
+
+    /** Part of the [path] serving the [stops] in order without detour (see [borrow]), null when it does not. */
+    private fun cut(path: List<Pair<Double, Double>>, stops: List<Pair<Double, Double>>): List<Pair<Double, Double>>? {
+        val matches = matchStops(path, stops)
+        val served =
+            matches.withIndex().all { (i, match) ->
+                match.distanceKm <= if (i == 0 || i == matches.lastIndex) MAX_END_DISTANCE_KM else MAX_STOP_DISTANCE_KM
+            }
+        if (!served || matches.first().index >= matches.last().index) return null
+        val detour =
+            (0 until stops.lastIndex).any { s ->
+                val part = path.subList(matches[s].index, matches[s + 1].index + 1)
+                length(part) > distance(stops[s], stops[s + 1]) * DETOUR_RATIO + DETOUR_SLACK_KM
+            }
+        if (detour) return null
+        val part = path.subList(matches.first().index, matches.last().index + 1)
+        return listOf(stops.first()) + part + stops.last()
     }
 
     /** Index of the point of the [points] closest to each of the [stops], in their order (see [matchStops]). */

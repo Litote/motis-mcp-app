@@ -2,6 +2,7 @@ package org.litote.motis.mcp.dto
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -57,5 +58,50 @@ class LegGeometryTest {
         val part = repair.parts.single()
         assertEquals(1 to 2, part.from to part.to)
         assertTrue(part.drawnKm > 14 && part.directKm < 2, "$part")
+    }
+
+    @Test
+    fun `tells a leg drawn straight from stop to stop`() {
+        val stops = listOf(48.84 to 2.32, 48.80 to 2.14)
+        assertTrue(LegGeometry.isStraight(stops, stops))
+        // a curve, or a straight line too short to matter
+        assertFalse(LegGeometry.isStraight(listOf(48.84 to 2.32, 48.83 to 2.25, 48.80 to 2.14), stops))
+        assertFalse(LegGeometry.isStraight(listOf(48.84 to 2.32, 48.841 to 2.33), listOf(48.84 to 2.32, 48.841 to 2.33)))
+    }
+
+    @Test
+    fun `borrows the shape of another line serving the stops`() {
+        val stops = listOf(48.80 to 2.30, 48.81 to 2.32, 48.82 to 2.34)
+        // goes on after the last stop, drawn in the other direction
+        val line = listOf(48.83 to 2.36, 48.82 to 2.341, 48.815 to 2.33, 48.81 to 2.321, 48.805 to 2.31, 48.80 to 2.301)
+        // passes by the ends only
+        val other = listOf(48.80 to 2.30, 48.78 to 2.33, 48.82 to 2.34)
+
+        val shape = assertNotNull(LegGeometry.borrow(stops, listOf(other, line)))
+
+        assertEquals(listOf(48.80 to 2.30, 48.80 to 2.301, 48.805 to 2.31, 48.81 to 2.321, 48.815 to 2.33, 48.82 to 2.341, 48.82 to 2.34), shape)
+    }
+
+    @Test
+    fun `borrows no shape detouring between two stops`() {
+        val stops = listOf(48.80 to 2.30, 48.82 to 2.34)
+        val detour = listOf(48.80 to 2.30, 48.95 to 2.32, 48.82 to 2.34)
+        assertNull(LegGeometry.borrow(stops, listOf(detour)))
+    }
+
+    @Test
+    fun `borrows the shape of the line N for a TER from Paris Montparnasse to Versailles Chantiers`() {
+        // shape of the line N of MOTIS (Transitous, November 2026), the TER BreizhGo having none
+        val encoded = javaClass.getResource("/motis/line-n-montparnasse-versailles-polyline.txt")!!.readText().trim()
+        val line = PolylineCodec.decode(encoded, 6)
+        val stops = listOf(48.84117 to 2.320514, 48.795826 to 2.135883)
+        assertTrue(LegGeometry.isStraight(stops, stops))
+
+        val shape = assertNotNull(LegGeometry.borrow(stops, listOf(line)))
+
+        assertEquals(stops.first(), shape.first())
+        assertEquals(stops.last(), shape.last())
+        assertTrue(shape.size > 100, "${shape.size} points")
+        assertTrue(length(shape) in 15.0..17.0, "${length(shape)} km")
     }
 }

@@ -5,7 +5,7 @@ import { day, delayBadge, delayMinutes, distance, duration, esc, legColors, line
 import { t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
-import { createMap, decode, fit } from "./shared/map";
+import { createMap, decode, fit, isStraight } from "./shared/map";
 import type { ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
 
 const title = document.getElementById("title")!;
@@ -282,11 +282,13 @@ function drawCasing(leg: LegDto, background: string): void {
 function drawLeg(leg: LegDto, color: string): { line: L.Polyline; weight: number } {
   const transit = Boolean(leg.tripId);
   const weight = transit ? 6 : 5;
-  const line = L.polyline(decode(leg.polyline), {
+  const points = decode(leg.polyline);
+  const line = L.polyline(points, {
     color,
     weight,
     opacity: transit ? 0.95 : 1,
-    dashArray: transit ? undefined : "0 9",
+    // a transit leg drawn straight, its path unknown, in dashes
+    dashArray: transit ? (isStraight(points, (leg.intermediateStops?.length ?? 0) + 2) ? "10 8" : undefined) : "0 9",
     lineCap: "round",
     lineJoin: "round",
   })

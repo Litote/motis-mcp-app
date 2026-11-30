@@ -1,7 +1,9 @@
 package org.litote.motis.mcp
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import org.litote.motis.client.client.Client
 import org.litote.motis.client.client.ClientConfiguration
@@ -22,14 +24,17 @@ import org.litote.motis.client.model.Mode
 import org.litote.motis.client.model.PedestrianProfile
 import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.Reachable
+import org.litote.motis.mcp.dto.PolylineCodec
 import org.litote.motis.mcp.dto.ShapeRepair
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.endingAtHeadsigns
+import org.litote.motis.mcp.dto.hasStraightShape
 import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.normalizeName
 import org.litote.motis.mcp.dto.toDto
+import org.litote.motis.mcp.dto.withBorrowedShape
 import org.litote.motis.mcp.dto.withRepairedShapes
 import org.litote.motis.mcp.dto.withoutDuplicatePlaces
 import org.litote.motis.mcp.realtime.AlertSource
@@ -38,6 +43,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log2
+import kotlin.math.round
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -56,6 +62,9 @@ class UnknownStopException(val stopId: String) :
     MotisToolException(
         "Unknown stop id \"$stopId\": get a valid one from search_places or explore_area, or give the stop name in 'stop'.",
     )
+
+/** Radius of the area around a stop searched for the shapes of its lines, in km. */
+private const val NEARBY_SHAPES_RADIUS_KM = 0.3
 
 /** Length of a degree of latitude, in km. */
 internal const val KM_PER_DEGREE = 111.32
@@ -123,7 +132,8 @@ data class ResolvedPlace(
  *
  * With [repairShapes], the detours of the shapes of the transit legs of the journeys and trips are replaced by straight
  * lines between their stops, see [org.litote.motis.mcp.dto.LegGeometry]: each part repaired is logged by [logShapeRepair]
- * (a warning by default), once a day per line and stops.
+ * (a warning by default), once a day per line and stops. The legs drawn straight (trips without shapes) follow the
+ * shape of another line serving their stops instead, when there is one, see [org.litote.motis.mcp.dto.withBorrowedShape].
  */
 class MotisGateway(
     configuration: ClientConfiguration,
@@ -153,6 +163,13 @@ class MotisGateway(
 
     // parts of shapes repaired already logged, by line and stops
     private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
+
+    /**
+     * Shapes of the lines passing near a point (rounded coordinates), lent to the legs drawn straight: about 2 MB from
+     * MOTIS around a large station, kept decoded. Not cached when empty (a transient MOTIS failure).
+     */
+    private val nearbyShapesCache =
+        TtlCache<Pair<Double, Double>, List<List<Pair<Double, Double>>>>(maxSize = 100, ttl = 1.hours, timeSource) { it.isNotEmpty() }
 
     // route indexes are those of the timetable loaded by MOTIS: kept a short time, as they change when it is reloaded
     private val routeDetailsCache =
@@ -454,6 +471,57 @@ class MotisGateway(
     }
 
     /**
+     * [itineraries] with their transit legs drawn straight following the shape of another line serving their stops,
+     * when enabled (see [repairShapes]): the shapes of the lines passing near the first stop of these legs, fetched
+     * concurrently. A leg is kept straight when MOTIS fails.
+     */
+    private suspend fun borrowShapes(itineraries: List<Itinerary>): List<Itinerary> {
+        if (!repairShapes) return itineraries
+        val straight = itineraries.flatMap { it.legs }.filter { it.hasStraightShape() }
+        if (straight.isEmpty()) return itineraries
+        val shapes =
+            coroutineScope {
+                straight
+                    .map { shapesKey(it.from) }
+                    .distinct()
+                    .map { key -> async { key to nearbyShapes(key) } }
+                    .awaitAll()
+                    .toMap()
+            }
+        return itineraries.map { itinerary ->
+            itinerary.copy(
+                legs =
+                    itinerary.legs.map { leg ->
+                        if (leg.hasStraightShape()) leg.withBorrowedShape(shapes[shapesKey(leg.from)].orEmpty()) else leg
+                    },
+            )
+        }
+    }
+
+    // coordinates rounded to about 100 m: the same station in several feeds or journeys shares its shapes
+    private fun shapesKey(place: Place): Pair<Double, Double> = round(place.lat * 1000) / 1000 to round(place.lon * 1000) / 1000
+
+    /**
+     * Shapes of the lines passing within about 300 m of [point], with more than 2 points (the others are straight):
+     * whole, not cut to the area. Empty when MOTIS fails.
+     */
+    private suspend fun nearbyShapes(point: Pair<Double, Double>): List<List<Pair<Double, Double>>> =
+        try {
+            nearbyShapesCache.getOrPut(point) {
+                // zoomed in enough for MOTIS to keep all the lines of the area
+                routes(BoundingBox.around(point.first, point.second, NEARBY_SHAPES_RADIUS_KM), zoom = 15.0)
+                    .polylines
+                    .map { PolylineCodec.decode(it.polyline.points, it.polyline.precision.toInt()) }
+                    .filter { it.size > 2 }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn(e) { "Shapes of the lines near $point not fetched" }
+            emptyList()
+        }
+
+    /**
      * The trip [tripId] alone: not joined with the trips of the same vehicle before or after it (in-seat transfers of
      * MOTIS), e.g. the Trenitalia trains Paris → Lyon and Lyon → Paris of the same train set, shown as one round trip under
      * the number of the first one.
@@ -461,7 +529,7 @@ class MotisGateway(
     suspend fun trip(tripId: String, language: List<String>? = null): Itinerary {
         val body = timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = language).bodyOrFail()
         // a train ends at its announced destination, its path cut before the repair of its shape
-        val trip = repairShapes(body.onlyTrip(tripId).endingAtHeadsigns()) { withRepairedShapes(it) }
+        val trip = borrowShapes(listOf(repairShapes(body.onlyTrip(tripId).endingAtHeadsigns()) { withRepairedShapes(it) })).single()
         return withAlerts(listOf(trip), language).single()
     }
 
@@ -497,7 +565,7 @@ class MotisGateway(
                     language = query.language,
                 ).bodyOrFail()
                 .let { repairShapes(it) { withRepairedShapes(it) } }
-        return body.copy(itineraries = withAlerts(body.itineraries, query.language), direct = withAlerts(body.direct, query.language))
+        return body.copy(itineraries = withAlerts(borrowShapes(body.itineraries), query.language), direct = withAlerts(body.direct, query.language))
     }
 
     suspend fun oneToAll(
