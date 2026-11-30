@@ -32,7 +32,8 @@ jobs:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   # the Java runtime (jlink) and the AOT cache are made on the target platform (see Dockerfile): each platform on a
-  # runner of its own, the arm64 one without QEMU (an emulated build could hang until the timeout)
+  # runner of its own, the arm64 one without QEMU (an emulated build could hang until the timeout). The same Ubuntu
+  # for both: no -latest label for arm64
   docker-platform:
     name: Docker image (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
@@ -44,7 +45,7 @@ jobs:
       matrix:
         include:
           - platform: linux/amd64
-            runner: ubuntu-latest
+            runner: ubuntu-26.04
           - platform: linux/arm64
             runner: ubuntu-26.04-arm
 
