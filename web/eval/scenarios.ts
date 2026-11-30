@@ -18,7 +18,11 @@ export const SCENARIOS: Scenario[] = [
     prompt: "Prochains départs à Lyon Part-Dieu",
     expect: {
       tools: ["departures"],
-      args: [{ tool: "departures", label: "Part-Dieu", check: (a) => a.stopId !== undefined || mentions(["stop"], "part")(a) }],
+      args: [
+        { tool: "departures", label: "Part-Dieu", check: (a) => a.stopId !== undefined || mentions(["stop"], "part")(a) },
+        // the board of the station has tabs for its trains, metros and buses: no filter unless asked
+        { tool: "departures", label: "whole board", check: (a) => a.modes === undefined && a.lines === undefined },
+      ],
     },
   },
   {
@@ -144,6 +148,28 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       run: [{ label: "tells the alerts given by the tools", check: mentionsAlerts }],
+    },
+  },
+  {
+    // a big station with metros and buses: its whole board, not the metros (seen with ChatGPT)
+    id: "station board",
+    prompt: "What are the next departures from Paris Gare de Lyon?",
+    expect: {
+      tools: ["departures"],
+      args: [{ tool: "departures", label: "whole board", check: (a) => a.modes === undefined && a.lines === undefined }],
+    },
+  },
+  {
+    id: "station line",
+    prompt: "Prochains métros de la ligne 14 à Gare de Lyon, à Paris",
+    expect: {
+      tools: ["departures"],
+      run: [
+        {
+          label: "asks for the line 14 or the metros",
+          check: (r) => r.calls.some((c) => c.tool === "departures" && (text(c.args.lines).includes("14") || text(c.args.modes).includes("subway"))),
+        },
+      ],
     },
   },
   {

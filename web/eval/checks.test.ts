@@ -139,7 +139,7 @@ describe("report", () => {
 
     expect(text).toContain("# Agent evaluation — 2026-10-16T21:00");
     expect(text).toContain("| Scenario | a | b |");
-    expect(text).toContain("| departures | ✓ 6/6 · 2 steps · 4 s | ✗ 3/6 · 2 steps · 9 s |");
+    expect(text).toContain("| departures | ✓ 7/7 · 2 steps · 4 s | ✗ 4/7 · 2 steps · 9 s |");
     expect(text).toContain("| **Total** | **1/1 scenarios** | **0/1 scenarios** |");
     expect(text).toContain("## ✗ departures — b");
     expect(text).toContain('- ✗ `departures` `{"stop":"X"}` → No place found');

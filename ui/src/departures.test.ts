@@ -101,6 +101,51 @@ describe("departures view", () => {
     await flush();
   });
 
+  it("shows the departures asked by the model with modes, among the tabs of the whole station", async () => {
+    const app = await loadView("departures");
+    const metro = sncfBoard();
+    metro.stopTimes = [{ ...metro.stopTimes[0], mode: "SUBWAY", line: "14", agency: "RATP", trainNumber: undefined, track: undefined }];
+    const whole = station();
+    whole.stationLines!.push({ mode: "SUBWAY", line: "14", agency: "RATP" });
+    app.answer(whole);
+    await app.toolResult({ stop: "Gare de Lyon, Paris", station: true, modes: ["SUBWAY"], count: 12 }, metro);
+
+    // the answer of the model as it is, then the lines of the whole station for the tabs
+    expect(rows()).toHaveLength(1);
+    expect(app.callServerTool).toHaveBeenCalledWith({
+      name: "departures",
+      arguments: { stop: "Gare de Lyon, Paris", stopId: metro.stop.stopId, station: true, count: 1 },
+    });
+    await flush();
+    expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["Trains", "RER A", "Metro", "Bus"]);
+    expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
+    expect(rows()).toHaveLength(1);
+
+    // the trains of the station, a click away
+    app.answer(sncfBoard());
+    tabs()[0].click();
+    expect(app.callServerTool).toHaveBeenLastCalledWith({
+      name: "departures",
+      arguments: expect.objectContaining({ station: true, modes: expect.arrayContaining(["HIGHSPEED_RAIL"]), lines: ["TGV INOUI"] }),
+    });
+    await flush();
+    expect(trains()).toHaveLength(3);
+  });
+
+  it("ignores the tabs loaded for a board replaced since", async () => {
+    const app = await loadView("departures");
+    let answerTabs: (value: unknown) => void = () => undefined;
+    app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answerTabs = resolve)));
+    const metro = sncfBoard();
+    metro.stopTimes = [{ ...metro.stopTimes[0], mode: "SUBWAY", line: "14", agency: "RATP" }];
+    await app.toolResult({ stop: "Gare de Lyon", lines: ["14"], station: true }, metro);
+    await app.toolResult({ stopId: "AT:1" }, board());
+
+    answerTabs({ content: [], structuredContent: station() });
+    await flush();
+    expect(tabs()).toHaveLength(0);
+  });
+
   it("shows the answer of the last tab clicked", async () => {
     const app = await loadView("departures");
     let answerFirst: (value: unknown) => void = () => undefined;

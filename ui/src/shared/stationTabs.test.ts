@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inTab, lineName, stationTabs } from "./stationTabs";
+import { inTab, lineName, stationTabs, tabOf } from "./stationTabs";
 import type { StationLineDto, StopTimeDto } from "./types";
 
 const line = (mode: string, name: string, agency = "RATP"): StationLineDto => ({ mode, line: name, agency });
@@ -55,5 +55,26 @@ describe("station tabs", () => {
     expect(lineName("T3a")).toBe("T3a");
     expect(lineName("RE57")).toBe("RE57");
     expect(lineName("123")).toBe("123");
+  });
+
+  it("finds the tab of the departures asked by modes or lines", () => {
+    const lines = [
+      line("HIGHSPEED_RAIL", "TGV INOUI", "SNCF VOYAGEURS"),
+      line("REGIONAL_RAIL", "D", "RER"),
+      line("SUBWAY", "1"),
+      line("SUBWAY", "14"),
+      line("BUS", "24"),
+    ];
+    const tabs = stationTabs(lines);
+    const label = (modes?: string[], names?: string[]) => tabOf(tabs, lines, modes, names)?.label;
+
+    expect(label(["SUBWAY"])).toBe("Metro");
+    // a metro line: the tab of its mode
+    expect(label(undefined, ["14"])).toBe("Metro");
+    expect(label(undefined, ["D"])).toBe("RER D");
+    expect(label(["HIGHSPEED_RAIL"], ["TGV INOUI"])).toBe("Trains");
+    expect(label(["BUS", "COACH"])).toBe("Bus");
+    expect(label(["FERRY"])).toBeUndefined();
+    expect(label(undefined, ["unknown"])).toBeUndefined();
   });
 });

@@ -250,8 +250,10 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
             Use this when the user asks for the next departures or arrivals of a stop or station (timetable, delays,
             tracks). Give the stop name in 'stop', or its 'stopId' when another result gave it. Returns the departures
             with real-time delays, cancellations and tracks when available, shown as a departure board.
-            For a railway station, the first answer also lists the lines of the whole station (its stops within 200 m):
-            to show some of them, call it again with 'station' true and 'modes' or 'lines'.
+            For a railway station, the first answer also lists the lines of the whole station (its stops within 200 m),
+            and the board shows its trains, metros and buses in tabs: call it without 'station', 'modes' and 'lines',
+            unless the user asks for some modes or lines (e.g. the trains, metro line 14): then give 'station' true and
+            those 'modes' or 'lines'.
             Not for a journey between two places (plan_journey), nor for the lines and stops around a place on a map
             (explore_area).
             $ALERTS_DESCRIPTION
@@ -264,7 +266,7 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
             string("time", "Start date-time, ISO-8601: with offset, or in the local time of the stop. Default: now.")
             boolean("arriveBy", "true: arrivals instead of departures.")
             integer("count", "Number of departures (default 20).", minimum = 1, maximum = 100)
-            stringArray("modes", "Only these transit modes.", TRANSIT_MODES)
+            stringArray("modes", "Only these transit modes, when the user asks for them.", TRANSIT_MODES)
             boolean("station", "true: departures of all the stops of the station (within 200 m), not only of this stop.")
             stringArray("lines", "Only these lines of the station (names listed in the station lines), with 'station' true.")
             string("pageCursor", "Cursor returned by a previous call, to get the next or previous page.")

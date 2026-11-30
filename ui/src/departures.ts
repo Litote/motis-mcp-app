@@ -6,7 +6,7 @@ import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
 import { TRAIN_MODES, train } from "./shared/sncf";
 import { countryBoard, countryBoardsCss, theoreticalMark } from "./boards";
-import { inTab, stationTabs, type StationTab } from "./shared/stationTabs";
+import { inTab, stationTabs, tabOf, type StationTab } from "./shared/stationTabs";
 import type { AlertDto, DeparturesResult, PlaceDto, StopTimeDto, TripResult } from "./shared/types";
 
 type BoardData = DeparturesResult | TripResult;
@@ -53,8 +53,17 @@ const app = startView("MOTIS departures", {
       return;
     }
     const departures = data as unknown as DeparturesResult;
+    const rendering = ++lastRender;
     boardArgs = { ...args, pageCursor: undefined };
     tabs = stationTabs(departures.stationLines ?? []);
+    if (stringsOf(args.modes) || stringsOf(args.lines)) {
+      // the departures asked by the model (e.g. the metro line 14) as they are, among the tabs of the whole station
+      activeTab = tabOf(tabs, departures.stationLines ?? [], stringsOf(args.modes), stringsOf(args.lines)) ?? null;
+      show(departures, false);
+      void loadOpposite();
+      if (!tabs.length) void loadStationTabs(departures, args, rendering);
+      return;
+    }
     activeTab = tabs[0] ?? null;
     if (!activeTab) {
       show(departures, false);
@@ -92,6 +101,37 @@ async function refresh(): Promise<void> {
   }
   const boards = [reload({ time: undefined, pageCursor: undefined }), loadOpposite()];
   await Promise.all([...boards, panelTripId ? loadPanelTrip(panelTripId, panelTripArgs) : undefined]);
+}
+
+/** Number of the last board given by the host: the tabs loaded for the previous ones are ignored. */
+let lastRender = 0;
+
+/** The string array of an argument, if any. */
+function stringsOf(value: unknown): string[] | undefined {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : undefined;
+}
+
+/**
+ * Tabs of a board asked with modes or lines, which has not the lines of its station: they are asked for the whole
+ * station (the trains of the station when the model asked for its metros).
+ */
+async function loadStationTabs(board: DeparturesResult, args: Args, rendering: number): Promise<void> {
+  if (!board.stop.stopId) return;
+  const { modes, lines, pageCursor: _cursor, count: _count, ...rest } = args;
+  try {
+    const whole = await callTool<DeparturesResult>(
+      app,
+      "departures",
+      { ...rest, stopId: board.stop.stopId, station: true, count: 1 },
+      { quiet: true },
+    );
+    if (rendering !== lastRender || !whole.stationLines) return;
+    tabs = stationTabs(whole.stationLines);
+    activeTab = tabOf(tabs, whole.stationLines, stringsOf(modes), stringsOf(lines)) ?? null;
+    if (current?.kind === "departures") show(current, false);
+  } catch {
+    // the board stays without tabs
+  }
 }
 
 /** Shows the departures of the station on the lines of [tab]. */
