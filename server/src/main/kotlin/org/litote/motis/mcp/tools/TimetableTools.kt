@@ -182,6 +182,8 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 
         /** All the stops of the station: pages of MOTIS read until n stop times of the requested lines. */
         suspend fun stationStopTimes(id: String): DeparturesResult {
+            // lines asked without modes (by the model): the pages of their modes only, not filled with buses
+            val modes = modes ?: lines?.let { modesOf(id, it) }
             var page = stopTimes(id, modes, STATION_RADIUS).distinctTrains()
             // the whole board of the station (asked by the model): its lines, for the tabs
             val lines = lines ?: return if (modes == null) page.withStationLines(id) else page
@@ -229,8 +231,21 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
             when {
                 pageCursor != null -> emptyList()
                 time != null -> stationLines(probes(id))
-                else -> gateway.stationLines.getOrPut(id to language) { stationLines(probes(id)) }
+                else -> currentStationLines(id)
             }
+
+        /** Lines of the station now, cached. */
+        private suspend fun currentStationLines(id: String): List<StationLineDto> =
+            gateway.stationLines.getOrPut(id to language) { stationLines(probes(id)) }
+
+        /**
+         * Modes of the [lines] of the station, from its lines now (a line keeps its modes): their families (see
+         * [STATION_FAMILIES]), e.g. the high-speed and long-distance trains for "FR" in both. Null when no line is known.
+         */
+        private suspend fun modesOf(id: String, lines: Set<String>): List<Mode>? {
+            val labels = Board(null).currentStationLines(id).filter { it.line in lines }.map { it.mode }.toSet()
+            return STATION_FAMILIES.filter { family -> family.any { it.label() in labels } }.flatten().ifEmpty { null }
+        }
 
         private suspend fun probes(id: String): List<DeparturesResult> =
             coroutineScope {
