@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Errance for Claude – Errance</title>
+    <meta
+      name="description"
+      content="The Errance connector for Claude: public transport journeys, real-time departures, maps and shared vehicles worldwide, from open transport data."
+    />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="/">Errance</a>
+        <a href="#en">English</a>
+        <a href="#fr">Français</a>
+        <a href="/apps/privacy.html">Privacy policy / Politique de confidentialité</a>
+        <a href="/apps/terms.html">Terms of use / Conditions d'utilisation</a>
+      </nav>
+
+      <section id="en" lang="en">
+        <h1>Errance for Claude</h1>
+        <p class="updated">Last updated: 30 November 2026</p>
+
+        <p>
+          Errance is a connector that lets Claude answer your questions about public transport: journeys, timetables,
+          lines, shared bikes and scooters, anywhere open transport data is available through
+          <a href="https://transitous.org/">Transitous</a>. The answers come with interactive views: maps, departure
+          boards and detailed journeys.
+        </p>
+
+        <h2>In short</h2>
+        <ul>
+          <li>Read-only: Errance only looks up public transport information. It never books, buys nor changes anything.</li>
+          <li>No account, no sign-in, no cookies, no advertising. Free, open source (AGPL-3.0).</li>
+          <li>
+            Errance receives only the parameters of the tool calls (places, times, transport modes), never your
+            conversation nor your Claude account. See the <a href="/apps/privacy.html#en">privacy policy</a>.
+          </li>
+        </ul>
+
+        <h2>Add the connector</h2>
+        <ul>
+          <li>
+            From the directory: in Claude, open <strong>Settings › Connectors</strong>, select
+            <strong>Browse connectors</strong>, search for <strong>Errance</strong> and connect it.
+          </li>
+          <li>
+            Or as a custom connector, with the URL <code>https://errance.litote.org/mcp/claude</code> (no authentication).
+          </li>
+          <li>
+            On Team and Enterprise plans, an Owner may have to allow the connector first. No credentials nor configuration
+            are needed.
+          </li>
+        </ul>
+        <p>
+          Then ask your question in a conversation: Claude calls Errance when it is relevant. You can turn the connector
+          off for a conversation from the <strong>+</strong> menu, under <strong>Connectors</strong>.
+        </p>
+
+        <h2>What you can ask</h2>
+        <ul>
+          <li>
+            <strong>Journeys</strong> (<code>plan_journey</code>): itineraries between two places, with walking legs,
+            transfers, real-time delays and service alerts. “How do I get from Paris Gare de Lyon to the Sacré-Cœur?”
+          </li>
+          <li>
+            <strong>Departures</strong> (<code>departures</code>): the next departures or arrivals of a stop or station, on
+            a departure board. “Next departures from Berlin Alexanderplatz.”
+          </li>
+          <li>
+            <strong>Trip</strong> (<code>trip_details</code>): every stop and time of a train or bus of these results.
+            “Where does this train stop?”
+          </li>
+          <li>
+            <strong>Area</strong> (<code>explore_area</code>, <code>route_details</code>): the stops and lines around a
+            place on a map, and the path of one line. “Show me the lines around Place Bellecour in Lyon.”
+          </li>
+          <li>
+            <strong>Reachable area</strong> (<code>reachability</code>): how far you can go by public transport within a
+            given time. “Where can I go within 30 minutes from Amsterdam Centraal?”
+          </li>
+          <li>
+            <strong>Shared vehicles</strong> (<code>rentals</code>): the bikes, scooters and cars available now around a
+            place, and their stations. “Are there shared bikes near Châtelet in Paris?”
+          </li>
+          <li>
+            <strong>Places</strong> (<code>search_places</code>): stops, stations and addresses, by name or near a
+            position.
+          </li>
+          <li>
+            <strong>Data sources</strong> (<code>data_sources</code>): the open data feeds, operators and shared mobility
+            providers of a place, and their licenses.
+          </li>
+        </ul>
+        <p>Give places as you would say them (“Lyon Part-Dieu”, an address): Errance finds them.</p>
+
+        <h2>Where the data comes from</h2>
+        <p>
+          Errance queries the MOTIS server of Transitous, which aggregates the open data published by transport agencies
+          and mobility providers: GTFS timetables, GTFS-RT real time and GBFS shared vehicles. The maps use
+          <a href="https://protomaps.com/">Protomaps</a> (OpenStreetMap data), the <a href="https://www.ign.fr/">IGN</a>
+          and <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>. Ask Claude “where does the data for this city
+          come from?” to see the sources and licenses of a place.
+        </p>
+
+        <h2>Limits</h2>
+        <ul>
+          <li>
+            The coverage depends on what the operators publish as open data: some cities or regions have no data, or no
+            real time.
+          </li>
+          <li>Errance does not sell tickets, nor give fares, car directions or traffic.</li>
+          <li>Timetables and real time may differ from the information of the operator: check it for important trips.</li>
+          <li>Between two city names, itineraries go from station to station; give an address for door to door.</li>
+        </ul>
+
+        <h2>Troubleshooting</h2>
+        <ul>
+          <li>
+            <strong>Claude does not use Errance</strong>: check that the connector is on for the conversation, or name it
+            (“with Errance, …”).
+          </li>
+          <li>
+            <strong>“ambiguous” place</strong>: several places match the name; Claude picks one or asks you. Give the city
+            or a more precise name.
+          </li>
+          <li>
+            <strong>No result</strong>: the area may not be covered by open data. Ask for the data sources of the place,
+            or try a nearby city.
+          </li>
+          <li>
+            <strong>The map stays empty</strong>: the tiles are loaded by your browser; a content blocker or a company
+            network may block protomaps.com, data.geopf.fr or tiles.openrailwaymap.org.
+          </li>
+          <li>
+            <strong>“rate limit reached”</strong>: the service limits the number of calls per minute; try again a moment
+            later.
+          </li>
+        </ul>
+
+        <h2>Support</h2>
+        <p>
+          Report a problem or ask a question in the
+          <a href="https://github.com/Litote/motis-mcp-app/issues">issues of the project</a>. The source code and its
+          documentation are on <a href="https://github.com/Litote/motis-mcp-app">GitHub</a>. Errance is a free,
+          non-commercial project, not affiliated with Anthropic nor with the transport operators.
+        </p>
+      </section>
+
+      <section id="fr" lang="fr">
+        <h1>Errance pour Claude</h1>
+        <p class="updated">Dernière mise à jour : 30 novembre 2026</p>
+
+        <p>
+          Errance est un connecteur qui permet à Claude de répondre à vos questions sur les transports en commun :
+          itinéraires, horaires, lignes, vélos et trottinettes en libre-service, partout où des données de transport
+          ouvertes sont disponibles via <a href="https://transitous.org/">Transitous</a>. Les réponses sont accompagnées
+          de vues interactives : cartes, tableaux des départs et itinéraires détaillés.
+        </p>
+
+        <h2>En bref</h2>
+        <ul>
+          <li>
+            Lecture seule : Errance ne fait que consulter des informations de transport. Il ne réserve, n'achète ni ne
+            modifie jamais rien.
+          </li>
+          <li>Ni compte, ni connexion, ni cookie, ni publicité. Gratuit, open source (AGPL-3.0).</li>
+          <li>
+            Errance ne reçoit que les paramètres des appels d'outils (lieux, horaires, modes de transport), jamais votre
+            conversation ni votre compte Claude. Voir la <a href="/apps/privacy.html#fr">politique de confidentialité</a>.
+          </li>
+        </ul>
+
+        <h2>Ajouter le connecteur</h2>
+        <ul>
+          <li>
+            Depuis l'annuaire : dans Claude, ouvrez <strong>Paramètres › Connecteurs</strong>, choisissez
+            <strong>Parcourir les connecteurs</strong>, cherchez <strong>Errance</strong> et connectez-le.
+          </li>
+          <li>
+            Ou comme connecteur personnalisé, avec l'URL <code>https://errance.litote.org/mcp/claude</code> (sans
+            authentification).
+          </li>
+          <li>
+            Sur les plans Team et Enterprise, un Owner peut devoir autoriser le connecteur d'abord. Aucun identifiant ni
+            réglage n'est nécessaire.
+          </li>
+        </ul>
+        <p>
+          Posez ensuite votre question dans une conversation : Claude appelle Errance quand c'est utile. Vous pouvez
+          désactiver le connecteur pour une conversation depuis le menu <strong>+</strong>, sous
+          <strong>Connecteurs</strong>.
+        </p>
+
+        <h2>Ce que vous pouvez demander</h2>
+        <ul>
+          <li>
+            <strong>Itinéraires</strong> (<code>plan_journey</code>) : les trajets entre deux lieux, avec la marche, les
+            correspondances, les retards en temps réel et les perturbations. « Comment aller de Paris Gare de Lyon au
+            Sacré-Cœur ? »
+          </li>
+          <li>
+            <strong>Départs</strong> (<code>departures</code>) : les prochains départs ou arrivées d'un arrêt ou d'une
+            gare, sur un tableau des départs. « Prochains départs à Berlin Alexanderplatz. »
+          </li>
+          <li>
+            <strong>Trajet</strong> (<code>trip_details</code>) : tous les arrêts et horaires d'un train ou d'un bus de ces
+            résultats. « Où s'arrête ce train ? »
+          </li>
+          <li>
+            <strong>Zone</strong> (<code>explore_area</code>, <code>route_details</code>) : les arrêts et lignes autour d'un
+            lieu sur une carte, et le tracé d'une ligne. « Montre-moi les lignes autour de la place Bellecour à Lyon. »
+          </li>
+          <li>
+            <strong>Zone accessible</strong> (<code>reachability</code>) : jusqu'où aller en transport en commun en un
+            temps donné. « Où puis-je aller en 30 minutes depuis Amsterdam Centraal ? »
+          </li>
+          <li>
+            <strong>Véhicules partagés</strong> (<code>rentals</code>) : les vélos, trottinettes et voitures disponibles
+            maintenant autour d'un lieu, et leurs stations. « Y a-t-il des vélos en libre-service près de Châtelet ? »
+          </li>
+          <li>
+            <strong>Lieux</strong> (<code>search_places</code>) : arrêts, gares et adresses, par nom ou autour d'une
+            position.
+          </li>
+          <li>
+            <strong>Sources des données</strong> (<code>data_sources</code>) : les flux de données ouvertes, opérateurs et
+            fournisseurs de mobilité partagée d'un lieu, et leurs licences.
+          </li>
+        </ul>
+        <p>Donnez les lieux comme vous les diriez (« Lyon Part-Dieu », une adresse) : Errance les trouve.</p>
+
+        <h2>D'où viennent les données</h2>
+        <p>
+          Errance interroge le serveur MOTIS de Transitous, qui agrège les données ouvertes publiées par les réseaux de
+          transport et les opérateurs de mobilité : horaires GTFS, temps réel GTFS-RT et véhicules partagés GBFS. Les
+          cartes utilisent <a href="https://protomaps.com/">Protomaps</a> (données OpenStreetMap), l'<a href="https://www.ign.fr/">IGN</a> et <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>. Demandez à Claude « d'où viennent les données
+          de cette ville ? » pour voir les sources et licences d'un lieu.
+        </p>
+
+        <h2>Limites</h2>
+        <ul>
+          <li>
+            La couverture dépend de ce que les opérateurs publient en données ouvertes : certaines villes ou régions n'ont
+            pas de données, ou pas de temps réel.
+          </li>
+          <li>Errance ne vend pas de billets, et ne donne ni tarifs, ni itinéraires en voiture, ni trafic routier.</li>
+          <li>
+            Les horaires et le temps réel peuvent différer des informations de l'opérateur : vérifiez-les pour un trajet
+            important.
+          </li>
+          <li>
+            Entre deux noms de villes, les itinéraires vont de gare à gare ; donnez une adresse pour un trajet de porte à
+            porte.
+          </li>
+        </ul>
+
+        <h2>En cas de problème</h2>
+        <ul>
+          <li>
+            <strong>Claude n'utilise pas Errance</strong> : vérifiez que le connecteur est activé pour la conversation, ou
+            nommez-le (« avec Errance, … »).
+          </li>
+          <li>
+            <strong>Lieu « ambigu »</strong> : plusieurs lieux portent ce nom ; Claude en choisit un ou vous demande
+            lequel. Précisez la ville ou le nom.
+          </li>
+          <li>
+            <strong>Aucun résultat</strong> : la zone n'est peut-être pas couverte par des données ouvertes. Demandez les
+            sources des données du lieu, ou essayez une ville proche.
+          </li>
+          <li>
+            <strong>La carte reste vide</strong> : les tuiles sont chargées par votre navigateur ; un bloqueur de contenu
+            ou un réseau d'entreprise peut bloquer protomaps.com, data.geopf.fr ou tiles.openrailwaymap.org.
+          </li>
+          <li>
+            <strong>« rate limit reached »</strong> : le service limite le nombre d'appels par minute ; réessayez un peu
+            plus tard.
+          </li>
+        </ul>
+
+        <h2>Assistance</h2>
+        <p>
+          Signalez un problème ou posez une question dans les
+          <a href="https://github.com/Litote/motis-mcp-app/issues">issues du projet</a>. Le code source et sa
+          documentation sont sur <a href="https://github.com/Litote/motis-mcp-app">GitHub</a>. Errance est un projet
+          gratuit et non commercial, sans lien avec Anthropic ni avec les opérateurs de transport.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
