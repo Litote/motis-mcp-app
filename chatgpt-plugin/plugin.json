@@ -25,8 +25,8 @@
         ],
         "websiteURL": "https://errance.litote.org",
         "supportURL": "https://github.com/Litote/motis-mcp-app/issues",
-        "privacyPolicyURL": "https://errance.litote.org/privacy.html",
-        "termsOfServiceURL": "https://errance.litote.org/terms.html",
+        "privacyPolicyURL": "https://errance.litote.org/apps/privacy.html",
+        "termsOfServiceURL": "https://errance.litote.org/apps/terms.html",
         "defaultPrompt": [
           "How do I get from Gare de Lyon to Montmartre by public transport?",
           "Next departures from Berlin Alexanderplatz",
