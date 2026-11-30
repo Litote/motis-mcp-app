@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # MCP server (stdio or Streamable HTTP) on a JVM. The views and the jar are built once on the build platform. The Java
-# runtime (jlink) and the AOT cache depend on the target platform (linux/amd64, linux/arm64): they are made on it, with
-# QEMU for the other one (about 1 minute for arm64).
+# runtime (jlink) and the AOT cache depend on the target platform (linux/amd64, linux/arm64), so they are made on it. The CI
+# and the release build each platform on a runner of its own (ci.yml, release-please.yml).
 
 # ─── Views (ui/) ──────────────────────────────────────────────────────────────
 FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68 AS ui
@@ -17,11 +17,15 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e1
 WORKDIR /build
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle gradle
-COPY server server
-COPY web/public/logo.svg web/public/logo-128.png web/public/
+COPY server/build.gradle.kts server/
 # included by settings.gradle.kts: their build file is enough
 COPY lambda/build.gradle.kts lambda/
 COPY tools/station-names/build.gradle.kts tools/station-names/
+# the Gradle distribution and the dependencies of the server in a layer of their own, which only the build files
+# change: reused from the cache of the CI (ci.yml) when only the sources change
+RUN ./gradlew --no-daemon --console=plain :server:resolveInstallDistDependencies
+COPY server server
+COPY web/public/logo.svg web/public/logo-128.png web/public/
 COPY --from=ui /build/ui/dist ui/dist
 ARG VERSION_NAME=main-SNAPSHOT
 # the views are bundled by the ui stage: no npm in this stage

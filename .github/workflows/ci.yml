@@ -63,6 +63,11 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           push: false
+          # the layers of all the stages (mode=max), the Gradle dependencies among them (see Dockerfile). Only a push to
+          # main writes it, which pull requests read: their caches would evict it from the storage of the repository.
+          # The release (release-please.yml) uses no cache.
+          cache-from: type=gha,scope=docker-${{ matrix.runner }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope=docker-{0}', matrix.runner) || '' }}
 
   # the status check required by the ruleset of the repository: the images of all the platforms built
   docker:
