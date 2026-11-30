@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy policy of the Errance app for AI assistants – Errance</title>
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="/">Errance</a>
+        <a href="#en">English</a>
+        <a href="#fr">Français</a>
+        <a href="/apps/terms.html">Terms of use / Conditions d'utilisation</a>
+        <a href="/privacy.html">Web chat / Chat web</a>
+      </nav>
+
+      <section id="en" lang="en">
+        <h1>Privacy policy of the Errance app for AI assistants</h1>
+        <p class="updated">Last updated: 30 November 2026</p>
+
+        <p>
+          This policy covers Errance used from an AI assistant: the Errance app in ChatGPT, the Errance connector in
+          Claude, and any other assistant or client of the Model Context Protocol (MCP) connected to
+          <code>https://errance.litote.org/mcp</code> (or to <code>/mcp/chatgpt</code> and <code>/mcp/claude</code>). The
+          web chat of <code>https://errance.litote.org/</code> has <a href="/privacy.html">its own policy</a>.
+        </p>
+
+        <h2>In short</h2>
+        <ul>
+          <li>No account, no sign-in, no cookies, no analytics, no advertising. No data is sold.</li>
+          <li>
+            Errance receives only the parameters of the tool calls of the assistant (places, times, transport modes), and
+            uses them only to answer them.
+          </li>
+          <li>
+            Errance does <strong>not</strong> receive your conversation, your name, your email address, nor your account
+            with the assistant.
+          </li>
+          <li>Nothing is kept about you, except technical logs, without IP address, deleted after 14 days.</li>
+        </ul>
+
+        <h2>Who is responsible for what</h2>
+        <p>
+          The assistant you use (ChatGPT by OpenAI, Claude by Anthropic, …) runs the conversation: its model decides when
+          to call a tool of Errance and with which parameters, and the assistant keeps your conversation and your account
+          under its own privacy policy. The publisher of Errance (see the <a href="/apps/terms.html#en">legal notice</a>)
+          is responsible only for the processing described on this page: answering the tool calls and displaying the
+          views of the app.
+        </p>
+        <p>
+          The assistant may attach technical metadata to a tool call, such as your language, an approximate location or
+          an anonymous identifier. The server of Errance does not use them, and does not log nor store them.
+        </p>
+
+        <h2>Data received with the tool calls</h2>
+        <p>
+          The tools of Errance search places, departures, journeys, lines, shared vehicles and the area reachable in a
+          given time. Their parameters are names of places or stops, stop identifiers, coordinates, dates and times,
+          transport modes and a language. The coordinates may be your position, if you gave it to the assistant or if
+          the assistant uses it. The server uses these parameters to query the
+          <a href="https://transitous.org/">Transitous</a> MOTIS API and returns the result to the assistant.
+        </p>
+        <ul>
+          <li>
+            The parameters are processed in memory for the duration of the request and are <strong>not stored</strong>,
+            except in the logs below, when they are enabled.
+          </li>
+          <li>
+            <strong>Logs</strong>: to help fix a problem, the requests <strong>may</strong> be logged, one line per
+            request, with the tool called, its parameters (the coordinates rounded to about 1 km), its duration and the
+            first line of its result or its error message. This logging is disabled in normal operation, and enabled
+            temporarily to investigate a problem. Technical errors are always logged; their message may contain the
+            places of the request. The logs contain no IP address and no identifier of the user, and are deleted after
+            <strong>14 days</strong>.
+          </li>
+          <li>
+            <strong>Rate limit</strong>: to protect the service against abuse, the server counts the tool calls of each
+            IP address per minute, in memory only, and refuses them above a limit. This address is usually the one of the
+            servers of the assistant, not yours. When the limit is reached, the logs keep a pseudonym of the address (a
+            non-reversible hash), never the address itself.
+          </li>
+          <li>
+            <strong>Station cache</strong>: for journeys between two cities, the stations found (e.g. “Paris – Nantes:
+            Paris Montparnasse, Massy TGV”) are cached in a database for 30 days to answer faster. This cache is shared by
+            all users and is not linked to any of them.
+          </li>
+          <li>
+            Transitous receives the parameters of the query from the server (places, coordinates, times), never an IP
+            address nor an identifier of yours. The server also downloads open data feeds (e.g. the real time and the
+            service alerts of the SNCF, through transport.data.gouv.fr), without sending them anything about the request.
+          </li>
+          <li>
+            The parameters are not used to profile you, for advertising, nor to train AI models.
+          </li>
+        </ul>
+
+        <h2>Views of the app (maps, timetables)</h2>
+        <p>
+          The results are displayed in interactive views (maps, departure boards, journeys), shown by the assistant in an
+          isolated frame of its own.
+        </p>
+        <ul>
+          <li>
+            A view receives the result of the tool call from the assistant, and the language and the theme of the
+            assistant to display it. It stores nothing on your device: no cookies and no local storage.
+          </li>
+          <li>
+            When you use a view (e.g. to refresh departures or open the details of a trip), it calls the tools of the
+            server again through the assistant, as described above, and may tell the assistant what it displays, so that
+            the assistant can answer about it: this becomes part of your conversation, under the policy of the assistant.
+          </li>
+          <li>The links of a view (e.g. to the source of the data) open in your browser only when you click them.</li>
+          <li>
+            <strong>Maps</strong>: the tiles are loaded directly by your device. Each tile server receives your IP
+            address and the area displayed, under its own policy: <a href="https://protomaps.com/">Protomaps</a>
+            (background, from OpenStreetMap data), <a href="https://www.ign.fr/">IGN</a> through its Géoplateforme
+            (data.geopf.fr, railways in France) and <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a>
+            (tiles.openrailwaymap.org, railways elsewhere).
+          </li>
+        </ul>
+
+        <h2>Legal basis</h2>
+        <p>
+          Answering the tool calls you trigger, and keeping the service secure and working, is a legitimate interest of
+          the publisher (Article 6(1)(f) GDPR).
+        </p>
+
+        <h2>Hosting, recipients and transfers</h2>
+        <p>
+          The server and its logs are hosted by Amazon Web Services in the Paris region (eu-west-3). Requests go through
+          the Amazon CloudFront network, which processes the IP address of the caller to deliver them; access logs of
+          CloudFront are not enabled. The other recipients are Transitous (parameters of the query) and the tile servers
+          above (area displayed). The assistant you use may be located outside the European Union, notably in the United
+          States: you choose to use it, under its own terms.
+        </p>
+
+        <h2>Retention</h2>
+        <ul>
+          <li>Parameters of a tool call: the duration of the request.</li>
+          <li>Logs, when enabled, and technical errors: 14 days.</li>
+          <li>Rate limit counters: one minute, in memory.</li>
+          <li>Station cache: 30 days, not linked to any user.</li>
+        </ul>
+
+        <h2>Children</h2>
+        <p>
+          The service is not directed at children. Using it through an assistant requires meeting the age requirements of
+          that assistant.
+        </p>
+
+        <h2>Your choices and your rights</h2>
+        <ul>
+          <li>
+            You can stop using Errance at any time by disconnecting or removing the app or the connector in the settings
+            of your assistant. To delete your conversations, use the settings of the assistant: Errance does not keep them.
+          </li>
+          <li>
+            You have the rights of access, rectification, erasure, restriction, objection and portability on your data. As
+            the service keeps no identifier of its users, it usually cannot link stored data to you; write to the contact
+            address of the <a href="/apps/terms.html#en">legal notice</a> for any request. You can also lodge a complaint
+            with the French data protection authority, the <a href="https://www.cnil.fr/">CNIL</a>.
+          </li>
+        </ul>
+
+        <h2>Changes</h2>
+        <p>
+          This policy may change with the service; the date at the top of the page is the date of its last update. The
+          French version below prevails in case of discrepancy.
+        </p>
+      </section>
+
+      <section id="fr" lang="fr">
+        <h1>Politique de confidentialité de l'app Errance pour les assistants d'IA</h1>
+        <p class="updated">Dernière mise à jour : 30 novembre 2026</p>
+
+        <p>
+          Cette politique concerne Errance utilisé depuis un assistant d'IA : l'app Errance dans ChatGPT, le connecteur
+          Errance dans Claude, et tout autre assistant ou client du Model Context Protocol (MCP) connecté à
+          <code>https://errance.litote.org/mcp</code> (ou à <code>/mcp/chatgpt</code> et <code>/mcp/claude</code>). Le chat
+          web de <code>https://errance.litote.org/</code> a <a href="/privacy.html#fr">sa propre politique</a>.
+        </p>
+
+        <h2>En bref</h2>
+        <ul>
+          <li>Ni compte, ni connexion, ni cookie, ni mesure d'audience, ni publicité. Aucune donnée n'est vendue.</li>
+          <li>
+            Errance ne reçoit que les paramètres des appels d'outils de l'assistant (lieux, horaires, modes de transport),
+            et ne s'en sert que pour y répondre.
+          </li>
+          <li>
+            Errance ne reçoit <strong>pas</strong> votre conversation, ni votre nom, ni votre adresse e-mail, ni votre
+            compte chez l'assistant.
+          </li>
+          <li>
+            Rien n'est conservé sur vous, sauf des journaux techniques, sans adresse IP, supprimés au bout de 14 jours.
+          </li>
+        </ul>
+
+        <h2>Qui est responsable de quoi</h2>
+        <p>
+          L'assistant que vous utilisez (ChatGPT d'OpenAI, Claude d'Anthropic…) mène la conversation : son modèle décide
+          quand appeler un outil d'Errance et avec quels paramètres, et l'assistant conserve votre conversation et votre
+          compte selon sa propre politique de confidentialité. L'éditeur d'Errance (voir les
+          <a href="/apps/terms.html#fr">mentions légales</a>) n'est responsable que des traitements décrits sur cette page :
+          répondre aux appels d'outils et afficher les vues de l'app.
+        </p>
+        <p>
+          L'assistant peut joindre des métadonnées techniques à un appel d'outil, comme votre langue, une localisation
+          approximative ou un identifiant anonyme. Le serveur d'Errance ne s'en sert pas, et ne les enregistre ni ne les
+          conserve.
+        </p>
+
+        <h2>Données reçues avec les appels d'outils</h2>
+        <p>
+          Les outils d'Errance recherchent des lieux, des départs, des itinéraires, des lignes, des véhicules partagés et
+          la zone accessible en un temps donné. Leurs paramètres sont des noms de lieux ou d'arrêts, des identifiants
+          d'arrêts, des coordonnées, des dates et heures, des modes de transport et une langue. Les coordonnées peuvent
+          être votre position, si vous l'avez donnée à l'assistant ou si l'assistant l'utilise. Le serveur s'en sert pour
+          interroger l'API MOTIS de <a href="https://transitous.org/">Transitous</a>, et renvoie le résultat à
+          l'assistant.
+        </p>
+        <ul>
+          <li>
+            Les paramètres sont traités en mémoire le temps de la requête et ne sont <strong>pas conservés</strong>, sauf
+            dans les journaux ci-dessous, quand ils sont activés.
+          </li>
+          <li>
+            <strong>Journaux</strong> : pour aider à corriger un problème, les requêtes <strong>peuvent</strong> être
+            enregistrées dans les journaux, une ligne par requête, avec l'outil appelé, ses paramètres (les coordonnées
+            arrondies à environ 1 km), sa durée et la première ligne de son résultat ou son message d'erreur. Cet
+            enregistrement est désactivé en fonctionnement normal, et activé temporairement pour analyser un problème. Les
+            erreurs techniques sont toujours enregistrées ; leur message peut contenir les lieux de la requête. Les
+            journaux ne contiennent ni adresse IP ni identifiant de l'utilisateur, et sont supprimés au bout de
+            <strong>14 jours</strong>.
+          </li>
+          <li>
+            <strong>Limite de débit</strong> : pour protéger le service contre les abus, le serveur compte les appels
+            d'outils de chaque adresse IP par minute, en mémoire seulement, et les refuse au-delà d'une limite. Cette
+            adresse est en général celle des serveurs de l'assistant, pas la vôtre. Quand la limite est atteinte, les
+            journaux gardent un pseudonyme de l'adresse (une empreinte non réversible), jamais l'adresse elle-même.
+          </li>
+          <li>
+            <strong>Cache des gares</strong> : pour les trajets entre deux villes, les gares trouvées (par exemple « Paris
+            – Nantes : Paris Montparnasse, Massy TGV ») sont gardées 30 jours dans une base de données, pour répondre plus
+            vite. Ce cache est commun à tous les utilisateurs et n'est lié à aucun d'eux.
+          </li>
+          <li>
+            Transitous reçoit du serveur les paramètres de la recherche (lieux, coordonnées, heures), jamais une adresse IP
+            ni un identifiant vous concernant. Le serveur télécharge aussi des flux de données ouvertes (par exemple le
+            temps réel et les alertes de la SNCF, via transport.data.gouv.fr), sans leur transmettre quoi que ce soit de la
+            requête.
+          </li>
+          <li>
+            Les paramètres ne servent ni à vous profiler, ni à la publicité, ni à entraîner des modèles d'IA.
+          </li>
+        </ul>
+
+        <h2>Vues de l'app (cartes, horaires)</h2>
+        <p>
+          Les résultats sont affichés dans des vues interactives (cartes, tableaux de départs, itinéraires), que
+          l'assistant présente dans un cadre isolé qui lui est propre.
+        </p>
+        <ul>
+          <li>
+            Une vue reçoit de l'assistant le résultat de l'appel d'outil, ainsi que la langue et le thème de l'assistant
+            pour l'afficher. Elle ne stocke rien sur votre appareil : ni cookie, ni stockage local.
+          </li>
+          <li>
+            Quand vous utilisez une vue (par exemple pour actualiser des départs ou ouvrir le détail d'un trajet), elle
+            rappelle les outils du serveur par l'intermédiaire de l'assistant, comme décrit plus haut, et peut indiquer à
+            l'assistant ce qu'elle affiche, pour qu'il puisse vous répondre à ce sujet : cela fait alors partie de votre
+            conversation, selon la politique de l'assistant.
+          </li>
+          <li>
+            Les liens d'une vue (par exemple vers la source des données) ne s'ouvrent dans votre navigateur que si vous
+            cliquez dessus.
+          </li>
+          <li>
+            <strong>Cartes</strong> : les tuiles sont chargées directement par votre appareil. Chaque serveur de tuiles
+            reçoit votre adresse IP et la zone affichée, selon sa propre politique :
+            <a href="https://protomaps.com/">Protomaps</a> (fond de carte, à partir des données OpenStreetMap),
+            l'<a href="https://www.ign.fr/">IGN</a> par sa Géoplateforme (data.geopf.fr, voies ferrées en France) et
+            <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (tiles.openrailwaymap.org, voies ferrées
+            ailleurs).
+          </li>
+        </ul>
+
+        <h2>Base légale</h2>
+        <p>
+          Répondre aux appels d'outils que vous déclenchez, et assurer la sécurité et le fonctionnement du service, relève
+          de l'intérêt légitime de l'éditeur (article 6.1.f du RGPD).
+        </p>
+
+        <h2>Hébergement, destinataires et transferts</h2>
+        <p>
+          Le serveur et ses journaux sont hébergés par Amazon Web Services dans la région de Paris (eu-west-3). Les
+          requêtes passent par le réseau Amazon CloudFront, qui traite l'adresse IP de l'appelant pour les acheminer ; les
+          journaux d'accès de CloudFront ne sont pas activés. Les autres destinataires sont Transitous (paramètres de la
+          recherche) et les serveurs de tuiles ci-dessus (zone affichée). L'assistant que vous utilisez peut être situé
+          hors de l'Union européenne, notamment aux États-Unis : vous choisissez de l'utiliser, selon ses propres
+          conditions.
+        </p>
+
+        <h2>Durées de conservation</h2>
+        <ul>
+          <li>Paramètres d'un appel d'outil : le temps de la requête.</li>
+          <li>Journaux, quand ils sont activés, et erreurs techniques : 14 jours.</li>
+          <li>Compteurs de la limite de débit : une minute, en mémoire.</li>
+          <li>Cache des gares : 30 jours, lié à aucun utilisateur.</li>
+        </ul>
+
+        <h2>Enfants</h2>
+        <p>
+          Le service ne s'adresse pas aux enfants. L'utiliser depuis un assistant suppose de remplir les conditions d'âge
+          de cet assistant.
+        </p>
+
+        <h2>Vos choix et vos droits</h2>
+        <ul>
+          <li>
+            Vous pouvez cesser d'utiliser Errance à tout moment en déconnectant ou en supprimant l'app ou le connecteur dans
+            les réglages de votre assistant. Pour supprimer vos conversations, utilisez les réglages de l'assistant :
+            Errance ne les conserve pas.
+          </li>
+          <li>
+            Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de
+            portabilité sur vos données. Le service ne conservant aucun identifiant de ses utilisateurs, il ne peut en
+            général pas relier à vous les données conservées ; écrivez à l'adresse de contact des
+            <a href="/apps/terms.html#fr">mentions légales</a> pour toute demande. Vous pouvez aussi adresser une
+            réclamation à la <a href="https://www.cnil.fr/">CNIL</a>.
+          </li>
+        </ul>
+
+        <h2>Modifications</h2>
+        <p>
+          Cette politique peut évoluer avec le service ; la date en haut de la page est celle de sa dernière mise à jour.
+          La version française prévaut en cas de divergence.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>
