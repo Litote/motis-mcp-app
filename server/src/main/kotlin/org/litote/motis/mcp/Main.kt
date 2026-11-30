@@ -10,10 +10,13 @@ import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.compression.gzip
 import io.ktor.server.plugins.compression.minimumSize
 import io.ktor.server.plugins.cors.routing.CORS
+import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.Sink
+import kotlinx.io.Source
 import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
@@ -126,15 +129,25 @@ fun main(args: Array<String>) {
         }.start(wait = true)
     } else {
         runBlocking {
-            val server = create(null, null)
-            val transport = StdioServerTransport(input = System.`in`.asSource().buffered(), output = System.out.asSink().buffered())
-            val closed = CompletableDeferred<Unit>()
-            // the session is closed at the end of stdin (client gone): the process exits
-            server.createSession(transport).onClose { closed.complete(Unit) }
-            logger.info { "MCP server running on stdio (MOTIS: ${config.baseUrl})" }
-            closed.await()
+            serveStdio(create(null, null), System.`in`.asSource().buffered(), System.out.asSink().buffered()) {
+                logger.info { "MCP server running on stdio (MOTIS: ${config.baseUrl})" }
+            }
         }
     }
+}
+
+/**
+ * Serves [server] on [input]/[output] until the end of [input] (client gone). The end is awaited on the transport,
+ * registered before the session starts reading: a short input (the AOT training of the Dockerfile) can reach its end
+ * and close the session before createSession returns, a callback added to the session then is never called.
+ */
+internal suspend fun serveStdio(server: Server, input: Source, output: Sink, onStarted: () -> Unit = {}) {
+    val transport = StdioServerTransport(input = input, output = output)
+    val closed = CompletableDeferred<Unit>()
+    transport.onClose { closed.complete(Unit) }
+    server.createSession(transport)
+    onStarted()
+    closed.await()
 }
 
 /** Invalid arguments or configuration: reported on stderr (stdout carries the MCP protocol in stdio mode). */
