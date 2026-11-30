@@ -101,48 +101,11 @@ jobs:
             timeout 60 docker run -i --rm -e "MOTIS_APP_CONTACT=https://github.com/${GITHUB_REPOSITORY}" "$IMAGE_TAG" |
             jq -e 'select(.id == 2) | .result.tools | map(.name) | index("plan_journey")'
 
-  # one request of the web chat to OpenRouter, as the chat sends it (web/contract/openrouter.contract.ts): the unit
-  # tests mock fetch, a request OpenRouter refuses would pass them. Fails the release when the request is refused; a
-  # free model rate limited, or OpenRouter down, is only a warning.
-  openrouter-contract:
-    name: OpenRouter contract
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
-    permissions:
-      contents: read
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: refs/tags/${{ needs.release-please.outputs.tag_name || inputs.tag }}
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Check the contract
-        working-directory: web
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: |
-          if [[ -z "$OPENROUTER_API_KEY" ]]; then
-            echo "::error::No OPENROUTER_API_KEY secret: the OpenRouter contract can't be checked"
-            exit 1
-          fi
-          npm ci --no-audit --no-fund
-          npm run contract
-
   docker-web:
     name: Publish web chat Docker image ${{ needs.release-please.outputs.tag_name || inputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [release-please, sonar, openrouter-contract]
+    needs: [release-please, sonar]
     if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read

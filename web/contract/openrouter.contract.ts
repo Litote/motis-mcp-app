@@ -1,8 +1,8 @@
 /**
  * Contract of the chat completions with OpenRouter: one request of the agent of the web chat (src/agent.ts, unchanged),
  * as the chat sends it (recommended free model, its fallbacks, the tools of a real MCP server), must be accepted. The
- * unit tests mock fetch: a request OpenRouter refuses (HTTP 400, e.g. too many fallback models) passes them. Run before
- * each release (.github/workflows/release-please.yml): `npm run contract`, one free request.
+ * unit tests mock fetch: a request OpenRouter refuses (HTTP 400, e.g. too many fallback models) passes them. Run on the pull
+ * requests changing the request (.github/workflows/openrouter-contract.yml): `npm run contract`, one free request.
  *
  * Environment: OPENROUTER_API_KEY (required, else skipped), CONTRACT_MCP_URL (default https://errance.litote.org/mcp).
  */
