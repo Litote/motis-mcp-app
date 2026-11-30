@@ -247,7 +247,7 @@ fun MapClient.RouteDetailsResponseBody.toAreaResult(title: String): AreaResult {
 }
 
 /** Trains, without the metros. */
-private val TRAINS =
+internal val TRAINS =
     setOf(Mode.RAIL, Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
 
 /**
@@ -288,7 +288,10 @@ fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeD
                     StopCallDto(it.stopName(rail), time?.toString(), it.scheduledDeparture?.toString())
                 }
             } else {
-                nextStops?.map { StopCallDto(it.stopName(rail), (it.arrival ?: it.scheduledArrival)?.toString(), it.scheduledArrival?.toString()) }
+                // a train ends at its announced destination (see untilHeadsign)
+                nextStops
+                    ?.let { stops -> if (rail) stops.untilHeadsign(headsign.ifBlank { tripTo.name }) { it.name } else stops }
+                    ?.map { StopCallDto(it.stopName(rail), (it.arrival ?: it.scheduledArrival)?.toString(), it.scheduledArrival?.toString()) }
             },
         pendingAlerts =
             (if (arriveBy) place.arrival ?: place.scheduledArrival else place.departure ?: place.scheduledDeparture)

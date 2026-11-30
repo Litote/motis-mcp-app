@@ -93,6 +93,10 @@ internal object LegGeometry {
         return Repair(points.subList(0, indexes.first()) + result + points.subList(indexes.last() + 1, points.size), parts)
     }
 
+    /** Index of the point of the [points] closest to each of the [stops], in their order (see [matchStops]). */
+    fun stopPoints(points: List<Pair<Double, Double>>, stops: List<Pair<Double, Double>>): List<Int> =
+        if (points.isEmpty()) emptyList() else matchStops(points, stops).map { it.index }
+
     /** Closest point of a stop: its [index] in the points, at [distanceKm]. */
     private class StopMatch(val index: Int, val distanceKm: Double)
 

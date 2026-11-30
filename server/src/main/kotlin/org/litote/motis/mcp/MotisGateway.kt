@@ -26,6 +26,7 @@ import org.litote.motis.mcp.dto.ShapeRepair
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
+import org.litote.motis.mcp.dto.endingAtHeadsigns
 import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.normalizeName
 import org.litote.motis.mcp.dto.toDto
@@ -459,7 +460,8 @@ class MotisGateway(
      */
     suspend fun trip(tripId: String, language: List<String>? = null): Itinerary {
         val body = timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = language).bodyOrFail()
-        val trip = repairShapes(body.onlyTrip(tripId)) { withRepairedShapes(it) }
+        // a train ends at its announced destination, its path cut before the repair of its shape
+        val trip = repairShapes(body.onlyTrip(tripId).endingAtHeadsigns()) { withRepairedShapes(it) }
         return withAlerts(listOf(trip), language).single()
     }
 
