@@ -51,7 +51,7 @@ class MotisMcpServerTest {
             assertEquals(
                 setOf(
                     "search_places", "server_info", "explore_area", "route_details", "reachability",
-                    "departures", "trip_details", "plan_journey", "rentals",
+                    "departures", "trip_details", "plan_journey", "rentals", "data_sources",
                 ),
                 tools.keys,
             )

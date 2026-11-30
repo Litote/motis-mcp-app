@@ -21,7 +21,8 @@
           "Follow a trip stop by stop",
           "Explore the lines and stops of an area",
           "Find shared bikes, scooters and cars",
-          "Show how far you can travel in a given time"
+          "Show how far you can travel in a given time",
+          "Explain where the transport data comes from"
         ],
         "websiteURL": "https://errance.litote.org",
         "supportURL": "https://github.com/Litote/motis-mcp-app/issues",

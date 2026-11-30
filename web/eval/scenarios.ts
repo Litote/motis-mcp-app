@@ -76,6 +76,14 @@ export const SCENARIOS: Scenario[] = [
     expect: { tools: ["search_places"] },
   },
   {
+    id: "data_sources",
+    prompt: "D'où viennent les horaires des transports à Lyon, et qui les exploite ?",
+    expect: {
+      tools: ["data_sources"],
+      args: [{ tool: "data_sources", label: "Lyon", check: (a) => mentions(["place"], "lyon")(a) || a.minLat !== undefined }],
+    },
+  },
+  {
     id: "server_info",
     prompt: "Quelle version de MOTIS utilise le serveur, et a-t-il du temps réel ?",
     expect: { tools: ["server_info"], answer: [{ label: "version", check: (a) => /\d+\.\d+/.test(a) }] },

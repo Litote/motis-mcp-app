@@ -13,6 +13,7 @@ import org.litote.motis.mcp.tools.addAreaTools
 import org.litote.motis.mcp.tools.addPlaceTools
 import org.litote.motis.mcp.tools.addRentalTools
 import org.litote.motis.mcp.tools.addRoutingTools
+import org.litote.motis.mcp.tools.addSourceTools
 import org.litote.motis.mcp.tools.addTimetableTools
 import java.util.Base64
 
@@ -43,6 +44,7 @@ private fun instructions(serverInfo: Boolean): String =
         "- reachability: how far one can go by public transport within a given time.",
         "- rentals: shared bikes, scooters and cars around a place.",
         "- search_places: stops, stations and addresses, by name or near a position.",
+        "- data_sources: where the data comes from: feeds, operators and shared mobility providers of a place, licenses.",
         "- server_info: version and capabilities of the server.".takeIf { serverInfo },
         "Give the places as the user said them: the tools search them, the best match is used. Call the tool answering",
         "the question directly (e.g. plan_journey for a journey), without search_places or explore_area first.",
@@ -94,4 +96,5 @@ fun createMotisMcpServer(
         addTimetableTools(gateway)
         addRoutingTools(gateway, CityJourneys(gateway, cityStations, rediscover = rediscoverStations))
         addRentalTools(gateway)
+        addSourceTools(gateway, config)
     }

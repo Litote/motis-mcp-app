@@ -34,6 +34,7 @@ export const EXAMPLES: Record<string, Record<string, unknown>> = {
   trip_details: { tripId: "20261016_20:00_it-trenitalia_0083_680083_0_v_68-6655-7E2F-0083_v_68-6655-7E2F-0083" },
   plan_journey: { from: "Lyon Part-Dieu", to: "Paris Gare de Lyon" },
   rentals: { place: "Lyon Part-Dieu", radiusKm: 0.5 },
+  data_sources: { place: "Lyon Part-Dieu" },
 };
 
 type Schema = { properties?: Record<string, { default?: unknown; examples?: unknown[] }>; required?: string[] };
