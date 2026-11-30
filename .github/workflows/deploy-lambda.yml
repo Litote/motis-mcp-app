@@ -143,8 +143,12 @@ jobs:
         working-directory: web
         run: npm test
 
+      # SITE_URL and SITE_TITLE: the link previews of index.html (web/vite.config.ts)
       - name: Build
         working-directory: web
+        env:
+          SITE_URL: ${{ vars.WEB_DOMAIN && format('https://{0}', vars.WEB_DOMAIN) || '' }}
+          SITE_TITLE: ${{ vars.MOTIS_APP_TITLE }}
         run: npm run build
 
       - name: Upload web dist
