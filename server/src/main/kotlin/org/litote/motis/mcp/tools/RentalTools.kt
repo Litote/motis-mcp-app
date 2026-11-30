@@ -16,9 +16,11 @@ fun Server.addRentalTools(gateway: MotisGateway) {
         labels = ToolLabels("Shared vehicles", "🚲 Finding shared vehicles…", "🚲 Shared vehicles found"),
         description =
             """
-            Use this when the user looks for shared bikes, scooters or cars around a place. Returns the sharing
-            providers, their stations with the vehicles and docks available, and the free-floating vehicles, shown on
-            a map. Not for public transport stops and lines (explore_area).
+            Use this when the user looks for shared bikes, scooters or cars around a place, or asks whether some are
+            available there (e.g. "are there shared bikes near Châtelet?", "where can I rent a scooter?"). Gives the
+            real-time availability, which you cannot know without it: the sharing providers of the area (e.g. Vélib',
+            Lime), their stations with the vehicles and free docks available now, and the free-floating vehicles,
+            shown on a map. Not for public transport stops and lines (explore_area).
             """.trimIndent(),
         output = OutputSchema(RentalsResult.serializer(), RENTALS_VIEW_FIELDS),
         view = UiView.RENTALS,
