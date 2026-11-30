@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
 # MCP server (stdio or Streamable HTTP) on a JVM. The views and the jar are built once on the build platform. The Java
-# runtime (jlink) and the AOT cache depend on the target platform (linux/amd64, linux/arm64): they are made on it: the CI and the
-# release build each platform on a runner of its own (ci.yml, release-please.yml).
+# runtime (jlink) and the AOT cache depend on the target platform (linux/amd64, linux/arm64), so they are made on it. The CI
+# and the release build each platform on a runner of its own (ci.yml, release-please.yml).
 
 # ─── Views (ui/) ──────────────────────────────────────────────────────────────
 FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68 AS ui

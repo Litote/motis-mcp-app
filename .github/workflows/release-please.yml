@@ -53,6 +53,39 @@ jobs:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+  # the OCI labels of the image, computed once so that both platforms carry the same ones (the tags are set by the
+  # docker job). With context git, the revision is the commit of the tag, not the one of the workflow_dispatch ref.
+  docker-labels:
+    name: Docker image labels ${{ needs.release-please.outputs.tag_name || inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+    outputs:
+      labels: ${{ steps.meta.outputs.labels }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ needs.release-please.outputs.tag_name || inputs.tag }}
+
+      - name: Extract release version
+        id: version
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name || inputs.tag }}
+        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          context: git
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: type=semver,pattern={{version}},value=${{ steps.version.outputs.version }}
+
   # The Java runtime (jlink) and the AOT cache are made on the target platform (see Dockerfile): each platform on a
   # runner of its own, the arm64 one without QEMU (an emulated build could hang until the timeout), as in ci.yml. Each
   # image is pushed without tag (by digest) and tested on its platform; the docker job below tags them together.
@@ -61,7 +94,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # built without cache, unlike ci.yml
     timeout-minutes: 30
-    needs: [release-please, sonar]
+    needs: [release-please, sonar, docker-labels]
     if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
@@ -98,15 +131,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # the OCI labels of the image (the tags are set by the docker job)
-      - name: Image metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ env.IMAGE }}
-          flavor: latest=false
-          tags: type=semver,pattern={{version}},value=${{ steps.version.outputs.version }}
-
       # no cache: a release is built from scratch (cache poisoning)
       - name: Build and push by digest
         id: build
@@ -115,7 +139,7 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: VERSION_NAME=${{ steps.version.outputs.version }}
-          labels: ${{ steps.meta.outputs.labels }}
+          labels: ${{ needs.docker-labels.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           provenance: mode=max
           sbom: true
