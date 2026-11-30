@@ -179,6 +179,18 @@ resource "aws_cloudfront_distribution" "app" {
     response_headers_policy_id = aws_cloudfront_response_headers_policy.app.id
   }
 
+  # Glama connector claim (https://<domain>/mcp/.well-known/glama.json): a static file of the bucket, before /mcp*
+  ordered_cache_behavior {
+    path_pattern               = "/mcp/.well-known/*"
+    target_origin_id           = "web"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.app.id
+  }
+
   # MCP endpoint (/mcp and /mcp/<host>): not cached, every method, CORS answered by the function URL. The origin request
   # policy forwards CloudFront-Viewer-Address, the client of the rate limit of the Lambda
   ordered_cache_behavior {
