@@ -144,7 +144,7 @@
             },
             {
               "description": "Find shared bikes, scooters and cars near a place.",
-              "prompt": "Are there shared bikes available near Châtelet in Paris?",
+              "prompt": "How many shared bikes are available right now near Châtelet in Paris? Show them on a map.",
               "tools_triggered": "rentals",
               "expected_behavior": "Lists the sharing providers around Châtelet (e.g. Vélib', Lime, Dott) and shows on a map their stations with the bikes and docks available, and the free-floating vehicles."
             },
