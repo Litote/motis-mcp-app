@@ -42,7 +42,7 @@ private fun instructions(serverInfo: Boolean): String =
         "- departures: next departures or arrivals of a stop; trip_details: all the stops of one of them.",
         "- explore_area: stops and lines around a place, on a map; route_details: one of these lines.",
         "- reachability: how far one can go by public transport within a given time.",
-        "- rentals: shared bikes, scooters and cars around a place.",
+        "- rentals: shared bikes, scooters and cars available now around a place (real-time stations and vehicles).",
         "- search_places: stops, stations and addresses, by name or near a position.",
         "- data_sources: where the data comes from: feeds, operators and shared mobility providers of a place, licenses.",
         "- server_info: version and capabilities of the server.".takeIf { serverInfo },
