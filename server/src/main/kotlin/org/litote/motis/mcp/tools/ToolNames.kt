@@ -23,6 +23,9 @@ enum class ToolNames {
     /** Name of the tool named [current] here. */
     fun name(current: String): String = if (this == LEGACY) LEGACY_TOOL_NAMES[current] ?: current else current
 
+    /** The tool named [current], to register here. */
+    fun tool(current: String): ToolName = ToolName(current, this)
+
     /** [text] naming the tools by their names here. */
     fun text(text: String): String = if (this == LEGACY) RENAMED.replace(text) { LEGACY_TOOL_NAMES.getValue(it.value) } else text
 
@@ -53,6 +56,12 @@ enum class ToolNames {
     companion object {
         fun of(host: McpHost?): ToolNames = if (host == null) CURRENT else LEGACY
     }
+}
+
+/** A tool to register: its verb_noun name, [current], and the [names] of the tools in its server. */
+data class ToolName(val current: String, val names: ToolNames = ToolNames.CURRENT) {
+    /** Name of the tool in its server. */
+    val name: String get() = names.name(current)
 }
 
 /** First name of the renamed tools, by verb_noun name. */

@@ -258,8 +258,7 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 
 fun Server.addTimetableTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "get_departures",
-        names = names,
+        tool = names.tool("get_departures"),
         labels = ToolLabels("Next departures", "🚉 Getting the departures…", "🚉 Departures ready"),
         description =
             """
@@ -297,8 +296,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, names: ToolNames = ToolNames
     }
 
     motisTool(
-        name = "get_trip",
-        names = names,
+        tool = names.tool("get_trip"),
         labels = ToolLabels("Trip stops", "🚆 Getting the trip…", "🚆 Trip ready"),
         description =
             """

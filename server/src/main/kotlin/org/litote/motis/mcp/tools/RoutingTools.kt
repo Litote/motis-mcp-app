@@ -25,8 +25,7 @@ import org.litote.motis.mcp.dto.withStops
 
 fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "plan_journey",
-        names = names,
+        tool = names.tool("plan_journey"),
         labels = ToolLabels("Plan a journey", "🧭 Planning journeys…", "🧭 Journeys found"),
         description =
             """

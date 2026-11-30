@@ -104,8 +104,7 @@ private fun ResolvedPlace.toDto(): PlaceDto = PlaceDto(name = name, lat = lat, l
 
 fun Server.addAreaTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "explore_area",
-        names = names,
+        tool = names.tool("explore_area"),
         labels = ToolLabels("Explore an area", "🗺️ Exploring the area…", "🗺️ Area ready"),
         description =
             """
@@ -135,8 +134,7 @@ fun Server.addAreaTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURR
     }
 
     motisTool(
-        name = "get_route",
-        names = names,
+        tool = names.tool("get_route"),
         labels = ToolLabels("Show a line", "🚏 Getting the line…", "🚏 Line ready"),
         description =
             """
@@ -165,8 +163,7 @@ fun Server.addAreaTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURR
     }
 
     motisTool(
-        name = "get_reachable_area",
-        names = names,
+        tool = names.tool("get_reachable_area"),
         labels = ToolLabels("Reachable area", "⏱️ Computing the reachable area…", "⏱️ Reachable area ready"),
         description =
             """

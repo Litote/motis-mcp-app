@@ -12,8 +12,7 @@ private const val NEAREST_STATIONS = 5
 
 fun Server.addRentalTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "find_rentals",
-        names = names,
+        tool = names.tool("find_rentals"),
         labels = ToolLabels("Shared vehicles", "🚲 Finding shared vehicles…", "🚲 Shared vehicles found"),
         description =
             """

@@ -180,8 +180,7 @@ private fun DataSourcesResult.summary(): String =
 /** Adds list_data_sources: where the data of the tools comes from, for every host (unlike get_server_info). */
 fun Server.addSourceTools(gateway: MotisGateway, config: MotisMcpConfig, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "list_data_sources",
-        names = names,
+        tool = names.tool("list_data_sources"),
         labels = ToolLabels("Data sources", "📚 Looking for the data sources…", "📚 Data sources found"),
         description =
             """

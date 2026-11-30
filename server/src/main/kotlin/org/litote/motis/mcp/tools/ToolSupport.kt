@@ -238,12 +238,11 @@ class ToolLabels(val title: String, val invoking: String, val invoked: String) {
 
 /**
  * Registers a read-only tool calling the MOTIS API, optionally rendered by [view]. [output] is the schema of its
- * `structuredContent`. [name] and the texts name the tools by their verb_noun names, given here by [names].
+ * `structuredContent`. [tool] and the texts name the tools by their verb_noun names, given in its server by its names.
  * [MotisToolException]s are returned as tool errors (`isError = true`), the other exceptions as a generic tool error.
  */
 fun Server.motisTool(
-    name: String,
-    names: ToolNames = ToolNames.CURRENT,
+    tool: ToolName,
     labels: ToolLabels,
     description: String,
     output: OutputSchema,
@@ -252,7 +251,8 @@ fun Server.motisTool(
     handler: suspend (Args) -> ToolOutput,
 ) {
     val schemaBuilder = SchemaBuilder().apply(schema)
-    val toolName = names.name(name)
+    val toolName = tool.name
+    val names = tool.names
     addTool(
         Tool(
             name = toolName,

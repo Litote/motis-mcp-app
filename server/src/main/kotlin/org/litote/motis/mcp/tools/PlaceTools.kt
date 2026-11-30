@@ -33,8 +33,7 @@ private fun PlaceMatchDto.summaryLine(): String {
 /** Adds search_places, and get_server_info when [serverInfo] (not for the users of an assistant: it describes the server). */
 fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boolean = true, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "search_places",
-        names = names,
+        tool = names.tool("search_places"),
         labels = ToolLabels("Search places", "🔎 Searching places…", "🔎 Places found"),
         description =
             """
@@ -87,8 +86,7 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boo
 
     if (!serverInfo) return
     motisTool(
-        name = "get_server_info",
-        names = names,
+        tool = names.tool("get_server_info"),
         labels = ToolLabels("Server information", "ℹ️ Reading the server information…", "ℹ️ Server information ready"),
         description =
             """
