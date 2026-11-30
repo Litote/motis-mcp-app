@@ -26,7 +26,7 @@ import org.litote.motis.mcp.dto.withStops
 fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys) {
     motisTool(
         name = "plan_journey",
-        title = "Plan a journey",
+        labels = ToolLabels("Plan a journey", "🧭 Planning journeys…", "🧭 Journeys found"),
         description =
             """
             Use this when the user asks how to get from one place to another by public transport (itineraries, times,
@@ -40,7 +40,6 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys) {
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(JourneyResult.serializer()),
-        status = ToolStatus("🧭 Planning journeys…", "🧭 Journeys found"),
         view = UiView.ITINERARY,
         schema = {
             string("from", "Origin: place name, stop id or 'lat,lon'. Default: 'position'.")

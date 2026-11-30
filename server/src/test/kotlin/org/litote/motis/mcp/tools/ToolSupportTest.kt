@@ -70,10 +70,9 @@ class ToolSupportTest {
                     ).apply {
                         motisTool(
                             name = "broken",
-                            title = "Broken",
+                            labels = ToolLabels("Broken", "Failing…", "Failed"),
                             description = "Fails.",
                             output = OutputSchema(SearchResult.serializer()),
-                            status = ToolStatus("Failing…", "Failed"),
                         ) { error("secret details") }
                     }
                 val (clientTransport, serverTransport) = InMemoryTransport.pair()

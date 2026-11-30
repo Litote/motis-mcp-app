@@ -70,7 +70,7 @@ private fun ResolvedPlace.toDto(): PlaceDto = PlaceDto(name = name, lat = lat, l
 fun Server.addAreaTools(gateway: MotisGateway) {
     motisTool(
         name = "explore_area",
-        title = "Explore an area",
+        labels = ToolLabels("Explore an area", "🗺️ Exploring the area…", "🗺️ Area ready"),
         description =
             """
             Use this when the user asks which public transport stops and lines there are around a place, or whether
@@ -80,7 +80,6 @@ fun Server.addAreaTools(gateway: MotisGateway) {
             Not for a journey (plan_journey) nor for shared bikes, scooters and cars (rentals).
             """.trimIndent(),
         output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
-        status = ToolStatus("🗺️ Exploring the area…", "🗺️ Area ready"),
         view = UiView.EXPLORER,
         schema = {
             areaArguments()
@@ -100,14 +99,13 @@ fun Server.addAreaTools(gateway: MotisGateway) {
 
     motisTool(
         name = "route_details",
-        title = "Show a line",
+        labels = ToolLabels("Show a line", "🚏 Getting the line…", "🚏 Line ready"),
         description =
             """
             Use this when the user asks about a line found by explore_area: shows it on a map with its path and all its
             stops. 'routeIdx' comes from explore_area.
             """.trimIndent(),
         output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
-        status = ToolStatus("🚏 Getting the line…", "🚏 Line ready"),
         view = UiView.EXPLORER,
         schema = {
             integer("routeIdx", "Route index returned by explore_area.", required = true, minimum = 0)
@@ -124,7 +122,7 @@ fun Server.addAreaTools(gateway: MotisGateway) {
 
     motisTool(
         name = "reachability",
-        title = "Reachable area",
+        labels = ToolLabels("Reachable area", "⏱️ Computing the reachable area…", "⏱️ Reachable area ready"),
         description =
             """
             Use this when the user asks how far they can go by public transport within a given time (e.g. "where can I
@@ -133,7 +131,6 @@ fun Server.addAreaTools(gateway: MotisGateway) {
             Not for a journey to a given destination (plan_journey).
             """.trimIndent(),
         output = OutputSchema(ReachabilityResult.serializer(), REACHABILITY_VIEW_FIELDS),
-        status = ToolStatus("⏱️ Computing the reachable area…", "⏱️ Reachable area ready"),
         view = UiView.EXPLORER,
         schema = {
             string("place", "Origin: place name, stop name, stop id or 'lat,lon'.", required = true)

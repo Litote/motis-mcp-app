@@ -13,7 +13,7 @@ private const val NEAREST_STATIONS = 5
 fun Server.addRentalTools(gateway: MotisGateway) {
     motisTool(
         name = "rentals",
-        title = "Shared vehicles",
+        labels = ToolLabels("Shared vehicles", "🚲 Finding shared vehicles…", "🚲 Shared vehicles found"),
         description =
             """
             Use this when the user looks for shared bikes, scooters or cars around a place. Returns the sharing
@@ -21,7 +21,6 @@ fun Server.addRentalTools(gateway: MotisGateway) {
             a map. Not for public transport stops and lines (explore_area).
             """.trimIndent(),
         output = OutputSchema(RentalsResult.serializer(), RENTALS_VIEW_FIELDS),
-        status = ToolStatus("🚲 Finding shared vehicles…", "🚲 Shared vehicles found"),
         view = UiView.RENTALS,
         schema = {
             areaArguments()

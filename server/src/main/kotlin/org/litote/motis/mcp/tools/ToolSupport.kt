@@ -27,7 +27,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.MotisToolException
-import org.litote.motis.mcp.apps.ToolVisibility
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
 import org.litote.motis.mcp.dto.LegPolylines
@@ -217,15 +216,15 @@ class Args(private val arguments: JsonObject, private val bounds: Map<String, Lo
 }
 
 /**
- * Status of a tool call shown by ChatGPT while it runs ([invoking]) and once done ([invoked]), at most 64 characters:
- * the pictogram of the tool, then a few words.
+ * Labels of a tool: its readable [title], and the status of a call shown by ChatGPT while it runs ([invoking]) and once
+ * done ([invoked]), at most 64 characters: the pictogram of the tool, then a few words.
  */
-class ToolStatus(val invoking: String, val invoked: String) {
+class ToolLabels(val title: String, val invoking: String, val invoked: String) {
     init {
         require(invoking.length <= MAX_STATUS_LENGTH && invoked.length <= MAX_STATUS_LENGTH) { "status longer than $MAX_STATUS_LENGTH characters" }
     }
 
-    fun meta(): JsonObject =
+    fun statusMeta(): JsonObject =
         buildJsonObject {
             put("openai/toolInvocation/invoking", invoking)
             put("openai/toolInvocation/invoked", invoked)
@@ -238,17 +237,15 @@ class ToolStatus(val invoking: String, val invoked: String) {
 
 /**
  * Registers a read-only tool calling the MOTIS API, optionally rendered by [view]. [output] is the schema of its
- * `structuredContent`, [status] the text shown while it runs.
+ * `structuredContent`.
  * [MotisToolException]s are returned as tool errors (`isError = true`), the other exceptions as a generic tool error.
  */
 fun Server.motisTool(
     name: String,
-    title: String,
+    labels: ToolLabels,
     description: String,
     output: OutputSchema,
-    status: ToolStatus,
     view: UiView? = null,
-    visibility: List<ToolVisibility>? = null,
     schema: SchemaBuilder.() -> Unit = {},
     handler: suspend (Args) -> ToolOutput,
 ) {
@@ -256,13 +253,13 @@ fun Server.motisTool(
     addTool(
         Tool(
             name = name,
-            title = title,
+            title = labels.title,
             description = description,
             inputSchema = schemaBuilder.build(),
             outputSchema = output.schema,
             annotations =
-                ToolAnnotations(title = title, readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
-            meta = JsonObject(view?.toolMeta(visibility).orEmpty() + status.meta()),
+                ToolAnnotations(title = labels.title, readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
+            meta = JsonObject(view?.toolMeta().orEmpty() + labels.statusMeta()),
         ),
     ) { request ->
         val arguments = request.arguments ?: JsonObject(emptyMap())

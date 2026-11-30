@@ -34,7 +34,7 @@ private fun PlaceMatchDto.summaryLine(): String {
 fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boolean = true) {
     motisTool(
         name = "search_places",
-        title = "Search places",
+        labels = ToolLabels("Search places", "🔎 Searching places…", "🔎 Places found"),
         description =
             """
             Use this when the user asks for stops, stations, addresses or places themselves (e.g. "which stations are
@@ -43,7 +43,6 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boo
             Not needed before planning a journey or showing departures: those tools take the place names directly.
             """.trimIndent(),
         output = OutputSchema(SearchResult.serializer()),
-        status = ToolStatus("🔎 Searching places…", "🔎 Places found"),
         schema = {
             string("text", "Name to search (e.g. 'Lyon Part-Dieu'), or 'lat,lon' for reverse geocoding.", required = true)
             stringArray("types", "Restricts the result types.", LOCATION_TYPES)
@@ -87,14 +86,13 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boo
     if (!serverInfo) return
     motisTool(
         name = "server_info",
-        title = "Server information",
+        labels = ToolLabels("Server information", "ℹ️ Reading the server information…", "ℹ️ Server information ready"),
         description =
             """
             Use this only when the user asks about the server itself: its version, whether real-time data and shared
             vehicles are available, its limits and default map position. Not needed before the other tools.
             """.trimIndent(),
         output = OutputSchema(ServerInfoResult.serializer()),
-        status = ToolStatus("ℹ️ Reading the server information…", "ℹ️ Server information ready"),
     ) {
         val health = gateway.health()
         val initial = gateway.initial()

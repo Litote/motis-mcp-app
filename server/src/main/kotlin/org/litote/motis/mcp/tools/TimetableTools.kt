@@ -244,7 +244,7 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 fun Server.addTimetableTools(gateway: MotisGateway) {
     motisTool(
         name = "departures",
-        title = "Next departures",
+        labels = ToolLabels("Next departures", "🚉 Getting the departures…", "🚉 Departures ready"),
         description =
             """
             Use this when the user asks for the next departures or arrivals of a stop or station (timetable, delays,
@@ -256,7 +256,6 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(DeparturesResult.serializer()),
-        status = ToolStatus("🚉 Getting the departures…", "🚉 Departures ready"),
         view = UiView.DEPARTURES,
         schema = {
             string("stopId", "Exact stop id.")
@@ -280,7 +279,7 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
 
     motisTool(
         name = "trip_details",
-        title = "Trip stops",
+        labels = ToolLabels("Trip stops", "🚆 Getting the trip…", "🚆 Trip ready"),
         description =
             """
             Use this when the user asks for all the stops and times of a train, bus or other vehicle of a departures or
@@ -288,7 +287,6 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(TripResult.serializer()),
-        status = ToolStatus("🚆 Getting the trip…", "🚆 Trip ready"),
         view = UiView.DEPARTURES,
         schema = {
             string("tripId", "Trip id, from departures or plan_journey.", required = true)
