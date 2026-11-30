@@ -30,10 +30,10 @@ private fun PlaceMatchDto.summaryLine(): String {
     return "- $name [$type] $use" + (area?.let { " — $it" } ?: "") + lines
 }
 
-/** Adds search_places, and server_info when [serverInfo] (not for the users of an assistant: it describes the server). */
-fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boolean = true) {
+/** Adds search_places, and get_server_info when [serverInfo] (not for the users of an assistant: it describes the server). */
+fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boolean = true, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "search_places",
+        tool = names.tool("search_places"),
         labels = ToolLabels("Search places", "🔎 Searching places…", "🔎 Places found"),
         description =
             """
@@ -41,6 +41,7 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boo
             there in Lyon?", "what is near me?"). Searches them by name, or lists what is near a 'lat,lon'. Returns the
             id of each stop and the 'lat,lon' of the other places, which the other tools accept.
             Not needed before planning a journey or showing departures: those tools take the place names directly.
+            Not for the stops and lines of an area shown on a map (explore_area).
             """.trimIndent(),
         output = OutputSchema(SearchResult.serializer()),
         schema = {
@@ -85,12 +86,13 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boo
 
     if (!serverInfo) return
     motisTool(
-        name = "server_info",
+        tool = names.tool("get_server_info"),
         labels = ToolLabels("Server information", "ℹ️ Reading the server information…", "ℹ️ Server information ready"),
         description =
             """
             Use this only when the user asks about the server itself: its version, whether real-time data and shared
             vehicles are available, its limits and default map position. Not needed before the other tools.
+            Not for where the data comes from, its feeds, operators and licenses (list_data_sources).
             """.trimIndent(),
         output = OutputSchema(ServerInfoResult.serializer()),
     ) {

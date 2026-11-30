@@ -131,8 +131,8 @@ class MotisToolsTest {
             val stopTimesCalls =
                 List(2) {
                     client.callTool("search_places", mapOf("text" to "Lyon Part-Dieu"))
-                    client.callTool("server_info", emptyMap())
-                    client.callTool("departures", mapOf("stopId" to "stop"))
+                    client.callTool("get_server_info", emptyMap())
+                    client.callTool("get_departures", mapOf("stopId" to "stop"))
                     calls("/api/v6/stoptimes")
                 }
             client.callTool("search_places", mapOf("text" to "Lyon Part-Dieu", "language" to "fr"))
@@ -151,7 +151,7 @@ class MotisToolsTest {
         withMcpClient(motis) { client ->
             suspend fun stopTimesCalls(arguments: Map<String, Any>): Int {
                 val before = motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" }
-                val result = client.callTool("departures", arguments)
+                val result = client.callTool("get_departures", arguments)
                 assertNotNull(result.data(DeparturesResult.serializer()).stationLines)
                 return motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" } - before
             }
@@ -170,7 +170,7 @@ class MotisToolsTest {
         val motis = transitous()
         withMcpClient(motis) { client ->
             repeat(2) {
-                val result = client.callTool("departures", mapOf("stopId" to "stop"))
+                val result = client.callTool("get_departures", mapOf("stopId" to "stop"))
                 assertEquals("FR", result.data(DeparturesResult.serializer()).stop.country)
             }
             assertEquals(1, motis.requests.count { it.url.encodedPath == "/api/v1/reverse-geocode" })
@@ -191,7 +191,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            suspend fun board() = client.callTool("departures", mapOf("stopId" to "stop")).data(DeparturesResult.serializer())
+            suspend fun board() = client.callTool("get_departures", mapOf("stopId" to "stop")).data(DeparturesResult.serializer())
 
             repeat(2) {
                 val unknown = board()
@@ -207,7 +207,7 @@ class MotisToolsTest {
     fun `arrivals are the ones from the time on, not the ones before it`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            client.callTool("departures", mapOf("stopId" to "stop", "arriveBy" to true))
+            client.callTool("get_departures", mapOf("stopId" to "stop", "arriveBy" to true))
             val request = motis.requests.last { it.url.encodedPath == "/api/v6/stoptimes" }
             assertEquals("true", request.url.parameters["arriveBy"])
             assertEquals("LATER", request.url.parameters["direction"])
@@ -219,7 +219,7 @@ class MotisToolsTest {
         val motis = transitous()
         withMcpClient(motis) { client ->
             // stop given by id: its time zone is asked to MOTIS
-            client.callTool("departures", mapOf("stopId" to "stop", "time" to "2026-10-12T23:00"))
+            client.callTool("get_departures", mapOf("stopId" to "stop", "time" to "2026-10-12T23:00"))
             val stopTimes = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" }
             assertEquals("1", stopTimes.first().url.parameters["n"])
             assertEquals("2026-10-12T21:00:00Z", stopTimes[1].url.parameters["time"])
@@ -231,17 +231,17 @@ class MotisToolsTest {
 
             // coordinates: the time zone of the nearest place
             motis.requests.clear()
-            client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30"))
+            client.callTool("get_reachable_area", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30"))
             assertEquals("2026-10-12T06:30:00Z", motis.request("/api/v6/one-to-all").url.parameters["time"])
             assertEquals("1", motis.request("/api/v1/reverse-geocode").url.parameters["numResults"])
 
             // with an offset, as given
             motis.requests.clear()
-            client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30:00-04:00"))
+            client.callTool("get_reachable_area", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30:00-04:00"))
             assertEquals("2026-10-12T12:30:00Z", motis.request("/api/v6/one-to-all").url.parameters["time"])
             assertTrue(motis.requests.none { it.url.encodedPath == "/api/v1/reverse-geocode" })
 
-            val invalid = client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "tomorrow 8am"))
+            val invalid = client.callTool("get_reachable_area", mapOf("place" to "45.7605,4.8597", "time" to "tomorrow 8am"))
             assertEquals("Invalid argument: 'time' must be an ISO-8601 date-time, e.g. 2026-10-09T08:00:00+02:00", invalid.text())
         }
     }
@@ -249,7 +249,7 @@ class MotisToolsTest {
     @Test
     fun `the time zone of a date-time without offset must be known`() {
         withMcpClient(MockMotis { respondJson("[]") }) { client ->
-            val result = client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30"))
+            val result = client.callTool("get_reachable_area", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30"))
 
             assertEquals(
                 "Invalid argument: 'time' has no UTC offset and the time zone of the place is unknown: add the offset, e.g. 2026-10-09T08:00:00+02:00",
@@ -272,14 +272,14 @@ class MotisToolsTest {
     fun `integer arguments out of their bounds are tool errors`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            val departures = client.callTool("departures", mapOf("stopId" to "stop", "count" to 1000))
+            val departures = client.callTool("get_departures", mapOf("stopId" to "stop", "count" to 1000))
             assertEquals(true, departures.isError)
             assertEquals("Invalid argument: 'count' must be between 1 and 100", departures.text())
 
-            val reachability = client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "maxTravelTimeMinutes" to 100_000))
+            val reachability = client.callTool("get_reachable_area", mapOf("place" to "45.7605,4.8597", "maxTravelTimeMinutes" to 100_000))
             assertEquals("Invalid argument: 'maxTravelTimeMinutes' must be between 1 and 240", reachability.text())
 
-            val route = client.callTool("route_details", mapOf("routeIdx" to -1))
+            val route = client.callTool("get_route", mapOf("routeIdx" to -1))
             assertEquals("Invalid argument: 'routeIdx' must be at least 0", route.text())
 
             assertEquals(emptyList(), motis.requests)
@@ -299,7 +299,7 @@ class MotisToolsTest {
     @Test
     fun `server_info describes the server`() {
         withMcpClient(transitous()) { client ->
-            val result = client.callTool("server_info", emptyMap())
+            val result = client.callTool("get_server_info", emptyMap())
 
             val info = result.data(ServerInfoResult.serializer())
             assertEquals("v2.11.3", info.motisVersion)
@@ -321,7 +321,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val info = client.callTool("server_info", emptyMap()).data(ServerInfoResult.serializer())
+            val info = client.callTool("get_server_info", emptyMap()).data(ServerInfoResult.serializer())
 
             assertEquals(false, info.realTime)
         }
@@ -421,7 +421,7 @@ class MotisToolsTest {
     fun `route_details shows the route with its stops`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            val result = client.callTool("route_details", mapOf("routeIdx" to 943560, "language" to "fr"))
+            val result = client.callTool("get_route", mapOf("routeIdx" to 943560, "language" to "fr"))
 
             val route = result.data(AreaResult.serializer())
             assertEquals("routeDetails", route.kind)
@@ -439,10 +439,43 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `get_route finds a line by its name among the lines around a place`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result = client.callTool("get_route", mapOf("line" to "ave int", "place" to "45.7605,4.8597"))
+
+            assertNotEquals(true, result.isError, result.text())
+            assertEquals("803145", motis.request("/api/experimental/map/route-details").url.parameters["routeIdx"])
+        }
+    }
+
+    @Test
+    fun `get_route of an unknown line name lists the lines around the place`() {
+        withMcpClient(transitous()) { client ->
+            val result = client.callTool("get_route", mapOf("line" to "T9", "place" to "45.7605,4.8597"))
+
+            assertEquals(true, result.isError)
+            assertTrue(result.text().startsWith("No line \"T9\" around 45.7605,4.8597: the lines there are "), result.text())
+            assertTrue("HIGHSPEED_RAIL AVE INT" in result.text(), result.text())
+        }
+    }
+
+    @Test
+    fun `get_route needs a line and a place, or a routeIdx`() {
+        withMcpClient(transitous()) { client ->
+            assertEquals(
+                "Invalid argument: 'line' and 'place', or 'routeIdx', are required",
+                client.callTool("get_route", emptyMap()).text(),
+            )
+            assertEquals("Invalid argument: 'place' is required with 'line'", client.callTool("get_route", mapOf("line" to "T4")).text())
+        }
+    }
+
+    @Test
     fun `reachability geocodes its origin in the requested language`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            client.callTool("reachability", mapOf("place" to "Lyon Part-Dieu", "language" to "fr"))
+            client.callTool("get_reachable_area", mapOf("place" to "Lyon Part-Dieu", "language" to "fr"))
 
             assertEquals("fr", motis.request("/api/v1/geocode").url.parameters["language"])
         }
@@ -454,7 +487,7 @@ class MotisToolsTest {
         withMcpClient(motis) { client ->
             val result =
                 client.callTool(
-                    "reachability",
+                    "get_reachable_area",
                     mapOf("place" to "45.7605,4.8597", "maxTravelTimeMinutes" to 10, "arriveBy" to true, "maxTransfers" to 1, "modes" to listOf("TRAM")),
                 )
 
@@ -484,7 +517,7 @@ class MotisToolsTest {
         withMcpClient(motis) { client ->
             val result =
                 client.callTool(
-                    "departures",
+                    "get_departures",
                     mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "arriveBy" to true, "pageCursor" to "CURSOR", "modes" to listOf("HIGHSPEED_RAIL")),
                 )
 
@@ -521,7 +554,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "be-sncb_8772319"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "be-sncb_8772319"))
 
             val data = result.data(DeparturesResult.serializer())
             assertEquals(listOf("6633", "9852", "6602"), data.stopTimes.map { it.trainNumber })
@@ -568,7 +601,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "IDFM:71139"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "IDFM:71139"))
 
             assertNull(result.isError, result.text())
             val data = result.data(DeparturesResult.serializer())
@@ -587,7 +620,7 @@ class MotisToolsTest {
                 respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") buses else fixture(FIXTURES.getValue(request.url.encodedPath)))
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "IDFM:71139"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "IDFM:71139"))
 
             assertNull(result.isError, result.text())
             assertEquals(1, motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" })
@@ -605,7 +638,7 @@ class MotisToolsTest {
                 respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") withoutTz else fixture(FIXTURES.getValue(request.url.encodedPath)))
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "time" to "2026-10-12T23:00"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "time" to "2026-10-12T23:00"))
 
             assertNull(result.isError, result.text())
             assertEquals("Europe/Paris", result.data(DeparturesResult.serializer()).stop.tz)
@@ -619,7 +652,7 @@ class MotisToolsTest {
     fun `departures of buses only do not look for the trains around the stop`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "modes" to listOf("BUS")))
+            val result = client.callTool("get_departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "modes" to listOf("BUS")))
 
             assertNull(result.isError, result.text())
             assertEquals(1, motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" })
@@ -630,7 +663,7 @@ class MotisToolsTest {
     fun `first page of departures of a railway station lists the lines of the station`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303"))
 
             val probes = motis.requests.filter { it.url.parameters["fetchStops"] == "false" }
             // concurrent requests, in any order
@@ -660,7 +693,7 @@ class MotisToolsTest {
             // as a tab of the view: the lines and their modes
             val result =
                 client.callTool(
-                    "departures",
+                    "get_departures",
                     mapOf(
                         "stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303",
                         "station" to true,
@@ -687,7 +720,7 @@ class MotisToolsTest {
         withMcpClient(motis) { client ->
             val result =
                 client.callTool(
-                    "departures",
+                    "get_departures",
                     mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("TGV INOUI"), "count" to 5),
                 )
 
@@ -705,7 +738,7 @@ class MotisToolsTest {
     fun `departures of unknown lines of a station asked without modes read the pages of all the modes`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("X")))
+            client.callTool("get_departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("X")))
 
             val pages = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["fetchStops"] == "true" }
             assertTrue(pages.all { it.url.parameters["mode"] == null }, pages.map { it.url.parameters["mode"] }.toString())
@@ -718,7 +751,7 @@ class MotisToolsTest {
         withMcpClient(motis) { client ->
             val result =
                 client.callTool(
-                    "departures",
+                    "get_departures",
                     mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("A"), "pageCursor" to "EARLIER|1"),
                 )
 
@@ -736,7 +769,7 @@ class MotisToolsTest {
     fun `departures of a station without lines filter`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true))
+            val result = client.callTool("get_departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true))
 
             val data = result.data(DeparturesResult.serializer())
             assertEquals(3, data.stopTimes.size)
@@ -751,7 +784,7 @@ class MotisToolsTest {
         val motis = transitous()
         withMcpClient(motis) { client ->
             val result =
-                client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "modes" to listOf("HIGHSPEED_RAIL")))
+                client.callTool("get_departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "modes" to listOf("HIGHSPEED_RAIL")))
 
             assertNull(result.data(DeparturesResult.serializer()).stationLines)
             assertEquals(1, motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" })
@@ -761,7 +794,7 @@ class MotisToolsTest {
     @Test
     fun `departures requires a stop`() {
         withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
-            val result = client.callTool("departures", emptyMap())
+            val result = client.callTool("get_departures", emptyMap())
 
             assertEquals(true, result.isError)
             assertEquals("Invalid argument: 'stopId' or 'stop' is required", result.text())
@@ -772,7 +805,7 @@ class MotisToolsTest {
     fun `departures of an unknown stop id are a tool error`() {
         val motis = MockMotis { respondJson("""{"error":"no radius: stop_found=false, center_parsed=false"}""", HttpStatusCode.BadRequest) }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "fr-horaires-sncf_XXX"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "fr-horaires-sncf_XXX"))
 
             assertEquals(true, result.isError)
             assertEquals(
@@ -793,7 +826,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "fr-horaires-sncf_XXX", "stop" to "Lyon Part-Dieu"))
+            val result = client.callTool("get_departures", mapOf("stopId" to "fr-horaires-sncf_XXX", "stop" to "Lyon Part-Dieu"))
 
             assertNull(result.isError, result.text())
             assertEquals(
@@ -810,7 +843,7 @@ class MotisToolsTest {
         val motis = transitous()
         withMcpClient(motis) { client ->
             val tripId = "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392"
-            val result = client.callTool("trip_details", mapOf("tripId" to tripId))
+            val result = client.callTool("get_trip", mapOf("tripId" to tripId))
 
             val trip = result.data(TripResult.serializer())
             assertEquals(tripId, trip.tripId)
@@ -837,7 +870,7 @@ class MotisToolsTest {
         val joined = JsonObject(trip + ("legs" to JsonArray(listOf(leg, returnLeg))) + ("transfers" to JsonPrimitive(1)))
         val motis = MockMotis { respondJson(joined.toString()) }
         withMcpClient(motis) { client ->
-            val result = client.callTool("trip_details", mapOf("tripId" to "return"))
+            val result = client.callTool("get_trip", mapOf("tripId" to "return"))
 
             val itinerary = result.data(TripResult.serializer()).itinerary
             assertEquals(listOf("return"), itinerary.legs.map { it.tripId })
@@ -845,7 +878,7 @@ class MotisToolsTest {
             assertEquals("false", motis.request("/api/v6/trip").url.parameters["joinInterlinedLegs"])
 
             // a trip id of another form than the ones of the legs: the whole trip
-            val other = client.callTool("trip_details", mapOf("tripId" to "other")).data(TripResult.serializer()).itinerary
+            val other = client.callTool("get_trip", mapOf("tripId" to "other")).data(TripResult.serializer()).itinerary
             assertEquals(2, other.legs.size)
             assertEquals(1, other.transfers)
         }
@@ -854,13 +887,13 @@ class MotisToolsTest {
     @Test
     fun `trip_details reports the error of MOTIS, and an unexpected status`() {
         withMcpClient(MockMotis { respondJson("""{"error": "trip not found"}""", HttpStatusCode.NotFound) }) { client ->
-            val result = client.callTool("trip_details", mapOf("tripId" to "gone"))
+            val result = client.callTool("get_trip", mapOf("tripId" to "gone"))
 
             assertEquals(true, result.isError)
             assertEquals("MOTIS error: trip not found", result.text())
         }
         withMcpClient(MockMotis { respondJson("", HttpStatusCode.Forbidden) }) { client ->
-            assertEquals(true, client.callTool("trip_details", mapOf("tripId" to "trip")).isError)
+            assertEquals(true, client.callTool("get_trip", mapOf("tripId" to "trip")).isError)
         }
     }
 
@@ -1226,7 +1259,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("reachability", mapOf("place" to "nope_123"))
+            val result = client.callTool("get_reachable_area", mapOf("place" to "nope_123"))
 
             assertEquals(true, result.isError)
             assertEquals("No place found for \"nope_123\"", result.text())
@@ -1243,7 +1276,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("reachability", mapOf("place" to "fr-horaires-sncf_87723197"))
+            val result = client.callTool("get_reachable_area", mapOf("place" to "fr-horaires-sncf_87723197"))
 
             assertEquals(true, result.isError)
             assertEquals("MOTIS server temporarily unavailable (HTTP status 503): retry in a moment", result.text())
@@ -1288,7 +1321,7 @@ class MotisToolsTest {
             """.trimIndent()
         val motis = MockMotis { respondJson(matches) }
         withMcpClient(motis) { client ->
-            val result = client.callTool("departures", mapOf("stop" to "Saint-Michel"))
+            val result = client.callTool("get_departures", mapOf("stop" to "Saint-Michel"))
 
             assertEquals(true, result.isError)
             assertEquals(
@@ -1381,7 +1414,7 @@ class MotisToolsTest {
             ]
             """.trimIndent()
         withMcpClient(MockMotis { respondJson(matches) }) { client ->
-            val result = client.callTool("departures", mapOf("stop" to "Gare"))
+            val result = client.callTool("get_departures", mapOf("stop" to "Gare"))
 
             assertEquals(true, result.isError)
             assertTrue(result.text().contains("- Gare (45.76,4.86): stopId=\"lyon\"\n- Gare (48.84,2.37): stopId=\"paris\"\n"), result.text())
@@ -1434,7 +1467,7 @@ class MotisToolsTest {
     @Test
     fun `MOTIS failures without error body are tool errors`() {
         withMcpClient(MockMotis { respondJson("oops", HttpStatusCode.InternalServerError) }) { client ->
-            val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
+            val result = client.callTool("get_trip", mapOf("tripId" to "trip"))
 
             assertEquals(true, result.isError)
             assertEquals("MOTIS server unreachable or invalid response: retry in a moment", result.text())
@@ -1444,7 +1477,7 @@ class MotisToolsTest {
     @Test
     fun `network errors are tool errors asking to retry`() {
         withMcpClient(MockMotis { throw java.io.IOException("connection reset") }) { client ->
-            val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
+            val result = client.callTool("get_trip", mapOf("tripId" to "trip"))
 
             assertEquals(true, result.isError)
             assertEquals("MOTIS server unreachable or invalid response: retry in a moment", result.text())
@@ -1454,13 +1487,13 @@ class MotisToolsTest {
     @Test
     fun `transient HTTP statuses are tool errors asking to retry`() {
         withMcpClient(MockMotis { respondJson("", HttpStatusCode.ServiceUnavailable) }) { client ->
-            val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
+            val result = client.callTool("get_trip", mapOf("tripId" to "trip"))
 
             assertEquals(true, result.isError)
             assertEquals("MOTIS server temporarily unavailable (HTTP status 503): retry in a moment", result.text())
         }
         withMcpClient(MockMotis { respondJson("", HttpStatusCode.TooManyRequests) }) { client ->
-            val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
+            val result = client.callTool("get_trip", mapOf("tripId" to "trip"))
 
             assertEquals("MOTIS server rate limit reached: retry in a minute", result.text())
         }
@@ -1470,7 +1503,7 @@ class MotisToolsTest {
     fun `data_sources without place lists the sources of the server`() {
         val motis = MockMotis { error("no MOTIS call expected") }
         withMcpClient(motis) { client ->
-            val result = client.callTool("data_sources", emptyMap())
+            val result = client.callTool("list_data_sources", emptyMap())
 
             val sources = result.data(DataSourcesResult.serializer())
             assertNull(sources.area)
@@ -1497,7 +1530,7 @@ class MotisToolsTest {
                 }
             }
         withMcpClient(motis) { client ->
-            val result = client.callTool("data_sources", mapOf("place" to "45.7605,4.8597", "radiusKm" to 0.5))
+            val result = client.callTool("list_data_sources", mapOf("place" to "45.7605,4.8597", "radiusKm" to 0.5))
 
             val sources = result.data(DataSourcesResult.serializer())
             assertEquals("45.7605,4.8597 (0.5 km)", sources.area)

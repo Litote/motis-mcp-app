@@ -54,7 +54,7 @@ internal fun DeparturesResult.summary(): String =
         }
         appendAlerts(alerts)
         stationLines?.let { lines ->
-            appendLine("Lines of the station (departures with station=true, modes and lines):")
+            appendLine("Lines of the station (get_departures with station=true, modes and lines):")
             lines.groupBy { it.mode }.forEach { (mode, l) -> appendLine("- $mode: ${l.joinToString { line -> line.line + (line.agency.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") }}") }
         }
     }.trimEnd()
@@ -256,9 +256,9 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
     }
 }
 
-fun Server.addTimetableTools(gateway: MotisGateway) {
+fun Server.addTimetableTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "departures",
+        tool = names.tool("get_departures"),
         labels = ToolLabels("Next departures", "🚉 Getting the departures…", "🚉 Departures ready"),
         description =
             """
@@ -296,18 +296,19 @@ fun Server.addTimetableTools(gateway: MotisGateway) {
     }
 
     motisTool(
-        name = "trip_details",
+        tool = names.tool("get_trip"),
         labels = ToolLabels("Trip stops", "🚆 Getting the trip…", "🚆 Trip ready"),
         description =
             """
-            Use this when the user asks for all the stops and times of a train, bus or other vehicle of a departures or
-            plan_journey result (e.g. "where does this train stop?"). 'tripId' comes from those results.
+            Use this when the user asks for all the stops and times of a train, bus or other vehicle of a get_departures
+            or plan_journey result (e.g. "where does this train stop?"). 'tripId' comes from those results.
+            Not for a whole line with its path and all its stops (get_route).
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(TripResult.serializer()),
         view = UiView.DEPARTURES,
         schema = {
-            string("tripId", "Trip id, from departures or plan_journey.", required = true)
+            string("tripId", "Trip id, from get_departures or plan_journey.", required = true)
             string(
                 "realTimeTripId",
                 "The realTimeTripId of the departure, if it has one: the same train in another data source, which gives its real time.",

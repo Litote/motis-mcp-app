@@ -21,7 +21,7 @@ vi.mock("./McpAppView", () => ({
 const { DevHost, EXAMPLES, initialArgs } = await import("./DevHost");
 
 const departures: Tool = {
-  name: "departures",
+  name: "get_departures",
   description: "Next departures",
   inputSchema: {
     type: "object",
@@ -38,7 +38,7 @@ function server() {
     instructions: "",
     tools: new Map([
       ["geocode", geocode],
-      ["departures", departures],
+      ["get_departures", departures],
     ]),
     resources: new Map(),
   });
@@ -54,7 +54,7 @@ afterEach(() => {
 
 describe("initialArgs", () => {
   it("gives the example arguments of the tool", () => {
-    expect(JSON.parse(initialArgs(departures))).toEqual(EXAMPLES.departures);
+    expect(JSON.parse(initialArgs(departures))).toEqual(EXAMPLES.get_departures);
   });
 
   it("gives the required arguments of a tool without example, with their default or example value", () => {
@@ -79,9 +79,9 @@ describe("DevHost", () => {
     fireEvent.change(args, { target: { value: '{"stopId":"s"}' } });
     call();
 
-    fireEvent.click(await screen.findByText("view of departures"));
-    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stopId: "s" });
-    expect(localStorage.getItem("dev-args:departures")).toBe('{"stopId":"s"}');
+    fireEvent.click(await screen.findByText("view of get_departures"));
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "get_departures", { stopId: "s" });
+    expect(localStorage.getItem("dev-args:get_departures")).toBe('{"stopId":"s"}');
     expect(screen.getByText("ui/message: hello")).toBeDefined();
   });
 
@@ -105,7 +105,7 @@ describe("DevHost", () => {
     fireEvent.change(args, { target: { value: '{"stopId":"s"}' } });
     fireEvent.click(screen.getByText("Example"));
 
-    expect(JSON.parse(args.value)).toEqual(EXAMPLES.departures);
+    expect(JSON.parse(args.value)).toEqual(EXAMPLES.get_departures);
   });
 
   it("refuses invalid JSON", async () => {

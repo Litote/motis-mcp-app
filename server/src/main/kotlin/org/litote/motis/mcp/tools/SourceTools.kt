@@ -177,10 +177,10 @@ private fun DataSourcesResult.summary(): String =
         append("The coverage and the real time depend on what the operators publish as open data.")
     }.trimEnd()
 
-/** Adds data_sources: where the data of the tools comes from, for every host (unlike server_info). */
-fun Server.addSourceTools(gateway: MotisGateway, config: MotisMcpConfig) {
+/** Adds list_data_sources: where the data of the tools comes from, for every host (unlike get_server_info). */
+fun Server.addSourceTools(gateway: MotisGateway, config: MotisMcpConfig, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "data_sources",
+        tool = names.tool("list_data_sources"),
         labels = ToolLabels("Data sources", "📚 Looking for the data sources…", "📚 Data sources found"),
         description =
             """
@@ -188,7 +188,7 @@ fun Server.addSourceTools(gateway: MotisGateway, config: MotisMcpConfig) {
             a place, who provides the shared vehicles there, or the licenses and attributions of the data and maps.
             Without a place, lists the sources of the server; with a place, also the feeds, operators and shared
             mobility providers of the area.
-            Not for the lines or stops themselves (explore_area).
+            Not for the lines or stops themselves (explore_area), nor for the version and capabilities of the server.
             """.trimIndent(),
         output = OutputSchema(DataSourcesResult.serializer()),
         schema = { areaArguments() },

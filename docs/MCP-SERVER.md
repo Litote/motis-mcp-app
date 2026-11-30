@@ -8,28 +8,35 @@ See the [README](../README.md) for an overview, the AWS Lambda deployment, the w
 | Tool             | MOTIS API                | View                                                                   | Example prompt                                              |
 |------------------|--------------------------|------------------------------------------------------------------------|-------------------------------------------------------------|
 | `search_places`  | geocode, reverse-geocode | —                                                                      | "What is the stop id of Lyon Part-Dieu?"                    |
-| `server_info`    | health, map/initial      | — (not on `/mcp/chatgpt` and `/mcp/claude`)                            | "Which timetable data does the server use?"                 |
+| `get_server_info` | health, map/initial      | — (not on `/mcp/chatgpt` and `/mcp/claude`)                            | "Which timetable data does the server use?"                 |
 | `explore_area`   | map/stops, map/routes    | map of the stops and lines of an area                                  | "Which lines run around Place Bellecour in Lyon?"           |
-| `route_details`  | map/route-details        | map of a line and its stops                                            | "Show me the route of tram T1 in Lyon"                      |
-| `reachability`   | one-to-all               | map of the reachable stops (isochrone)                                 | "Where can I go in 30 minutes by transit from Lyon Part-Dieu?" |
-| `departures`     | stoptimes                | departure/arrival board (real time), by line tab in railway stations  | "Next departures at Lyon Part-Dieu"                         |
-| `trip_details`   | trip                     | trip timeline                                                          | "Which stops does the next TGV from Lyon Part-Dieu to Paris serve?" |
+| `get_route`      | map/routes, map/route-details | map of a line and its stops, by its name and a place it serves     | "Show me the route of tram T1 in Lyon"                      |
+| `get_reachable_area` | one-to-all               | map of the reachable stops (isochrone)                                 | "Where can I go in 30 minutes by transit from Lyon Part-Dieu?" |
+| `get_departures` | stoptimes                | departure/arrival board (real time), by line tab in railway stations  | "Next departures at Lyon Part-Dieu"                         |
+| `get_trip`       | trip                     | trip timeline                                                          | "Which stops does the next TGV from Lyon Part-Dieu to Paris serve?" |
 | `plan_journey`   | plan                     | itineraries list and map                                               | "How to go from Paris Gare de Lyon to Versailles?"          |
-| `rentals`        | map/rentals              | shared bikes, scooters and cars map                                    | "Shared bikes near Châtelet, Paris"                         |
-| `data_sources`   | map/stops, stoptimes, map/rentals | —                                                             | "Where does the timetable data of Lyon come from?"         |
+| `find_rentals`   | map/rentals              | shared bikes, scooters and cars map                                    | "Shared bikes near Châtelet, Paris"                         |
+| `list_data_sources` | map/stops, stoptimes, map/rentals | —                                                             | "Where does the timetable data of Lyon come from?"         |
+
+The tools are named verb_noun on the generic endpoint (`/mcp`). The dedicated endpoints of the assistants
+(`/mcp/chatgpt`, `/mcp/claude`) keep their first names, known by the connectors of these assistants (permissions per
+tool, apps reviewed with their tools): `departures` (`get_departures`), `trip_details` (`get_trip`), `route_details`
+(`get_route`), `reachability` (`get_reachable_area`), `rentals` (`find_rentals`) and `data_sources`
+(`list_data_sources`), in the descriptions and results too (`ToolNames`). The views call the tools by their verb_noun
+names, and read their first names in a table the server adds to them on these endpoints.
 
 Each tool has a readable title, the `readOnlyHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` annotations,
 an `outputSchema` generated from the serializer of its result (without the fields for the views only, see
 `OutputSchema`; the tests check every result against it), and the status shown by ChatGPT while it runs
 (`openai/toolInvocation/invoking` and `invoked`, with the pictogram of the tool). Its description starts with when to
-use it, in the words of the user, and says what it is not for. `server_info` describes the server: the dedicated
+use it, in the words of the user, and says what it is not for. `get_server_info` describes the server: the dedicated
 endpoints of the assistants (`/mcp/chatgpt`, `/mcp/claude`) leave it out, with its line of the server instructions.
-`data_sources`, on every endpoint, says where the data comes from: the MOTIS server (Transitous and its list of feeds
+`list_data_sources`, on every endpoint, says where the data comes from: the MOTIS server (Transitous and its list of feeds
 with their licenses), the geocoding (OpenStreetMap), the SNCF real time and the maps of the views; with a place, also
 the feeds of its stops (the prefix of the MOTIS stop ids, e.g. `fr-lyon-tcl`), the operators of the departures of the
 main stop of the first feeds (a sample: one stoptimes call per feed, at most 6) and the shared mobility providers.
 
-`departures`, `trip_details` and `plan_journey` give the service alerts of the feeds (GTFS-RT: disruptions, works,
+`get_departures`, `get_trip` and `plan_journey` give the service alerts of the feeds (GTFS-RT: disruptions, works,
 closed elevators...) active at the time of each departure or leg: those of its line or trip and of the stops where the
 vehicle is boarded and left, as plain text (the HTML of some feeds removed). The feeds attach every alert of a line to
 its trips, the planned ones included: only the alerts whose impact period covers the departure or leg are kept. The
@@ -160,7 +167,7 @@ Transitous are not those of the SNCF): the alert goes with the whole trip, its t
 
 A train published by two feeds (e.g. the Frecciarossa between Paris, Lyon and Milan: numbered in the Italian feed of
 Trenitalia, which has no real time in France, and with real time in the French one) is shown once, with the number of
-one and the real time of the other; its stops are matched by scheduled time. `trip_details` takes its `realTimeTripId`
+one and the real time of the other; its stops are matched by scheduled time. `get_trip` takes its `realTimeTripId`
 to give the real time of the whole trip. A train never departs before its scheduled time: some feeds (Trenitalia) give
 the early arrival at a stop as its departure.
 

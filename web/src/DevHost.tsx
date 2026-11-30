@@ -21,20 +21,20 @@ interface Call {
 }
 
 /**
- * Example arguments of each tool of the server. route_details and trip_details take ids returned by other tools
- * (explore_area, departures): the trip id is dated, replace it by one of a recent departures call.
+ * Example arguments of each tool of the server. get_trip takes an id returned by another tool (get_departures): the
+ * trip id is dated, replace it by one of a recent get_departures call.
  */
 export const EXAMPLES: Record<string, Record<string, unknown>> = {
   search_places: { text: "Lyon Part-Dieu", limit: 5 },
-  server_info: {},
+  get_server_info: {},
   explore_area: { place: "Lyon Part-Dieu", radiusKm: 1 },
-  route_details: { routeIdx: 1342389 },
-  reachability: { place: "Lyon Part-Dieu", maxTravelTimeMinutes: 30 },
-  departures: { stop: "Lyon Part-Dieu", count: 10 },
-  trip_details: { tripId: "20261016_20:00_it-trenitalia_0083_680083_0_v_68-6655-7E2F-0083_v_68-6655-7E2F-0083" },
+  get_route: { line: "T1", place: "Lyon" },
+  get_reachable_area: { place: "Lyon Part-Dieu", maxTravelTimeMinutes: 30 },
+  get_departures: { stop: "Lyon Part-Dieu", count: 10 },
+  get_trip: { tripId: "20261016_20:00_it-trenitalia_0083_680083_0_v_68-6655-7E2F-0083_v_68-6655-7E2F-0083" },
   plan_journey: { from: "Lyon Part-Dieu", to: "Paris Gare de Lyon" },
-  rentals: { place: "Lyon Part-Dieu", radiusKm: 0.5 },
-  data_sources: { place: "Lyon Part-Dieu" },
+  find_rentals: { place: "Lyon Part-Dieu", radiusKm: 0.5 },
+  list_data_sources: { place: "Lyon Part-Dieu" },
 };
 
 type Schema = { properties?: Record<string, { default?: unknown; examples?: unknown[] }>; required?: string[] };

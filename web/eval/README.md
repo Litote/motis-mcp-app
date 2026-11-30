@@ -6,7 +6,7 @@ which calls a real MCP server. Its tool calls and its answer are then checked ([
 
 - for every scenario: the run completed (not stopped by the step limit), an answer was given, no tool returned an error
   (unless the scenario expects one), and the answer is short (≤ 1500 characters: the views show the details);
-- per scenario: the tools called, in order (e.g. `explore_area` then `route_details`), some arguments (e.g. `arriveBy`,
+- per scenario: the tools called, in order (e.g. `get_departures` then `get_trip`), some arguments (e.g. `arriveBy`,
   `wheelchair`, a time of tomorrow at 08:00 in the local time of Lyon) and some properties of the answer (e.g. in English
   for an English message, or telling the service alerts given by the tools, when they give some).
 

@@ -53,6 +53,7 @@ fun withMcpClient(
     motis: MockMotis,
     cityStations: CityStationsStore = InMemoryCityStationsStore(),
     rediscoverStations: () -> Boolean = { false },
+    host: McpHost? = null,
     block: suspend (Client) -> Unit,
 ): Unit =
     runBlocking {
@@ -65,6 +66,7 @@ fun withMcpClient(
                     loadViews(config.tiles) { TEST_VIEWS.getValue(it) },
                     cityStations,
                     rediscoverStations = rediscoverStations,
+                    host = host,
                 )
             // every structured result of the tests matches the outputSchema of its tool
             val schemaCheck = OutputSchemaCheck(server)

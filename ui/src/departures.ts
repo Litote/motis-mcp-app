@@ -1,4 +1,4 @@
-// Departures board (departures) and trip timeline (trip_details).
+// Departures board (get_departures) and trip timeline (get_trip).
 import { callTool, isFullscreen, startView, type Args } from "./shared/app";
 import { day, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
 import { t } from "./shared/i18n";
@@ -28,7 +28,7 @@ let opposite: DeparturesResult | null = null;
 let panelTrip: TripResult | null = null;
 /** Fullscreen: id of the trip of the panel, loaded or loading; null when the panel is closed. */
 let panelTripId: string | null = null;
-/** Arguments of the trip_details call of the trip shown in place of the board, and of the one of the panel. */
+/** Arguments of the get_trip call of the trip shown in place of the board, and of the one of the panel. */
 let tripArgs: Args = {};
 let panelTripArgs: Args = {};
 /** Station of the board the trip shown was opened from, in bold in its stops (null for a trip asked directly). */
@@ -95,7 +95,7 @@ const app = startView("MOTIS departures", {
  */
 async function refresh(): Promise<void> {
   if (current?.kind === "trip") {
-    const trip = await callTool<TripResult>(app, "trip_details", tripArgs);
+    const trip = await callTool<TripResult>(app, "get_trip", tripArgs);
     if (current?.kind === "trip") show(trip, false);
     return;
   }
@@ -121,7 +121,7 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
   try {
     const whole = await callTool<DeparturesResult>(
       app,
-      "departures",
+      "get_departures",
       { ...rest, stopId: board.stop.stopId, station: true, count: 1 },
       { quiet: true },
     );
@@ -151,7 +151,7 @@ async function loadOpposite(pageCursor?: string): Promise<void> {
   const board = current;
   const request = ++lastOpposite;
   try {
-    const data = await callTool<DeparturesResult>(app, "departures", {
+    const data = await callTool<DeparturesResult>(app, "get_departures", {
       ...boardArgs,
       stopId: boardArgs.stopId ?? board.stop.stopId,
       arriveBy: !board.arriveBy,
@@ -442,7 +442,7 @@ async function reload(changes: Args): Promise<void> {
   boardArgs = { ...boardArgs, ...rest, stopId: boardArgs.stopId ?? (current?.kind === "departures" ? current.stop.stopId : undefined) };
   const request = ++lastReload;
   try {
-    const data = await callTool<DeparturesResult>(app, "departures", { ...boardArgs, pageCursor });
+    const data = await callTool<DeparturesResult>(app, "get_departures", { ...boardArgs, pageCursor });
     if (request === lastReload) show(data, false);
   } catch {
     // reported in the status bar
@@ -458,7 +458,7 @@ async function openTrip(tripId: string, realTimeTripId?: string): Promise<void> 
   const args = realTimeTripId ? { tripId, realTimeTripId } : { tripId };
   if (!isFullscreen() || current?.kind !== "departures") {
     try {
-      const trip = await callTool<TripResult>(app, "trip_details", args);
+      const trip = await callTool<TripResult>(app, "get_trip", args);
       tripArgs = args;
       show(trip, true);
       // opened from the bottom of a long board: its top brought back into view, the view (sized to its content)
@@ -479,7 +479,7 @@ async function openTrip(tripId: string, realTimeTripId?: string): Promise<void> 
 /** Fullscreen: loads the trip [tripId] of the panel (shown loading, or the trip loaded before while refreshed). */
 async function loadPanelTrip(tripId: string, args: Args): Promise<void> {
   try {
-    const trip = await callTool<TripResult>(app, "trip_details", args, { quiet: true });
+    const trip = await callTool<TripResult>(app, "get_trip", args, { quiet: true });
     // another trip clicked, or the panel closed, meanwhile
     if (panelTripId !== tripId) return;
     panelTrip = trip;

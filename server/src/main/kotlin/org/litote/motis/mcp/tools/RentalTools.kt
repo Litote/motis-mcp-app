@@ -10,9 +10,9 @@ import kotlin.math.roundToInt
 /** Stations with vehicles listed in the summary, closest first. */
 private const val NEAREST_STATIONS = 5
 
-fun Server.addRentalTools(gateway: MotisGateway) {
+fun Server.addRentalTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "rentals",
+        tool = names.tool("find_rentals"),
         labels = ToolLabels("Shared vehicles", "🚲 Finding shared vehicles…", "🚲 Shared vehicles found"),
         description =
             """

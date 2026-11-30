@@ -9,7 +9,9 @@ import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.dto.AreaResult
 import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.ReachabilityResult
+import org.litote.motis.mcp.dto.RouteDto
 import org.litote.motis.mcp.dto.latLon
+import org.litote.motis.mcp.dto.lines
 import org.litote.motis.mcp.dto.routeName
 import org.litote.motis.mcp.dto.toAreaResult
 import org.litote.motis.mcp.dto.toDto
@@ -65,19 +67,53 @@ private fun AreaResult.summary(): String =
         }
     }.trimEnd()
 
+/** Radius around the place of a line searched by its name: a line serving a city passes within a few km of its center. */
+private const val LINE_RADIUS_KM = 5.0
+
+/**
+ * The routeIdx of the line named `line` serving `place`: among the lines around the place, of the `modes` when given,
+ * the one matching `line` ([matchLine]). Fails with the names of the lines around when none matches.
+ */
+private suspend fun findLine(gateway: MotisGateway, args: Args): Long {
+    val line = args.string("line") ?: throw MotisToolException("Invalid argument: 'line' and 'place', or 'routeIdx', are required")
+    val place = args.string("place") ?: throw MotisToolException("Invalid argument: 'place' is required with 'line'")
+    val resolved = gateway.resolvePlace(place, "place", language = args.stringList("language"))
+    val bbox = BoundingBox.around(resolved.lat, resolved.lon, LINE_RADIUS_KM)
+    val lines = gateway.routes(bbox, BoundingBox.zoomFor(LINE_RADIUS_KM), args.stringList("language")).lines(args.modes("modes"))
+    return matchLine(line, lines)?.routeIdx
+        ?: throw MotisToolException(
+            "No line \"$line\" around ${resolved.name}" +
+                (if (lines.isEmpty()) "." else ": the lines there are ${lines.take(40).joinToString { "${it.mode} ${it.names.joinToString("/")}" }}.") +
+                " Give another place the line serves, or use explore_area.",
+        )
+}
+
+/**
+ * The line named [name], case and spaces ignored: the one with this name, else with the last word of [name] as name
+ * (e.g. "RER B" for the line "B", "tram T1"). Not a line whose name contains [name]: "42" is not the S42.
+ */
+internal fun matchLine(name: String, lines: List<RouteDto>): RouteDto? {
+    fun String.key() = lowercase().filterNot(Char::isWhitespace)
+    val key = name.key()
+    val lastWord = name.trim().substringAfterLast(' ').key()
+    return lines.firstOrNull { r -> r.names.any { it.key() == key } }
+        ?: lines.firstOrNull { r -> r.names.any { it.key() == lastWord } }
+}
+
 private fun ResolvedPlace.toDto(): PlaceDto = PlaceDto(name = name, lat = lat, lon = lon, stopId = id.takeIf { isStop }, area = area)
 
-fun Server.addAreaTools(gateway: MotisGateway) {
+fun Server.addAreaTools(gateway: MotisGateway, names: ToolNames = ToolNames.CURRENT) {
     motisTool(
-        name = "explore_area",
+        tool = names.tool("explore_area"),
         labels = ToolLabels("Explore an area", "🗺️ Exploring the area…", "🗺️ Area ready"),
         description =
             """
             Use this when the user asks which public transport stops and lines there are around a place, or whether
             public transport data is available somewhere. Shows the stops and lines of the area (a place and a radius,
-            or bounds) on a map. Returns the 'routeIdx' of each line, for route_details, and the 'stopId' of each stop,
-            for departures.
-            Not for a journey (plan_journey) nor for shared bikes, scooters and cars (rentals).
+            or bounds) on a map. Returns the 'routeIdx' of each line, for get_route, and the 'stopId' of each stop,
+            for get_departures.
+            Not for finding one place or stop by its name (search_places), a journey (plan_journey) nor for shared
+            bikes, scooters and cars (find_rentals).
             """.trimIndent(),
         output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
         view = UiView.EXPLORER,
@@ -98,21 +134,27 @@ fun Server.addAreaTools(gateway: MotisGateway) {
     }
 
     motisTool(
-        name = "route_details",
+        tool = names.tool("get_route"),
         labels = ToolLabels("Show a line", "🚏 Getting the line…", "🚏 Line ready"),
         description =
             """
-            Use this when the user asks about a line found by explore_area: shows it on a map with its path and all its
-            stops. 'routeIdx' comes from explore_area.
+            Use this when the user asks about one public transport line (e.g. "show the metro line 14 in Paris", "where
+            does the bus 42 of Lyon go?"): shows it on a map with its path and all its stops. Give its name in 'line'
+            and a place it serves in 'place' (a city, stop or address), or its 'routeIdx' from explore_area.
+            Not for the stops and times of one vehicle (get_trip), nor for the next departures of a line at a stop
+            (get_departures).
             """.trimIndent(),
         output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
         view = UiView.EXPLORER,
         schema = {
-            integer("routeIdx", "Route index returned by explore_area.", required = true, minimum = 0)
+            string("line", "Name of the line, as written on the vehicles (e.g. '14', 'RER B', 'T2'), with 'place'.")
+            string("place", "A place the line serves, with 'line': city, stop name, address or 'lat,lon'.")
+            stringArray("modes", "Mode of the line, with 'line', when its name is shared (e.g. bus 1 and tram 1).", TRANSIT_MODES)
+            integer("routeIdx", "Route index returned by explore_area (instead of 'line' and 'place').", minimum = 0)
             string("language", LANGUAGE_DESCRIPTION)
         },
     ) { args ->
-        val routeIdx = args.long("routeIdx") ?: throw MotisToolException("Invalid argument: 'routeIdx' is required")
+        val routeIdx = args.long("routeIdx") ?: findLine(gateway, args)
         val details = gateway.routeDetails(routeIdx, args.stringList("language"))
         val route = details.routes.firstOrNull { it.routeIdx == routeIdx } ?: details.routes.firstOrNull()
         val name = route?.let { r -> "${r.mode.serialName()} ${r.transitRoutes.joinToString(", ") { routeName(it.shortName, it.longName) }}" }
@@ -121,7 +163,7 @@ fun Server.addAreaTools(gateway: MotisGateway) {
     }
 
     motisTool(
-        name = "reachability",
+        tool = names.tool("get_reachable_area"),
         labels = ToolLabels("Reachable area", "⏱️ Computing the reachable area…", "⏱️ Reachable area ready"),
         description =
             """

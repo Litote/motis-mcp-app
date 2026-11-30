@@ -136,7 +136,8 @@ class SchemaBuilder {
             }
         }
 
-    fun build(): ToolSchema = ToolSchema(properties = JsonObject(properties), required = required.ifEmpty { null })
+    fun build(names: ToolNames = ToolNames.CURRENT): ToolSchema =
+        ToolSchema(properties = names.json(JsonObject(properties)) as JsonObject, required = required.ifEmpty { null })
 }
 
 /** Typed access to the tool arguments. Invalid values, out of their [bounds] included, are reported to the caller. */
@@ -237,11 +238,11 @@ class ToolLabels(val title: String, val invoking: String, val invoked: String) {
 
 /**
  * Registers a read-only tool calling the MOTIS API, optionally rendered by [view]. [output] is the schema of its
- * `structuredContent`.
+ * `structuredContent`. [tool] and the texts name the tools by their verb_noun names, given in its server by its names.
  * [MotisToolException]s are returned as tool errors (`isError = true`), the other exceptions as a generic tool error.
  */
 fun Server.motisTool(
-    name: String,
+    tool: ToolName,
     labels: ToolLabels,
     description: String,
     output: OutputSchema,
@@ -250,12 +251,14 @@ fun Server.motisTool(
     handler: suspend (Args) -> ToolOutput,
 ) {
     val schemaBuilder = SchemaBuilder().apply(schema)
+    val toolName = tool.name
+    val names = tool.names
     addTool(
         Tool(
-            name = name,
+            name = toolName,
             title = labels.title,
-            description = description,
-            inputSchema = schemaBuilder.build(),
+            description = names.text(description),
+            inputSchema = schemaBuilder.build(names),
             outputSchema = output.schema,
             annotations =
                 ToolAnnotations(title = labels.title, readOnlyHint = true, destructiveHint = false, idempotentHint = true, openWorldHint = true),
@@ -267,17 +270,17 @@ fun Server.motisTool(
         try {
             val output = handler(Args(arguments, schemaBuilder.bounds))
             // one line per call, to see what the models ask (e.g. the arguments they make up)
-            logger.info { "Tool $name(${arguments.forLog()}) in ${start.elapsedNow().inWholeMilliseconds} ms: ${output.text.lineSequence().first().take(LOGGED_LENGTH)}" }
-            CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = output.meta)
+            logger.info { "Tool $toolName(${arguments.forLog()}) in ${start.elapsedNow().inWholeMilliseconds} ms: ${output.text.lineSequence().first().take(LOGGED_LENGTH)}" }
+            CallToolResult(content = listOf(TextContent(names.text(output.text))), structuredContent = output.structured, meta = output.meta)
         } catch (e: MotisToolException) {
-            logger.info { "Tool $name(${arguments.forLog()}) failed in ${start.elapsedNow().inWholeMilliseconds} ms: ${e.message}" }
-            CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true)
+            logger.info { "Tool $toolName(${arguments.forLog()}) failed in ${start.elapsedNow().inWholeMilliseconds} ms: ${e.message}" }
+            CallToolResult(content = listOf(TextContent(names.text(e.message ?: "error"))), isError = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // a bug or an unexpected MOTIS answer: logged with its stack trace, its details are not given to the caller
-            logger.error(e) { "Tool $name failed unexpectedly" }
-            CallToolResult(content = listOf(TextContent("Internal error of the tool $name")), isError = true)
+            logger.error(e) { "Tool $toolName failed unexpectedly" }
+            CallToolResult(content = listOf(TextContent("Internal error of the tool $toolName")), isError = true)
         }
     }
 }

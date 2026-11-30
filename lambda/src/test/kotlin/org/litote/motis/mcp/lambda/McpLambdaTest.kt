@@ -80,7 +80,7 @@ class McpLambdaTest {
     @Test
     fun `tools listed without initialization, as each request may reach another instance`() {
         val tools = rpc("tools/list").getValue("tools").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
-        assertTrue("plan_journey" in tools && "departures" in tools, tools.toString())
+        assertTrue("plan_journey" in tools && "get_departures" in tools, tools.toString())
     }
 
     @Test
@@ -104,8 +104,8 @@ class McpLambdaTest {
         rpc("tools/list", path = path).getValue("tools").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
 
     @Test
-    fun `server_info only on the generic endpoint, not for the users of an assistant`() {
-        assertTrue("server_info" in toolNames("/mcp"))
+    fun `get_server_info only on the generic endpoint, not for the users of an assistant`() {
+        assertTrue("get_server_info" in toolNames("/mcp"))
         assertTrue("server_info" !in toolNames("/mcp/chatgpt") && "plan_journey" in toolNames("/mcp/chatgpt"))
         assertTrue("server_info" !in toolNames("/mcp/claude"))
         val instructions = { path: String ->
@@ -117,8 +117,16 @@ class McpLambdaTest {
                 ).body!!,
             ).jsonObject.getValue("result").jsonObject.getValue("instructions").jsonPrimitive.content
         }
-        assertTrue("server_info" in instructions("/mcp"))
+        assertTrue("get_server_info" in instructions("/mcp"))
         assertTrue("server_info" !in instructions("/mcp/chatgpt"))
+    }
+
+    @Test
+    fun `the generic endpoint names its tools verb_noun, the endpoints of the assistants keep their first names`() {
+        assertTrue("get_departures" in toolNames("/mcp") && "departures" !in toolNames("/mcp"))
+        listOf("/mcp/chatgpt", "/mcp/claude").forEach { path ->
+            assertTrue("departures" in toolNames(path) && "get_departures" !in toolNames(path), path)
+        }
     }
 
     @Test

@@ -69,7 +69,7 @@ class ToolSupportTest {
                         ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
                     ).apply {
                         motisTool(
-                            name = "broken",
+                            tool = ToolName("broken"),
                             labels = ToolLabels("Broken", "Failing…", "Failed"),
                             description = "Fails.",
                             output = OutputSchema(SearchResult.serializer()),

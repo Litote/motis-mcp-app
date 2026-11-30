@@ -1,4 +1,4 @@
-// Map explorer: stops and routes of an area (explore_area), a route (route_details), an isochrone (reachability).
+// Map explorer: stops and routes of an area (explore_area), a route (get_route), an isochrone (get_reachable_area).
 import L from "leaflet";
 import { callTool, showRefresh, startView, type Args } from "./shared/app";
 import { esc, lineBadge, modeColor, modeLabel, time } from "./shared/format";
@@ -53,7 +53,7 @@ async function refresh(): Promise<void> {
   if (current?.kind !== "reachability") return;
   const { time: _time, ...rest } = reachabilityArgs;
   const args = { ...rest, place: rest.place ?? `${current.origin.lat},${current.origin.lon}` };
-  const data = await callTool<ReachabilityResult>(app, "reachability", args);
+  const data = await callTool<ReachabilityResult>(app, "get_reachable_area", args);
   reachabilityArgs = args;
   if (current?.kind === "reachability") show(data, false);
 }
@@ -173,7 +173,7 @@ chips.addEventListener("click", (e) => {
 
 async function openRoute(routeIdx: number): Promise<void> {
   try {
-    show(await callTool<AreaResult>(app, "route_details", { routeIdx }), true);
+    show(await callTool<AreaResult>(app, "get_route", { routeIdx }), true);
   } catch {
     // reported in the status bar
   }
@@ -184,7 +184,7 @@ async function openStop(marker: L.CircleMarker, stop: PlaceDto): Promise<void> {
   const header = `<strong>${esc(stop.name)}</strong>`;
   marker.bindPopup(`${header}<div class="muted">${t("explorer.loadingDepartures")}</div>`, { maxWidth: 320 }).openPopup();
   try {
-    const result = await callTool<DeparturesResult>(app, "departures", { stopId: stop.stopId, count: 8 });
+    const result = await callTool<DeparturesResult>(app, "get_departures", { stopId: stop.stopId, count: 8 });
     const rows = result.stopTimes
       .map(
         (st) =>

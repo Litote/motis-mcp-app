@@ -67,7 +67,7 @@ const app = startView("MOTIS shared mobility", {
  */
 async function refresh(): Promise<void> {
   const args = Object.keys(rentalsArgs).length || !data?.bbox ? rentalsArgs : { ...data.bbox };
-  data = await callTool<RentalsResult>(app, "rentals", args);
+  data = await callTool<RentalsResult>(app, "find_rentals", args);
   render(false);
 }
 
