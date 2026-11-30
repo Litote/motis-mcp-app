@@ -36,9 +36,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # one deploy at a time, never cancelled midway
+  # one deploy at a time, never cancelled midway. A pull request deploys nothing (read-only plan, without state lock):
+  # its run is replaced by that of its next push
   group: deploy-lambda-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
