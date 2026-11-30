@@ -75,7 +75,10 @@ internal fun parseArguments(args: Array<String>): CliOptions {
     return CliOptions(http = "--http" in args, port = port ?: CliOptions.DEFAULT_PORT, host = option("--host") ?: CliOptions.DEFAULT_HOST)
 }
 
-fun main(args: Array<String>) {
+fun main(args: Array<String>) = start(args, System.getenv(), System.`in`.asSource().buffered(), System.out.asSink().buffered())
+
+/** Runs the command line [args] with the environment [env], [input]/[output] being the stdio of the MCP protocol. */
+internal fun start(args: Array<String>, env: Map<String, String>, input: Source, output: Sink) {
     // kotlin-logging prints a startup message on stdout, which carries the MCP protocol in stdio mode
     System.setProperty("kotlin-logging.logStartupMessage", "false")
     if ("--help" in args || "-h" in args) {
@@ -84,11 +87,11 @@ fun main(args: Array<String>) {
     }
     val (options, config) =
         try {
-            parseArguments(args) to MotisMcpConfig.fromEnv()
+            parseArguments(args) to MotisMcpConfig.fromEnv(env)
         } catch (e: IllegalArgumentException) {
             usageError(e.message ?: "invalid arguments")
         }
-    serve(options, config, System.`in`.asSource().buffered(), System.out.asSink().buffered())
+    serve(options, config, input, output)
 }
 
 /** Serves the MCP server of [config], over HTTP or on [input]/[output] (stdio), until it stops. */

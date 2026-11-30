@@ -41,8 +41,8 @@ class StdioTest {
         val input = Buffer()
         input.write(INITIALIZE.encodeToByteArray())
         val output = Buffer()
-        val config = MotisMcpConfig(contact = "test", baseUrl = MOTIS_BASE_URL, sncfRealtime = false)
-        assertTimeoutPreemptively(Duration.ofSeconds(30)) { serve(CliOptions(), config, input, output) }
+        val env = mapOf("MOTIS_APP_CONTACT" to "test", "MOTIS_BASE_URL" to MOTIS_BASE_URL, "MOTIS_SNCF_REALTIME" to "false")
+        assertTimeoutPreemptively(Duration.ofSeconds(30)) { start(arrayOf("--stdio"), env, input, output) }
         assertContains(output.readString(), "\"id\":1")
     }
 
