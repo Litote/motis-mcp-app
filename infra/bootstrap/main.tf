@@ -370,6 +370,13 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
 
+  # Dashboard of the Lambda (dashboard.tf): a global ARN, without region
+  statement {
+    sid       = "Dashboard"
+    actions   = ["cloudwatch:PutDashboard", "cloudwatch:GetDashboard", "cloudwatch:DeleteDashboards"]
+    resources = ["arn:aws:cloudwatch::${local.account_id}:dashboard/${var.name}"]
+  }
+
   # Budget and its SNS topic (kill switch), topic of the abuse alarms. Subscription ARNs: <topic ARN>:<id>
   statement {
     sid = "BudgetTopic"
@@ -569,6 +576,12 @@ data "aws_iam_policy_document" "plan" {
     sid       = "AlarmsDescribe"
     actions   = ["cloudwatch:DescribeAlarms"]
     resources = ["*"]
+  }
+
+  statement {
+    sid       = "Dashboard"
+    actions   = ["cloudwatch:GetDashboard"]
+    resources = ["arn:aws:cloudwatch::${local.account_id}:dashboard/${var.name}"]
   }
 
   statement {
