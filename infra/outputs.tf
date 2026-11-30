@@ -50,3 +50,8 @@ output "kill_switch_function" {
   description = "Lambda setting the reserved concurrency of the MCP function to 0 when the budget is exceeded."
   value       = aws_lambda_function.kill_switch.function_name
 }
+
+output "dashboard_url" {
+  description = "CloudWatch dashboard of the MCP Lambda (calls, duration, cold starts, errors)."
+  value       = "https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}#dashboards/dashboard/${aws_cloudwatch_dashboard.lambda.dashboard_name}"
+}

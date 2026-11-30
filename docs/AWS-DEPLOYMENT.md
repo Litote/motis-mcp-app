@@ -199,5 +199,10 @@ per minute, with a pseudonym of the client: no IP address), counted by a metric 
 `<name>-alerts`, with an e-mail to `budget_alert_email` (to confirm from the e-mail sent by AWS after the first deploy).
 A notification is sent when an alarm goes off, not again until it is back to OK.
 
-The metric filters, the alarms and their topic need permissions of the deploy and plan roles created by `bootstrap/`: on
+The dashboard `<name>` (`infra/dashboard.tf`, URL in the output `dashboard_url`) shows the calls, the duration
+(min/average/max), the cold starts (count and init duration: a metric filter on the `Init Duration` of the `REPORT` lines of the
+logs, the metric `InitDuration`) and the errors (handler errors, 5xx of the function URL, throttles). It stays in the
+free tier of CloudWatch (3 dashboards, 10 custom metrics and 10 alarms a month: 3 metrics and 2 alarms here).
+
+The metric filters, the alarms, their topic and the dashboard need permissions of the deploy and plan roles created by `bootstrap/`: on
 an account bootstrapped before, run `make bootstrap` before the next deploy.
