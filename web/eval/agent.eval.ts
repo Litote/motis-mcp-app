@@ -53,7 +53,7 @@ vi.mock("../src/openrouter", async (importOriginal) => {
 });
 
 const { createAgent } = await import("../src/agent");
-const { getFreeQuota, listModels, OpenRouterError, recommendedModel } = await import("../src/openrouter");
+const { freeFallbackModels, getFreeQuota, listModels, OpenRouterError, recommendedModel } = await import("../src/openrouter");
 
 /** Error of the account that stopped the evaluation, if any. */
 let accountProblem: string | null = null;
@@ -85,6 +85,8 @@ async function plannedRuns(apiKey: string): Promise<PlannedRun[]> {
 rmSync(ACCOUNT_ERROR_FILE, { force: true });
 streamChat.max = maxCalls;
 const planned = key ? await plannedRuns(key) : [];
+/** Models listed by OpenRouter: the fallbacks of each model evaluated are those the chat sends with it. */
+const listed = planned.length ? await listModels() : [];
 /** The planned runs in the order of the plan (missing scenarios before expired ones), grouped while of the same model. */
 const groups: { model: string; runs: PlannedRun[] }[] = [];
 for (const p of planned) {
@@ -97,14 +99,22 @@ const errorsInARow = new Map<string, number>();
 const runs: Run[] = [];
 
 async function run(model: string, scenario: Scenario): Promise<RunRecord> {
-  const agent = createAgent({ key: () => key ?? null, model: () => model, fallbackModels: () => [] });
+  // the request of the chat, its fallbacks included: a request OpenRouter refuses fails the runs
+  const fallbacks = freeFallbackModels(model, listed);
+  const agent = createAgent({ key: () => key ?? null, model: () => model, fallbackModels: () => fallbacks });
   const message = { role: "user", content: [{ type: "text", text: scenario.prompt }] } as unknown as ThreadMessage;
   const options = { messages: [message], abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
   const before = streamChat.calls;
   let last: ChatModelRunResult | undefined;
   try {
     for await (const result of agent.run(options) as AsyncGenerator<ChatModelRunResult>) last = result;
-    return toRecord(last?.content ?? [], last?.status?.type === "complete", streamChat.calls - before);
+    const steps = streamChat.calls - before;
+    // a fallback model answered instead of [model]: the run measured another model, left out of the scores
+    const custom = last?.metadata?.custom as { models?: string[]; fallbackFrom?: string } | undefined;
+    if (custom?.fallbackFrom) {
+      return toRecord(last?.content ?? [], false, steps, `answered by a fallback model: ${custom.models?.join(", ")}`);
+    }
+    return toRecord(last?.content ?? [], last?.status?.type === "complete", steps);
   } catch (e) {
     if (e instanceof OpenRouterError) {
       const remaining = e.status === 429 ? (await getFreeQuota(key ?? "").catch(() => null))?.remaining : undefined;

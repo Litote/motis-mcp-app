@@ -1,0 +1,61 @@
+name: OpenRouter contract
+
+# One request of the web chat to OpenRouter, as the chat sends it (web/contract/openrouter.contract.ts), on the pull
+# requests changing it: the unit tests mock fetch, a request OpenRouter refuses would pass them, and the web chat is
+# deployed on each push to main (deploy-lambda.yml). One free request per run (the daily evaluation takes 25 of the 50
+# of the day). A refused request fails; a free model rate limited, no free request left today, or OpenRouter down is
+# only a warning.
+#
+# pull_request, never pull_request_target: the code of a pull request from a fork, or of Dependabot, runs without the
+# secret (the job is skipped).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/src/openrouter.ts'
+      - 'web/src/agent.ts'
+      - 'web/src/modelScores.ts'
+      - 'web/src/model-scores.json'
+      - 'web/contract/**'
+      - 'web/vitest.contract.config.ts'
+      - '.github/workflows/openrouter-contract.yml'
+
+concurrency:
+  group: openrouter-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: OpenRouter contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Check the contract
+        working-directory: web
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [[ -z "$OPENROUTER_API_KEY" ]]; then
+            echo "::warning::No OPENROUTER_API_KEY secret: the OpenRouter contract is not checked"
+            exit 0
+          fi
+          npm ci --no-audit --no-fund
+          npm run contract

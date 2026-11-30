@@ -9,6 +9,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "eval": "vitest run --config vitest.eval.config.ts",
+    "contract": "vitest run --config vitest.contract.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {

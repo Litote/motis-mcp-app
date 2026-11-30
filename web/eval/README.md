@@ -46,8 +46,10 @@ Each run also updates [src/model-scores.json](../src/model-scores.json): the las
   above one run on many with a few failures (1/1 scores 0.67, 3/3 0.8, 15/16 0.89). Equal scores: the fastest first.
 - A run ended by an error (rate limited, model no longer free, network…) measured nothing: it is shown as "not
   evaluated" and leaves the score unchanged.
+- The request is that of the chat, the fallbacks of the model evaluated included: a request OpenRouter refuses fails
+  the runs. A run answered by a fallback model, even in part, measured another model: it is left out like an error.
 - Recommended model: the best one still free on OpenRouter, unless the user chose another one. Fallbacks of a free
-  model: the next ones (3 at most), scoring at least 0.5.
+  model: the next ones (2 at most: OpenRouter takes 3 models in a request), scoring at least 0.5.
 
 To evaluate a new free model, run it with `EVAL_MODELS`: it is recommended as soon as it ranks first.
 
