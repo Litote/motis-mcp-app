@@ -88,6 +88,11 @@ fun main(args: Array<String>) {
         } catch (e: IllegalArgumentException) {
             usageError(e.message ?: "invalid arguments")
         }
+    serve(options, config, System.`in`.asSource().buffered(), System.out.asSink().buffered())
+}
+
+/** Serves the MCP server of [config], over HTTP or on [input]/[output] (stdio), until it stops. */
+internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, output: Sink) {
     val motis = config.clientConfiguration()
     val gateway = MotisGateway(
         motis,
@@ -128,7 +133,7 @@ fun main(args: Array<String>) {
             }
         }.start(wait = true)
     } else {
-        runBlocking { serveStdio(create(null, null), config.baseUrl) }
+        runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }
     }
 }
 
@@ -137,12 +142,7 @@ fun main(args: Array<String>) {
  * registered before the session starts reading: a short input (the AOT training of the Dockerfile) can reach its end
  * and close the session before createSession returns, a callback added to the session then is never called.
  */
-internal suspend fun serveStdio(
-    server: Server,
-    motisBaseUrl: String,
-    input: Source = System.`in`.asSource().buffered(),
-    output: Sink = System.out.asSink().buffered(),
-) {
+internal suspend fun serveStdio(server: Server, motisBaseUrl: String, input: Source, output: Sink) {
     val transport = StdioServerTransport(input = input, output = output)
     val closed = CompletableDeferred<Unit>()
     transport.onClose { closed.complete(Unit) }

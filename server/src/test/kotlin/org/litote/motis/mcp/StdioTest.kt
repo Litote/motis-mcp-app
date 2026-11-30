@@ -8,11 +8,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.Buffer
 import kotlinx.io.readString
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.time.Duration.Companion.seconds
 
 private const val MOTIS_BASE_URL = "https://motis.test/"
+private const val INITIALIZE =
+    """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}
+"""
 
 class StdioTest {
     private fun server() =
@@ -30,6 +35,16 @@ class StdioTest {
                 withTimeout(10.seconds) { serveStdio(server(), MOTIS_BASE_URL, Buffer(), Buffer()) }
             }
         }
+
+    @Test
+    fun `the stdio mode serves the MOTIS server until the end of the input`() {
+        val input = Buffer()
+        input.write(INITIALIZE.encodeToByteArray())
+        val output = Buffer()
+        val config = MotisMcpConfig(contact = "test", baseUrl = MOTIS_BASE_URL, sncfRealtime = false)
+        assertTimeoutPreemptively(Duration.ofSeconds(30)) { serve(CliOptions(), config, input, output) }
+        assertContains(output.readString(), "\"id\":1")
+    }
 
     @Test
     fun `the server answers then stops at the end of the input`() =
