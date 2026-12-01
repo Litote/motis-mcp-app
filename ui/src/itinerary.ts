@@ -6,6 +6,7 @@ import { t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
+import { train } from "./shared/sncf";
 import type { ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
 
 const title = document.getElementById("title")!;
@@ -167,7 +168,7 @@ function render(data: JourneyResult): void {
         .map((it, i) => {
           const transit = it.legs.filter((l) => l.tripId || l.line);
           const badges = (transit.length ? transit : it.legs)
-            .map((l) => lineBadge(l.mode, l.line ?? modeLabel(l.mode), l.routeColor, l.routeTextColor, l.agency))
+            .map((l) => lineBadge(l.mode, l.line ?? modeLabel(l.mode), l.routeColor, l.routeTextColor, l.agency, l.trainNumber))
             .join(" ");
           const alerts = alertsOf(data.alerts, [...new Set(it.legs.flatMap((l) => l.alerts ?? []))]);
           return `
@@ -209,6 +210,25 @@ function intermediateStops(leg: LegDto): string {
   return (leg.intermediateStops ?? []).map((stop) => intermediateStop(stop, Boolean(leg.realTime))).join("");
 }
 
+/**
+ * Train number (or mission code) of a [leg] next to its badge, when the badge does not already show it: in the SNCF
+ * badges (logo and number) or in the name of the line ("TER 847459").
+ */
+function numberOf(leg: LegDto): string {
+  const number = extraNumber(leg);
+  return number && !train(leg.mode, leg.line, leg.agency, number)?.logo ? ` <span class="train-number">${esc(number)}</span>` : "";
+}
+
+/**
+ * Train number of a [leg] without the words already in the name of its line ("703" of the "ICE 703" of the line "ICE"),
+ * or undefined when the line names it entirely (the "ICE 703" of the DB feeds).
+ */
+function extraNumber(leg: LegDto): string | undefined {
+  const lineWords = new Set(leg.line?.trim().split(/\s+/) ?? []);
+  const rest = (leg.trainNumber?.trim().split(/\s+/) ?? []).filter((w) => w && !lineWords.has(w));
+  return rest.length ? rest.join(" ") : undefined;
+}
+
 function transitDescription(leg: LegDto): string {
   const intermediate = leg.intermediateStops ?? [];
   const track = leg.from.track ? ` · ${t("track", { track: esc(leg.from.track) })}` : "";
@@ -222,7 +242,7 @@ function transitDescription(leg: LegDto): string {
       `<ol>${intermediateStops(leg)}</ol></details>`
     : `<div class="detail">${info}</div>`;
   return (
-    `<div class="what">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency)} → ${esc(leg.headsign ?? leg.to.name)}</div>` +
+    `<div class="what">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber)}${numberOf(leg)} → ${esc(leg.headsign ?? leg.to.name)}</div>` +
     detail +
     alertList(alertsOf(journey?.alerts, leg.alerts), leg.from.tz)
   );
@@ -297,7 +317,7 @@ function drawLeg(leg: LegDto, color: string): { line: L.Polyline; weight: number
     lineCap: "round",
     lineJoin: "round",
   })
-    .bindTooltip(transit ? `${esc(leg.line ?? "")} → ${esc(leg.headsign ?? "")}` : esc(modeLabel(leg.mode)), { sticky: true })
+    .bindTooltip(transit ? `${esc([leg.line, extraNumber(leg)].filter(Boolean).join(" "))} → ${esc(leg.headsign ?? "")}` : esc(modeLabel(leg.mode)), { sticky: true })
     .addTo(layer);
   if (transit) {
     for (const stop of [leg.from, leg.to]) {

@@ -314,6 +314,8 @@ fun TimetableClient.StoptimesResponseBody.toDto(arriveBy: Boolean, realTimeSourc
 
 fun Leg.toDto(): LegDto {
     val train = mode in TRAINS
+    // the SNCF regional trains of some feeds have their number as headsign (see StopTime.toDto)
+    val numberAsHeadsign = tripShortName.isNullOrBlank() && headsign.orEmpty().let { it.isNotEmpty() && it.all(Char::isDigit) }
     val start = if (train && startTime < scheduledStartTime) scheduledStartTime else startTime
     return LegDto(
         mode = mode.label(),
@@ -327,11 +329,14 @@ fun Leg.toDto(): LegDto {
         realTime = realTime,
         distanceMeters = distance,
         line = lineName(listOf(displayName, routeShortName), routeLongName),
-        headsign = (headsign?.ifBlank { null } ?: tripTo?.name.takeIf { tripId != null })?.let(::displayName),
+        headsign =
+            ((if (numberAsHeadsign) null else headsign?.ifBlank { null }) ?: tripTo?.name.takeIf { tripId != null })
+                ?.let(::displayName),
         routeColor = color(routeColor),
         routeTextColor = color(routeTextColor),
         agency = agencyName,
         tripId = tripId,
+        trainNumber = if (numberAsHeadsign) headsign else tripShortName?.ifBlank { null },
         intermediateStops = intermediateStops?.map { it.toDto(train) },
         polyline = legGeometry.toDto(),
         // the alerts of the line or trip, and of the stops where the vehicle is boarded and left

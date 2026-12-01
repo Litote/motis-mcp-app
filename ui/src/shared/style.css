@@ -803,6 +803,12 @@ input[type="checkbox"] {
   overflow-y: auto;
 }
 
+.train-number {
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-sm-size);
+  font-variant-numeric: tabular-nums;
+}
+
 .chips .badge {
   cursor: pointer;
   transition: box-shadow var(--ease);
