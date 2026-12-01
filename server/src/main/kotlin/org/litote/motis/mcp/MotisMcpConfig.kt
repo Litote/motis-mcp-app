@@ -3,7 +3,9 @@ package org.litote.motis.mcp
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.engine.config
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.http.encodedPath
@@ -15,9 +17,19 @@ import org.litote.motis.mcp.cities.DynamoDbCityStationsStore
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.realtime.RealtimeOverlay
 import org.litote.motis.mcp.realtime.AlertSource
+import org.litote.motis.mcp.realtime.FeedStore
+import org.litote.motis.mcp.realtime.S3FeedStore
+import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
+import org.litote.motis.mcp.realtime.sncf.SncfFeed
+import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
 import org.litote.motis.mcp.realtime.sncf.SncfAlerts
 import org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 const val APP_NAME = "motis-mcp-app"
 const val APP_URL = "https://github.com/Litote/motis-mcp-app"
@@ -37,6 +49,38 @@ data class ServerIdentity(
 
 private val logger = KotlinLogging.logger {}
 
+/** OkHttp engine of the clients of MOTIS, with [upstreamLimits]: a request ends within [MOTIS_CALL_TIMEOUT]. */
+internal val MOTIS_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
+    OkHttp.config { config { upstreamLimits(MOTIS_CALL_TIMEOUT) } }
+
+/** OkHttp engine of the clients of the real-time feeds, with [upstreamLimits]: a request ends within [FEED_CALL_TIMEOUT]. */
+internal val FEED_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
+    OkHttp.config { config { upstreamLimits(FEED_CALL_TIMEOUT) } }
+
+/**
+ * Limits of the calls to a data source:
+ * - concurrent requests: [MAX_REQUESTS_PER_HOST] by host (5 by default in OkHttp), enough for the parallel calls of a
+ *   few concurrent tool calls (6 stop times of data_sources, 4 journeys between cities and their shapes), the next ones
+ *   queued. The limit is that of an [io.ktor.client.HttpClient]: all the MOTIS clients share the one of their
+ *   [ClientConfiguration], the feeds of the SNCF that of [MotisMcpConfig.sncfHttpClient]. Its [Dispatcher] is not
+ *   shared between them: Ktor shuts it down with its engine;
+ * - a whole request (body included) ends within [callTimeout]: a tool error rather than a timeout of the whole call
+ *   (60 s on the Lambda).
+ */
+internal fun OkHttpClient.Builder.upstreamLimits(callTimeout: Duration): OkHttpClient.Builder =
+    apply {
+        dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
+        callTimeout(callTimeout.toJavaDuration())
+    }
+
+/** A request to MOTIS: the slowest ones (reachability of a large area, long journeys) still answered before the Lambda timeout. */
+internal val MOTIS_CALL_TIMEOUT = 50.seconds
+
+/** A request of a real-time feed (up to 16 MB): its [org.litote.motis.mcp.realtime.CachedFeed] usually times out first. */
+internal val FEED_CALL_TIMEOUT = 25.seconds
+
+internal const val MAX_REQUESTS_PER_HOST = 16
+
 /**
  * Server configuration, read from the environment.
  *
@@ -50,7 +94,9 @@ private val logger = KotlinLogging.logger {}
  * null for localhost only.
  *
  * [sncfRealtime] adds the real time of the SNCF to its trains without real time in MOTIS, see [SncfRealtimeOverlay], and
- * the service alerts of the SNCF to its trains, see [SncfAlerts].
+ * the service alerts of the SNCF to its trains, see [SncfAlerts]. Their feeds are downloaded from [sncfFeedBaseUrl], or
+ * read from the S3 bucket [sncfFeedsBucket] (in [awsRegion]) where they are refreshed out of the tool calls, see
+ * [SncfFeedRefresher]. [s3Endpoint] replaces the endpoint of the region, e.g. a mock of S3.
  *
  * [repairShapes] replaces the detours of the shapes of the transit legs by straight lines between their stops, see
  * [org.litote.motis.mcp.dto.LegGeometry].
@@ -73,6 +119,9 @@ data class MotisMcpConfig(
     val awsRegion: String? = null,
     val dynamoDbEndpoint: String? = null,
     val identity: ServerIdentity = ServerIdentity(),
+    val sncfFeedsBucket: String? = null,
+    val sncfFeedBaseUrl: String = SNCF_FEED_BASE_URL,
+    val s3Endpoint: String? = null,
 ) {
     init {
         require(contact != null || !isTransitous(baseUrl)) {
@@ -81,16 +130,8 @@ data class MotisMcpConfig(
     }
 
     /** The clients catch their exceptions (returned as a 500 status): they are logged here rather than printed. */
-    fun clientConfiguration(engine: HttpClientEngineFactory<*> = OkHttp): ClientConfiguration {
-        val base =
-            motisClientConfiguration(
-                applicationName = APP_NAME,
-                applicationVersion = APP_VERSION,
-                contact = contact ?: APP_URL,
-                baseUrl = baseUrl,
-                logLevel = logLevel,
-                engine = engine,
-            )
+    fun clientConfiguration(engine: HttpClientEngineFactory<*> = MOTIS_ENGINE): ClientConfiguration {
+        val base = baseClientConfiguration(engine)
         return ClientConfiguration(
             baseUrl = base.baseUrl,
             logLevel = base.logLevel,
@@ -101,6 +142,22 @@ data class MotisMcpConfig(
             exceptionLogger = { logger.warn(this) { "MOTIS API call failed: $this" } },
         )
     }
+
+    /**
+     * The `User-Agent` of the MOTIS clients, without keeping a client (e.g. the refresh of the feeds, which does not call
+     * MOTIS): the library builds it only with its client, closed here at once.
+     */
+    fun userAgent(): String? = baseClientConfiguration(MOTIS_ENGINE).let { it.client.close(); it.userAgent }
+
+    private fun baseClientConfiguration(engine: HttpClientEngineFactory<*>): ClientConfiguration =
+        motisClientConfiguration(
+            applicationName = APP_NAME,
+            applicationVersion = APP_VERSION,
+            contact = contact ?: APP_URL,
+            baseUrl = baseUrl,
+            logLevel = logLevel,
+            engine = engine,
+        )
 
     /** Store of the stations of the journeys between cities: created once, shared by the server instances. */
     fun cityStationsStore(): CityStationsStore =
@@ -113,12 +170,42 @@ data class MotisMcpConfig(
         } ?: InMemoryCityStationsStore()
 
     /** Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
-    fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = OkHttp): List<RealtimeOverlay> =
-        if (sncfRealtime) listOf(SncfRealtimeOverlay(sncfHttpClient(engine), userAgent)) else emptyList()
+    fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<RealtimeOverlay> =
+        if (sncfRealtime) {
+            listOf(
+                SncfRealtimeOverlay(
+                    sncfHttpClient(engine),
+                    userAgent,
+                    url = SncfFeed.TRIP_UPDATES.url(sncfFeedBaseUrl),
+                    tracksUrl = SncfFeed.TRACKS.url(sncfFeedBaseUrl),
+                    store = sncfFeedStore,
+                ),
+            )
+        } else {
+            emptyList()
+        }
 
     /** Sources of service alerts (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
-    fun alertSources(userAgent: String?, engine: HttpClientEngineFactory<*> = OkHttp): List<AlertSource> =
-        if (sncfRealtime) listOf(SncfAlerts(sncfHttpClient(engine), userAgent)) else emptyList()
+    fun alertSources(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<AlertSource> =
+        if (sncfRealtime) {
+            listOf(SncfAlerts(sncfHttpClient(engine), userAgent, url = SncfFeed.ALERTS.url(sncfFeedBaseUrl), store = sncfFeedStore))
+        } else {
+            emptyList()
+        }
+
+    /** Refresh of the feeds of the SNCF into [sncfFeedsBucket], sending the [userAgent] of the MOTIS clients. */
+    fun sncfFeedRefresher(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): SncfFeedRefresher {
+        // the store checked before the client is created (and kept)
+        val store = requireNotNull(sncfFeedStore) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" }
+        return SncfFeedRefresher(sncfHttpClient(engine), userAgent, store, sncfFeedBaseUrl)
+    }
+
+    /** Store of the feeds of the SNCF, null without [sncfFeedsBucket]: created once, shared by the overlays. */
+    private val sncfFeedStore: FeedStore? by lazy {
+        sncfFeedsBucket?.let { bucket ->
+            S3FeedStore.create(bucket, requireNotNull(awsRegion) { "AWS_REGION is required with MOTIS_SNCF_FEEDS_BUCKET" }, s3Endpoint)
+        }
+    }
 
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */
     private val sncfHttpClients = ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient>()
@@ -172,6 +259,9 @@ data class MotisMcpConfig(
                         title = env["MOTIS_APP_TITLE"]?.takeIf { it.isNotBlank() } ?: ServerIdentity.DEFAULT_TITLE,
                         websiteUrl = env["MOTIS_APP_WEBSITE_URL"]?.takeIf { it.isNotBlank() } ?: APP_URL,
                     ),
+                sncfFeedsBucket = env["MOTIS_SNCF_FEEDS_BUCKET"]?.takeIf { it.isNotBlank() },
+                sncfFeedBaseUrl = env["MOTIS_SNCF_FEED_BASE_URL"]?.takeIf { it.isNotBlank() } ?: SNCF_FEED_BASE_URL,
+                s3Endpoint = env["AWS_ENDPOINT_URL_S3"]?.takeIf { it.isNotBlank() },
             )
 
         private fun Map<String, String>.boolean(name: String): Boolean? =

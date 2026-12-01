@@ -30,6 +30,7 @@ kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = 
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 lambda-runtime = { module = "com.asyncant.aws.lambda:runtime-jvm", version.ref = "lambda-runtime" }
 aws-dynamodb = { module = "aws.sdk.kotlin:dynamodb", version.ref = "aws-sdk-kotlin" }
+aws-s3 = { module = "aws.sdk.kotlin:s3", version.ref = "aws-sdk-kotlin" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 
 [plugins]

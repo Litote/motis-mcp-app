@@ -7,6 +7,11 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -26,6 +31,7 @@ import org.litote.motis.mcp.realtime.StopTimeUpdate
 import org.litote.motis.mcp.realtime.TripDescriptor
 import org.litote.motis.mcp.realtime.TripUpdate
 import org.litote.motis.mcp.respondJson
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -49,6 +55,15 @@ class SncfRealtimeOverlayTest {
     private fun resource(path: String): ByteArray = SncfRealtimeOverlayTest::class.java.getResource(path)!!.readBytes()
 
     private var tracksRequests = 0
+
+    /** Background downloads of the feeds, awaited by [awaitRefreshes]. */
+    private val refreshes = CoroutineScope(SupervisorJob())
+
+    private suspend fun awaitRefreshes() = refreshes.coroutineContext.job.children.toList().joinAll()
+
+    /** A background download left by a failed test does not outlive it. */
+    @AfterTest
+    fun cancelRefreshes() = refreshes.cancel()
 
     /** Departures recorded with the SIRI feed of the SNCF (trimmed to their trains), a few minutes later. */
     private val tracksStopTimesJson = resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()
@@ -75,6 +90,7 @@ class SncfRealtimeOverlayTest {
             ),
             userAgent = "tests",
             timeSource = time,
+            backgroundScope = refreshes,
         )
 
     /** Feed with the trip of [stopTime], [delay] at its stop and the next ones. */
@@ -187,16 +203,58 @@ class SncfRealtimeOverlayTest {
         }
 
     @Test
-    fun `the feed is downloaded once a minute`() =
+    fun `the feed is downloaded once a minute, in the background once loaded`() =
         runBlocking {
             val overlay = overlay { recordedFeed }
 
             overlay.patch(stopTimes)
             time += 59.seconds
             overlay.patch(stopTimes)
+            awaitRefreshes()
             assertEquals(1, feedRequests)
             time += 1.seconds
+            // the feed of a minute ago, downloaded again meanwhile
+            assertEquals(11, overlay.patch(stopTimes).size)
+            awaitRefreshes()
+            assertEquals(2, feedRequests)
             overlay.patch(stopTimes)
+            awaitRefreshes()
+            assertEquals(2, feedRequests)
+        }
+
+    @Test
+    fun `a stale feed failing in the background is kept, and downloaded again 30 seconds later`() =
+        runBlocking {
+            var feed: ByteArray? = recordedFeed
+            val overlay = overlay { feed }
+
+            overlay.patch(stopTimes)
+            feed = null
+            time += 1.minutes
+            assertEquals(11, overlay.patch(stopTimes).size)
+            awaitRefreshes()
+            assertEquals(2, feedRequests)
+            time += 29.seconds
+            assertEquals(11, overlay.patch(stopTimes).size)
+            awaitRefreshes()
+            assertEquals(2, feedRequests)
+            feed = recordedFeed
+            time += 1.seconds
+            overlay.patch(stopTimes)
+            awaitRefreshes()
+            assertEquals(3, feedRequests)
+        }
+
+    @Test
+    fun `a feed older than 3 minutes is not served, it is downloaded first`() =
+        runBlocking {
+            var feed: ByteArray? = recordedFeed
+            val overlay = overlay { feed }
+
+            overlay.patch(stopTimes)
+            feed = null
+            time += 3.minutes
+            assertEquals(emptyMap(), overlay.patch(stopTimes))
             assertEquals(2, feedRequests)
         }
 
@@ -246,7 +304,8 @@ class SncfRealtimeOverlayTest {
             assertEquals(st.place.scheduledDeparture!! + 2.minutes, both.place.departure)
 
             siri = null
-            time += 3.minutes
+            // beyond the stale tracks (3 + 7 minutes), downloaded again first
+            time += 10.minutes
             val timesOnly = overlay.patch(listOf(st)).getValue(0)
             assertNull(timesOnly.place.track)
             assertTrue(timesOnly.realTime)
@@ -265,6 +324,7 @@ class SncfRealtimeOverlayTest {
             assertEquals(1, tracksRequests)
             time += 1.minutes
             overlay.patch(tracksStopTimes)
+            awaitRefreshes()
             assertEquals(2, tracksRequests)
         }
 

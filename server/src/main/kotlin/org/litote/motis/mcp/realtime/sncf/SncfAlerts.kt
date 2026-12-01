@@ -4,13 +4,8 @@ package org.litote.motis.mcp.realtime.sncf
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.http.HttpHeaders
-import io.ktor.http.isSuccess
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.protobuf.ProtoBuf
 import org.litote.motis.client.model.Alert
 import org.litote.motis.client.model.AlertCause
 import org.litote.motis.client.model.AlertEffect
@@ -20,9 +15,13 @@ import org.litote.motis.client.model.StopTime
 import org.litote.motis.client.model.TimeRange
 import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.CachedFeed
+import org.litote.motis.mcp.realtime.FEED_REFRESH_SCOPE
 import org.litote.motis.mcp.realtime.FeedMessage
+import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.GtfsAlert
 import org.litote.motis.mcp.realtime.TranslatedString
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -40,16 +39,43 @@ private val logger = KotlinLogging.logger {}
  * trip, its text names the stations. The texts are translated (fr, en, de, es, it, nl): the language asked is chosen,
  * else French.
  *
- * The feed (about 600 kB) is downloaded at most once every 2 minutes by a process or a Lambda instance, only for a
- * result with SNCF trains; when it fails or is too slow, it is not used for 5 minutes.
+ * The feed (about 700 kB) is downloaded at most once every 2 minutes by a process or a Lambda instance, only for a
+ * result with SNCF trains, then served stale while it is downloaded again in the background (up to 30 minutes old: the
+ * alerts change slowly); when it fails or is too slow without a value to serve, it is not used for 5 minutes.
+ *
+ * With a [store] (on AWS), the feed is read from it, refreshed out of the tool calls (see [SncfFeedRefresher]), kept 1
+ * minute without serving it stale; not refreshed, it is downloaded as without a store (see [SncfFeedReader]), and kept 2
+ * minutes.
  */
 class SncfAlerts(
     private val httpClient: HttpClient,
     private val userAgent: String?,
     private val url: String = FEED_URL,
     timeSource: TimeSource = TimeSource.Monotonic,
+    /** Scope of the background downloads of the feed. */
+    backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
+    /** Store of the feeds refreshed out of the tool calls, null to download them. */
+    store: FeedStore? = null,
+    clock: Clock = Clock.System,
 ) : AlertSource {
-    private val feed = CachedFeed("SNCF GTFS-RT alerts", ttl = 2.minutes, timeout = 3.seconds, timeSource) { SncfAlertIndex(fetch()) }
+    private val reader = SncfFeedReader(store, clock)
+
+    private val feed =
+        CachedFeed(
+            "SNCF GTFS-RT alerts",
+            ttl = if (reader.fromStore) 1.minutes else 2.minutes,
+            timeout = 3.seconds,
+            timeSource,
+            staleFor = if (reader.fromStore) Duration.ZERO else 28.minutes,
+            backgroundScope = backgroundScope,
+        ) {
+            SncfAlertIndex(
+                reader.read(SncfFeed.ALERTS, ::logged, FeedMessage::feedTime) {
+                    ttl = 2.minutes
+                    logged(downloadSncfFeed(httpClient, url, userAgent))
+                },
+            )
+        }
 
     /** [stopTimes] with the alerts of their SNCF trains added to those of their place. Never fails: unchanged instead. */
     override suspend fun addToStopTimes(stopTimes: List<StopTime>, language: List<String>?): List<StopTime> {
@@ -68,16 +94,11 @@ class SncfAlerts(
         return itineraries.map { if (it.legs.any(Leg::isSncf)) it.copy(legs = it.legs.map { leg -> leg.withAlerts(index, language) }) else it }
     }
 
-    private suspend fun fetch(): FeedMessage {
-        val response = httpClient.get(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }
-        check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
-        val feed = ProtoBuf.decodeFromByteArray(FeedMessage.serializer(), response.bodyAsBytes())
-        logger.info { "SNCF alerts: ${feed.entity.count { it.alert != null }} alerts (feed of ${Instant.fromEpochSeconds(feed.header.timestamp)})" }
-        return feed
-    }
+    private fun logged(bytes: ByteArray): FeedMessage =
+        decodeGtfsRt(bytes).also { feed -> logger.info { "SNCF alerts: ${feed.entity.count { it.alert != null }} alerts (feed of ${feed.feedTime()})" } }
 
     companion object {
-        const val FEED_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-service-alerts"
+        const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-service-alerts"
     }
 }
 

@@ -4,34 +4,28 @@ package org.litote.motis.mcp.realtime.sncf
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.http.isSuccess
-import io.ktor.utils.io.jvm.javaio.toInputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.protobuf.ProtoBuf
 import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.realtime.CachedFeed
+import org.litote.motis.mcp.realtime.FEED_REFRESH_SCOPE
 import org.litote.motis.mcp.realtime.FeedMessage
+import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.RealtimeOverlay
 import org.litote.motis.mcp.realtime.StopTimeEvent
 import org.litote.motis.mcp.realtime.StopTimeUpdate
 import org.litote.motis.mcp.realtime.TripDescriptor
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
-import kotlin.time.measureTimedValue
 
 private val logger = KotlinLogging.logger {}
 
@@ -48,8 +42,15 @@ private val logger = KotlinLogging.logger {}
  * an hour, and the tracks are only known shortly before the departure.
  *
  * Each feed is downloaded at most once a TTL by a process or a Lambda instance (the GTFS-RT one, about 1 MB, every
- * minute; the SIRI one, about 16 MB, every 3 minutes). A feed that fails or is too slow is not used for 5 minutes,
- * without disabling the other one.
+ * minute; the SIRI one, about 16 MB, every 3 minutes), then served stale while it is downloaded again in the background
+ * (up to 3 and 10 minutes old: a delay changes faster than a track, and the stop times patched are shown as real time):
+ * only the first call after a while waits for them. A feed that fails or is too slow
+ * without a value to serve is not used for 5 minutes, without disabling the other one.
+ *
+ * With a [store] (on AWS), the feeds are read from it, refreshed out of the tool calls (see [SncfFeedRefresher]): a
+ * read of about 1 MB rather than the download and the parsing of the feed, kept 30 s (trip updates) or 1 minute
+ * (tracks), without serving it stale (no background load, frozen with the Lambda instance after its response). A feed
+ * not refreshed is downloaded as without a store (see [SncfFeedReader]), and kept as long (1 or 3 minutes).
  */
 class SncfRealtimeOverlay(
     private val httpClient: HttpClient,
@@ -57,13 +58,48 @@ class SncfRealtimeOverlay(
     private val url: String = FEED_URL,
     private val tracksUrl: String = TRACKS_URL,
     timeSource: TimeSource = TimeSource.Monotonic,
+    /** Store of the feeds refreshed out of the tool calls, null to download them. */
+    store: FeedStore? = null,
+    clock: Clock = Clock.System,
     /** Dispatcher of the blocking reading of the SIRI feed. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Scope of the background downloads of the feeds. */
+    backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
 ) : RealtimeOverlay {
     override val source: String = "SNCF GTFS-RT"
 
-    private val tripUpdates = CachedFeed("SNCF GTFS-RT", ttl = 1.minutes, timeout = 3.seconds, timeSource) { TrainIndex(fetch()) }
-    private val tracks = CachedFeed("SNCF SIRI Lite", ttl = 3.minutes, timeout = 6.seconds, timeSource) { fetchTracks() }
+    private val reader = SncfFeedReader(store, clock)
+
+    private val tripUpdates =
+        CachedFeed(
+            "SNCF GTFS-RT",
+            ttl = if (reader.fromStore) 30.seconds else 1.minutes,
+            timeout = 3.seconds,
+            timeSource,
+            staleFor = if (reader.fromStore) Duration.ZERO else 2.minutes,
+            backgroundScope = backgroundScope,
+        ) {
+            TrainIndex(
+                reader.read(SncfFeed.TRIP_UPDATES, ::logged, FeedMessage::feedTime) {
+                    ttl = 1.minutes
+                    fetch()
+                },
+            )
+        }
+    private val tracks =
+        CachedFeed(
+            "SNCF SIRI Lite",
+            ttl = if (reader.fromStore) 1.minutes else 3.minutes,
+            timeout = 6.seconds,
+            timeSource,
+            staleFor = if (reader.fromStore) Duration.ZERO else 7.minutes,
+            backgroundScope = backgroundScope,
+        ) {
+            reader.read(SncfFeed.TRACKS, TrackIndex::decode, TrackIndex::time) {
+                ttl = 3.minutes
+                readSncfTracks(httpClient, tracksUrl, userAgent, ioDispatcher)
+            }
+        }
 
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {
         val candidates = stopTimes.withIndex().filter { (_, st) -> !st.realTime && SncfTrains.isSncfTrip(st.tripId) }
@@ -89,27 +125,14 @@ class SncfRealtimeOverlay(
         return patched
     }
 
-    private suspend fun fetch(): FeedMessage {
-        val response = httpClient.get(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }
-        check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
-        val feed = ProtoBuf.decodeFromByteArray(FeedMessage.serializer(), response.bodyAsBytes())
-        logger.info { "SNCF real time: ${feed.entity.size} trips (feed of ${Instant.fromEpochSeconds(feed.header.timestamp)})" }
-        return feed
-    }
+    private suspend fun fetch(): FeedMessage = logged(downloadSncfFeed(httpClient, url, userAgent))
 
-    private suspend fun fetchTracks(): TrackIndex =
-        httpClient.prepareGet(tracksUrl) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }.execute { response ->
-            check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
-            val channel = response.bodyAsChannel()
-            // blocking parser, read in a stream rather than loaded in memory
-            val (index, duration) = withContext(ioDispatcher) { measureTimedValue { channel.toInputStream().use(TrackIndex::parse) } }
-            logger.info { "SNCF tracks: ${index.size} journeys, read in $duration" }
-            index
-        }
+    private fun logged(bytes: ByteArray): FeedMessage =
+        decodeGtfsRt(bytes).also { logger.info { "SNCF real time: ${it.entity.size} trips (feed of ${it.feedTime()})" } }
 
     companion object {
-        const val FEED_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates"
-        const val TRACKS_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-siri-lite-estimated-timetable"
+        const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-trip-updates"
+        const val TRACKS_URL = SNCF_FEED_BASE_URL + "sncf-siri-lite-estimated-timetable"
     }
 }
 

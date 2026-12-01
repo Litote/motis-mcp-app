@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test of the native executable in the Lambda runtime image (CI): catches missing native-image metadata (make trace).
 # DynamoDB is DynamoDB Local, already listening on localhost:8000 with no table.
-# Usage: ./gradlew :lambda:smokeTest, which mocks MOTIS on MOCK_MOTIS_PORT (MockMotisServer.kt)
+# Usage: ./gradlew :lambda:smokeTest, which mocks MOTIS and the SNCF feeds on MOCK_MOTIS_PORT, S3 on MOCK_S3_PORT
+# (MockMotisServer.kt)
 set -euo pipefail
 
 bootstrap=$1
@@ -16,15 +17,29 @@ dynamodb CreateTable '{"TableName":"city-stations","BillingMode":"PAY_PER_REQUES
   "AttributeDefinitions":[{"AttributeName":"pair","AttributeType":"S"}],
   "KeySchema":[{"AttributeName":"pair","KeyType":"HASH"}]}' > /dev/null
 
-docker run -d --name lambda -p 9000:8080 \
-  --add-host=host.docker.internal:host-gateway \
-  -e "MOTIS_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/" \
-  -e MOTIS_CITY_STATIONS_TABLE=city-stations \
-  -e AWS_REGION=eu-west-3 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
-  -e AWS_ENDPOINT_URL_DYNAMODB=http://host.docker.internal:8000 \
-  -v "$bootstrap:/var/runtime/bootstrap:ro" \
-  public.ecr.aws/lambda/provided:al2023 bootstrap
+# the MCP function (handler bootstrap) and the refresh of the feeds (handler refresh), with the same executable
+run_function() {
+  docker run -d --name "$1" -p "$2:8080" \
+    --add-host=host.docker.internal:host-gateway \
+    -e "MOTIS_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/" \
+    -e MOTIS_CITY_STATIONS_TABLE=city-stations \
+    -e MOTIS_SNCF_FEEDS_BUCKET=feeds \
+    -e "MOTIS_SNCF_FEED_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/sncf/" \
+    -e AWS_REGION=eu-west-3 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
+    -e AWS_ENDPOINT_URL_DYNAMODB=http://host.docker.internal:8000 \
+    -e "AWS_ENDPOINT_URL_S3=http://host.docker.internal:$MOCK_S3_PORT" \
+    -v "$bootstrap:/var/runtime/bootstrap:ro" \
+    public.ecr.aws/lambda/provided:al2023 "$3"
+}
+run_function lambda 9000 bootstrap
+run_function refresh 9001 refresh
 sleep 3
+
+# refresh of the three feeds into S3: the SIRI one parsed then encoded
+for feed in trip-updates tracks alerts; do
+  curl -sf -d "{\"feed\":\"$feed\"}" http://localhost:9001/2015-03-31/functions/function/invocations |
+    jq -e --arg feed "$feed" '.feed == $feed and .bytes > 0'
+done
 
 invoke() {
   jq -n --arg body "$1" '{version: "2.0", rawPath: "/mcp", rawQueryString: "",
@@ -45,3 +60,9 @@ journey='{"jsonrpc":"2.0","id":3,"method":"tools/call",
 invoke "$journey" | jq -e '.statusCode == 200 and (.body | fromjson | .result.isError | not)'
 dynamodb Scan '{"TableName":"city-stations"}' | jq -e '.Count == 1 and (.Items[0].from.L | length == 2)'
 invoke "$journey" | jq -e '.statusCode == 200 and (.body | fromjson | .result.structuredContent.nextPageCursor | startswith("stations:"))'
+
+# the alerts of the SNCF legs of the journeys read from S3 (the MCP function has no write access on AWS)
+s3_requests=$(curl -sf "http://localhost:$MOCK_S3_PORT/requests")
+echo "$s3_requests"
+grep -qx 'PUT /feeds/sncf/siri-tracks-v2.pb' <<< "$s3_requests"
+grep -qx 'GET /feeds/sncf/gtfs-rt-service-alerts.pb' <<< "$s3_requests"

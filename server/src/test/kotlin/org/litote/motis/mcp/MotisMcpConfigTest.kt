@@ -4,6 +4,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.logging.LogLevel
 import org.litote.motis.mcp.cities.DynamoDbCityStationsStore
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
+import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -132,6 +133,35 @@ class MotisMcpConfigTest {
         assertEquals(emptyList(), MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_REALTIME" to "false")).alertSources(userAgent = null))
         val error = assertFailsWith<IllegalArgumentException> { MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_REALTIME" to "off")) }
         assertTrue(error.message!!.startsWith("MOTIS_SNCF_REALTIME must be true or false"), error.message)
+    }
+
+    @Test
+    fun `the SNCF feeds are downloaded, or read from the S3 bucket where they are refreshed`() {
+        val contact = "MOTIS_APP_CONTACT" to "you@example.org"
+        val direct = MotisMcpConfig.fromEnv(mapOf(contact))
+        assertNull(direct.sncfFeedsBucket)
+        assertEquals(SNCF_FEED_BASE_URL, direct.sncfFeedBaseUrl)
+        assertFailsWith<IllegalArgumentException> { direct.sncfFeedRefresher(userAgent = null) }
+
+        val stored =
+            MotisMcpConfig.fromEnv(
+                mapOf(
+                    contact,
+                    "MOTIS_SNCF_FEEDS_BUCKET" to "feeds",
+                    "MOTIS_SNCF_FEED_BASE_URL" to "http://mirror.test/",
+                    "AWS_REGION" to "eu-west-3",
+                    "AWS_ENDPOINT_URL_S3" to "http://localhost:9090",
+                ),
+            )
+        assertEquals("feeds", stored.sncfFeedsBucket)
+        assertEquals("http://mirror.test/", stored.sncfFeedBaseUrl)
+        assertEquals("http://localhost:9090", stored.s3Endpoint)
+        assertEquals(1, stored.realtimeOverlays(userAgent = null).size)
+        stored.sncfFeedRefresher(userAgent = null)
+
+        val noRegion = MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_FEEDS_BUCKET" to "feeds"))
+        val error = assertFailsWith<IllegalArgumentException> { noRegion.realtimeOverlays(userAgent = null) }
+        assertEquals("AWS_REGION is required with MOTIS_SNCF_FEEDS_BUCKET", error.message)
     }
 
     @Test

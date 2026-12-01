@@ -1,16 +1,24 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package org.litote.motis.mcp.realtime.sncf
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.protobuf.ProtoBuf
+import kotlinx.serialization.protobuf.ProtoNumber
 import org.litote.motis.client.model.StopTime
 import java.io.InputStream
 import javax.xml.stream.XMLInputFactory
 import javax.xml.stream.XMLStreamConstants
+import javax.xml.stream.XMLStreamReader
 import kotlin.time.Instant
 
 /**
  * Tracks of the SNCF trains from the SIRI Lite estimated timetable of the SNCF, by train number (`TrainNumberRef`), the
- * tracks of each journey by aimed time. The tracks are only known shortly before the departure.
+ * tracks of each journey by aimed time. The tracks are only known shortly before the departure. [time] is the time of the
+ * feed (its first `ResponseTimestamp`), null when unknown.
  */
-internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
+internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val time: Instant? = null) {
     /** Tracks by aimed time, null when not known yet; a time shared by several calls of the journey matches none of them. */
     class Journey(val departures: Map<Instant, String?>, val arrivals: Map<Instant, String?>)
 
@@ -31,6 +39,42 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
         return stopTime.copy(place = stopTime.place.copy(track = track))
     }
 
+    /**
+     * The index in protobuf (see [Encoded]): what the refresh of the feeds stores, about ten times smaller than the
+     * feed, and read without parsing XML.
+     */
+    fun encode(): ByteArray =
+        ProtoBuf.encodeToByteArray(
+            Encoded.serializer(),
+            Encoded(
+                journeys.flatMap { (number, list) ->
+                    list.map { EncodedJourney(number, it.departures.encoded(), it.arrivals.encoded()) }
+                },
+                time?.epochSeconds,
+            ),
+        )
+
+    private fun Map<Instant, String?>.encoded(): List<EncodedCall> = map { (time, track) -> EncodedCall(time.epochSeconds, track) }
+
+    /** Format of [encode]: a new format gets a new key in the store (see [SncfFeed.TRACKS]). */
+    @Serializable
+    private class Encoded(
+        @ProtoNumber(1) val journeys: List<EncodedJourney> = emptyList(),
+        /** [time] in epoch seconds. */
+        @ProtoNumber(2) val time: Long? = null,
+    )
+
+    @Serializable
+    private class EncodedJourney(
+        @ProtoNumber(1) val number: String,
+        @ProtoNumber(2) val departures: List<EncodedCall> = emptyList(),
+        @ProtoNumber(3) val arrivals: List<EncodedCall> = emptyList(),
+    )
+
+    /** A call at [time] (epoch seconds), its [track] null when not known yet. */
+    @Serializable
+    private class EncodedCall(@ProtoNumber(1) val time: Long, @ProtoNumber(2) val track: String? = null)
+
     private class Call(
         var aimedDeparture: Instant? = null,
         var aimedArrival: Instant? = null,
@@ -39,6 +83,17 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
     )
 
     companion object {
+        /** Reads an index written by [encode]. */
+        fun decode(bytes: ByteArray): TrackIndex =
+            ProtoBuf.decodeFromByteArray(Encoded.serializer(), bytes).let { encoded ->
+                TrackIndex(
+                    encoded.journeys.groupBy({ it.number }) { Journey(it.departures.decoded(), it.arrivals.decoded()) },
+                    encoded.time?.let(Instant::fromEpochSeconds),
+                )
+            }
+
+        private fun List<EncodedCall>.decoded(): Map<Instant, String?> = associate { Instant.fromEpochSeconds(it.time) to it.track }
+
         /** Reads the journeys of a SIRI Lite `EstimatedTimetableDelivery`, in a stream: the feed is about 16 MB. */
         fun parse(input: InputStream): TrackIndex {
             val factory =
@@ -47,41 +102,56 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
                     setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
                 }
             val reader = factory.createXMLStreamReader(input)
-            val journeys = mutableListOf<Pair<String, Journey>>()
-            var number: String? = null
-            var calls = mutableListOf<Call>()
-            var call: Call? = null
+            val parser = SiriParser()
             try {
                 while (reader.hasNext()) {
                     when (reader.next()) {
-                        XMLStreamConstants.START_ELEMENT ->
-                            when (reader.localName) {
-                                "EstimatedVehicleJourney" -> {
-                                    number = null
-                                    calls = mutableListOf()
-                                }
-                                "TrainNumberRef" -> reader.elementText.trim().trimStart('0').let { if (number == null && it.isNotEmpty()) number = it }
-                                "RecordedCall", "EstimatedCall" -> call = Call()
-                                "AimedDepartureTime" -> call?.aimedDeparture = instant(reader.elementText)
-                                "AimedArrivalTime" -> call?.aimedArrival = instant(reader.elementText)
-                                "DeparturePlatformName" -> call?.departurePlatform = reader.elementText.trim().ifEmpty { null }
-                                "ArrivalPlatformName" -> call?.arrivalPlatform = reader.elementText.trim().ifEmpty { null }
-                            }
-                        XMLStreamConstants.END_ELEMENT ->
-                            when (reader.localName) {
-                                "RecordedCall", "EstimatedCall" -> {
-                                    call?.let { calls += it }
-                                    call = null
-                                }
-                                "EstimatedVehicleJourney" ->
-                                    number?.let { journeys += it to Journey(calls.byTime({ it.aimedDeparture }) { it.departurePlatform }, calls.byTime({ it.aimedArrival }) { it.arrivalPlatform }) }
-                            }
+                        XMLStreamConstants.START_ELEMENT -> parser.start(reader)
+                        XMLStreamConstants.END_ELEMENT -> parser.end(reader.localName)
                     }
                 }
             } finally {
                 reader.close()
             }
-            return TrackIndex(journeys.groupBy({ it.first }, { it.second }))
+            return parser.index()
+        }
+
+        /** The state of a [parse]: the journey and the call being read. */
+        private class SiriParser {
+            private val journeys = mutableListOf<Pair<String, Journey>>()
+            private var number: String? = null
+            private var calls = mutableListOf<Call>()
+            private var call: Call? = null
+            private var time: Instant? = null
+
+            fun start(reader: XMLStreamReader) {
+                when (reader.localName) {
+                    "ResponseTimestamp" -> if (time == null) time = instant(reader.elementText)
+                    "EstimatedVehicleJourney" -> {
+                        number = null
+                        calls = mutableListOf()
+                    }
+                    "TrainNumberRef" -> reader.elementText.trim().trimStart('0').let { if (number == null && it.isNotEmpty()) number = it }
+                    "RecordedCall", "EstimatedCall" -> call = Call()
+                    "AimedDepartureTime" -> call?.aimedDeparture = instant(reader.elementText)
+                    "AimedArrivalTime" -> call?.aimedArrival = instant(reader.elementText)
+                    "DeparturePlatformName" -> call?.departurePlatform = reader.elementText.trim().ifEmpty { null }
+                    "ArrivalPlatformName" -> call?.arrivalPlatform = reader.elementText.trim().ifEmpty { null }
+                }
+            }
+
+            fun end(name: String) {
+                when (name) {
+                    "RecordedCall", "EstimatedCall" -> {
+                        call?.let { calls += it }
+                        call = null
+                    }
+                    "EstimatedVehicleJourney" ->
+                        number?.let { journeys += it to Journey(calls.byTime({ it.aimedDeparture }) { it.departurePlatform }, calls.byTime({ it.aimedArrival }) { it.arrivalPlatform }) }
+                }
+            }
+
+            fun index(): TrackIndex = TrackIndex(journeys.groupBy({ it.first }, { it.second }), time)
         }
 
         private fun instant(text: String): Instant? = runCatching { Instant.parse(text.trim()) }.getOrNull()

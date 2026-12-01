@@ -1,5 +1,5 @@
 # Monthly budget of the account, and kill switch: when the actual cost reaches the budget, the budget notifies an SNS
-# topic, whose Lambda sets the reserved concurrency of the MCP function to 0. The function URL is public and anonymous:
+# topic, whose Lambda sets the reserved concurrency of the MCP and feeds functions to 0. The function URL is public and anonymous:
 # an SCP (budget action) would not block its invocations, a concurrency of 0 throttles all of them (HTTP 429).
 # The next deploy (terraform apply) restores the concurrency: check the cost before. Budgets refreshes the cost data
 # a few times a day, the cost may exceed the budget by a few hours of traffic.
@@ -101,7 +101,7 @@ resource "aws_iam_role" "kill_switch" {
 data "aws_iam_policy_document" "kill_switch" {
   statement {
     actions   = ["lambda:PutFunctionConcurrency"]
-    resources = [aws_lambda_function.mcp.arn]
+    resources = [aws_lambda_function.mcp.arn, aws_lambda_function.feeds.arn]
   }
 
   statement {
@@ -127,17 +127,27 @@ data "archive_file" "kill_switch" {
 
       import boto3
 
-      FUNCTION_NAME = os.environ["FUNCTION_NAME"]
+      FUNCTION_NAMES = os.environ["FUNCTION_NAMES"].split(",")
 
 
       def handler(event, context):
-          """Budget exceeded (SNS notification): throttles every invocation of the MCP function."""
+          """Budget exceeded (SNS notification): throttles every invocation of the functions."""
           for record in event.get("Records", []):
               print(record.get("Sns", {}).get("Message"))
-          boto3.client("lambda").put_function_concurrency(
-              FunctionName=FUNCTION_NAME, ReservedConcurrentExecutions=0
-          )
-          print(f"{FUNCTION_NAME}: reserved concurrency set to 0")
+          client = boto3.client("lambda")
+          failed = []
+          # each function throttled even when another one fails
+          for name in FUNCTION_NAMES:
+              try:
+                  client.put_function_concurrency(
+                      FunctionName=name, ReservedConcurrentExecutions=0
+                  )
+                  print(f"{name}: reserved concurrency set to 0")
+              except Exception as e:
+                  print(f"{name}: reserved concurrency not set: {e!r}")
+                  failed.append(name)
+          if failed:
+              raise RuntimeError(f"reserved concurrency not set for {', '.join(failed)}")
     PYTHON
   }
 }
@@ -157,7 +167,7 @@ resource "aws_lambda_function" "kill_switch" {
 
   environment {
     variables = {
-      FUNCTION_NAME = aws_lambda_function.mcp.function_name
+      FUNCTION_NAMES = join(",", [aws_lambda_function.mcp.function_name, aws_lambda_function.feeds.function_name])
     }
   }
 

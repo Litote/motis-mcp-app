@@ -88,10 +88,23 @@ fun createMcpLambda(): McpLambda {
     }
 }
 
+/**
+ * The MCP server, or the refresh of the feeds when the `handler` of the function ([LAMBDA_HANDLER_ENV]) is
+ * [REFRESH_HANDLER]: both functions run this executable.
+ */
 fun main() {
     System.setProperty("kotlin-logging.logStartupMessage", "false")
     applyLogLevel()
-    val lambda = createMcpLambda()
-    logger.info { "MCP Lambda started" }
-    runLambda { event, _ -> lambda.handle(event) }
+    if (System.getenv(LAMBDA_HANDLER_ENV) == REFRESH_HANDLER) {
+        val refresh = createFeedRefreshLambda()
+        logger.info { "Feed refresh Lambda started" }
+        runLambda { event, _ -> refresh.handle(event) }
+    } else {
+        val lambda = createMcpLambda()
+        logger.info { "MCP Lambda started" }
+        runLambda { event, _ -> lambda.handle(event) }
+    }
 }
+
+/** The `handler` of the function, set by the Lambda runtime (`bootstrap` for the MCP server). */
+internal const val LAMBDA_HANDLER_ENV = "_HANDLER"
