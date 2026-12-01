@@ -58,9 +58,11 @@ jobs:
             ui/package-lock.json
             web/package-lock.json
 
-      - uses: Litote/ci/.github/actions/setup-gradle@de40fbf39509c6fa5816a9f2a5991af658aacc66 # v0.16.0
+      # TEST ONLY (Litote/ci#65): do not merge
+      - uses: Litote/ci/.github/actions/setup-gradle@57ac127b3946943f4a4a5b530be1ccb5cb5b1810 # feat/setup-gradle-configuration-cache
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-read-only: 'false'
 
       - uses: Litote/ci/.github/actions/detect-changes@de40fbf39509c6fa5816a9f2a5991af658aacc66 # v0.16.0
         if: inputs.sonar-on-code-changes-only
