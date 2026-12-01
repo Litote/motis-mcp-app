@@ -258,6 +258,8 @@ data class LegDto(
     val routeTextColor: String? = null,
     val agency: String? = null,
     val tripId: String? = null,
+    /** Train number or mission code (GTFS trip_short_name). */
+    val trainNumber: String? = null,
     val intermediateStops: List<PlaceDto>? = null,
     /**
      * Path of the leg: not in the structured content (the hosts may give it to the model, where it would take most of

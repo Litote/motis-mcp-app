@@ -125,6 +125,8 @@ export interface LegDto {
   routeTextColor?: string;
   agency?: string;
   tripId?: string;
+  /** Train number or mission code. */
+  trainNumber?: string;
   intermediateStops?: PlaceDto[];
   polyline: Polyline;
   /** Indexes of its alerts in the alerts of the result. */

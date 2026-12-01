@@ -403,6 +403,32 @@ describe("itinerary view", () => {
     expect(document.querySelector("#legs li[data-leg='1'] .stops")).toBeNull();
   });
 
+  it("shows the train number of a leg next to its badge, unless the badge or the line already shows it", async () => {
+    const app = await loadView("itinerary");
+    const data = journey();
+    const [, first] = data.itineraries[0].legs;
+    Object.assign(first, { mode: "REGIONAL_RAIL", line: "RE", agency: "DB Regio", trainNumber: "4711" });
+    const second = data.itineraries[1].legs[1];
+    Object.assign(second, { mode: "HIGHSPEED_RAIL", line: "TGV INOUI", agency: "SNCF", trainNumber: "6203" });
+    const third = data.itineraries[2].legs[1];
+    Object.assign(third, { mode: "REGIONAL_RAIL", line: "TER 847459", agency: "SNCF", trainNumber: "847459" });
+    await app.toolResult({}, data);
+
+    expect(items("#legs li[data-leg='1'] .what")).toEqual(["RE 4711 → Cité Internationale"]);
+    // the DB feeds name the train like its line: "ICE 703", once; the brand not repeated before the number
+    Object.assign(first, { line: "ICE 703", trainNumber: "ICE 703" });
+    await app.toolResult({}, data);
+    expect(items("#legs li[data-leg='1'] .what")).toEqual(["ICE 703 → Cité Internationale"]);
+    Object.assign(first, { line: "ICE", trainNumber: "ICE 703" });
+    await app.toolResult({}, data);
+    expect(items("#legs li[data-leg='1'] .what")).toEqual(["ICE 703 → Cité Internationale"]);
+    (document.querySelector("#itineraries li[data-index='1']") as HTMLElement).click();
+    expect(document.querySelector("#legs li[data-leg='1'] .what .badge.sncf-train")!.textContent).toBe("6203");
+    expect(document.querySelector("#legs li[data-leg='1'] .train-number")).toBeNull();
+    (document.querySelector("#itineraries li[data-index='2']") as HTMLElement).click();
+    expect(document.querySelector("#legs li[data-leg='1'] .train-number")).toBeNull();
+  });
+
   it("strikes out on each intermediate stop the scheduled time, the delay kept from the departure", async () => {
     const app = await loadView("itinerary");
     const data = journey();
