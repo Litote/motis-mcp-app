@@ -150,6 +150,29 @@ describe("departures view", () => {
     expect(tabs()).toHaveLength(0);
   });
 
+  it("loads a tab under the tabs only, the tab bar and the rest of the view left as they are", async () => {
+    const app = await loadView("departures");
+    app.answer(sncfBoard());
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
+    const bar = $(".tabs");
+    let answer: (value: unknown) => void = () => undefined;
+    app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    tabs()[2].click();
+
+    // no status bar above the view, moving it down: the board under the tabs shown loading
+    expect($("#status").hidden).toBe(true);
+    expect($(".tab-panel").getAttribute("aria-busy")).toBe("true");
+    const bus = sncfBoard();
+    bus.stopTimes = [{ ...bus.stopTimes[0], mode: "BUS", line: "24", agency: "RATP", trainNumber: undefined }];
+    answer({ content: [], structuredContent: bus });
+    await flush();
+    expect(rows()).toHaveLength(1);
+    expect($(".tabs")).toBe(bar);
+    expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
+    expect($(".tab-panel").hasAttribute("aria-busy")).toBe(false);
+  });
+
   it("shows again a tab loaded less than a minute ago without asking it again, unless refreshed", async () => {
     const app = await loadView("departures");
     app.answer(sncfBoard());
@@ -521,6 +544,59 @@ describe("departures view", () => {
       destination().dispatchEvent(new Event("change"));
       await flush();
     };
+
+    it("loads the station chosen in the board only, without the status bar moving the view, the list keeping the focus", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1", count: 3 }, board());
+      await flush();
+      let answer: (value: unknown) => void = () => undefined;
+      app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      destination().focus();
+      void choose("Bruxelles Midi");
+
+      expect($("#status").hidden).toBe(true);
+      expect($(".tab-panel").getAttribute("aria-busy")).toBe("true");
+      const through = board();
+      through.stopTimes = [through.stopTimes[1]];
+      answer({ content: [], structuredContent: through });
+      await flush();
+      expect(rows()).toHaveLength(1);
+      expect($(".tab-panel").hasAttribute("aria-busy")).toBe(false);
+      expect(document.activeElement).toBe(destination());
+    });
+
+    it("loads the later departures in the board only, without the status bar moving the view", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1", count: 3 }, board());
+      await flush();
+      let answer: (value: unknown) => void = () => undefined;
+      app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      $<HTMLButtonElement>("button[data-action=next]").focus();
+      $("button[data-action=next]").click();
+
+      expect($("#status").hidden).toBe(true);
+      expect($(".tab-panel").getAttribute("aria-busy")).toBe("true");
+      answer({ content: [], structuredContent: board() });
+      await flush();
+      expect($(".tab-panel").hasAttribute("aria-busy")).toBe(false);
+      expect(document.activeElement).toBe($("button[data-action=next]"));
+    });
+
+    it("loads the arrivals in the board only, without the status bar moving the view", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1", count: 3 }, board());
+      await flush();
+      let answer: (value: unknown) => void = () => undefined;
+      app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      $("button[data-action=arrivals]").click();
+
+      expect($("#status").hidden).toBe(true);
+      expect($(".tab-panel").getAttribute("aria-busy")).toBe("true");
+      answer({ content: [], structuredContent: { ...board(), arriveBy: true } });
+      await flush();
+      expect($(".tab-panel").hasAttribute("aria-busy")).toBe(false);
+      expect($("button[data-action=arrivals]").getAttribute("aria-pressed")).toBe("true");
+    });
 
     it("lists the stations served by the departures, and shows only the trains through the one chosen", async () => {
       const app = await loadView("departures");
@@ -946,6 +1022,46 @@ describe("departures view", () => {
       expect(columns()).toHaveLength(0);
       expect($("#subtitle").textContent).toMatch(/^Departures · /);
       expect(document.querySelector("button[data-action=arrivals]")).not.toBeNull();
+    });
+
+    it("filters the departures by the destination chosen, even entered from the arrivals", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1", arriveBy: true }, { ...board(), arriveBy: true });
+      await flush();
+      app.answer(board());
+      await fullscreen(app, "fullscreen");
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: false } });
+      const destination = $<HTMLSelectElement>("select[data-action=via]");
+      expect(destination.options[0].textContent).toBe("All destinations");
+
+      const through = board();
+      through.stopTimes = [through.stopTimes[1]];
+      app.answer(through);
+      destination.value = "Bruxelles Midi";
+      destination.dispatchEvent(new Event("change"));
+      await flush();
+
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: false, via: "Bruxelles Midi" } });
+      expect(columns().map((c) => text(c.querySelector(".board-head")!))).toEqual(["Departures", "Arrivals"]);
+      expect(columns().map((c) => c.querySelectorAll("[data-index]").length)).toEqual([1, 3]);
+    });
+
+    it("shows back the arrivals left, with their origin, once back inline", async () => {
+      const app = await loadView("departures");
+      const arrivals = { ...board(), arriveBy: true };
+      arrivals.stopTimes = [arrivals.stopTimes[0]];
+      await app.toolResult({ stopId: "S1", arriveBy: true, via: "Lyon Perrache" }, arrivals);
+      await flush();
+      // the arrivals of all the origins beside the departures
+      app.answer(board(), { ...board(), arriveBy: true });
+      await fullscreen(app, "fullscreen");
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true } });
+      expect(columns().map((c) => c.querySelectorAll("[data-index]").length)).toEqual([3, 3]);
+
+      await fullscreen(app, "inline");
+      expect($("button[data-action=arrivals]").getAttribute("aria-pressed")).toBe("true");
+      expect($<HTMLSelectElement>("select[data-action=via]").value).toBe("Lyon Perrache");
+      expect(rows()).toHaveLength(1);
     });
 
     it("opens a trip beside the boards, and in place of the board once back inline", async () => {
