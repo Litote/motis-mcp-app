@@ -58,6 +58,7 @@ const app = startView("MOTIS departures", {
     tripFrom = null;
     destinationsByTab.clear();
     boardCache.clear();
+    arrivalsLeft = null;
     closeTripPanel();
     if (data.kind !== "departures") {
       tripArgs = args;
@@ -95,6 +96,7 @@ const app = startView("MOTIS departures", {
   displayModeChanged: () => {
     const trip = panelTrip;
     closeTripPanel();
+    if (!isFullscreen()) backToArrivals();
     opposite = null;
     // back inline, the trip of the panel is shown in place of the board, as when opened inline
     if (trip && !isFullscreen()) {
@@ -158,7 +160,7 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
  */
 function selectTab(tab: StationTab, changes: Args = {}): Promise<boolean> {
   activeTab = tab;
-  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined });
+  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel());
   void loadOpposite();
   return board;
 }
@@ -181,11 +183,53 @@ async function loadOpposite(pageCursor?: string): Promise<void> {
       pageCursor,
     });
     if (request !== lastOpposite || !isFullscreen()) return;
+    if (board.arriveBy && current === board) {
+      showDeparturesFirst(data, board);
+      return;
+    }
     opposite = data;
     if (current?.kind === "departures") showOpposite(current);
   } catch {
     // reported in the status bar
   }
+}
+
+/**
+ * Fullscreen: the [departures] become the board of the toolbar, the [arrivals] shown beside them: the destination chosen
+ * filters the departures, the arrivals left as they are (an origin chosen for them inline is left).
+ */
+function showDeparturesFirst(departures: DeparturesResult, arrivals: DeparturesResult): void {
+  const origin = via();
+  arrivalsLeft = { board: arrivals, via: origin, tab: tabKey() };
+  // an arrivals board still loading (a page asked) is ignored
+  lastReload++;
+  boardArgs = { ...boardArgs, arriveBy: false, via: undefined };
+  opposite = arrivals;
+  destinationsByTab.clear();
+  show(departures, false);
+  // the arrivals of an origin chosen inline: all of them beside the departures
+  if (origin) void loadOpposite();
+}
+
+/** Fullscreen entered from the arrivals: the board left, its origin and its tab, shown back inline. */
+let arrivalsLeft: { board: DeparturesResult; via: string | undefined; tab: string } | null = null;
+
+/**
+ * Back inline from a fullscreen entered from the arrivals: the arrivals left, with their origin; those shown beside the
+ * departures for another tab chosen meanwhile.
+ */
+function backToArrivals(): void {
+  const left = arrivalsLeft;
+  arrivalsLeft = null;
+  if (!left || current?.kind !== "departures") return;
+  const sameTab = left.tab === tabKey();
+  const arrivals = sameTab ? left.board : opposite;
+  boardArgs = { ...boardArgs, arriveBy: true, via: sameTab ? left.via : undefined };
+  // a departures board still loading is ignored
+  lastReload++;
+  destinationsByTab.clear();
+  if (arrivals) current = arrivals;
+  else void reload({});
 }
 
 // ─── Clock of the fullscreen boards, in the time zone of the station ───────────
@@ -204,6 +248,33 @@ function tickClock(): void {
   clockTimer ??= setInterval(tickClock, 10_000);
   const tz = current?.kind === "departures" ? current.stop.tz : undefined;
   clock.textContent = time(new Date().toISOString(), tz);
+}
+
+/**
+ * Content under the tabs of the board shown (its toolbar and board, also without tabs): a tab, a page, a direction or a
+ * destination loading is shown there, without the status bar above the view moving it down.
+ */
+const tabPanel = () => content.querySelector<HTMLElement>(".tab-panel");
+
+/** Tabs of the tab bar shown: kept as they are by the boards drawn under it (its scroll, its focus). */
+let shownTabs: StationTab[] | null = null;
+
+/** Shows the tab bar of [tabs] at the top of the content, or keeps the one shown for them, the active tab selected. */
+function placeTabBar(): void {
+  const bar = content.querySelector<HTMLElement>(":scope > .tabs");
+  if (bar && shownTabs === tabs) {
+    bar.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(tabs[Number(b.dataset.tab)] === activeTab)));
+    return;
+  }
+  content.innerHTML = tabBar();
+  shownTabs = tabs;
+  content.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((button) =>
+    button.addEventListener("click", () => {
+      content.querySelectorAll("button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === button)));
+      // the station chosen is one of the departures of the tab left, seldom of the lines of the other one
+      void selectTab(tabs[Number(button.dataset.tab)], { via: undefined });
+    }),
+  );
 }
 
 function tabBar(): string {
@@ -459,8 +530,13 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
         <button type="button" data-action="arrivals" aria-pressed="${data.arriveBy}">${t("departures.arrivals")}</button>
       </div>`;
   shownBoards = boards;
-  content.innerHTML = `
-    ${tabBar()}
+  // the control used (a destination chosen, a page asked) keeps the focus in the board drawn again
+  const focused = document.activeElement?.closest?.<HTMLElement>(".tab-panel [data-action]")?.dataset.action;
+  placeTabBar();
+  content.querySelector(":scope > .tab-panel")?.remove();
+  content.insertAdjacentHTML(
+    "beforeend",
+    `<div class="tab-panel" ${tabs.length ? 'role="tabpanel"' : ""}>
     <div class="toolbar">
       <div class="button-group">
         <button type="button" data-action="previous" ${data.previousPageCursor ? "" : "disabled"}>${chevronLeft}<span>${t("earlier")}</span></button>
@@ -470,39 +546,35 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
       <span class="spacer"></span>
       ${directions}
     </div>
-    ${board}`;
-
-  content.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((button) =>
-    button.addEventListener("click", () => {
-      content.querySelectorAll("button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === button)));
-      // the station chosen is one of the departures of the tab left, seldom of the lines of the other one
-      void selectTab(tabs[Number(button.dataset.tab)], { via: undefined });
-    }),
+    ${board}
+    </div>`,
   );
-  content.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach((button) =>
+
+  content.querySelectorAll<HTMLButtonElement>(".tab-panel button[data-action]").forEach((button) =>
     button.addEventListener("click", () => {
       const action = button.dataset.action;
       if (action === "close-trip") return;
       // the other board of the fullscreen pages along
       if (boards.length > 1 && (action === "previous" || action === "next"))
         void loadOpposite(action === "previous" ? opposite?.previousPageCursor : opposite?.nextPageCursor);
-      if (action === "previous") void reload({ pageCursor: data.previousPageCursor });
+      if (action === "previous") void reload({ pageCursor: data.previousPageCursor }, false, tabPanel());
       // later departures of a station with a board of its country and other lines (buses, metros): its trains only,
       // to fill the board
       else if (action === "next" && !activeTab && fillsBoard(data))
-        void reload({ pageCursor: data.nextPageCursor, modes: TRAIN_MODES });
-      else if (action === "next") void reload({ pageCursor: data.nextPageCursor });
+        void reload({ pageCursor: data.nextPageCursor, modes: TRAIN_MODES }, false, tabPanel());
+      else if (action === "next") void reload({ pageCursor: data.nextPageCursor }, false, tabPanel());
       else {
         // the station chosen for the departures is not where the arrivals come from: chosen again among theirs
         destinationsByTab.clear();
-        void reload({ arriveBy: action === "arrivals", via: undefined, pageCursor: undefined });
+        void reload({ arriveBy: action === "arrivals", via: undefined, pageCursor: undefined }, false, tabPanel());
       }
     }),
   );
   content.querySelector<HTMLSelectElement>("select[data-action=via]")?.addEventListener("change", (e) => {
     const value = (e.target as HTMLSelectElement).value;
-    void reload({ via: value || undefined, pageCursor: undefined });
+    void reload({ via: value || undefined, pageCursor: undefined }, false, tabPanel());
   });
+  if (focused) content.querySelector<HTMLElement>(`.tab-panel [data-action="${focused}"]:not(:disabled)`)?.focus();
 }
 
 /** The station of [data] has a board of its country, and departures below it. */
@@ -526,9 +598,10 @@ const cacheKey = (args: Args) =>
 
 /**
  * Shows the board of the arguments of the board with [changes]: the one loaded less than [BOARD_CACHE_MS] ago, unless
- * [fresh]; false when it could not be loaded.
+ * [fresh]; false when it could not be loaded. Loading, the board is shown busy in [loadingIn] if given, else in the status
+ * bar.
  */
-async function reload(changes: Args, fresh = false): Promise<boolean> {
+async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
   boardArgs = { ...boardArgs, ...rest, stopId: boardArgs.stopId ?? (current?.kind === "departures" ? current.stop.stopId : undefined) };
   const request = ++lastReload;
@@ -539,14 +612,17 @@ async function reload(changes: Args, fresh = false): Promise<boolean> {
     show(cached.data, false);
     return true;
   }
+  loadingIn?.setAttribute("aria-busy", "true");
   try {
-    const data = await callTool<DeparturesResult>(app, "departures", args);
+    const data = await callTool<DeparturesResult>(app, "departures", args, { quiet: !!loadingIn });
     boardCache.set(key, { data, at: Date.now() });
     if (request === lastReload) show(data, false);
     return true;
   } catch {
     // reported in the status bar
     return false;
+  } finally {
+    if (request === lastReload) loadingIn?.removeAttribute("aria-busy");
   }
 }
 
@@ -780,6 +856,7 @@ function renderTrip(data: TripResult): void {
   const heading = tripHeading(data);
   title.textContent = heading.title;
   subtitle.textContent = heading.subtitle;
+  shownTabs = null;
   content.innerHTML = `
     <div class="toolbar"><button type="button" id="back" ${history.length ? "" : "hidden"}>${arrowLeft}<span>${t("departures.backToBoard")}</span></button></div>
     <div class="trip">${tripTimeline(data)}</div>`;
@@ -823,6 +900,9 @@ style.textContent = `
   .tabs > button:hover:not(:disabled) { background: transparent; color: var(--color-text-primary); box-shadow: inset 0 -2px 0 var(--color-border-primary); }
   .tabs > button[aria-selected="true"] { color: var(--color-text-primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
   .tabs > button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-soft), inset 0 -2px 0 var(--accent); }
+  /* the board under the tabs, laid out as the content (see #content), filling the fullscreen view */
+  .tab-panel { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+  .tab-panel[aria-busy="true"] { opacity: 0.5; cursor: progress; transition: opacity 0.2s 0.15s; }
   .tabs .sncf-line svg { width: 1.25rem; height: 1.25rem; }
   ol.timeline { list-style: none; margin: 0 0 8px; padding: 0; }
   ol.timeline .stop { display: grid; grid-template-columns: 18px 104px 1fr; align-items: center; min-height: 28px; position: relative; }
