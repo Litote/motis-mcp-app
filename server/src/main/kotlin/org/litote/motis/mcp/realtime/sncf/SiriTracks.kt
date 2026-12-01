@@ -1,5 +1,11 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package org.litote.motis.mcp.realtime.sncf
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.protobuf.ProtoBuf
+import kotlinx.serialization.protobuf.ProtoNumber
 import org.litote.motis.client.model.StopTime
 import java.io.InputStream
 import javax.xml.stream.XMLInputFactory
@@ -31,6 +37,37 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
         return stopTime.copy(place = stopTime.place.copy(track = track))
     }
 
+    /**
+     * The index in protobuf (see [Encoded]): what the refresh of the feeds stores, about ten times smaller than the
+     * feed, and read without parsing XML.
+     */
+    fun encode(): ByteArray =
+        ProtoBuf.encodeToByteArray(
+            Encoded.serializer(),
+            Encoded(
+                journeys.flatMap { (number, list) ->
+                    list.map { EncodedJourney(number, it.departures.encoded(), it.arrivals.encoded()) }
+                },
+            ),
+        )
+
+    private fun Map<Instant, String?>.encoded(): List<EncodedCall> = map { (time, track) -> EncodedCall(time.epochSeconds, track) }
+
+    /** Format of [encode]: a new format gets a new key in the store (see [SncfFeed.TRACKS]). */
+    @Serializable
+    private class Encoded(@ProtoNumber(1) val journeys: List<EncodedJourney> = emptyList())
+
+    @Serializable
+    private class EncodedJourney(
+        @ProtoNumber(1) val number: String,
+        @ProtoNumber(2) val departures: List<EncodedCall> = emptyList(),
+        @ProtoNumber(3) val arrivals: List<EncodedCall> = emptyList(),
+    )
+
+    /** A call at [time] (epoch seconds), its [track] null when not known yet. */
+    @Serializable
+    private class EncodedCall(@ProtoNumber(1) val time: Long, @ProtoNumber(2) val track: String? = null)
+
     private class Call(
         var aimedDeparture: Instant? = null,
         var aimedArrival: Instant? = null,
@@ -39,6 +76,17 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
     )
 
     companion object {
+        /** Reads an index written by [encode]. */
+        fun decode(bytes: ByteArray): TrackIndex =
+            TrackIndex(
+                ProtoBuf
+                    .decodeFromByteArray(Encoded.serializer(), bytes)
+                    .journeys
+                    .groupBy({ it.number }) { Journey(it.departures.decoded(), it.arrivals.decoded()) },
+            )
+
+        private fun List<EncodedCall>.decoded(): Map<Instant, String?> = associate { Instant.fromEpochSeconds(it.time) to it.track }
+
         /** Reads the journeys of a SIRI Lite `EstimatedTimetableDelivery`, in a stream: the feed is about 16 MB. */
         fun parse(input: InputStream): TrackIndex {
             val factory =

@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.serialization.protobuf)
     implementation(libs.kotlin.logging)
     implementation(libs.aws.dynamodb)
+    implementation(libs.aws.s3)
     runtimeOnly(libs.logback)
 
     testImplementation(kotlin("test"))

@@ -1,0 +1,133 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
+package org.litote.motis.mcp.realtime.sncf
+
+import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.jvm.javaio.toInputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.protobuf.ProtoBuf
+import org.litote.motis.mcp.realtime.FeedMessage
+import org.litote.motis.mcp.realtime.FeedStore
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlin.time.TimeSource
+import kotlin.time.measureTimedValue
+
+private val logger = KotlinLogging.logger {}
+
+/** Base URL of the open data feeds of the SNCF (proxy of transport.data.gouv.fr). */
+const val SNCF_FEED_BASE_URL = "https://proxy.transport.data.gouv.fr/resource/"
+
+/**
+ * A real-time feed of the SNCF: its [path] at [SNCF_FEED_BASE_URL], the [key] of what the refresh of the feeds stores in
+ * a [FeedStore], and the [maxAge] of a stored feed still read (the age up to which the feed is served today).
+ */
+enum class SncfFeed(val id: String, val path: String, val key: String, val maxAge: Duration) {
+    /** GTFS-RT trip updates (about 1 MB), stored as they are. */
+    TRIP_UPDATES("trip-updates", "sncf-gtfs-rt-trip-updates", "sncf/gtfs-rt-trip-updates.pb", 3.minutes),
+
+    /** SIRI Lite estimated timetable (about 14 MB of XML), stored as a [TrackIndex] (see [TrackIndex.encode]). */
+    TRACKS("tracks", "sncf-siri-lite-estimated-timetable", "sncf/siri-tracks-v1.pb", 10.minutes),
+
+    /** GTFS-RT service alerts (about 150 kB), stored as they are. */
+    ALERTS("alerts", "sncf-gtfs-rt-service-alerts", "sncf/gtfs-rt-service-alerts.pb", 30.minutes),
+    ;
+
+    fun url(baseUrl: String = SNCF_FEED_BASE_URL): String = baseUrl.trimEnd('/') + "/" + path
+
+    companion object {
+        fun byId(id: String): SncfFeed = requireNotNull(entries.firstOrNull { it.id == id }) { "unknown SNCF feed \"$id\": ${entries.joinToString { it.id }}" }
+    }
+}
+
+/** Downloads the feed at [url], failing on an HTTP error. */
+internal suspend fun HttpClient.downloadSncfFeed(url: String, userAgent: String?): ByteArray {
+    val response = get(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }
+    check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
+    return response.bodyAsBytes()
+}
+
+/** Reads the SIRI Lite feed at [url] in a stream (blocking parser, on [ioDispatcher]) rather than loaded in memory. */
+internal suspend fun HttpClient.readSncfTracks(url: String, userAgent: String?, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TrackIndex =
+    prepareGet(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }.execute { response ->
+        check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
+        val channel = response.bodyAsChannel()
+        val (index, duration) = withContext(ioDispatcher) { measureTimedValue { channel.toInputStream().use(TrackIndex::parse) } }
+        logger.info { "SNCF tracks: ${index.size} journeys, read in $duration" }
+        index
+    }
+
+/** A GTFS-RT feed of the SNCF, failing when it is not one. */
+internal fun decodeGtfsRt(bytes: ByteArray): FeedMessage = ProtoBuf.decodeFromByteArray(FeedMessage.serializer(), bytes)
+
+internal fun FeedMessage.feedTime(): Instant = Instant.fromEpochSeconds(header.timestamp)
+
+/**
+ * Refresh of the feeds of the SNCF into the [store], out of the tool calls (on AWS, a Lambda run by EventBridge
+ * Scheduler): each feed is downloaded, checked, and written, the SIRI one as a compact [TrackIndex].
+ */
+class SncfFeedRefresher(
+    private val httpClient: HttpClient,
+    private val userAgent: String?,
+    private val store: FeedStore,
+    private val baseUrl: String = SNCF_FEED_BASE_URL,
+) {
+    /** Refreshes [feed]: the size written, in bytes. Fails when the feed cannot be downloaded or read. */
+    suspend fun refresh(feed: SncfFeed): Int {
+        val start = TimeSource.Monotonic.markNow()
+        val (bytes, content) =
+            when (feed) {
+                SncfFeed.TRACKS -> httpClient.readSncfTracks(feed.url(baseUrl), userAgent).let { it.encode() to "${it.size} journeys" }
+                SncfFeed.TRIP_UPDATES, SncfFeed.ALERTS ->
+                    httpClient.downloadSncfFeed(feed.url(baseUrl), userAgent).let { bytes ->
+                        val message = decodeGtfsRt(bytes)
+                        bytes to "${message.entity.size} entities of ${message.feedTime()}"
+                    }
+            }
+        val downloaded = start.elapsedNow()
+        store.write(feed.key, bytes)
+        logger.info { "SNCF ${feed.id} refreshed: $content, ${bytes.size} bytes, downloaded in $downloaded, written in ${start.elapsedNow() - downloaded}" }
+        return bytes.size
+    }
+}
+
+/**
+ * Reads a feed of the SNCF from the [store] when there is one (see [SncfFeedRefresher]), else downloads it. A stored feed
+ * missing, unreadable or older than its [SncfFeed.maxAge] (the refresh stopped) is downloaded as without a store.
+ */
+internal class SncfFeedReader(private val store: FeedStore?, private val clock: Clock = Clock.System) {
+    val fromStore: Boolean get() = store != null
+
+    suspend fun <T> read(feed: SncfFeed, decode: (ByteArray) -> T, download: suspend () -> T): T {
+        if (store == null) return download()
+        val reason =
+            try {
+                val stored = store.read(feed.key)
+                when {
+                    stored == null -> "missing"
+                    clock.now() - stored.writtenAt > feed.maxAge -> "written at ${stored.writtenAt}"
+                    else -> return decode(stored.bytes)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.toString()
+            }
+        logger.warn { "SNCF ${feed.id} not read from the store ($reason): downloaded" }
+        return download()
+    }
+}

@@ -59,6 +59,12 @@ locals {
   # Kill switch of the budget (infra/budget.tf): Lambda, role and log group
   kill_switch     = "${var.name}-kill-switch"
   kill_switch_log = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.kill_switch}"
+  # Refresh of the SNCF feeds (infra/feeds.tf): Lambda, roles, log group, bucket, schedules
+  feeds           = "${var.name}-feeds"
+  feeds_scheduler = "${local.feeds}-scheduler"
+  feeds_log       = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.feeds}"
+  feeds_bucket    = "arn:aws:s3:::${local.feeds}-${local.account_id}"
+  feeds_function  = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.feeds}"
   github_oidc_provider_arn = (
     var.create_github_oidc_provider
     ? aws_iam_openid_connect_provider.github[0].arn
@@ -190,6 +196,12 @@ data "aws_iam_policy_document" "lambda_boundary" {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
     resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations"]
   }
+
+  statement {
+    sid       = "ReadFeeds"
+    actions   = ["s3:GetObject"]
+    resources = ["${local.feeds_bucket}/sncf/*"]
+  }
 }
 
 resource "aws_iam_policy" "lambda_boundary" {
@@ -201,9 +213,9 @@ resource "aws_iam_policy" "lambda_boundary" {
 # The most the role of the kill switch can do: throttle the MCP function, and write its logs
 data "aws_iam_policy_document" "kill_switch_boundary" {
   statement {
-    sid       = "ThrottleMcpFunction"
+    sid       = "ThrottleFunctions"
     actions   = ["lambda:PutFunctionConcurrency"]
-    resources = ["arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}"]
+    resources = ["arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}", local.feeds_function]
   }
 
   statement {
@@ -211,6 +223,42 @@ data "aws_iam_policy_document" "kill_switch_boundary" {
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["${local.kill_switch_log}:*"]
   }
+}
+
+# The most the role of the refresh of the feeds can do: write the feeds, and its logs
+data "aws_iam_policy_document" "feeds_boundary" {
+  statement {
+    sid       = "WriteFeeds"
+    actions   = ["s3:PutObject"]
+    resources = ["${local.feeds_bucket}/sncf/*"]
+  }
+
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${local.feeds_log}:*"]
+  }
+}
+
+resource "aws_iam_policy" "feeds_boundary" {
+  name        = "${local.feeds}-boundary"
+  description = "Permissions boundary of the ${var.name} feeds refresh role"
+  policy      = data.aws_iam_policy_document.feeds_boundary.json
+}
+
+# The most the role of EventBridge Scheduler can do: run the refresh of the feeds
+data "aws_iam_policy_document" "feeds_scheduler_boundary" {
+  statement {
+    sid       = "InvokeFeeds"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [local.feeds_function]
+  }
+}
+
+resource "aws_iam_policy" "feeds_scheduler_boundary" {
+  name        = "${local.feeds_scheduler}-boundary"
+  description = "Permissions boundary of the ${var.name} feeds scheduler role"
+  policy      = data.aws_iam_policy_document.feeds_scheduler_boundary.json
 }
 
 resource "aws_iam_policy" "kill_switch_boundary" {
@@ -239,6 +287,7 @@ data "aws_iam_policy_document" "deploy" {
     resources = [
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}",
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.kill_switch}",
+      local.feeds_function,
     ]
   }
 
@@ -262,6 +311,8 @@ data "aws_iam_policy_document" "deploy" {
     resources = [
       "arn:aws:iam::${local.account_id}:role/${var.name}-lambda",
       "arn:aws:iam::${local.account_id}:role/${local.kill_switch}",
+      "arn:aws:iam::${local.account_id}:role/${local.feeds}",
+      "arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}",
     ]
   }
 
@@ -290,6 +341,30 @@ data "aws_iam_policy_document" "deploy" {
     }
   }
 
+  statement {
+    sid       = "FeedsRoleBoundary"
+    actions   = ["iam:CreateRole", "iam:PutRolePermissionsBoundary"]
+    resources = ["arn:aws:iam::${local.account_id}:role/${local.feeds}"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.feeds_boundary.arn]
+    }
+  }
+
+  statement {
+    sid       = "FeedsSchedulerRoleBoundary"
+    actions   = ["iam:CreateRole", "iam:PutRolePermissionsBoundary"]
+    resources = ["arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.feeds_scheduler_boundary.arn]
+    }
+  }
+
   # Stations of the journeys between cities
   statement {
     sid = "CityStationsTable"
@@ -314,12 +389,37 @@ data "aws_iam_policy_document" "deploy" {
     resources = [
       "arn:aws:iam::${local.account_id}:role/${var.name}-lambda",
       "arn:aws:iam::${local.account_id}:role/${local.kill_switch}",
+      "arn:aws:iam::${local.account_id}:role/${local.feeds}",
     ]
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
       values   = ["lambda.amazonaws.com"]
     }
+  }
+
+  statement {
+    sid       = "PassFeedsSchedulerRole"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}"]
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["scheduler.amazonaws.com"]
+    }
+  }
+
+  # Schedules of the refresh of the feeds (default group)
+  statement {
+    sid       = "FeedsSchedules"
+    actions   = ["scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule", "scheduler:GetSchedule"]
+    resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
+  }
+
+  statement {
+    sid       = "FeedsBucket"
+    actions   = ["s3:*"]
+    resources = [local.feeds_bucket, "${local.feeds_bucket}/*"]
   }
 
   statement {
@@ -341,6 +441,8 @@ data "aws_iam_policy_document" "deploy" {
       "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${var.name}:*",
       local.kill_switch_log,
       "${local.kill_switch_log}:*",
+      local.feeds_log,
+      "${local.feeds_log}:*",
     ]
   }
 
@@ -498,6 +600,7 @@ data "aws_iam_policy_document" "plan" {
     resources = [
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}",
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.kill_switch}",
+      local.feeds_function,
     ]
   }
 
@@ -512,7 +615,21 @@ data "aws_iam_policy_document" "plan" {
     resources = [
       "arn:aws:iam::${local.account_id}:role/${var.name}-lambda",
       "arn:aws:iam::${local.account_id}:role/${local.kill_switch}",
+      "arn:aws:iam::${local.account_id}:role/${local.feeds}",
+      "arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}",
     ]
+  }
+
+  statement {
+    sid       = "FeedsSchedules"
+    actions   = ["scheduler:GetSchedule"]
+    resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
+  }
+
+  statement {
+    sid       = "FeedsBucket"
+    actions   = ["s3:Get*", "s3:List*"]
+    resources = [local.feeds_bucket, "${local.feeds_bucket}/*"]
   }
 
   statement {
@@ -556,6 +673,8 @@ data "aws_iam_policy_document" "plan" {
       "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${var.name}:*",
       local.kill_switch_log,
       "${local.kill_switch_log}:*",
+      local.feeds_log,
+      "${local.feeds_log}:*",
     ]
   }
 

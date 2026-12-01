@@ -140,6 +140,8 @@ MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --http 
 | `MOTIS_VIEW_DOMAIN_<HOST>` | default sandbox origin of the host             | dedicated origin of the views (see below)    |
 | `MCP_ALLOWED_HOSTS`      | localhost only                                   | host names accepted in HTTP mode             |
 | `MOTIS_SNCF_REALTIME`    | `true`                                           | SNCF real time overlay and alerts (see below) |
+| `MOTIS_SNCF_FEEDS_BUCKET` | downloaded                                      | S3 bucket of the SNCF feeds refreshed out of the tool calls, in `AWS_REGION` (or at `AWS_ENDPOINT_URL_S3`, path style), read with the default AWS credentials (see below) |
+| `MOTIS_SNCF_FEED_BASE_URL` | `https://proxy.transport.data.gouv.fr/resource/` | base URL of the SNCF feeds (a mirror, tests) |
 | `MOTIS_REPAIR_SHAPES`    | `true`                                           | repair of the detours of the shapes of the journeys (see below) |
 | `MOTIS_CITY_STATIONS_TABLE` | in memory                                     | DynamoDB table of the stations of the journeys between cities (partition key `pair`, string; TTL attribute `expiresAt`), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_DYNAMODB`, e.g. DynamoDB Local), with the default AWS credentials |
 
@@ -147,9 +149,12 @@ When MOTIS has no real time for the SNCF trains (feed `fr-horaires-sncf` of Tran
 as ZOU !), the departures take their
 times from the open [SNCF GTFS-RT trip updates](https://transport.data.gouv.fr/datasets/horaires-sncf) and their tracks
 from the SIRI Lite estimated timetable of the SNCF, matched by train number and scheduled time (`realTimeSource` of the
-stop times). The feeds are downloaded at most once a minute (GTFS-RT, ~1 MB) and every 3 minutes (SIRI, ~16 MB), only
+stop times). The feeds are downloaded at most once a minute (GTFS-RT, ~1 MB) and every 3 minutes (SIRI, ~14 MB), only
 when a departures board has such trains; then, until 3 and 10 minutes old, they are served while downloaded again in the
-background, so that a departures board waits for them only after a while without calls. They cover the trains of the next hour or so, and the tracks are only known
+background, so that a departures board waits for them only after a while without calls. With
+`MOTIS_SNCF_FEEDS_BUCKET`, the feeds and the alerts are read from this S3 bucket instead, where they are refreshed out
+of the tool calls (on AWS, see [AWS deployment](AWS-DEPLOYMENT.md#sncf-real-time-feeds)): the SIRI feed as a compact index of
+~430 kB; a feed missing or older than 3, 10 and 30 minutes is downloaded. They cover the trains of the next hour or so, and the tracks are only known
 shortly before the departure.
 
 Transitous has no service alerts for the SNCF trains: they are taken from the open

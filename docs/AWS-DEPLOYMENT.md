@@ -147,6 +147,20 @@ The Lambda role has a permissions boundary, `<name>-lambda-boundary`, created by
 do, whatever the deploy role attaches to it. A Lambda that uses a new AWS service needs that service in this boundary. On an
 account bootstrapped before, run `make bootstrap` before the next deploy: the deploy fails with `AccessDenied` until then.
 
+## SNCF real-time feeds
+
+The real-time feeds of the SNCF are refreshed out of the tool calls (`infra/feeds.tf`): EventBridge Scheduler runs the
+function `<name>-feeds` (the same zip, handler `refresh`, 1024 MB) every minute for the trip updates, every 3 minutes for
+the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 2 minutes for the alerts, in the
+time zone of Paris, not between 1:00 and 4:00. It writes them to the bucket `<name>-feeds-<account id>`, read by the MCP
+function (`MOTIS_SNCF_FEEDS_BUCKET`): a tool call reads about 1 MB in the region instead of downloading and parsing the
+feeds (3.4 s on average for the SIRI one, 16 % of timeouts). A feed not refreshed (older than 3, 10 and 30 minutes) is
+downloaded by the MCP function, as without the bucket. The alarm `<name>-feeds-errors` goes off when the refresh fails 3
+times in 15 minutes. About 80 000 invocations and 80 000 PUT a month: less than 0.5 USD with the always-free tier of
+Lambda. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
+`<name>-feeds-boundary` and `<name>-feeds-scheduler-boundary` of `bootstrap/`: on an account bootstrapped before, run
+`make bootstrap` before the next deploy.
+
 ## Log level
 
 In normal operation, the Lambda logs the technical errors only (level `warn`): the tool calls are not logged (privacy
@@ -162,6 +176,9 @@ with their whole load, `<feed>-load`) and the hits of the caches, e.g.
 ```
 INFO org.litote.motis.mcp.timing - departures ok in 1370 ms upstream=12 [stoptimes 7×77ms max 112ms, geocode 460ms, …] cache [geocode 0/1, stationLines 0/1, …]
 ```
+
+The function `<name>-feeds` logs one line per refresh (level `info`, set by hand on this function), e.g.
+`SNCF tracks refreshed: 1776 journeys, 426953 bytes, downloaded in 2.1s, written in 40ms`, and its errors.
 
 The dashboard shows their duration (metric `ToolDuration`, all tools together). By tool, with Logs Insights (billed per
 GB scanned):

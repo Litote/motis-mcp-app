@@ -17,6 +17,11 @@ import org.litote.motis.mcp.cities.DynamoDbCityStationsStore
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.realtime.RealtimeOverlay
 import org.litote.motis.mcp.realtime.AlertSource
+import org.litote.motis.mcp.realtime.FeedStore
+import org.litote.motis.mcp.realtime.S3FeedStore
+import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
+import org.litote.motis.mcp.realtime.sncf.SncfFeed
+import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
 import org.litote.motis.mcp.realtime.sncf.SncfAlerts
 import org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay
 import okhttp3.Dispatcher
@@ -89,7 +94,9 @@ internal const val MAX_REQUESTS_PER_HOST = 16
  * null for localhost only.
  *
  * [sncfRealtime] adds the real time of the SNCF to its trains without real time in MOTIS, see [SncfRealtimeOverlay], and
- * the service alerts of the SNCF to its trains, see [SncfAlerts].
+ * the service alerts of the SNCF to its trains, see [SncfAlerts]. Their feeds are downloaded from [sncfFeedBaseUrl], or
+ * read from the S3 bucket [sncfFeedsBucket] (in [awsRegion]) where they are refreshed out of the tool calls, see
+ * [SncfFeedRefresher]. [s3Endpoint] replaces the endpoint of the region, e.g. a mock of S3.
  *
  * [repairShapes] replaces the detours of the shapes of the transit legs by straight lines between their stops, see
  * [org.litote.motis.mcp.dto.LegGeometry].
@@ -112,6 +119,9 @@ data class MotisMcpConfig(
     val awsRegion: String? = null,
     val dynamoDbEndpoint: String? = null,
     val identity: ServerIdentity = ServerIdentity(),
+    val sncfFeedsBucket: String? = null,
+    val sncfFeedBaseUrl: String = SNCF_FEED_BASE_URL,
+    val s3Endpoint: String? = null,
 ) {
     init {
         require(contact != null || !isTransitous(baseUrl)) {
@@ -153,11 +163,43 @@ data class MotisMcpConfig(
 
     /** Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
     fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<RealtimeOverlay> =
-        if (sncfRealtime) listOf(SncfRealtimeOverlay(sncfHttpClient(engine), userAgent)) else emptyList()
+        if (sncfRealtime) {
+            listOf(
+                SncfRealtimeOverlay(
+                    sncfHttpClient(engine),
+                    userAgent,
+                    url = SncfFeed.TRIP_UPDATES.url(sncfFeedBaseUrl),
+                    tracksUrl = SncfFeed.TRACKS.url(sncfFeedBaseUrl),
+                    store = sncfFeedStore,
+                ),
+            )
+        } else {
+            emptyList()
+        }
 
     /** Sources of service alerts (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
     fun alertSources(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<AlertSource> =
-        if (sncfRealtime) listOf(SncfAlerts(sncfHttpClient(engine), userAgent)) else emptyList()
+        if (sncfRealtime) {
+            listOf(SncfAlerts(sncfHttpClient(engine), userAgent, url = SncfFeed.ALERTS.url(sncfFeedBaseUrl), store = sncfFeedStore))
+        } else {
+            emptyList()
+        }
+
+    /** Refresh of the feeds of the SNCF into [sncfFeedsBucket], sending the [userAgent] of the MOTIS clients. */
+    fun sncfFeedRefresher(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): SncfFeedRefresher =
+        SncfFeedRefresher(
+            sncfHttpClient(engine),
+            userAgent,
+            requireNotNull(sncfFeedStore) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" },
+            sncfFeedBaseUrl,
+        )
+
+    /** Store of the feeds of the SNCF, null without [sncfFeedsBucket]: created once, shared by the overlays. */
+    private val sncfFeedStore: FeedStore? by lazy {
+        sncfFeedsBucket?.let { bucket ->
+            S3FeedStore.create(bucket, requireNotNull(awsRegion) { "AWS_REGION is required with MOTIS_SNCF_FEEDS_BUCKET" }, s3Endpoint)
+        }
+    }
 
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */
     private val sncfHttpClients = ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient>()
@@ -211,6 +253,9 @@ data class MotisMcpConfig(
                         title = env["MOTIS_APP_TITLE"]?.takeIf { it.isNotBlank() } ?: ServerIdentity.DEFAULT_TITLE,
                         websiteUrl = env["MOTIS_APP_WEBSITE_URL"]?.takeIf { it.isNotBlank() } ?: APP_URL,
                     ),
+                sncfFeedsBucket = env["MOTIS_SNCF_FEEDS_BUCKET"]?.takeIf { it.isNotBlank() },
+                sncfFeedBaseUrl = env["MOTIS_SNCF_FEED_BASE_URL"]?.takeIf { it.isNotBlank() } ?: SNCF_FEED_BASE_URL,
+                s3Endpoint = env["AWS_ENDPOINT_URL_S3"]?.takeIf { it.isNotBlank() },
             )
 
         private fun Map<String, String>.boolean(name: String): Boolean? =

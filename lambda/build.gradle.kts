@@ -17,6 +17,7 @@ dependencies {
     runtimeOnly(libs.slf4j.simple)
 
     testImplementation(kotlin("test"))
+    testImplementation(libs.ktor.client.mock)
 }
 
 configurations.all {
