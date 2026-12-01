@@ -21,7 +21,13 @@ class LocalizedNames(private val language: String, private val stations: Station
         stopTime.copy(headsign = name(stopTime.headsign), stops = stopTime.stops?.map { it.copy(name = name(it.name)) })
 
     private fun leg(leg: LegDto) =
-        leg.copy(from = place(leg.from), to = place(leg.to), headsign = leg.headsign?.let(::name), intermediateStops = leg.intermediateStops?.map(::place))
+        leg.copy(
+            from = place(leg.from),
+            to = place(leg.to),
+            headsign = leg.headsign?.let(::name),
+            terminus = leg.terminus?.let(::name),
+            intermediateStops = leg.intermediateStops?.map(::place),
+        )
 
     private fun stop(stop: ItineraryStop) = stop.copy(name = name(stop.name))
 

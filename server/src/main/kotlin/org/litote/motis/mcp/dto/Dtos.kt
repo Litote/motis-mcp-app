@@ -254,6 +254,11 @@ data class LegDto(
     val distanceMeters: Double? = null,
     val line: String? = null,
     val headsign: String? = null,
+    /**
+     * Last stop of the trip, when the [headsign] is not its name: the mission code of an Île-de-France RER or Transilien
+     * train ("JUJU"), shown by the views in place of the train number, the train going to this stop.
+     */
+    val terminus: String? = null,
     val routeColor: String? = null,
     val routeTextColor: String? = null,
     val agency: String? = null,

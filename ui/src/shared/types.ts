@@ -121,6 +121,8 @@ export interface LegDto {
   distanceMeters?: number;
   line?: string;
   headsign?: string;
+  /** Last stop of the trip, when the headsign is not its name (the mission code of a RER train). */
+  terminus?: string;
   routeColor?: string;
   routeTextColor?: string;
   agency?: string;

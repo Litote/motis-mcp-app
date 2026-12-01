@@ -40,3 +40,17 @@ fun displayName(rawName: String): String {
         }
     }
 }
+
+/** Four capital letters: the mission code of an Île-de-France RER or Transilien train ("JUJU"), given as its headsign. */
+private val MISSION_CODE = Regex("""\p{Lu}{4}""")
+
+/**
+ * [headsign] of a trip going to [tripTo] as displayed: a mission code ("JUJU", not a word of the name of the terminus
+ * "Juvisy", unlike the "ROMA" of "ROMA TERMINI") kept in capitals, as on the screens of the stations; else as
+ * [displayName].
+ */
+fun displayHeadsign(headsign: String, tripTo: String?): String {
+    val code = headsign.trim()
+    val terminusWords = WORD.findAll(tripTo.orEmpty()).map { it.value.uppercase() }.toSet()
+    return if (MISSION_CODE.matches(code) && code !in terminusWords) code else displayName(headsign)
+}

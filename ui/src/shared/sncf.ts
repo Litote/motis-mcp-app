@@ -7,6 +7,7 @@ import lyria from "./sncf/lyria.svg?raw";
 import ouigo from "./sncf/ouigo.svg?raw";
 import thalys from "./sncf/thalys.svg?raw";
 import { esc } from "./format";
+import type { LegDto } from "./types";
 
 const linePictograms: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>("./sncf/line-*.svg", { query: "?raw", import: "default", eager: true })).map(
@@ -78,6 +79,27 @@ export function linePictogram(mode: string, line?: string | null, agency?: strin
   if (!svg || !agency || !IDF_AGENCIES.test(agency)) return null;
   const modeMatches = line!.startsWith("T") ? mode === "TRAM" : RAIL_MODES.has(mode);
   return modeMatches ? svg : null;
+}
+
+/**
+ * Mission code (four letters, e.g. JUJU) of an Île-de-France RER or Transilien train, given as its [headsign] by
+ * Île-de-France Mobilités, or null: shown on the boards of the stations in place of the number of the train.
+ */
+export function missionCode(mode: string, line?: string | null, agency?: string | null, headsign?: string | null, end?: string): string | null {
+  const code = headsign?.trim();
+  if (!code || !/^\p{L}{4}$/u.test(code) || code === end?.trim()) return null;
+  if (line?.startsWith("T") || !linePictogram(mode, line, agency)) return null;
+  return code.toUpperCase();
+}
+
+/**
+ * Mission code of the train of a [leg] (see [missionCode]), and where it goes: its terminus for a RER train with a
+ * mission code (the end of the leg for a server without it), else its headsign.
+ */
+export function legDirection(leg: LegDto): { mission: string | null; direction: string } {
+  const end = leg.terminus ?? leg.to.name;
+  const mission = missionCode(leg.mode, leg.line, leg.agency, leg.headsign, end);
+  return { mission, direction: mission ? end : (leg.headsign ?? leg.to.name) };
 }
 
 /** Blue of the SNCF departures boards, behind the logos of the brands (`.badge.sncf-train` in style.css). */
