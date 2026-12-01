@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.dto
 
+import org.litote.motis.client.model.Mode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -103,5 +104,34 @@ class LegGeometryTest {
         assertEquals(stops.last(), shape.last())
         assertTrue(shape.size > 100, "${shape.size} points")
         assertTrue(length(shape) in 15.0..17.0, "${length(shape)} km")
+    }
+
+    @Test
+    fun `borrows the shape of the rails, not a coach drawn from stop to stop, for a TER from Brest to Quimper`() {
+        // shapes of MOTIS (Transitous, December 2026), the TER BreizhGo having none: the coach 931, 300 m in Brest
+        // then straight to Quimper, and the line of the TER matched on the rails
+        val coach = listOf(48.384544 to -4.481667, 48.38682 to -4.48427, 47.99677 to -4.100211)
+        val encoded = javaClass.getResource("/motis/rail-brest-quimper-polyline.txt")!!.readText().trim()
+        val rails = PolylineCodec.decode(encoded, 6)
+        val stops = listOf(48.38762 to -4.480306, 47.994453 to -4.092103)
+        assertTrue(LegGeometry.isStraight(stops, stops))
+
+        assertNull(LegGeometry.borrow(stops, listOf(coach)))
+        val shape = assertNotNull(LegGeometry.borrow(stops, listOf(coach, rails)))
+
+        assertEquals(stops.first(), shape.first())
+        assertEquals(stops.last(), shape.last())
+        assertTrue(shape.size > 1000, "${shape.size} points")
+    }
+
+    @Test
+    fun `tells the lines on the same tracks`() {
+        assertTrue(LegGeometry.sameTracks(Mode.REGIONAL_RAIL, setOf(Mode.SUBURBAN)))
+        assertTrue(LegGeometry.sameTracks(Mode.BUS, setOf(Mode.TRAM, Mode.COACH)))
+        assertTrue(LegGeometry.sameTracks(Mode.TRAM, setOf(Mode.TRAM)))
+        assertFalse(LegGeometry.sameTracks(Mode.REGIONAL_RAIL, setOf(Mode.BUS, Mode.COACH)))
+        assertFalse(LegGeometry.sameTracks(Mode.SUBWAY, setOf(Mode.RAIL)))
+        // a shape whose lines are unknown
+        assertFalse(LegGeometry.sameTracks(Mode.RAIL, emptySet()))
     }
 }

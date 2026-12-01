@@ -30,6 +30,7 @@ import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.endingAtHeadsigns
+import org.litote.motis.mcp.dto.LineShape
 import org.litote.motis.mcp.dto.hasStraightShape
 import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.normalizeName
@@ -169,7 +170,7 @@ class MotisGateway(
      * MOTIS around a large station, kept decoded. Not cached when empty (a transient MOTIS failure).
      */
     private val nearbyShapesCache =
-        TtlCache<Pair<Double, Double>, List<List<Pair<Double, Double>>>>(maxSize = 100, ttl = 1.hours, timeSource) { it.isNotEmpty() }
+        TtlCache<Pair<Double, Double>, List<LineShape>>(maxSize = 100, ttl = 1.hours, timeSource) { it.isNotEmpty() }
 
     // route indexes are those of the timetable loaded by MOTIS: kept a short time, as they change when it is reloaded
     private val routeDetailsCache =
@@ -502,17 +503,20 @@ class MotisGateway(
     private fun shapesKey(place: Place): Pair<Double, Double> = round(place.lat * 1000) / 1000 to round(place.lon * 1000) / 1000
 
     /**
-     * Shapes of the lines passing within about 300 m of [point], with more than 2 points (the others are straight):
-     * whole, not cut to the area. Empty when MOTIS fails.
+     * Shapes of the lines passing within about 300 m of [point], with more than 2 points (the others are straight), and
+     * the modes of their trips: whole, not cut to the area. Empty when MOTIS fails.
      */
-    private suspend fun nearbyShapes(point: Pair<Double, Double>): List<List<Pair<Double, Double>>> =
+    private suspend fun nearbyShapes(point: Pair<Double, Double>): List<LineShape> =
         try {
             nearbyShapesCache.getOrPut(point) {
                 // zoomed in enough for MOTIS to keep all the lines of the area
-                routes(BoundingBox.around(point.first, point.second, NEARBY_SHAPES_RADIUS_KM), zoom = 15.0)
-                    .polylines
-                    .map { PolylineCodec.decode(it.polyline.points, it.polyline.precision.toInt()) }
-                    .filter { it.size > 2 }
+                val body = routes(BoundingBox.around(point.first, point.second, NEARBY_SHAPES_RADIUS_KM), zoom = 15.0)
+                body.polylines
+                    .map { line ->
+                        // the route indexes are positions in the routes of the response
+                        val modes = line.routeIndexes.mapNotNull { body.routes.getOrNull(it.toInt())?.mode }.toSet()
+                        LineShape(PolylineCodec.decode(line.polyline.points, line.polyline.precision.toInt()), modes)
+                    }.filter { it.points.size > 2 }
             }
         } catch (e: CancellationException) {
             throw e
