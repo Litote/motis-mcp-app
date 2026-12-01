@@ -1,5 +1,5 @@
 // Board of the French railway stations, like the ones of the SNCF stations (and of Carto Tchoo): the number of a train
-// alternates with its state, its stops scroll when they do not fit.
+// alternates with its state, its stops scroll, its destination (origin of an arrival) among them.
 import { esc, lineBadge, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
 import { RAIL_MODES, linePictogram, missionCode, train } from "../shared/sncf";
@@ -30,10 +30,11 @@ function stateOf(st: StopTimeDto, tz?: string): { state: string; status: string 
 
 const POINT = `<span class="point" aria-hidden="true"></span>`;
 
-function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
+function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const tr = train(st.mode, st.line, st.agency, st.trainNumber);
-  // the end of the trip (origin of an arrival) is the big label: the intermediate stops are on the second line
-  const { label, via: stops } = tripEnd(st, arriveBy);
+  // the end of the trip (origin of an arrival) is the big label; the second line scrolls all the stops, it included
+  const { label } = tripEnd(st, arriveBy);
+  const stops = st.stops ?? [];
   // a RER or Transilien train: its mission code rather than its number, its line already shown by its pictogram
   const mission = missionCode(st.mode, st.line, st.agency, st.headsign, label);
   const number = mission ?? tr?.number;
@@ -50,7 +51,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
       <span class="repere ${alternates ? "alterne" : ""}">${number || category ? ident : ""}${status ? `<span class="etat">${status}</span>` : ""}</span>
       <div class="lines">
         <div class="main-line">
-          <span class="heure">${boardTime(st.scheduledTime ?? st.time, tz)}</span>
+          <span class="heure">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
           <span class="station-label"><span>${esc(label)}</span>${alertMark}${theoretical}</span>
         </div>
         <div class="second-line" title="${esc(stops.map((s) => `${s.name} ${boardTime(s.time, tz)}`).join(" • "))}">${

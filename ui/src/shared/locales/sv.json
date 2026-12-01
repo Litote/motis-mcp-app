@@ -24,6 +24,7 @@
   "departures.scheduled": "planerad {time}",
   "departures.expected": "beräknad {time}",
   "departures.delay": "+{minutes} min",
+  "departures.dayShift": "{shift} d",
   "departures.cancelled": "inställd",
   "departures.onTime": "i tid",
   "departures.none": "Ingen avgång under denna period.",

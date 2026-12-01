@@ -5,7 +5,7 @@ import { t } from "../shared/i18n";
 import { RAIL_MODES } from "../shared/sncf";
 import { delayOf, railwayStationIn, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
-function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
+function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const end = tripEnd(st, arriveBy);
   const via = end.via.map((s) => esc(s.name)).join(", ");
   const delay = delayOf(st);
@@ -17,7 +17,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   const type = trainName(st)?.category ?? st.line;
   return `
     <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
-      <span class="vertrek">${boardTime(st.scheduledTime ?? st.time, tz)}${late}</span>
+      <span class="vertrek">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}${late}</span>
       <div class="naar">
         <div class="bestemming"><span>${esc(end.label)}</span>${alertMark}${status}</div>
         <div class="via" title="${esc(via)}">${via}</div>

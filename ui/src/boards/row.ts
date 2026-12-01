@@ -20,6 +20,8 @@ export interface BoardRow {
   alertLine: string;
   /** Marks its time when theoretical: the board mixes real and theoretical times. */
   markTheoretical: boolean;
+  /** Mark of its time on a day after the one asked (see dayShiftMark), after its time. */
+  dayShift: string;
 }
 
 /** Board of the railway stations of a country, like the ones at its stations. */

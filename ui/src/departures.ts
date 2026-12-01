@@ -1,6 +1,6 @@
 // Departures board (departures) and trip timeline (trip_details).
 import { callTool, isFullscreen, startView, type Args } from "./shared/app";
-import { day, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
+import { day, dayShiftMark, delayMinutes, duration, esc, lineBadge, localDate, stopTimeHtml, time } from "./shared/format";
 import { t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
@@ -300,17 +300,17 @@ function show(data: BoardData, push: boolean): void {
  * Time with its delay: "08:12 +3" in red, or green when on time in real time. A theoretical time is followed by
  * [theoreticalMark] when [markTheoretical].
  */
-function timeCell(st: StopTimeDto, markTheoretical: boolean, tz?: string): string {
+function timeCell(st: StopTimeDto, markTheoretical: boolean, tz?: string, dayShift = ""): string {
   const { time: actual, scheduledTime: scheduled } = st;
   const delay = delayMinutes(actual, scheduled);
   if (!st.realTime) {
     const mark = markTheoretical && !st.cancelled ? " " + theoreticalMark() : "";
-    return `<span>${time(scheduled ?? actual, tz)}</span>${mark}`;
+    return `<span>${time(scheduled ?? actual, tz)}</span>${dayShift}${mark}`;
   }
-  if (delay === 0) return `<span class="on-time" title="${t("departures.realTime")}">${time(actual, tz)}</span>`;
+  if (delay === 0) return `<span class="on-time" title="${t("departures.realTime")}">${time(actual, tz)}</span>${dayShift}`;
   const sign = delay > 0 ? "+" : "";
   return (
-    `<span class="late" title="${t("departures.scheduled", { time: time(scheduled, tz) })}">${time(actual, tz)}</span>` +
+    `<span class="late" title="${t("departures.scheduled", { time: time(scheduled, tz) })}">${time(actual, tz)}</span>${dayShift}` +
     ` <span class="delay">${sign}${delay}</span> <div class="muted scheduled"><s>${time(scheduled, tz)}</s></div>`
   );
 }
@@ -463,6 +463,7 @@ function boardHtml(data: DeparturesResult): string {
   const alerts: BoardAlerts = { table: data.alerts, own: new Set([...counts].filter(([, n]) => n === 1).map(([i]) => i)) };
   const shared = [...counts.keys()].filter((i) => !alerts.own.has(i)).filter((i) => data.alerts?.[i]);
   const note = alertBanner(alertsOf(data.alerts, shared), tz, shared.map((i) => alertTrains(data.stopTimes, i))) + theoreticalNote;
+  const reference = askedDay(data, tz);
   const country = countryBoard(data);
   if (country) {
     // in the order of their scheduled times, shown on the board, as at the stations: a late train keeps its place
@@ -472,14 +473,30 @@ function boardHtml(data: DeparturesResult): string {
       .map(({ st, index }) => {
         const { mark: alertMark, line: alertLine } = rowAlerts(st, alerts);
         const classes = [pastClass(st), openClass(st)].filter(Boolean).join(" ");
-        return country.row({ st, index, arriveBy: data.arriveBy, tz, classes, alertMark, alertLine, markTheoretical: mark });
+        return country.row({ st, index, arriveBy: data.arriveBy, tz, classes, alertMark, alertLine, markTheoretical: mark, dayShift: dayShiftMark(st.scheduledTime ?? st.time, reference, tz) });
       })
       .join("");
-    const otherLines = others.length ? `<h3>${t("departures.otherLines")}</h3>${boardTable(others, data.arriveBy, mark, tz, alerts)}` : "";
+    const otherLines = others.length ? `<h3>${t("departures.otherLines")}</h3>${boardTable(others, data.arriveBy, mark, tz, alerts, reference)}` : "";
     const header = country.header?.(data.arriveBy) ?? "";
     return `${note}<ol class="${country.className} ${data.arriveBy ? "arrivals" : ""}">${header}${rows}</ol>${otherLines}`;
   }
-  return all.length ? note + boardTable(all, data.arriveBy, mark, tz, alerts) : `<p class="muted">${t("departures.none")}</p>`;
+  return all.length ? note + boardTable(all, data.arriveBy, mark, tz, alerts, reference) : `<p class="muted">${t("departures.none")}</p>`;
+}
+
+/**
+ * Day asked (`YYYY-MM-DD`) of a board: the one of the time of the call, in the local time of the station when without
+ * offset, else the day of its first departure, shown in its subtitle. The departures of the other days are marked
+ * "J+1", "J-1"...
+ */
+function askedDay(data: DeparturesResult, tz?: string): string | undefined {
+  const asked = typeof boardArgs.time === "string" ? boardArgs.time : undefined;
+  const date = asked && /^\d{4}-\d{2}-\d{2}/.exec(asked)?.[0];
+  if (!asked || !date) {
+    const first = data.stopTimes[0]?.time;
+    return first ? localDate(first, tz) : undefined;
+  }
+  // with an offset, the day of that instant at the station
+  return /(Z|[+-]\d{2}:?\d{2})$/.test(asked) ? localDate(asked, tz) : date;
 }
 
 /** Scheduled time of a departure in ms, its expected one without it (sorts the boards of the countries). */
@@ -501,13 +518,20 @@ let shownBoards: DeparturesResult[] = [];
  * Generic board of the [departures], with their index in the result, and the [alerts] of the board. An arrival shows where
  * it comes from: its destination is often this station.
  */
-function boardTable(departures: { st: StopTimeDto; index: number }[], arriveBy: boolean, markTheoretical: boolean, tz: string | undefined, alerts: BoardAlerts): string {
+function boardTable(
+  departures: { st: StopTimeDto; index: number }[],
+  arriveBy: boolean,
+  markTheoretical: boolean,
+  tz: string | undefined,
+  alerts: BoardAlerts,
+  reference: string | undefined,
+): string {
   const rows = departures
     .map(({ st, index }) => ({ st, index, ...rowAlerts(st, alerts) }))
     .map(
       ({ st, index, mark, line }) => `
       <tr class="clickable ${pastClass(st)} ${openClass(st)}" data-index="${index}">
-        <td class="${st.cancelled ? "cancelled" : ""}">${timeCell(st, markTheoretical, tz)}</td>
+        <td class="${st.cancelled ? "cancelled" : ""}">${timeCell(st, markTheoretical, tz, dayShiftMark(st.scheduledTime ?? st.time, reference, tz))}</td>
         <td>${lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor)}</td>
         <td>${esc((arriveBy ? st.stops?.[0]?.name : undefined) ?? st.headsign)}${mark}${st.cancelled ? ` <strong class="late">${t("departures.cancelled")}</strong>` : ""}<div class="muted">${esc(st.agency)}</div>${line}</td>
         <td>${st.track ? `<span class="track">${t("track", { track: esc(st.track) })}</span>` : ""}</td>
@@ -913,6 +937,7 @@ style.textContent = `
   ol.timeline .dot.end { width: 14px; height: 14px; margin-left: 2px; }
   /* room for the train on the dot of its stop */
   ol.timeline .time { padding-left: 6px; font-variant-numeric: tabular-nums; }
+  .day-shift { margin-left: 2px; font-size: 0.6em; font-weight: 600; vertical-align: super; line-height: 0; }
   ol.timeline .board-stop .name { font-weight: 700; }
   /* the train where it is now: on the dot of its stop, or on the line between two stops */
   ol.timeline .between { display: grid; grid-template-columns: 18px; min-height: 26px; align-items: center; position: relative; }

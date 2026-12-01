@@ -21,7 +21,7 @@ function tren(st: StopTimeDto): string {
   return name + product;
 }
 
-function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
+function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const end = tripEnd(st, arriveBy);
   const delay = delayOf(st);
   let observaciones = "";
@@ -32,7 +32,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   const stops = end.via.map((s) => s.name).join(", ");
   return `
     <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
-      <span class="hora">${boardTime(st.scheduledTime ?? st.time, tz)}</span>
+      <span class="hora">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <div class="destino">
         <div class="nombre" title="${esc(stops)}"><span>${esc(end.label)}</span>${alertMark}</div>
         ${alertLine}

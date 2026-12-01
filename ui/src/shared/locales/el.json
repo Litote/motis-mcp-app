@@ -24,6 +24,7 @@
   "departures.scheduled": "προγραμματισμένη {time}",
   "departures.expected": "αναμένεται στις {time}",
   "departures.delay": "+{minutes} λεπ.",
+  "departures.dayShift": "{shift} ημ.",
   "departures.cancelled": "ακυρώθηκε",
   "departures.onTime": "στην ώρα του",
   "departures.none": "Καμία αναχώρηση σε αυτό το διάστημα.",
