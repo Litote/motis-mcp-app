@@ -15,6 +15,11 @@
       "seconds": 5,
       "date": "2026-11-26"
     },
+    "data_sources": {
+      "ok": true,
+      "seconds": 6.3,
+      "date": "2026-12-02"
+    },
     "departures": {
       "ok": true,
       "seconds": 10.6,
@@ -92,6 +97,16 @@
     }
   },
   "liquid/lfm-3-1.7b:free": {
+    "arrive_by": {
+      "ok": false,
+      "seconds": 22.8,
+      "date": "2026-12-02"
+    },
+    "data_sources": {
+      "ok": false,
+      "seconds": 4.8,
+      "date": "2026-12-02"
+    },
     "departures": {
       "ok": false,
       "seconds": 14.4,
@@ -102,6 +117,11 @@
       "seconds": 16,
       "date": "2026-11-29"
     },
+    "local_time": {
+      "ok": false,
+      "seconds": 8.6,
+      "date": "2026-12-02"
+    },
     "plan_journey": {
       "ok": false,
       "seconds": 7.6,
@@ -111,6 +131,16 @@
       "ok": true,
       "seconds": 8.1,
       "date": "2026-11-29"
+    },
+    "rentals": {
+      "ok": false,
+      "seconds": 9.3,
+      "date": "2026-12-02"
+    },
+    "route_details": {
+      "ok": true,
+      "seconds": 8.6,
+      "date": "2026-12-02"
     },
     "trip_details": {
       "ok": true,
