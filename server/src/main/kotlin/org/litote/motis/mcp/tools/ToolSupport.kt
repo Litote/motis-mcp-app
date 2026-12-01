@@ -8,6 +8,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -26,6 +27,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.litote.motis.client.model.Mode
+import org.litote.motis.mcp.CallStats
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
@@ -34,6 +36,12 @@ import kotlin.time.Instant
 import kotlin.time.TimeSource
 
 private val logger = KotlinLogging.logger {}
+
+/**
+ * Duration of each tool call and of its calls to the data sources, without its arguments nor its result (no personal
+ * data): logged in normal operation, unlike the tool calls of [logger], to measure the latency and the caches.
+ */
+private val timingLogger = KotlinLogging.logger("org.litote.motis.mcp.timing")
 
 internal val dtoJson =
     Json {
@@ -264,20 +272,27 @@ fun Server.motisTool(
     ) { request ->
         val arguments = request.arguments ?: JsonObject(emptyMap())
         val start = TimeSource.Monotonic.markNow()
+        val stats = CallStats()
+        var outcome = "failed"
         try {
-            val output = handler(Args(arguments, schemaBuilder.bounds))
+            val output = withContext(stats) { handler(Args(arguments, schemaBuilder.bounds)) }
+            outcome = "ok"
             // one line per call, to see what the models ask (e.g. the arguments they make up)
             logger.info { "Tool $name(${arguments.forLog()}) in ${start.elapsedNow().inWholeMilliseconds} ms: ${output.text.lineSequence().first().take(LOGGED_LENGTH)}" }
             CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = output.meta)
         } catch (e: MotisToolException) {
+            outcome = "error"
             logger.info { "Tool $name(${arguments.forLog()}) failed in ${start.elapsedNow().inWholeMilliseconds} ms: ${e.message}" }
             CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true)
         } catch (e: CancellationException) {
+            outcome = "cancelled"
             throw e
         } catch (e: Exception) {
             // a bug or an unexpected MOTIS answer: logged with its stack trace, its details are not given to the caller
             logger.error(e) { "Tool $name failed unexpectedly" }
             CallToolResult(content = listOf(TextContent("Internal error of the tool $name")), isError = true)
+        } finally {
+            timingLogger.info { "$name $outcome in ${start.elapsedNow().inWholeMilliseconds} ms ${stats.summary()}" }
         }
     }
 }

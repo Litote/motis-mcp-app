@@ -158,9 +158,9 @@ class MotisGateway(
         val language: List<String>?,
     )
 
-    private val geocodeCache = TtlCache<GeocodeKey, List<Match>>(maxSize = 1000, ttl = 1.hours, timeSource)
-    private val healthCache = TtlCache<Unit, HealthResponse>(maxSize = 1, ttl = 1.minutes, timeSource)
-    private val initialCache = TtlCache<Unit, MapClient.InitialResponseBody>(maxSize = 1, ttl = 1.hours, timeSource)
+    private val geocodeCache = TtlCache<GeocodeKey, List<Match>>(maxSize = 1000, ttl = 1.hours, timeSource, name = "geocode")
+    private val healthCache = TtlCache<Unit, HealthResponse>(maxSize = 1, ttl = 1.minutes, timeSource, name = "health")
+    private val initialCache = TtlCache<Unit, MapClient.InitialResponseBody>(maxSize = 1, ttl = 1.hours, timeSource, name = "initial")
 
     // parts of shapes repaired already logged, by line and stops
     private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
@@ -170,24 +170,24 @@ class MotisGateway(
      * MOTIS around a large station, kept decoded. Not cached when empty (a transient MOTIS failure).
      */
     private val nearbyShapesCache =
-        TtlCache<Pair<Double, Double>, List<LineShape>>(maxSize = 100, ttl = 1.hours, timeSource) { it.isNotEmpty() }
+        TtlCache<Pair<Double, Double>, List<LineShape>>(maxSize = 100, ttl = 1.hours, timeSource, name = "nearbyShapes") { it.isNotEmpty() }
 
     // route indexes are those of the timetable loaded by MOTIS: kept a short time, as they change when it is reloaded
     private val routeDetailsCache =
-        TtlCache<Pair<Long, List<String>?>, MapClient.RouteDetailsResponseBody>(maxSize = 200, ttl = 5.minutes, timeSource)
+        TtlCache<Pair<Long, List<String>?>, MapClient.RouteDetailsResponseBody>(maxSize = 200, ttl = 5.minutes, timeSource, name = "routeDetails")
 
     /**
      * Lines of the railway stations by stop id and language, found by the departures tool from the next departures
      * (several MOTIS calls). Not cached when empty: a quiet period or a transient MOTIS answer would hide the tabs.
      */
     internal val stationLines =
-        TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource) { it.isNotEmpty() }
+        TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines") { it.isNotEmpty() }
 
     /**
      * Countries of the railway stations by coordinates (the same station in two feeds); not cached when unknown (a
      * transient MOTIS failure).
      */
-    private val countryCache = TtlCache<Pair<Double, Double>, String>(maxSize = 1000, ttl = 24.hours, timeSource) { it.isNotEmpty() }
+    private val countryCache = TtlCache<Pair<Double, Double>, String>(maxSize = 1000, ttl = 24.hours, timeSource, name = "country") { it.isNotEmpty() }
 
     /**
      * Country (ISO 3166-1 alpha-2) of the place at [lat], [lon], from the geocoding of its coordinates: null when unknown,
