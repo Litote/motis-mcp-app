@@ -522,7 +522,7 @@ const boardCache = new Map<string, { data: DeparturesResult; at: number }>();
 
 /** Key of the arguments of a request in [boardCache]: the same whatever the order of the arguments. */
 const cacheKey = (args: Args) =>
-  JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]).filter(([, value]) => value !== undefined));
+  JSON.stringify(Object.keys(args).sort((a, b) => a.localeCompare(b)).map((key) => [key, args[key]]).filter(([, value]) => value !== undefined));
 
 /**
  * Shows the board of the arguments of the board with [changes]: the one loaded less than [BOARD_CACHE_MS] ago, unless
