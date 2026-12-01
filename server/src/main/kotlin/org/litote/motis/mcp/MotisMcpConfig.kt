@@ -22,6 +22,7 @@ import org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -43,8 +44,13 @@ data class ServerIdentity(
 
 private val logger = KotlinLogging.logger {}
 
-/** OkHttp engine of the clients of MOTIS and of the real-time feeds, with [upstreamLimits]. */
-internal val UPSTREAM_ENGINE: HttpClientEngineFactory<OkHttpConfig> = OkHttp.config { config { upstreamLimits() } }
+/** OkHttp engine of the clients of MOTIS, with [upstreamLimits]: a request ends within [MOTIS_CALL_TIMEOUT]. */
+internal val MOTIS_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
+    OkHttp.config { config { upstreamLimits(MOTIS_CALL_TIMEOUT) } }
+
+/** OkHttp engine of the clients of the real-time feeds, with [upstreamLimits]: a request ends within [FEED_CALL_TIMEOUT]. */
+internal val FEED_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
+    OkHttp.config { config { upstreamLimits(FEED_CALL_TIMEOUT) } }
 
 /**
  * Limits of the calls to a data source:
@@ -53,14 +59,20 @@ internal val UPSTREAM_ENGINE: HttpClientEngineFactory<OkHttpConfig> = OkHttp.con
  *   queued. The limit is that of an [io.ktor.client.HttpClient]: all the MOTIS clients share the one of their
  *   [ClientConfiguration], the feeds of the SNCF that of [MotisMcpConfig.sncfHttpClient]. Its [Dispatcher] is not
  *   shared between them: Ktor shuts it down with its engine;
- * - a whole request (body included) ends within 25 s, before the timeout of the Lambda (60 s): a tool error rather than
- *   a timeout of the whole call.
+ * - a whole request (body included) ends within [callTimeout]: a tool error rather than a timeout of the whole call
+ *   (60 s on the Lambda).
  */
-internal fun OkHttpClient.Builder.upstreamLimits(): OkHttpClient.Builder =
+internal fun OkHttpClient.Builder.upstreamLimits(callTimeout: Duration): OkHttpClient.Builder =
     apply {
         dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
-        callTimeout(25.seconds.toJavaDuration())
+        callTimeout(callTimeout.toJavaDuration())
     }
+
+/** A request to MOTIS: the slowest ones (reachability of a large area, long journeys) still answered before the Lambda timeout. */
+internal val MOTIS_CALL_TIMEOUT = 50.seconds
+
+/** A request of a real-time feed (up to 16 MB): its [org.litote.motis.mcp.realtime.CachedFeed] usually times out first. */
+internal val FEED_CALL_TIMEOUT = 25.seconds
 
 internal const val MAX_REQUESTS_PER_HOST = 16
 
@@ -108,7 +120,7 @@ data class MotisMcpConfig(
     }
 
     /** The clients catch their exceptions (returned as a 500 status): they are logged here rather than printed. */
-    fun clientConfiguration(engine: HttpClientEngineFactory<*> = UPSTREAM_ENGINE): ClientConfiguration {
+    fun clientConfiguration(engine: HttpClientEngineFactory<*> = MOTIS_ENGINE): ClientConfiguration {
         val base =
             motisClientConfiguration(
                 applicationName = APP_NAME,
@@ -140,11 +152,11 @@ data class MotisMcpConfig(
         } ?: InMemoryCityStationsStore()
 
     /** Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
-    fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = UPSTREAM_ENGINE): List<RealtimeOverlay> =
+    fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<RealtimeOverlay> =
         if (sncfRealtime) listOf(SncfRealtimeOverlay(sncfHttpClient(engine), userAgent)) else emptyList()
 
     /** Sources of service alerts (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
-    fun alertSources(userAgent: String?, engine: HttpClientEngineFactory<*> = UPSTREAM_ENGINE): List<AlertSource> =
+    fun alertSources(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<AlertSource> =
         if (sncfRealtime) listOf(SncfAlerts(sncfHttpClient(engine), userAgent)) else emptyList()
 
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */

@@ -12,6 +12,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -82,6 +83,32 @@ class CachedFeedTest {
             first.cancel()
 
             assertEquals(42, second.await())
+            assertEquals(2, loads.get())
+        }
+
+    @Test
+    fun `a call waiting for a background load that fails, its stale value too old, loads the feed itself`() =
+        runBlocking {
+            val feed = feed(timeout = 300.milliseconds) { if (it == 2) awaitCancellation() else it }
+            feed.get()
+            time += 1.minutes
+            // served stale, the background load started
+            assertEquals(1, feed.get())
+            while (loads.get() < 2) delay(10)
+            time += 1.minutes
+
+            assertEquals(3, feed.get())
+            assertEquals(3, loads.get())
+        }
+
+    @Test
+    fun `the timeout of a caller cancels its load without disabling the feed`() =
+        runBlocking {
+            val feed = feed { if (it == 1) awaitCancellation() else 42 }
+
+            assertEquals(null, withTimeoutOrNull(100.milliseconds) { feed.get() })
+
+            assertEquals(42, feed.get())
             assertEquals(2, loads.get())
         }
 }

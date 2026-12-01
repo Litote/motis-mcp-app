@@ -148,7 +148,7 @@ as ZOU !), the departures take their
 times from the open [SNCF GTFS-RT trip updates](https://transport.data.gouv.fr/datasets/horaires-sncf) and their tracks
 from the SIRI Lite estimated timetable of the SNCF, matched by train number and scheduled time (`realTimeSource` of the
 stop times). The feeds are downloaded at most once a minute (GTFS-RT, ~1 MB) and every 3 minutes (SIRI, ~16 MB), only
-when a departures board has such trains; then, until 5 and 10 minutes old, they are served while downloaded again in the
+when a departures board has such trains; then, until 3 and 10 minutes old, they are served while downloaded again in the
 background, so that a departures board waits for them only after a while without calls. They cover the trains of the next hour or so, and the tracks are only known
 shortly before the departure.
 
