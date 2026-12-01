@@ -158,7 +158,7 @@ of the tool calls (on AWS, see [AWS deployment](AWS-DEPLOYMENT.md#sncf-real-time
 shortly before the departure.
 
 Transitous has no service alerts for the SNCF trains: they are taken from the open
-[SNCF GTFS-RT service alerts](https://transport.data.gouv.fr/datasets/horaires-sncf) (~600 kB, downloaded at most every
+[SNCF GTFS-RT service alerts](https://transport.data.gouv.fr/datasets/horaires-sncf) (~700 kB, downloaded at most every
 2 minutes, only for results with SNCF trains, served up to 30 minutes old while downloaded again in the background) and added to their departures, trips and legs, matched by train number, in
 the language asked (fr, en, de, es, it, nl; else French). The stops named by an alert are not matched (the stop ids of
 Transitous are not those of the SNCF): the alert goes with the whole trip, its text names the stations.

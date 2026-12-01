@@ -39,7 +39,7 @@ private val logger = KotlinLogging.logger {}
  * trip, its text names the stations. The texts are translated (fr, en, de, es, it, nl): the language asked is chosen,
  * else French.
  *
- * The feed (about 600 kB) is downloaded at most once every 2 minutes by a process or a Lambda instance, only for a
+ * The feed (about 700 kB) is downloaded at most once every 2 minutes by a process or a Lambda instance, only for a
  * result with SNCF trains, then served stale while it is downloaded again in the background (up to 30 minutes old: the
  * alerts change slowly); when it fails or is too slow without a value to serve, it is not used for 5 minutes.
  *

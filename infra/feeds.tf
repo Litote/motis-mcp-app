@@ -160,7 +160,8 @@ resource "aws_iam_role_policy" "feeds_scheduler" {
   policy = data.aws_iam_policy_document.feeds_scheduler.json
 }
 
-# No retry: the next run comes within 3 minutes, a feed older than its limit is downloaded by the MCP function
+# No retry, neither by the scheduler nor by Lambda (an asynchronous call, retried twice by default, see below): the next
+# run comes within 3 minutes, a feed older than its limit is downloaded by the MCP function
 resource "aws_scheduler_schedule" "feeds" {
   for_each = local.feed_schedules
   name     = "${local.feeds_name}-${each.key}"
@@ -181,6 +182,14 @@ resource "aws_scheduler_schedule" "feeds" {
       maximum_retry_attempts = 0
     }
   }
+}
+
+# The scheduler calls the function asynchronously: without this, Lambda retries a failed run twice, which counts 3 errors
+# for a single failure (the threshold of the alarm) and overlaps the next runs
+resource "aws_lambda_function_event_invoke_config" "feeds" {
+  function_name                = aws_lambda_function.feeds.function_name
+  maximum_retry_attempts       = 0
+  maximum_event_age_in_seconds = 60
 }
 
 # ─── Alarm ────────────────────────────────────────────────────────────────────

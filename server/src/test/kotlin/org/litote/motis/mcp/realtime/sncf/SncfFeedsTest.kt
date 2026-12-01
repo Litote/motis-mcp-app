@@ -6,12 +6,18 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import org.litote.motis.client.client.TimetableClient
+import org.litote.motis.mcp.FEED_CALL_TIMEOUT
+import org.litote.motis.mcp.FEED_ENGINE
 import org.litote.motis.client.model.Itinerary
 import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.StoredFeed
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -20,10 +26,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
+import kotlin.time.measureTimedValue
 
 class SncfFeedsTest {
     private fun resource(path: String): ByteArray = SncfFeedsTest::class.java.getResource(path)!!.readBytes()
@@ -41,6 +49,19 @@ class SncfFeedsTest {
 
             override fun now(): Instant = now
         }
+
+    /** Clock of the refresh: a minute after the time of the recorded trip updates. */
+    private val feedClock =
+        object : Clock {
+            override fun now(): Instant = decodeGtfsRt(recordedFeed).feedTime() + 1.minutes
+        }
+
+    private fun refresher(
+        client: HttpClient = client(),
+        store: FeedStore = this.store,
+        baseUrl: String = SNCF_FEED_BASE_URL,
+        clock: Clock = feedClock,
+    ) = SncfFeedRefresher(client, "tests", store, baseUrl, clock)
 
     /** Store counting its reads. */
     private class CountingStore(private val store: InMemoryFeedStore) : FeedStore by store {
@@ -82,7 +103,7 @@ class SncfFeedsTest {
     @Test
     fun `the refresh writes each feed, the SIRI one as a track index, from the base URL`() =
         runBlocking {
-            val refresher = SncfFeedRefresher(client(base = "http://mirror.test/feeds/"), "tests", store, "http://mirror.test/feeds/")
+            val refresher = refresher(client(base = "http://mirror.test/feeds/"), baseUrl = "http://mirror.test/feeds/")
 
             SncfFeed.entries.forEach { refresher.refresh(it) }
 
@@ -96,13 +117,69 @@ class SncfFeedsTest {
     @Test
     fun `a feed unavailable or not a GTFS-RT one is not written`() =
         runBlocking {
-            val refresher = SncfFeedRefresher(client(feeds = mapOf(SncfFeed.ALERTS to "<html>maintenance</html>".encodeToByteArray())), "tests", store)
+            val refresher = refresher(client(feeds = mapOf(SncfFeed.ALERTS to "<html>maintenance</html>".encodeToByteArray())))
 
             assertFailsWith<IllegalStateException> { refresher.refresh(SncfFeed.TRIP_UPDATES) }
             assertFailsWith<Exception> { refresher.refresh(SncfFeed.ALERTS) }
 
             assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
             assertNull(store.read(SncfFeed.ALERTS.key))
+        }
+
+    @Test
+    fun `a GTFS-RT feed older than its limit by its own time is not written, so that the stored one ages`() =
+        runBlocking {
+            val late =
+                object : Clock {
+                    override fun now(): Instant = feedClock.now() + SncfFeed.TRIP_UPDATES.maxAge
+                }
+
+            val error = assertFailsWith<IllegalStateException> { refresher(clock = late).refresh(SncfFeed.TRIP_UPDATES) }
+            refresher(clock = late).refresh(SncfFeed.ALERTS)
+
+            assertTrue(error.message!!.contains("older than 3m"), error.message)
+            assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
+            assertContentEquals(recordedFeed, store.read(SncfFeed.ALERTS.key)!!.bytes)
+        }
+
+    @Test
+    fun `a SIRI feed without any journey is not written`() =
+        runBlocking {
+            val emptySiri = "<Siri><ServiceDelivery><EstimatedTimetableDelivery/></ServiceDelivery></Siri>".encodeToByteArray()
+
+            assertFailsWith<IllegalStateException> { refresher(client(feeds = mapOf(SncfFeed.TRACKS to emptySiri))).refresh(SncfFeed.TRACKS) }
+
+            assertNull(store.read(SncfFeed.TRACKS.key))
+        }
+
+    @Test
+    fun `the reading of a SIRI feed stalled ends with its cancellation, not with the timeout of the HTTP call`() =
+        runBlocking {
+            // a server sending the beginning of the feed, then nothing until the end of the test
+            ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+                thread(isDaemon = true) {
+                    runCatching {
+                        server.accept().use { socket ->
+                            socket.getInputStream().read(ByteArray(4096))
+                            val head = "<Siri><ServiceDelivery>"
+                            socket.getOutputStream().apply {
+                                write("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n$head".encodeToByteArray())
+                                flush()
+                            }
+                            Thread.sleep(FEED_CALL_TIMEOUT.inWholeMilliseconds)
+                        }
+                    }
+                }
+                val client = HttpClient(FEED_ENGINE)
+
+                val (result, duration) =
+                    measureTimedValue {
+                        withTimeoutOrNull(500.milliseconds) { client.readSncfTracks("http://localhost:${server.localPort}/siri", null) }
+                    }
+
+                assertNull(result)
+                assertTrue(duration < 5.seconds, "$duration")
+            }
         }
 
     @Test
@@ -116,7 +193,7 @@ class SncfFeedsTest {
     /** [feeds] written in the store [age] ago, as the refresh writes them. */
     private suspend fun stored(vararg feeds: SncfFeed, age: Duration = 1.minutes) {
         feeds.forEach { feed ->
-            val written = InMemoryFeedStore(clock).also { SncfFeedRefresher(client(), "tests", it).refresh(feed) }.read(feed.key)!!
+            val written = InMemoryFeedStore(clock).also { refresher(store = it).refresh(feed) }.read(feed.key)!!
             memory.put(feed.key, StoredFeed(written.bytes, clock.now - age))
         }
         requests.clear()

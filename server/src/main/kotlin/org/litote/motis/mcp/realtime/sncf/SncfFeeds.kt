@@ -43,7 +43,7 @@ enum class SncfFeed(val id: String, val path: String, val key: String, val maxAg
     /** SIRI Lite estimated timetable (about 14 MB of XML), stored as a [TrackIndex] (see [TrackIndex.encode]). */
     TRACKS("tracks", "sncf-siri-lite-estimated-timetable", "sncf/siri-tracks-v1.pb", 10.minutes),
 
-    /** GTFS-RT service alerts (about 150 kB), stored as they are. */
+    /** GTFS-RT service alerts (about 700 kB), stored as they are. */
     ALERTS("alerts", "sncf-gtfs-rt-service-alerts", "sncf/gtfs-rt-service-alerts.pb", 30.minutes),
     ;
 
@@ -61,7 +61,10 @@ internal suspend fun HttpClient.downloadSncfFeed(url: String, userAgent: String?
     return response.bodyAsBytes()
 }
 
-/** Reads the SIRI Lite feed at [url] in a stream (blocking parser, on [ioDispatcher]) rather than loaded in memory. */
+/**
+ * Reads the SIRI Lite feed at [url] in a stream (blocking parser, on [ioDispatcher]) rather than loaded in memory. Its
+ * cancellation (e.g. the timeout of a load) cancels the body of the response, which ends the blocking reads.
+ */
 internal suspend fun HttpClient.readSncfTracks(url: String, userAgent: String?, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TrackIndex =
     prepareGet(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }.execute { response ->
         check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
@@ -79,23 +82,34 @@ internal fun FeedMessage.feedTime(): Instant = Instant.fromEpochSeconds(header.t
 /**
  * Refresh of the feeds of the SNCF into the [store], out of the tool calls (on AWS, a Lambda run by EventBridge
  * Scheduler): each feed is downloaded, checked, and written, the SIRI one as a compact [TrackIndex].
+ *
+ * The store dates a feed by its writing (see [SncfFeedReader]): a GTFS-RT feed older than its [SncfFeed.maxAge] by its
+ * own time (the upstream feed no longer updated), or a SIRI one without any journey, is not written, so that the stored
+ * one ages and the MCP function downloads the feed itself rather than serve it as fresh.
  */
 class SncfFeedRefresher(
     private val httpClient: HttpClient,
     private val userAgent: String?,
     private val store: FeedStore,
     private val baseUrl: String = SNCF_FEED_BASE_URL,
+    private val clock: Clock = Clock.System,
 ) {
-    /** Refreshes [feed]: the size written, in bytes. Fails when the feed cannot be downloaded or read. */
+    /** Refreshes [feed]: the size written, in bytes. Fails when the feed cannot be downloaded or read, or is stale. */
     suspend fun refresh(feed: SncfFeed): Int {
         val start = TimeSource.Monotonic.markNow()
         val (bytes, content) =
             when (feed) {
-                SncfFeed.TRACKS -> httpClient.readSncfTracks(feed.url(baseUrl), userAgent).let { it.encode() to "${it.size} journeys" }
+                SncfFeed.TRACKS ->
+                    httpClient.readSncfTracks(feed.url(baseUrl), userAgent).let { index ->
+                        check(index.size > 0) { "no journey in the SIRI feed" }
+                        index.encode() to "${index.size} journeys"
+                    }
                 SncfFeed.TRIP_UPDATES, SncfFeed.ALERTS ->
                     httpClient.downloadSncfFeed(feed.url(baseUrl), userAgent).let { bytes ->
                         val message = decodeGtfsRt(bytes)
-                        bytes to "${message.entity.size} entities of ${message.feedTime()}"
+                        val feedTime = message.feedTime()
+                        check(clock.now() - feedTime <= feed.maxAge) { "feed of $feedTime, older than ${feed.maxAge}" }
+                        bytes to "${message.entity.size} entities of $feedTime"
                     }
             }
         val downloaded = start.elapsedNow()
