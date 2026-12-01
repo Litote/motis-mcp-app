@@ -34,10 +34,15 @@ let panelTripArgs: Args = {};
 /** Station of the board the trip shown was opened from, in bold in its stops (null for a trip asked directly). */
 let tripFrom: BoardStop | null = null;
 /**
- * Stations served by the departures shown since the board was given (where the arrivals come from), to choose the one
- * the trains go through: kept when a station is chosen, the board then showing only its trains.
+ * Stations served by the departures shown since the board was given (where the arrivals come from), by tab (see
+ * tabKey), to choose the one the trains go through: kept when a station is chosen, the board then showing only its
+ * trains. A tab proposes only the stations of its own departures.
  */
-let destinations: string[] = [];
+const destinationsByTab = new Map<string, string[]>();
+/** Key of the active tab in destinationsByTab ("" for a board without tabs). */
+const tabKey = () => activeTab?.id ?? "";
+/** Stations served by the departures of the active tab. */
+const destinations = () => destinationsByTab.get(tabKey()) ?? [];
 
 /** Station of a board and the scheduled time there of a departure (or an arrival) of it. */
 interface BoardStop {
@@ -51,7 +56,7 @@ const app = startView("MOTIS departures", {
     history.length = 0;
     opposite = null;
     tripFrom = null;
-    destinations = [];
+    destinationsByTab.clear();
     closeTripPanel();
     if (data.kind !== "departures") {
       tripArgs = args;
@@ -140,10 +145,10 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
   }
 }
 
-/** Shows the departures of the station on the lines of [tab]. */
-function selectTab(tab: StationTab): Promise<void> {
+/** Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any). */
+function selectTab(tab: StationTab, changes: Args = {}): Promise<void> {
   activeTab = tab;
-  const board = reload({ station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined });
+  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined });
   void loadOpposite();
   return board;
 }
@@ -205,7 +210,7 @@ function tabBar(): string {
 function show(data: BoardData, push: boolean): void {
   if (push && current) history.push(current);
   current = data;
-  if (data.kind === "departures") destinations = distinctStations([...destinations, ...stationsOf(data)]);
+  if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
 }
@@ -292,7 +297,8 @@ const via = (): string | undefined => (typeof boardArgs.via === "string" && boar
 /** Choice of the station the trains of the board [data] go through, among the [destinations]. */
 function destinationSelect(data: DeparturesResult): string {
   const chosen = via();
-  const names = chosen && !destinations.includes(chosen) ? [chosen, ...destinations] : destinations;
+  const known = destinations();
+  const names = chosen && !known.includes(chosen) ? [chosen, ...known] : known;
   if (!names.length) return "";
   const all = t(data.arriveBy ? "departures.allOrigins" : "departures.allDestinations");
   const options = names.map((name) => `<option value="${esc(name)}" ${name === chosen ? "selected" : ""}>${esc(name)}</option>`).join("");
@@ -459,7 +465,8 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
   content.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((button) =>
     button.addEventListener("click", () => {
       content.querySelectorAll("button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === button)));
-      void selectTab(tabs[Number(button.dataset.tab)]);
+      // the station chosen is one of the departures of the tab left, seldom of the lines of the other one
+      void selectTab(tabs[Number(button.dataset.tab)], { via: undefined });
     }),
   );
   content.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach((button) =>
@@ -477,7 +484,7 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
       else if (action === "next") void reload({ pageCursor: data.nextPageCursor });
       else {
         // the station chosen for the departures is not where the arrivals come from: chosen again among theirs
-        destinations = [];
+        destinationsByTab.clear();
         void reload({ arriveBy: action === "arrivals", via: undefined, pageCursor: undefined });
       }
     }),
