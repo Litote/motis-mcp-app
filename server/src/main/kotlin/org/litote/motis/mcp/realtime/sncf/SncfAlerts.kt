@@ -9,6 +9,7 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.litote.motis.client.model.Alert
@@ -20,6 +21,7 @@ import org.litote.motis.client.model.StopTime
 import org.litote.motis.client.model.TimeRange
 import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.CachedFeed
+import org.litote.motis.mcp.realtime.FEED_REFRESH_SCOPE
 import org.litote.motis.mcp.realtime.FeedMessage
 import org.litote.motis.mcp.realtime.GtfsAlert
 import org.litote.motis.mcp.realtime.TranslatedString
@@ -41,15 +43,20 @@ private val logger = KotlinLogging.logger {}
  * else French.
  *
  * The feed (about 600 kB) is downloaded at most once every 2 minutes by a process or a Lambda instance, only for a
- * result with SNCF trains; when it fails or is too slow, it is not used for 5 minutes.
+ * result with SNCF trains, then served stale while it is downloaded again in the background (up to 30 minutes old: the
+ * alerts change slowly); when it fails or is too slow without a value to serve, it is not used for 5 minutes.
  */
 class SncfAlerts(
     private val httpClient: HttpClient,
     private val userAgent: String?,
     private val url: String = FEED_URL,
     timeSource: TimeSource = TimeSource.Monotonic,
+    /** Scope of the background downloads of the feed. */
+    backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
 ) : AlertSource {
-    private val feed = CachedFeed("SNCF GTFS-RT alerts", ttl = 2.minutes, timeout = 3.seconds, timeSource) { SncfAlertIndex(fetch()) }
+    private val feed = CachedFeed("SNCF GTFS-RT alerts", ttl = 2.minutes, timeout = 3.seconds, timeSource, staleFor = 28.minutes, backgroundScope = backgroundScope) {
+            SncfAlertIndex(fetch())
+        }
 
     /** [stopTimes] with the alerts of their SNCF trains added to those of their place. Never fails: unchanged instead. */
     override suspend fun addToStopTimes(stopTimes: List<StopTime>, language: List<String>?): List<StopTime> {

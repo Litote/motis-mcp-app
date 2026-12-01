@@ -12,6 +12,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.jvm.javaio.toInputStream
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -22,6 +23,7 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.realtime.CachedFeed
+import org.litote.motis.mcp.realtime.FEED_REFRESH_SCOPE
 import org.litote.motis.mcp.realtime.FeedMessage
 import org.litote.motis.mcp.realtime.RealtimeOverlay
 import org.litote.motis.mcp.realtime.StopTimeEvent
@@ -48,8 +50,9 @@ private val logger = KotlinLogging.logger {}
  * an hour, and the tracks are only known shortly before the departure.
  *
  * Each feed is downloaded at most once a TTL by a process or a Lambda instance (the GTFS-RT one, about 1 MB, every
- * minute; the SIRI one, about 16 MB, every 3 minutes). A feed that fails or is too slow is not used for 5 minutes,
- * without disabling the other one.
+ * minute; the SIRI one, about 16 MB, every 3 minutes), then served stale while it is downloaded again in the background
+ * (up to 5 and 10 minutes old): only the first call after a while waits for them. A feed that fails or is too slow
+ * without a value to serve is not used for 5 minutes, without disabling the other one.
  */
 class SncfRealtimeOverlay(
     private val httpClient: HttpClient,
@@ -59,11 +62,17 @@ class SncfRealtimeOverlay(
     timeSource: TimeSource = TimeSource.Monotonic,
     /** Dispatcher of the blocking reading of the SIRI feed. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Scope of the background downloads of the feeds. */
+    backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
 ) : RealtimeOverlay {
     override val source: String = "SNCF GTFS-RT"
 
-    private val tripUpdates = CachedFeed("SNCF GTFS-RT", ttl = 1.minutes, timeout = 3.seconds, timeSource) { TrainIndex(fetch()) }
-    private val tracks = CachedFeed("SNCF SIRI Lite", ttl = 3.minutes, timeout = 6.seconds, timeSource) { fetchTracks() }
+    private val tripUpdates = CachedFeed("SNCF GTFS-RT", ttl = 1.minutes, timeout = 3.seconds, timeSource, staleFor = 4.minutes, backgroundScope = backgroundScope) {
+            TrainIndex(fetch())
+        }
+    private val tracks = CachedFeed("SNCF SIRI Lite", ttl = 3.minutes, timeout = 6.seconds, timeSource, staleFor = 7.minutes, backgroundScope = backgroundScope) {
+            fetchTracks()
+        }
 
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {
         val candidates = stopTimes.withIndex().filter { (_, st) -> !st.realTime && SncfTrains.isSncfTrip(st.tripId) }

@@ -3,7 +3,9 @@ package org.litote.motis.mcp
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.engine.config
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.http.encodedPath
@@ -17,7 +19,11 @@ import org.litote.motis.mcp.realtime.RealtimeOverlay
 import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.sncf.SncfAlerts
 import org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 const val APP_NAME = "motis-mcp-app"
 const val APP_URL = "https://github.com/Litote/motis-mcp-app"
@@ -36,6 +42,24 @@ data class ServerIdentity(
 }
 
 private val logger = KotlinLogging.logger {}
+
+/** OkHttp engine of the clients of MOTIS and of the real-time feeds, with [upstreamLimits]. */
+internal val UPSTREAM_ENGINE: HttpClientEngineFactory<OkHttpConfig> = OkHttp.config { config { upstreamLimits() } }
+
+/**
+ * Limits of the calls to a data source:
+ * - concurrent requests: the default of OkHttp, 5 by host, queued the parallel calls of a single tool call (6 stop times
+ *   of data_sources, 4 journeys between cities and their shapes), then those of the concurrent tool calls;
+ * - a whole request (body included) ends within 25 s, before the timeout of the Lambda (60 s): a tool error rather than
+ *   a timeout of the whole call.
+ */
+internal fun OkHttpClient.Builder.upstreamLimits(): OkHttpClient.Builder =
+    apply {
+        dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
+        callTimeout(25.seconds.toJavaDuration())
+    }
+
+internal const val MAX_REQUESTS_PER_HOST = 16
 
 /**
  * Server configuration, read from the environment.
@@ -81,7 +105,7 @@ data class MotisMcpConfig(
     }
 
     /** The clients catch their exceptions (returned as a 500 status): they are logged here rather than printed. */
-    fun clientConfiguration(engine: HttpClientEngineFactory<*> = OkHttp): ClientConfiguration {
+    fun clientConfiguration(engine: HttpClientEngineFactory<*> = UPSTREAM_ENGINE): ClientConfiguration {
         val base =
             motisClientConfiguration(
                 applicationName = APP_NAME,
@@ -113,11 +137,11 @@ data class MotisMcpConfig(
         } ?: InMemoryCityStationsStore()
 
     /** Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
-    fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = OkHttp): List<RealtimeOverlay> =
+    fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = UPSTREAM_ENGINE): List<RealtimeOverlay> =
         if (sncfRealtime) listOf(SncfRealtimeOverlay(sncfHttpClient(engine), userAgent)) else emptyList()
 
     /** Sources of service alerts (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
-    fun alertSources(userAgent: String?, engine: HttpClientEngineFactory<*> = OkHttp): List<AlertSource> =
+    fun alertSources(userAgent: String?, engine: HttpClientEngineFactory<*> = UPSTREAM_ENGINE): List<AlertSource> =
         if (sncfRealtime) listOf(SncfAlerts(sncfHttpClient(engine), userAgent)) else emptyList()
 
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */

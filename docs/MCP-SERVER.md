@@ -148,12 +148,13 @@ as ZOU !), the departures take their
 times from the open [SNCF GTFS-RT trip updates](https://transport.data.gouv.fr/datasets/horaires-sncf) and their tracks
 from the SIRI Lite estimated timetable of the SNCF, matched by train number and scheduled time (`realTimeSource` of the
 stop times). The feeds are downloaded at most once a minute (GTFS-RT, ~1 MB) and every 3 minutes (SIRI, ~16 MB), only
-when a departures board has such trains. They cover the trains of the next hour or so, and the tracks are only known
+when a departures board has such trains; then, until 5 and 10 minutes old, they are served while downloaded again in the
+background, so that a departures board waits for them only after a while without calls. They cover the trains of the next hour or so, and the tracks are only known
 shortly before the departure.
 
 Transitous has no service alerts for the SNCF trains: they are taken from the open
 [SNCF GTFS-RT service alerts](https://transport.data.gouv.fr/datasets/horaires-sncf) (~600 kB, downloaded at most every
-2 minutes, only for results with SNCF trains) and added to their departures, trips and legs, matched by train number, in
+2 minutes, only for results with SNCF trains, served up to 30 minutes old while downloaded again in the background) and added to their departures, trips and legs, matched by train number, in
 the language asked (fr, en, de, es, it, nl; else French). The stops named by an alert are not matched (the stop ids of
 Transitous are not those of the SNCF): the alert goes with the whole trip, its text names the stations.
 `MOTIS_SNCF_REALTIME=false` disables the real time and the alerts of the SNCF.
