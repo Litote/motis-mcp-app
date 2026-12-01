@@ -150,6 +150,43 @@ describe("departures view", () => {
     expect(tabs()).toHaveLength(0);
   });
 
+  it("shows again a tab loaded less than a minute ago without asking it again, unless refreshed", async () => {
+    const app = await loadView("departures");
+    app.answer(sncfBoard());
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
+    const bus = sncfBoard();
+    bus.stopTimes = [{ ...bus.stopTimes[0], mode: "BUS", line: "24", agency: "RATP", trainNumber: undefined }];
+    app.answer(bus);
+    tabs()[2].click();
+    await flush();
+    const calls = app.callServerTool.mock.calls.length;
+
+    tabs()[0].click();
+    await flush();
+    expect(trains()).toHaveLength(3);
+    tabs()[2].click();
+    await flush();
+    expect(rows()).toHaveLength(1);
+    expect(app.callServerTool).toHaveBeenCalledTimes(calls);
+
+    app.answer(bus);
+    $("#refresh").click();
+    await flush();
+    expect(app.callServerTool).toHaveBeenCalledTimes(calls + 1);
+
+    // a minute later, asked again
+    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ["Date"] });
+    try {
+      app.answer(sncfBoard());
+      tabs()[0].click();
+      await flush();
+      expect(app.callServerTool).toHaveBeenCalledTimes(calls + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows the answer of the last tab clicked", async () => {
     const app = await loadView("departures");
     app.answer(sncfBoard());
