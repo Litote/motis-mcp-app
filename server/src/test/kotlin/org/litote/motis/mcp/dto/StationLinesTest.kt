@@ -146,4 +146,51 @@ class StationLinesTest {
         assertEquals("EARLIER|2", earlier.previousPageCursor)
         assertEquals("LATER|1", earlier.nextPageCursor)
     }
+
+    private fun through(vararg stops: String) = st("t", "17:30", "HIGHSPEED_RAIL", "TGV INOUI").copy(headsign = stops.last(), stops = stops.map { StopCallDto(it) })
+
+    @Test
+    fun `keeps the trips through a station, on the way or at their end`() {
+        val board =
+            page(
+                through("Dijon Ville", "Lyon Part-Dieu", "Marseille Saint-Charles").copy(tripId = "marseille"),
+                through("Dijon Ville").copy(tripId = "dijon"),
+                through("Lyon Perrache").copy(tripId = "lyon"),
+                through("Dijonville").copy(tripId = "other"),
+            )
+
+        assertEquals(listOf("marseille", "dijon"), board.via("Dijon Ville").stopTimes.map { it.tripId })
+        // without accent nor punctuation, the first words of the name
+        assertEquals(listOf("marseille", "dijon"), board.via("dijon").stopTimes.map { it.tripId })
+        assertEquals(listOf("marseille", "lyon"), board.via("Lyon").stopTimes.map { it.tripId })
+        assertEquals(listOf("marseille"), board.via("Lyon Part Dieu").stopTimes.map { it.tripId })
+        assertEquals(board, board.via(" "))
+    }
+
+    @Test
+    fun `a bus goes through a station of the same name only, its stops are named after streets`() {
+        val bus = through("Bercy", "Dijon - Lachambeaudie", "Maisons-Alfort").copy(mode = "BUS", line = "24")
+
+        assertEquals(0, page(bus).via("Dijon").stopTimes.size)
+        assertEquals(1, page(bus).via("Dijon - Lachambeaudie").stopTimes.size)
+    }
+
+    @Test
+    fun `an arrival comes from the station, a departure without its stops goes to its headsign`() {
+        val unknownStops = st("t", "17:30", "HIGHSPEED_RAIL", "TGV INOUI").copy(headsign = "Dijon Ville")
+        assertEquals(1, page(unknownStops).via("Dijon").stopTimes.size)
+        assertEquals(0, page(unknownStops).copy(arriveBy = true).via("Dijon").stopTimes.size)
+        val arrival = through("Dijon Ville", "Paris Gare de Lyon").copy(headsign = "Paris Gare de Lyon")
+        assertEquals(1, page(arrival).copy(arriveBy = true).via("Dijon").stopTimes.size)
+    }
+
+    @Test
+    fun `a station matches by its name in the language of the view`() {
+        val names = LocalizedNames("fr", StationNames("7179300\t41.97952\t2.81648\t0\tGirona\tGirona\tGérone\tGerona\t\t\t\tGerona"))
+        val board = page(through("Girona"))
+
+        assertEquals(1, board.via("Gérone", names).stopTimes.size)
+        assertEquals(1, board.via("Girona", names).stopTimes.size)
+        assertEquals(0, board.via("Gérone").stopTimes.size)
+    }
 }

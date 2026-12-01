@@ -8,6 +8,9 @@ package org.litote.motis.mcp.dto
 class LocalizedNames(private val language: String, private val stations: StationNames = StationNames.default) {
     private fun name(name: String) = stations.localize(name, null, null, language)
 
+    /** Name of a station without coordinates (a headsign, a next stop...) in the language, matched by its city. */
+    fun stationName(name: String): String = name(name)
+
     fun place(place: PlaceDto): PlaceDto =
         if (place.stopId == null) place else place.copy(name = stations.localize(place.name, place.lat, place.lon, language))
 

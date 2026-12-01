@@ -5,7 +5,7 @@ import { t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
 import { TRAIN_MODES, train } from "./shared/sncf";
-import { countryBoard, countryBoardsCss, theoreticalMark } from "./boards";
+import { countryBoard, countryBoardsCss, mountCountryBoards, theoreticalMark } from "./boards";
 import { inTab, stationTabs, tabOf, type StationTab } from "./shared/stationTabs";
 import type { AlertDto, DeparturesResult, PlaceDto, StopTimeDto, TripResult } from "./shared/types";
 
@@ -33,6 +33,11 @@ let tripArgs: Args = {};
 let panelTripArgs: Args = {};
 /** Station of the board the trip shown was opened from, in bold in its stops (null for a trip asked directly). */
 let tripFrom: BoardStop | null = null;
+/**
+ * Stations served by the departures shown since the board was given (where the arrivals come from), to choose the one
+ * the trains go through: kept when a station is chosen, the board then showing only its trains.
+ */
+let destinations: string[] = [];
 
 /** Station of a board and the scheduled time there of a departure (or an arrival) of it. */
 interface BoardStop {
@@ -46,6 +51,7 @@ const app = startView("MOTIS departures", {
     history.length = 0;
     opposite = null;
     tripFrom = null;
+    destinations = [];
     closeTripPanel();
     if (data.kind !== "departures") {
       tripArgs = args;
@@ -117,7 +123,7 @@ function stringsOf(value: unknown): string[] | undefined {
  */
 async function loadStationTabs(board: DeparturesResult, args: Args, rendering: number): Promise<void> {
   if (!board.stop.stopId) return;
-  const { modes, lines, pageCursor: _cursor, count: _count, ...rest } = args;
+  const { modes, lines, via: _via, pageCursor: _cursor, count: _count, ...rest } = args;
   try {
     const whole = await callTool<DeparturesResult>(
       app,
@@ -155,6 +161,8 @@ async function loadOpposite(pageCursor?: string): Promise<void> {
       ...boardArgs,
       stopId: boardArgs.stopId ?? board.stop.stopId,
       arriveBy: !board.arriveBy,
+      // the station chosen is a destination of the departures, not where the arrivals come from
+      via: undefined,
       pageCursor,
     });
     if (request !== lastOpposite || !isFullscreen()) return;
@@ -197,6 +205,7 @@ function tabBar(): string {
 function show(data: BoardData, push: boolean): void {
   if (push && current) history.push(current);
   current = data;
+  if (data.kind === "departures") destinations = distinctStations([...destinations, ...stationsOf(data)]);
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
 }
@@ -254,6 +263,43 @@ function rowAlerts(st: StopTimeDto, alerts: BoardAlerts): { mark: string; line: 
 }
 
 /**
+ * Stations served by the departures of [data] after its station (before it for the arrivals): their stops, else the
+ * headsign of a departure.
+ */
+function stationsOf(data: DeparturesResult): string[] {
+  const own = plain(data.stop.name);
+  return data.stopTimes
+    .flatMap((st) => st.stops?.map((s) => s.name) ?? (data.arriveBy ? [] : [st.headsign]))
+    .filter((name) => name && plain(name) !== own);
+}
+
+/**
+ * Name of a station without accent nor punctuation, as the server matches it: the feeds write "Lyon-Part-Dieu" and
+ * "Lyon Part Dieu".
+ */
+const plain = (name: string) => normalized(name).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** The [names] of stations once each (the first spelling of a station), sorted. */
+function distinctStations(names: string[]): string[] {
+  const byName = new Map<string, string>();
+  names.forEach((name) => byName.has(plain(name)) || byName.set(plain(name), name));
+  return [...byName.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** Station the trains of the board go through (come from for the arrivals), chosen in the toolbar or by the model. */
+const via = (): string | undefined => (typeof boardArgs.via === "string" && boardArgs.via.trim() ? boardArgs.via : undefined);
+
+/** Choice of the station the trains of the board [data] go through, among the [destinations]. */
+function destinationSelect(data: DeparturesResult): string {
+  const chosen = via();
+  const names = chosen && !destinations.includes(chosen) ? [chosen, ...destinations] : destinations;
+  if (!names.length) return "";
+  const all = t(data.arriveBy ? "departures.allOrigins" : "departures.allDestinations");
+  const options = names.map((name) => `<option value="${esc(name)}" ${name === chosen ? "selected" : ""}>${esc(name)}</option>`).join("");
+  return `<select class="destination" data-action="via" aria-label="${t("departures.destination")}"><option value="">${all}</option>${options}</select>`;
+}
+
+/**
  * Fullscreen: shows the [opposite] board beside [data]. Already beside it, only its column is drawn again: the other
  * board and the trip panel are left as they are.
  */
@@ -267,6 +313,7 @@ function showOpposite(data: DeparturesResult): void {
   }
   shownBoards = boards;
   column.innerHTML = boardHtml(opposite);
+  mountCountryBoards(column);
 }
 
 /** Fullscreen: the departures and the arrivals side by side, once both are loaded. */
@@ -286,6 +333,7 @@ function renderBoard(data: DeparturesResult): void {
   subtitle.textContent = `${directions}${firstDay}`;
   if (!isFullscreen()) {
     renderToolbarAnd(data, boards, `<div data-board="0">${boardHtml(data)}</div>`);
+    mountCountryBoards(content);
     placeTrains();
     return;
   }
@@ -300,6 +348,7 @@ function renderBoard(data: DeparturesResult): void {
     )
     .join("");
   renderToolbarAnd(data, boards, `<div class="boards" style="grid-template-columns: ${boardTracks(boards.length)}">${columns}${tripPanel()}</div>`);
+  mountCountryBoards(content);
   placeTrains();
 }
 
@@ -313,6 +362,8 @@ const boardTracks = (count: number) =>
 /** Board of [data]: like the ones of the railway stations of its country (see boards), else a generic one. */
 function boardHtml(data: DeparturesResult): string {
   const tz = data.stop.tz;
+  const through = data === opposite ? undefined : via();
+  if (through && !data.stopTimes.length) return `<p class="muted">${t("departures.noneVia", { station: esc(through) })}</p>`;
   const all = data.stopTimes.map((st, index) => ({ st, index }));
   // no real time at all (e.g. a feed without it): said once, rather than on each departure
   const theoretical = data.stopTimes.filter((st) => !st.cancelled && !st.realTime).length;
@@ -399,6 +450,7 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
         <button type="button" data-action="previous" ${data.previousPageCursor ? "" : "disabled"}>${chevronLeft}<span>${t("earlier")}</span></button>
         <button type="button" data-action="next" ${data.nextPageCursor ? "" : "disabled"}><span>${t("later")}</span>${chevronRight}</button>
       </div>
+      ${destinationSelect(data)}
       <span class="spacer"></span>
       ${directions}
     </div>
@@ -423,9 +475,17 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
       else if (action === "next" && !activeTab && fillsBoard(data))
         void reload({ pageCursor: data.nextPageCursor, modes: TRAIN_MODES });
       else if (action === "next") void reload({ pageCursor: data.nextPageCursor });
-      else void reload({ arriveBy: action === "arrivals", pageCursor: undefined });
+      else {
+        // the station chosen for the departures is not where the arrivals come from: chosen again among theirs
+        destinations = [];
+        void reload({ arriveBy: action === "arrivals", via: undefined, pageCursor: undefined });
+      }
     }),
   );
+  content.querySelector<HTMLSelectElement>("select[data-action=via]")?.addEventListener("change", (e) => {
+    const value = (e.target as HTMLSelectElement).value;
+    void reload({ via: value || undefined, pageCursor: undefined });
+  });
 }
 
 /** The station of [data] has a board of its country, and departures below it. */
@@ -707,6 +767,7 @@ style.textContent = `
   table.board td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
   table.board td:last-child { text-align: right; }
   table.board .scheduled { font-weight: 400; }
+  .toolbar select.destination { min-width: 0; max-width: min(240px, 45vw); text-overflow: ellipsis; }
   .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--color-border-secondary); scrollbar-width: none; }
   .tabs > button { flex: none; min-height: 36px; padding: 0 10px; border: 0; border-radius: 0; background: transparent;
     box-shadow: inset 0 -2px 0 transparent; color: var(--color-text-secondary); }
