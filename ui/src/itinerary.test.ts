@@ -429,6 +429,17 @@ describe("itinerary view", () => {
     expect(document.querySelector("#legs li[data-leg='1'] .train-number")).toBeNull();
   });
 
+  it("shows the mission code of a RER leg in place of its number, the train going to its terminus", async () => {
+    const app = await loadView("itinerary");
+    const data = journey();
+    const [, leg] = data.itineraries[0].legs;
+    Object.assign(leg, { mode: "REGIONAL_RAIL", line: "C", agency: "RER", headsign: "Juju", terminus: "Juvisy", trainNumber: "147205" });
+    await app.toolResult({}, data);
+
+    expect(items("#legs li[data-leg='1'] .what")).toEqual(["JUJU → Juvisy"]);
+    expect(document.querySelector("#legs li[data-leg='1'] .train-number")!.getAttribute("title")).toBe("147205");
+  });
+
   it("strikes out on each intermediate stop the scheduled time, the delay kept from the departure", async () => {
     const app = await loadView("itinerary");
     const data = journey();

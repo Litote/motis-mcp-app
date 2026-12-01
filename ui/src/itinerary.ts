@@ -6,7 +6,7 @@ import { t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
-import { train } from "./shared/sncf";
+import { legDirection, train } from "./shared/sncf";
 import type { ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
 
 const title = document.getElementById("title")!;
@@ -215,6 +215,8 @@ function intermediateStops(leg: LegDto): string {
  * badges (logo and number) or in the name of the line ("TER 847459").
  */
 function numberOf(leg: LegDto): string {
+  const { mission } = legDirection(leg);
+  if (mission) return ` <span class="train-number" title="${esc(leg.trainNumber)}">${esc(mission)}</span>`;
   const number = extraNumber(leg);
   return number && !train(leg.mode, leg.line, leg.agency, number)?.logo ? ` <span class="train-number">${esc(number)}</span>` : "";
 }
@@ -242,7 +244,7 @@ function transitDescription(leg: LegDto): string {
       `<ol>${intermediateStops(leg)}</ol></details>`
     : `<div class="detail">${info}</div>`;
   return (
-    `<div class="what">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber)}${numberOf(leg)} → ${esc(leg.headsign ?? leg.to.name)}</div>` +
+    `<div class="what">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber)}${numberOf(leg)} → ${esc(legDirection(leg).direction)}</div>` +
     detail +
     alertList(alertsOf(journey?.alerts, leg.alerts), leg.from.tz)
   );

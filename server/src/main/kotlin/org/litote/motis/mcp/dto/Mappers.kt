@@ -317,6 +317,8 @@ fun Leg.toDto(): LegDto {
     // the SNCF regional trains of some feeds have their number as headsign (see StopTime.toDto)
     val numberAsHeadsign = tripShortName.isNullOrBlank() && headsign.orEmpty().let { it.isNotEmpty() && it.all(Char::isDigit) }
     val start = if (train && startTime < scheduledStartTime) scheduledStartTime else startTime
+    val headsign = ((if (numberAsHeadsign) null else headsign?.ifBlank { null }) ?: tripTo?.name.takeIf { tripId != null })
+        ?.let(::displayName)
     return LegDto(
         mode = mode.label(),
         from = from.toDto(train),
@@ -329,14 +331,13 @@ fun Leg.toDto(): LegDto {
         realTime = realTime,
         distanceMeters = distance,
         line = lineName(listOf(displayName, routeShortName), routeLongName),
-        headsign =
-            ((if (numberAsHeadsign) null else headsign?.ifBlank { null }) ?: tripTo?.name.takeIf { tripId != null })
-                ?.let(::displayName),
+        headsign = headsign,
+        terminus = tripTo?.name?.takeIf { tripId != null }?.let(::displayName)?.takeIf { it != headsign },
         routeColor = color(routeColor),
         routeTextColor = color(routeTextColor),
         agency = agencyName,
         tripId = tripId,
-        trainNumber = if (numberAsHeadsign) headsign else tripShortName?.ifBlank { null },
+        trainNumber = if (numberAsHeadsign) this.headsign else tripShortName?.ifBlank { null },
         intermediateStops = intermediateStops?.map { it.toDto(train) },
         polyline = legGeometry.toDto(),
         // the alerts of the line or trip, and of the stops where the vehicle is boarded and left

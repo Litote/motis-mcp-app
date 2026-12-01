@@ -34,7 +34,12 @@ function board(): DeparturesResult {
   return data;
 }
 
-const text = (el: Element) => el.textContent!.replace(/\s+/g, " ").trim();
+/** Text of [el] as read out: without the copy of the scrolling stops (aria-hidden). */
+const text = (el: Element) => {
+  const read = el.cloneNode(true) as Element;
+  read.querySelectorAll(".defile.copie").forEach((copy) => copy.remove());
+  return read.textContent!.replace(/\s+/g, " ").trim();
+};
 const rows = () => [...document.querySelectorAll("tr[data-index]")].map(text);
 const trains = () => [...document.querySelectorAll("ol.sncf-board li.train")];
 
@@ -339,6 +344,38 @@ describe("departures view", () => {
     expect(document.querySelector("tr[data-index='2'] .badge")!.textContent).toBe("C3");
   });
 
+  it("shows the mission code of a RER train in place of its number, without repeating its line", async () => {
+    const app = await loadView("departures");
+    const data = sncfBoard();
+    Object.assign(data.stopTimes[0], { mode: "REGIONAL_RAIL", line: "C", agency: "RER", headsign: "Juju", trainNumber: "147205" });
+    Object.assign(data.stopTimes[1], { mode: "REGIONAL_RAIL", line: "C", agency: "RER", headsign: "Juvisy", trainNumber: "147207" });
+    await app.toolResult({ stopId: "S1" }, data);
+
+    const numero = trains()[0].querySelector(".numero")!;
+    expect(numero.textContent).toBe("JUJU");
+    expect(numero.getAttribute("title")).toBe("147205");
+    expect(trains()[0].querySelector(".categorie")!.textContent).toBe("");
+    // a headsign which is not a mission code: the number of the train
+    expect(trains()[1].querySelector(".numero")!.textContent).toBe("147207");
+  });
+
+  it("scrolls the stops of every departure of an SNCF board, even when they fit", async () => {
+    const app = await loadView("departures");
+    const data = sncfBoard();
+    data.stopTimes[0].stops = [
+      { name: "Lyon Part-Dieu", time: "2026-10-12T21:22:00Z" },
+      { name: "Lyon Perrache", time: "2026-10-12T21:28:00Z" },
+    ];
+    await app.toolResult({ stopId: "S1" }, data);
+
+    const ribbons = [...document.querySelectorAll("ol.sncf-board .ruban")];
+    expect(ribbons.length).toBeGreaterThan(1);
+    ribbons.forEach((ribbon) => {
+      expect(ribbon.classList.contains("actif")).toBe(true);
+      expect(ribbon.querySelectorAll(".defile.copie")).toHaveLength(1);
+    });
+  });
+
   it("lists the buses and metros of a French station with few trains below its SNCF board", async () => {
     const app = await loadView("departures");
     const data = sncfBoard();
@@ -609,6 +646,20 @@ describe("departures view", () => {
     expect($("#title").textContent).toBe("TGV INOUI 6635 → Lyon Perrache");
     $("#back").click();
     expect($("#title").textContent).toBe("Lyon Part Dieu");
+  });
+
+  it("shows the mission code of a RER trip, the train going to its terminus", async () => {
+    const app = await loadView("departures");
+    const trip = fixture<TripResult>("trip");
+    const [leg] = trip.itinerary.legs;
+    Object.assign(leg, { mode: "REGIONAL_RAIL", line: "C", agency: "RER", headsign: "Juju", terminus: "Juvisy", trainNumber: "147205" });
+    await app.toolResult({ tripId: "t" }, trip);
+
+    expect($("#title").textContent).toBe("C JUJU → Juvisy");
+    const mission = document.querySelector(".trip .mission")!;
+    expect(mission.textContent).toBe("JUJU");
+    expect(mission.getAttribute("title")).toBe("147205");
+    expect(text(mission.parentElement!)).toBe("JUJU → Juvisy");
   });
 
   it("refreshes a trip result with the arguments of its call", async () => {

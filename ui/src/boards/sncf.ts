@@ -2,7 +2,7 @@
 // alternates with its state, its stops scroll when they do not fit.
 import { esc, lineBadge, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
-import { RAIL_MODES, linePictogram, train } from "../shared/sncf";
+import { RAIL_MODES, linePictogram, missionCode, train } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
 import { delayOf, railwayStationIn, theoreticalMark, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
@@ -32,14 +32,17 @@ const POINT = `<span class="point" aria-hidden="true"></span>`;
 
 function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
   const tr = train(st.mode, st.line, st.agency, st.trainNumber);
-  const number = tr?.number;
-  const category = tr && tr.brand !== number ? tr.brand : "";
   // the end of the trip (origin of an arrival) is the big label: the intermediate stops are on the second line
   const { label, via: stops } = tripEnd(st, arriveBy);
+  // a RER or Transilien train: its mission code rather than its number, its line already shown by its pictogram
+  const mission = missionCode(st.mode, st.line, st.agency, st.headsign, label);
+  const number = mission ?? tr?.number;
+  const category = tr && !linePictogram(st.mode, st.line, st.agency) && tr.brand !== number ? tr.brand : "";
   const via = stops.map((s) => `<span class="etape">${esc(s.name)}</span>`).join(POINT);
   const { state, status } = stateOf(st, tz);
   const theoretical = markTheoretical && !st.realTime && !st.cancelled ? theoreticalMark() : "";
-  const ident = `<span class="ident"><span class="categorie">${esc(category)}</span><span class="numero">${esc(number)}</span></span>`;
+  const numberTitle = mission && tr?.number ? ` title="${esc(tr.number)}"` : "";
+  const ident = `<span class="ident"><span class="categorie">${esc(category)}</span><span class="numero"${numberTitle}>${esc(number)}</span></span>`;
   const alternates = status && (number || category);
   return `
     <li class="train ${state} ${classes}" data-index="${index}">
@@ -67,8 +70,9 @@ const header = (arriveBy: boolean) =>
 const SCROLL_SPEED = 45;
 
 /**
- * The stops of the departures under [root] that do not fit scroll from right to left, in a loop: their copy follows
- * them. Done again on each call, the width of the board having changed.
+ * The stops of the departures under [root] scroll from right to left, in a loop, as on the screens of the stations:
+ * their copy follows them, each one at least as wide as the line so that the loop has no hole. Done again on each call,
+ * the width of the board having changed.
  */
 function mount(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>("ol.sncf-board .second-line").forEach((line) => {
@@ -77,13 +81,13 @@ function mount(root: ParentNode): void {
     ribbon.querySelectorAll(".defile.copie").forEach((copy) => copy.remove());
     ribbon.classList.remove("actif");
     const stops = ribbon.querySelector<HTMLElement>(".defile")!;
-    if (stops.scrollWidth <= line.clientWidth + 1) return;
+    ribbon.style.setProperty("--cadre", `${line.clientWidth}px`);
     ribbon.classList.add("actif");
     const copy = stops.cloneNode(true) as HTMLElement;
     copy.classList.add("copie");
     copy.setAttribute("aria-hidden", "true");
     ribbon.append(copy);
-    ribbon.style.setProperty("--duree", `${Math.max(4, stops.scrollWidth / SCROLL_SPEED).toFixed(1)}s`);
+    ribbon.style.setProperty("--duree", `${Math.max(4, Math.max(stops.scrollWidth, line.clientWidth) / SCROLL_SPEED).toFixed(1)}s`);
   });
 }
 
@@ -136,6 +140,7 @@ const css = `
   ol.sncf-board .defile { display: inline-flex; align-items: center; flex: none; }
   ol.sncf-board .point { display: inline-block; width: 0.45em; height: 0.45em; margin: 0 0.35em; border-radius: 50%; background: var(--yellow); }
   ol.sncf-board .ruban:not(.actif) .defile > .point:last-child { display: none; }
+  ol.sncf-board .ruban.actif .defile { min-width: var(--cadre, 0px); }
   ol.sncf-board .ruban.actif { animation: sncf-defile var(--duree, 10s) linear infinite; }
   @keyframes sncf-defile { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   ol.sncf-board .alert-line { color: var(--yellow); font-size: 0.7rem; }

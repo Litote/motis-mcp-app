@@ -4,10 +4,10 @@ import { day, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from 
 import { t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
-import { TRAIN_MODES, train } from "./shared/sncf";
+import { TRAIN_MODES, legDirection, train } from "./shared/sncf";
 import { countryBoard, countryBoardsCss, mountCountryBoards, theoreticalMark } from "./boards";
 import { inTab, stationTabs, tabOf, type StationTab } from "./shared/stationTabs";
-import type { AlertDto, DeparturesResult, PlaceDto, StopTimeDto, TripResult } from "./shared/types";
+import type { AlertDto, DeparturesResult, LegDto, PlaceDto, StopTimeDto, TripResult } from "./shared/types";
 
 type BoardData = DeparturesResult | TripResult;
 
@@ -709,10 +709,18 @@ function tripHeading(data: TripResult): { title: string; subtitle: string } {
   const main = data.itinerary.legs.find((leg) => leg.tripId) ?? data.itinerary.legs[0];
   if (!main) return { title: data.tripId, subtitle: "" };
   const agency = main.agency ? ` · ${main.agency}` : "";
+  const { mission, direction } = legDirection(main);
   return {
-    title: `${main.line ?? ""} → ${main.headsign ?? main.to.name}`,
+    title: `${[main.line, mission].filter(Boolean).join(" ")} → ${direction}`,
     subtitle: `${day(main.startTime, main.from.tz)} · ${duration(data.itinerary.durationSeconds)}${agency}`,
   };
+}
+
+/** Mission code of the train of [leg] (its number in its title), if any, and where it goes. */
+function legHeading(leg: LegDto): string {
+  const { mission, direction } = legDirection(leg);
+  const code = mission ? `<strong class="mission" title="${esc(leg.trainNumber)}">${esc(mission)}</strong> → ` : "";
+  return `<span>${code}${esc(direction)}</span>`;
 }
 
 /**
@@ -727,7 +735,7 @@ function tripTimeline(data: TripResult): string {
       const color = leg.routeColor ?? "#888";
       const rows = stops.map((s, i) => stopRow(s, color, i === 0 || i === stops.length - 1, s === boardStop));
       return `
-        <div class="toolbar">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency)} <span>${esc(leg.headsign ?? leg.to.name)}</span></div>
+        <div class="toolbar">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency)} ${legHeading(leg)}</div>
         ${alertList(alertsOf(data.alerts, leg.alerts), leg.from.tz)}
         <ol class="timeline" style="--line:${esc(color)}">${rows.join("")}</ol>`;
     })
