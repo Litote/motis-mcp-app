@@ -18,6 +18,7 @@ import org.litote.motis.mcp.dto.ItineraryDto
 import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.STATION_RADIUS
 import org.litote.motis.mcp.dto.StationLineDto
+import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.dto.StopTimesCursor
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.distinctTrains
@@ -45,22 +46,25 @@ internal fun DeparturesResult.summary(via: String? = null): String =
         val through = via?.let { if (arriveBy) " from $it" else " via $it" } ?: ""
         appendLine("$what at ${stop.name} (stopId=\"${stop.stopId}\")$through:")
         if (stopTimes.isEmpty()) appendLine("none in the requested period.")
-        stopTimes.forEach { st ->
-            val delay = if (st.realTime && st.time != st.scheduledTime) " (scheduled ${hhmm(st.scheduledTime, stop.tz)})" else ""
-            val cancelled = if (st.cancelled) " CANCELLED" else ""
-            val track = st.track?.let { " track $it" } ?: ""
-            val source = st.realTimeSource?.let { " (real time: $it)" } ?: ""
-            val twin = st.realTimeTripId?.let { " realTimeTripId=\"$it\"" } ?: ""
-            // an arrival comes from somewhere: its destination is often this station
-            val origin = if (arriveBy) st.stops?.firstOrNull()?.let { " from ${it.name}" } ?: "" else ""
-            appendLine("- ${hhmm(st.time, stop.tz)}$delay ${st.mode} ${st.line}$origin → ${st.headsign}$track$cancelled$source${alertRefs(st.alerts)} tripId=\"${st.tripId}\"$twin")
-        }
+        stopTimes.forEach { appendLine(stopTimeLine(it)) }
         appendAlerts(alerts)
         stationLines?.let { lines ->
             appendLine("Lines of the station (departures with station=true, modes and lines):")
             lines.groupBy { it.mode }.forEach { (mode, l) -> appendLine("- $mode: ${l.joinToString { line -> line.line + (line.agency.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") }}") }
         }
     }.trimEnd()
+
+/** Line of a departure (an arrival) [st] of this board in its summary. */
+private fun DeparturesResult.stopTimeLine(st: StopTimeDto): String {
+    val delay = if (st.realTime && st.time != st.scheduledTime) " (scheduled ${hhmm(st.scheduledTime, stop.tz)})" else ""
+    val cancelled = if (st.cancelled) " CANCELLED" else ""
+    val track = st.track?.let { " track $it" } ?: ""
+    val source = st.realTimeSource?.let { " (real time: $it)" } ?: ""
+    val twin = st.realTimeTripId?.let { " realTimeTripId=\"$it\"" } ?: ""
+    // an arrival comes from somewhere: its destination is often this station
+    val origin = if (arriveBy) st.stops?.firstOrNull()?.let { " from ${it.name}" } ?: "" else ""
+    return "- ${hhmm(st.time, stop.tz)}$delay ${st.mode} ${st.line}$origin → ${st.headsign}$track$cancelled$source${alertRefs(st.alerts)} tripId=\"${st.tripId}\"$twin"
+}
 
 /** Text description of an itinerary, one line per leg. */
 internal fun ItineraryDto.describe(): String =
