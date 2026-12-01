@@ -194,7 +194,7 @@ class SncfFeedsTest {
 
                 val (result, duration) =
                     measureTimedValue {
-                        withTimeoutOrNull(500.milliseconds) { client.readSncfTracks("http://localhost:${server.localPort}/siri", null) }
+                        withTimeoutOrNull(500.milliseconds) { readSncfTracks(client, "http://localhost:${server.localPort}/siri", null) }
                     }
 
                 assertNull(result)

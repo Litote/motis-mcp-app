@@ -84,63 +84,15 @@ internal class CachedFeed<T : Any>(
     private var disabledUntil: TimeMark? = null
     private var nextBackgroundLoad: TimeMark? = null
 
-    suspend fun get(): T? {
-        val lookup =
-            synchronized(lock) {
-                val current = loaded
-                val age = current?.at?.elapsedNow()
-                val inProgress = loading
-                when {
-                    current != null && age != null && age < current.ttl -> Lookup.Serve(current.value, refresh = null)
-                    current != null && age != null && age < current.ttl + staleFor -> {
-                        // the background load is started here, under the lock: a single one for the concurrent calls
-                        val refresh =
-                            if (inProgress == null && nextBackgroundLoad?.hasNotPassedNow() != true) {
-                                CompletableDeferred<T>().also {
-                                    loading = it
-                                    loadingInBackground = true
-                                }
-                            } else {
-                                null
-                            }
-                        Lookup.Serve(current.value, refresh)
-                    }
-                    disabledUntil?.hasNotPassedNow() == true -> Lookup.Disabled
-                    inProgress != null -> Lookup.Wait(inProgress, loadingInBackground)
-                    else ->
-                        Lookup.Load(
-                            CompletableDeferred<T>().also {
-                                loading = it
-                                loadingInBackground = false
-                            },
-                        )
-                }
-            }
-        return when (lookup) {
+    suspend fun get(): T? =
+        when (val lookup = lookup()) {
             is Lookup.Serve -> {
                 recordCacheLookup(slug, hit = true)
                 lookup.refresh?.let(::startInBackground)
                 lookup.value
             }
             Lookup.Disabled -> null
-            is Lookup.Wait -> {
-                // a miss: the call waits for the download, measured apart from the loads of the calls
-                recordCacheLookup(slug, hit = false)
-                val start = TimeSource.Monotonic.markNow()
-                try {
-                    lookup.pending.await()
-                } catch (e: CancellationException) {
-                    // the call that loaded the feed was cancelled, not this one: looked up again
-                    currentCoroutineContext().ensureActive()
-                    get()
-                } catch (e: Exception) {
-                    // failed load, already reported by its loader: a call's one is not loaded again by its waiting
-                    // calls, a background one (which does not disable the feed) is
-                    if (lookup.inBackground) get() else null
-                } finally {
-                    recordUpstream("$slug-wait", start.elapsedNow())
-                }
-            }
+            is Lookup.Wait -> await(lookup)
             is Lookup.Load -> {
                 recordCacheLookup(slug, hit = false)
                 try {
@@ -152,6 +104,57 @@ internal class CachedFeed<T : Any>(
                     null
                 }
             }
+        }
+
+    /** What a call does, chosen under the lock: a background load or a call's one started at most once. */
+    private fun lookup(): Lookup<T> =
+        synchronized(lock) {
+            val current = loaded
+            val age = current?.at?.elapsedNow()
+            val inProgress = loading
+            when {
+                current != null && age != null && age < current.ttl -> Lookup.Serve(current.value, refresh = null)
+                current != null && age != null && age < current.ttl + staleFor -> {
+                    // the background load is started here, under the lock: a single one for the concurrent calls
+                    val refresh =
+                        if (inProgress == null && nextBackgroundLoad?.hasNotPassedNow() != true) {
+                            CompletableDeferred<T>().also {
+                                loading = it
+                                loadingInBackground = true
+                            }
+                        } else {
+                            null
+                        }
+                    Lookup.Serve(current.value, refresh)
+                }
+                disabledUntil?.hasNotPassedNow() == true -> Lookup.Disabled
+                inProgress != null -> Lookup.Wait(inProgress, loadingInBackground)
+                else ->
+                    Lookup.Load(
+                        CompletableDeferred<T>().also {
+                            loading = it
+                            loadingInBackground = false
+                        },
+                    )
+            }
+        }
+
+    /** Waits for the load of another call or the background one: a miss, measured apart from the loads of the calls. */
+    private suspend fun await(lookup: Lookup.Wait<T>): T? {
+        recordCacheLookup(slug, hit = false)
+        val start = TimeSource.Monotonic.markNow()
+        return try {
+            lookup.pending.await()
+        } catch (e: CancellationException) {
+            // the call that loaded the feed was cancelled, not this one: looked up again
+            currentCoroutineContext().ensureActive()
+            get()
+        } catch (e: Exception) {
+            // failed load, already reported by its loader: a call's one is not loaded again by its waiting
+            // calls, a background one (which does not disable the feed) is
+            if (lookup.inBackground) get() else null
+        } finally {
+            recordUpstream("$slug-wait", start.elapsedNow())
         }
     }
 

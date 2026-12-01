@@ -72,7 +72,7 @@ class SncfAlerts(
             SncfAlertIndex(
                 reader.read(SncfFeed.ALERTS, ::logged, FeedMessage::feedTime) {
                     ttl = 2.minutes
-                    logged(httpClient.downloadSncfFeed(url, userAgent))
+                    logged(downloadSncfFeed(httpClient, url, userAgent))
                 },
             )
         }

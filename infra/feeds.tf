@@ -30,6 +30,32 @@ resource "aws_s3_bucket_public_access_block" "feeds" {
   restrict_public_buckets = true
 }
 
+data "aws_iam_policy_document" "feeds_bucket" {
+  statement {
+    sid       = "HttpsOnly"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = [aws_s3_bucket.feeds.arn, "${aws_s3_bucket.feeds.arn}/*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "feeds" {
+  bucket     = aws_s3_bucket.feeds.id
+  policy     = data.aws_iam_policy_document.feeds_bucket.json
+  depends_on = [aws_s3_bucket_public_access_block.feeds]
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "feeds" {
   bucket = aws_s3_bucket.feeds.id
   rule {

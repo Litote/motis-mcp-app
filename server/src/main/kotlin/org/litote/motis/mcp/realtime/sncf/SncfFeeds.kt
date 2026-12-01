@@ -56,8 +56,8 @@ enum class SncfFeed(val id: String, val path: String, val key: String, val maxAg
 }
 
 /** Downloads the feed at [url], failing on an HTTP error. */
-internal suspend fun HttpClient.downloadSncfFeed(url: String, userAgent: String?): ByteArray {
-    val response = get(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }
+internal suspend fun downloadSncfFeed(httpClient: HttpClient, url: String, userAgent: String?): ByteArray {
+    val response = httpClient.get(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }
     check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
     return response.bodyAsBytes()
 }
@@ -66,8 +66,8 @@ internal suspend fun HttpClient.downloadSncfFeed(url: String, userAgent: String?
  * Reads the SIRI Lite feed at [url] in a stream (blocking parser, on [ioDispatcher]) rather than loaded in memory. Its
  * cancellation (e.g. the timeout of a load) cancels the body of the response, which ends the blocking reads.
  */
-internal suspend fun HttpClient.readSncfTracks(url: String, userAgent: String?, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TrackIndex =
-    prepareGet(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }.execute { response ->
+internal suspend fun readSncfTracks(httpClient: HttpClient, url: String, userAgent: String?, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TrackIndex =
+    httpClient.prepareGet(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }.execute { response ->
         check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
         val channel = response.bodyAsChannel()
         val (index, duration) = withContext(ioDispatcher) { measureTimedValue { channel.toInputStream().use(TrackIndex::parse) } }
@@ -101,14 +101,14 @@ class SncfFeedRefresher(
         val (bytes, content) =
             when (feed) {
                 SncfFeed.TRACKS ->
-                    httpClient.readSncfTracks(feed.url(baseUrl), userAgent).let { index ->
+                    readSncfTracks(httpClient, feed.url(baseUrl), userAgent).let { index ->
                         check(index.size > 0) { "no journey in the SIRI feed" }
                         val feedTime = checkNotNull(index.time) { "no ResponseTimestamp in the SIRI feed" }
                         checkFresh(feed, feedTime)
                         index.encode() to "${index.size} journeys of $feedTime"
                     }
                 SncfFeed.TRIP_UPDATES, SncfFeed.ALERTS ->
-                    httpClient.downloadSncfFeed(feed.url(baseUrl), userAgent).let { bytes ->
+                    downloadSncfFeed(httpClient, feed.url(baseUrl), userAgent).let { bytes ->
                         val message = decodeGtfsRt(bytes)
                         val feedTime = message.feedTime()
                         checkFresh(feed, feedTime)

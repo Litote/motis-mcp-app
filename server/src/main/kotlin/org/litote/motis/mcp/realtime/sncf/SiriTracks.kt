@@ -10,6 +10,7 @@ import org.litote.motis.client.model.StopTime
 import java.io.InputStream
 import javax.xml.stream.XMLInputFactory
 import javax.xml.stream.XMLStreamConstants
+import javax.xml.stream.XMLStreamReader
 import kotlin.time.Instant
 
 /**
@@ -101,43 +102,56 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
                     setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
                 }
             val reader = factory.createXMLStreamReader(input)
-            val journeys = mutableListOf<Pair<String, Journey>>()
-            var number: String? = null
-            var calls = mutableListOf<Call>()
-            var call: Call? = null
-            var time: Instant? = null
+            val parser = SiriParser()
             try {
                 while (reader.hasNext()) {
                     when (reader.next()) {
-                        XMLStreamConstants.START_ELEMENT ->
-                            when (reader.localName) {
-                                "ResponseTimestamp" -> if (time == null) time = instant(reader.elementText)
-                                "EstimatedVehicleJourney" -> {
-                                    number = null
-                                    calls = mutableListOf()
-                                }
-                                "TrainNumberRef" -> reader.elementText.trim().trimStart('0').let { if (number == null && it.isNotEmpty()) number = it }
-                                "RecordedCall", "EstimatedCall" -> call = Call()
-                                "AimedDepartureTime" -> call?.aimedDeparture = instant(reader.elementText)
-                                "AimedArrivalTime" -> call?.aimedArrival = instant(reader.elementText)
-                                "DeparturePlatformName" -> call?.departurePlatform = reader.elementText.trim().ifEmpty { null }
-                                "ArrivalPlatformName" -> call?.arrivalPlatform = reader.elementText.trim().ifEmpty { null }
-                            }
-                        XMLStreamConstants.END_ELEMENT ->
-                            when (reader.localName) {
-                                "RecordedCall", "EstimatedCall" -> {
-                                    call?.let { calls += it }
-                                    call = null
-                                }
-                                "EstimatedVehicleJourney" ->
-                                    number?.let { journeys += it to Journey(calls.byTime({ it.aimedDeparture }) { it.departurePlatform }, calls.byTime({ it.aimedArrival }) { it.arrivalPlatform }) }
-                            }
+                        XMLStreamConstants.START_ELEMENT -> parser.start(reader)
+                        XMLStreamConstants.END_ELEMENT -> parser.end(reader.localName)
                     }
                 }
             } finally {
                 reader.close()
             }
-            return TrackIndex(journeys.groupBy({ it.first }, { it.second }), time)
+            return parser.index()
+        }
+
+        /** The state of a [parse]: the journey and the call being read. */
+        private class SiriParser {
+            private val journeys = mutableListOf<Pair<String, Journey>>()
+            private var number: String? = null
+            private var calls = mutableListOf<Call>()
+            private var call: Call? = null
+            private var time: Instant? = null
+
+            fun start(reader: XMLStreamReader) {
+                when (reader.localName) {
+                    "ResponseTimestamp" -> if (time == null) time = instant(reader.elementText)
+                    "EstimatedVehicleJourney" -> {
+                        number = null
+                        calls = mutableListOf()
+                    }
+                    "TrainNumberRef" -> reader.elementText.trim().trimStart('0').let { if (number == null && it.isNotEmpty()) number = it }
+                    "RecordedCall", "EstimatedCall" -> call = Call()
+                    "AimedDepartureTime" -> call?.aimedDeparture = instant(reader.elementText)
+                    "AimedArrivalTime" -> call?.aimedArrival = instant(reader.elementText)
+                    "DeparturePlatformName" -> call?.departurePlatform = reader.elementText.trim().ifEmpty { null }
+                    "ArrivalPlatformName" -> call?.arrivalPlatform = reader.elementText.trim().ifEmpty { null }
+                }
+            }
+
+            fun end(name: String) {
+                when (name) {
+                    "RecordedCall", "EstimatedCall" -> {
+                        call?.let { calls += it }
+                        call = null
+                    }
+                    "EstimatedVehicleJourney" ->
+                        number?.let { journeys += it to Journey(calls.byTime({ it.aimedDeparture }) { it.departurePlatform }, calls.byTime({ it.aimedArrival }) { it.arrivalPlatform }) }
+                }
+            }
+
+            fun index(): TrackIndex = TrackIndex(journeys.groupBy({ it.first }, { it.second }), time)
         }
 
         private fun instant(text: String): Instant? = runCatching { Instant.parse(text.trim()) }.getOrNull()

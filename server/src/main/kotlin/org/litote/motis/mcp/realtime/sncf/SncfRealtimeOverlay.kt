@@ -97,7 +97,7 @@ class SncfRealtimeOverlay(
         ) {
             reader.read(SncfFeed.TRACKS, TrackIndex::decode, TrackIndex::time) {
                 ttl = 3.minutes
-                httpClient.readSncfTracks(tracksUrl, userAgent, ioDispatcher)
+                readSncfTracks(httpClient, tracksUrl, userAgent, ioDispatcher)
             }
         }
 
@@ -125,7 +125,7 @@ class SncfRealtimeOverlay(
         return patched
     }
 
-    private suspend fun fetch(): FeedMessage = logged(httpClient.downloadSncfFeed(url, userAgent))
+    private suspend fun fetch(): FeedMessage = logged(downloadSncfFeed(httpClient, url, userAgent))
 
     private fun logged(bytes: ByteArray): FeedMessage =
         decodeGtfsRt(bytes).also { logger.info { "SNCF real time: ${it.entity.size} trips (feed of ${it.feedTime()})" } }
