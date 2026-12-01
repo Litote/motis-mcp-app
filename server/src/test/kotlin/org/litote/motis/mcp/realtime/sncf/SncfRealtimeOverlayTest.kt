@@ -9,6 +9,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -30,6 +31,7 @@ import org.litote.motis.mcp.realtime.StopTimeUpdate
 import org.litote.motis.mcp.realtime.TripDescriptor
 import org.litote.motis.mcp.realtime.TripUpdate
 import org.litote.motis.mcp.respondJson
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -58,6 +60,10 @@ class SncfRealtimeOverlayTest {
     private val refreshes = CoroutineScope(SupervisorJob())
 
     private suspend fun awaitRefreshes() = refreshes.coroutineContext.job.children.toList().joinAll()
+
+    /** A background download left by a failed test does not outlive it. */
+    @AfterTest
+    fun cancelRefreshes() = refreshes.cancel()
 
     /** Departures recorded with the SIRI feed of the SNCF (trimmed to their trains), a few minutes later. */
     private val tracksStopTimesJson = resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()
@@ -240,14 +246,14 @@ class SncfRealtimeOverlayTest {
         }
 
     @Test
-    fun `a feed older than 5 minutes is not served, it is downloaded first`() =
+    fun `a feed older than 3 minutes is not served, it is downloaded first`() =
         runBlocking {
             var feed: ByteArray? = recordedFeed
             val overlay = overlay { feed }
 
             overlay.patch(stopTimes)
             feed = null
-            time += 5.minutes
+            time += 3.minutes
             assertEquals(emptyMap(), overlay.patch(stopTimes))
             assertEquals(2, feedRequests)
         }

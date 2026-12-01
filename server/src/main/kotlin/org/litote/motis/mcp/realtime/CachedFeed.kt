@@ -31,7 +31,8 @@ private val logger = KotlinLogging.logger {}
  * - without a value to serve, the feed is not used for [retryDelay] ([get] returns null);
  * - in the background, the stale value is kept, and loaded again after [backgroundRetryDelay] at the earliest.
  *
- * Concurrent calls share a single load. The background loads run in [backgroundScope], outside the call that started
+ * Concurrent calls share a single load, started once: those waiting for a load that fails get null, without loading the
+ * feed again (only the cancellation of the call loading it makes another one load it). The background loads run in [backgroundScope], outside the call that started
  * them (on a Lambda, an instance frozen after its response finishes them when it is called again).
  */
 internal class CachedFeed<T : Any>(
@@ -49,12 +50,20 @@ internal class CachedFeed<T : Any>(
 
     /** What [get] does, decided under [lock]. */
     private sealed interface Lookup<out T> {
-        class Serve<T>(val value: T, val refresh: Boolean) : Lookup<T>
+        /** [value], and [refresh] the load to start in the background, already in [loading]. */
+        class Serve<T>(val value: T, val refresh: CompletableDeferred<T>?) : Lookup<T>
 
         data object Disabled : Lookup<Nothing>
 
-        data object Load : Lookup<Nothing>
+        /** Waits for the load in progress. */
+        class Wait<T>(val pending: CompletableDeferred<T>) : Lookup<T>
+
+        /** Loads the feed, [pending] being already in [loading]. */
+        class Load<T>(val pending: CompletableDeferred<T>) : Lookup<T>
     }
+
+    /** A load that did not end within [timeout]: an error, unlike the cancellation of its caller. */
+    private class FeedTimeoutException(timeout: Duration) : Exception("no answer within $timeout")
 
     /** Name in the measures of the calls, e.g. `sncf-gtfs-rt-alerts` (one word in a log line). */
     private val slug = name.lowercase().replace(NOT_IN_SLUG, "-")
@@ -76,80 +85,109 @@ internal class CachedFeed<T : Any>(
             synchronized(lock) {
                 val current = loaded
                 val age = current?.at?.elapsedNow()
+                val inProgress = loading
                 when {
-                    current != null && age != null && age < ttl -> Lookup.Serve(current.value, refresh = false)
-                    current != null && age != null && age < ttl + staleFor ->
-                        Lookup.Serve(current.value, refresh = loading == null && nextBackgroundLoad?.hasNotPassedNow() != true)
+                    current != null && age != null && age < ttl -> Lookup.Serve(current.value, refresh = null)
+                    current != null && age != null && age < ttl + staleFor -> {
+                        // the background load is started here, under the lock: a single one for the concurrent calls
+                        val refresh =
+                            if (inProgress == null && nextBackgroundLoad?.hasNotPassedNow() != true) {
+                                CompletableDeferred<T>().also { loading = it }
+                            } else {
+                                null
+                            }
+                        Lookup.Serve(current.value, refresh)
+                    }
                     disabledUntil?.hasNotPassedNow() == true -> Lookup.Disabled
-                    else -> Lookup.Load
+                    inProgress != null -> Lookup.Wait(inProgress)
+                    else -> Lookup.Load(CompletableDeferred<T>().also { loading = it })
                 }
             }
         return when (lookup) {
             is Lookup.Serve -> {
                 recordCacheLookup(slug, hit = true)
-                if (lookup.refresh) backgroundLoad = backgroundScope.launch { loadInBackground() }
+                lookup.refresh?.let(::startInBackground)
                 lookup.value
             }
             Lookup.Disabled -> null
-            Lookup.Load ->
+            is Lookup.Wait -> {
+                recordCacheLookup(slug, hit = true)
                 try {
-                    loadShared(inBackground = false)
-                } catch (e: TimeoutCancellationException) {
-                    disable("no answer within $timeout")
+                    lookup.pending.await()
+                } catch (e: CancellationException) {
+                    // the call that loaded the feed was cancelled, not this one: looked up again
+                    currentCoroutineContext().ensureActive()
+                    get()
+                } catch (e: Exception) {
+                    // failed load, already reported by its loader: not loaded again by its waiting calls
+                    null
+                }
+            }
+            is Lookup.Load -> {
+                recordCacheLookup(slug, hit = false)
+                try {
+                    loadFor(lookup.pending, inBackground = false)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    disable(e.toString())
+                    disable(e.message ?: e.toString())
                 }
+            }
         }
     }
 
-    private suspend fun loadInBackground() {
-        try {
-            loadShared(inBackground = true)
-        } catch (e: TimeoutCancellationException) {
-            failedInBackground("no answer within $timeout")
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            failedInBackground(e.toString())
-        }
+    private fun startInBackground(pending: CompletableDeferred<T>) {
+        backgroundLoad =
+            backgroundScope
+                .launch {
+                    try {
+                        loadFor(pending, inBackground = true)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        failedInBackground(e.message ?: e.toString())
+                    }
+                }.apply {
+                    // cancelled before it started: the load is released
+                    invokeOnCompletion { cause -> if (cause != null) release(pending, cause) }
+                }
     }
 
-    /** Loads the feed, or waits for the load in progress. */
-    private suspend fun loadShared(inBackground: Boolean): T {
-        val (pending, loader) =
-            synchronized(lock) {
-                loading?.let { it to false } ?: (CompletableDeferred<T>().also { loading = it } to true)
-            }
-        if (!loader) {
-            if (!inBackground) recordCacheLookup(slug, hit = true)
-            return try {
-                pending.await()
-            } catch (e: CancellationException) {
-                // the loader was cancelled, not this caller: it loads the feed itself
-                currentCoroutineContext().ensureActive()
-                loadShared(inBackground)
-            }
-        }
-        if (!inBackground) recordCacheLookup(slug, hit = false)
+    /** Loads the feed for [pending], the load in [loading]: its timeout is a [FeedTimeoutException]. */
+    private suspend fun loadFor(
+        pending: CompletableDeferred<T>,
+        inBackground: Boolean,
+    ): T {
         val start = TimeSource.Monotonic.markNow()
         try {
-            val value = withTimeout(timeout) { load() }
+            val value =
+                try {
+                    withTimeout(timeout) { load() }
+                } catch (e: TimeoutCancellationException) {
+                    throw FeedTimeoutException(timeout)
+                }
             synchronized(lock) {
                 loaded = Loaded(value, timeSource.markNow())
-                loading = null
+                if (loading === pending) loading = null
             }
             pending.complete(value)
             return value
         } catch (e: Throwable) {
-            synchronized(lock) { loading = null }
-            pending.completeExceptionally(e)
+            release(pending, e)
             throw e
         } finally {
             // the whole load (download and parsing, unlike its request), in the measures of the call waiting for it
             if (!inBackground) recordUpstream("$slug-load", start.elapsedNow())
         }
+    }
+
+    /** Ends [pending] with [cause] unless it is already done, and makes way for another load. */
+    private fun release(
+        pending: CompletableDeferred<T>,
+        cause: Throwable,
+    ) {
+        synchronized(lock) { if (loading === pending) loading = null }
+        pending.completeExceptionally(cause)
     }
 
     private fun failedInBackground(reason: String) {

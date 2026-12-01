@@ -51,7 +51,8 @@ private val logger = KotlinLogging.logger {}
  *
  * Each feed is downloaded at most once a TTL by a process or a Lambda instance (the GTFS-RT one, about 1 MB, every
  * minute; the SIRI one, about 16 MB, every 3 minutes), then served stale while it is downloaded again in the background
- * (up to 5 and 10 minutes old): only the first call after a while waits for them. A feed that fails or is too slow
+ * (up to 3 and 10 minutes old: a delay changes faster than a track, and the stop times patched are shown as real time):
+ * only the first call after a while waits for them. A feed that fails or is too slow
  * without a value to serve is not used for 5 minutes, without disabling the other one.
  */
 class SncfRealtimeOverlay(
@@ -67,7 +68,7 @@ class SncfRealtimeOverlay(
 ) : RealtimeOverlay {
     override val source: String = "SNCF GTFS-RT"
 
-    private val tripUpdates = CachedFeed("SNCF GTFS-RT", ttl = 1.minutes, timeout = 3.seconds, timeSource, staleFor = 4.minutes, backgroundScope = backgroundScope) {
+    private val tripUpdates = CachedFeed("SNCF GTFS-RT", ttl = 1.minutes, timeout = 3.seconds, timeSource, staleFor = 2.minutes, backgroundScope = backgroundScope) {
             TrainIndex(fetch())
         }
     private val tracks = CachedFeed("SNCF SIRI Lite", ttl = 3.minutes, timeout = 6.seconds, timeSource, staleFor = 7.minutes, backgroundScope = backgroundScope) {

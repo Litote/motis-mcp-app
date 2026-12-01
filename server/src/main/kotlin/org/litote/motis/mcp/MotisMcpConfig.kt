@@ -48,8 +48,11 @@ internal val UPSTREAM_ENGINE: HttpClientEngineFactory<OkHttpConfig> = OkHttp.con
 
 /**
  * Limits of the calls to a data source:
- * - concurrent requests: the default of OkHttp, 5 by host, queued the parallel calls of a single tool call (6 stop times
- *   of data_sources, 4 journeys between cities and their shapes), then those of the concurrent tool calls;
+ * - concurrent requests: [MAX_REQUESTS_PER_HOST] by host (5 by default in OkHttp), enough for the parallel calls of a
+ *   few concurrent tool calls (6 stop times of data_sources, 4 journeys between cities and their shapes), the next ones
+ *   queued. The limit is that of an [io.ktor.client.HttpClient]: all the MOTIS clients share the one of their
+ *   [ClientConfiguration], the feeds of the SNCF that of [MotisMcpConfig.sncfHttpClient]. Its [Dispatcher] is not
+ *   shared between them: Ktor shuts it down with its engine;
  * - a whole request (body included) ends within 25 s, before the timeout of the Lambda (60 s): a tool error rather than
  *   a timeout of the whole call.
  */
