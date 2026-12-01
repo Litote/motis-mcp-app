@@ -24,6 +24,7 @@
   "departures.scheduled": "tarifede {time}",
   "departures.expected": "beklenen {time}",
   "departures.delay": "+{minutes} dk",
+  "departures.dayShift": "{shift} gün",
   "departures.cancelled": "iptal",
   "departures.onTime": "zamanında",
   "departures.none": "Bu dönemde kalkış yok.",

@@ -28,6 +28,28 @@ export function boardTime(iso: string | null | undefined, tz?: string | null): s
   return time(iso, tz, true);
 }
 
+/** Date (`YYYY-MM-DD`) of an ISO date in the time zone of the place when known. */
+export function localDate(iso: string, tz?: string | null): string {
+  const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "2-digit", day: "2-digit" };
+  try {
+    return new Date(iso).toLocaleDateString("en-CA", tz ? { ...options, timeZone: tz } : options);
+  } catch {
+    return new Date(iso).toLocaleDateString("en-CA", options);
+  }
+}
+
+/**
+ * Mark of a time on a day other than the [reference] one (`YYYY-MM-DD`), e.g. "J+1" or "J-1" in French, its day in its
+ * title; empty on the same day.
+ */
+export function dayShiftMark(iso: string | null | undefined, reference: string | undefined, tz?: string | null): string {
+  if (!iso || !reference) return "";
+  const days = Math.round((Date.parse(localDate(iso, tz)) - Date.parse(reference)) / 86_400_000);
+  if (!days) return "";
+  const shift = days > 0 ? `+${days}` : `−${-days}`;
+  return `<sup class="day-shift" title="${esc(day(iso, tz))}">${esc(t("departures.dayShift", { shift }))}</sup>`;
+}
+
 /** Day of an ISO date, e.g. "Fri 9 Oct". */
 export function day(iso: string | null | undefined, tz?: string | null): string {
   if (!iso) return "";

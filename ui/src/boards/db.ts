@@ -24,7 +24,7 @@ function product(st: StopTimeDto): string {
   return `<strong>${esc(spaced(tr.category))}</strong>${numberSpan}`;
 }
 
-function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
+function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const end = tripEnd(st, arriveBy);
   const via = end.via.map((s) => `${esc(s.name)} ${boardTime(s.time, tz)}`).join(" – ");
   const delay = delayOf(st);
@@ -37,7 +37,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   const endTime = end.time ? ` <span class="ziel-zeit">${boardTime(end.time, tz)}</span>` : "";
   return `
     <li class="train ${state}" data-index="${index}">
-      <span class="zeit">${boardTime(st.scheduledTime ?? st.time, tz)}</span>
+      <span class="zeit">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <span class="zug">${product(st)}</span>
       <div class="richtung">
         <div class="ziel"><span><strong>${esc(end.label)}</strong>${endTime}</span>${alertMark}${status}</div>

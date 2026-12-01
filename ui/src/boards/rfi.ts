@@ -31,7 +31,7 @@ function trainColumns(st: StopTimeDto): { brand: string; category: string; numbe
   return { brand, category: known?.category ?? category, number: tr?.number ?? "" };
 }
 
-function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
+function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const end = tripEnd(st, arriveBy);
   const { brand, category, number } = trainColumns(st);
   const delay = delayOf(st);
@@ -49,7 +49,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
         <div class="nome" title="${esc(stops)}"><span>${esc(end.label)}</span>${alertMark}${cancelled}</div>
         ${alertLine}
       </div>
-      <span class="orario">${boardTime(st.scheduledTime ?? st.time, tz)}</span>
+      <span class="orario">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <span class="ritardo">${ritardo}</span>
       <span class="binario" title="${st.track ? t("track", { track: esc(st.track) }) : ""}">${esc(st.track)}</span>
     </li>`;

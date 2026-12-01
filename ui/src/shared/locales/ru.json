@@ -26,6 +26,7 @@
   "departures.scheduled": "по расписанию {time}",
   "departures.expected": "ожидается в {time}",
   "departures.delay": "+{minutes} мин",
+  "departures.dayShift": "{shift} дн.",
   "departures.cancelled": "отменён",
   "departures.onTime": "вовремя",
   "departures.none": "Нет отправлений в этот период.",

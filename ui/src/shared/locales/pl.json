@@ -26,6 +26,7 @@
   "departures.scheduled": "planowo {time}",
   "departures.expected": "przewidywany o {time}",
   "departures.delay": "+{minutes} min",
+  "departures.dayShift": "{shift} dz.",
   "departures.cancelled": "odwołany",
   "departures.onTime": "o czasie",
   "departures.none": "Brak odjazdów w tym okresie.",

@@ -20,7 +20,7 @@ function pictogram(st: StopTimeDto): string {
   return `<span class="piktogramm ${REGIONAL_CATEGORY.test(category) ? "" : "rot"}"${title}>${esc(category)}</span>`;
 }
 
-function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
+function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const end = tripEnd(st, arriveBy);
   // the stops next to the station: after it for a departure, before it for an arrival
   const near = arriveBy ? end.via.slice(-VIA_STOPS) : end.via.slice(0, VIA_STOPS);
@@ -32,7 +32,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   return `
     <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
       <span class="kategorie">${pictogram(st)}</span>
-      <span class="zeit">${boardTime(st.scheduledTime ?? st.time, tz)}</span>
+      <span class="zeit">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <div class="ziel">
         <div class="linie" title="${esc([...end.via.map((s) => s.name), end.label].join(" · "))}">
           <span class="via">${near.map((s) => esc(s.name)).join(" ")}</span><span class="nach">${esc(end.label)}</span>${alertMark}
