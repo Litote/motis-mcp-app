@@ -54,6 +54,11 @@ updates:
       mcp-ext-apps:
         patterns:
           - "@modelcontextprotocol/ext-apps"
+      # The security updates of ui/ and web/ (often a transitive dependency of both lockfiles): a single PR
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   - package-ecosystem: "terraform"
     directories:
