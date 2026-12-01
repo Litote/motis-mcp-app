@@ -85,6 +85,28 @@ internal fun delay(time: String?, scheduled: String?): Duration? =
 fun DeparturesResult.onLines(lines: Set<String>): DeparturesResult = copy(stopTimes = stopTimes.filter { it.lineName() in lines })
 
 /**
+ * Stop times of the trips through the station [name]: after the stop for a departure (its destination or a stop on the
+ * way), before it for an arrival (where it comes from); the headsign of a departure without its stops. A name matches
+ * without accent nor punctuation, as written by the feed or in the language of [names] (the names shown by the view). For
+ * a train, also as the first words of the name of a station ("Lyon" for "Lyon Part-Dieu"): the stops of the buses are
+ * named after streets ("Dijon - Lachambeaudie" in Paris).
+ */
+fun DeparturesResult.via(name: String, names: LocalizedNames? = null): DeparturesResult {
+    val wanted = normalizeName(name)
+    if (wanted.isEmpty()) return this
+    fun matches(stop: String, prefix: Boolean) = normalizeName(stop).let { it == wanted || prefix && it.startsWith("$wanted ") }
+    fun served(stop: String, prefix: Boolean) = matches(stop, prefix) || names?.stationName(stop)?.let { matches(it, prefix) } == true
+    return copy(
+        stopTimes =
+            stopTimes.filter { st ->
+                val stops = st.stops?.map { it.name } ?: listOfNotNull(st.headsign.takeIf { !arriveBy })
+                val train = st.mode in TRAIN_MODES
+                stops.any { served(it, train) }
+            },
+    )
+}
+
+/**
  * This page followed by the [next] one in the paging direction ([earlier]: the previous page): the stop times of both, a
  * train of two feeds kept once also when its twins are on the two pages (see [distinctTrains]), the cursors of the pages
  * at both ends.

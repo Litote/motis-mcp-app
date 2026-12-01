@@ -19,5 +19,8 @@ const COUNTRY_BOARDS: CountryBoard[] = [sncfBoard, dbBoard, rfiBoard, adifBoard,
 /** Board of the station of [data] like the ones of its country, if any. */
 export const countryBoard = (data: DeparturesResult): CountryBoard | undefined => COUNTRY_BOARDS.find((board) => board.matches(data));
 
+/** Animates the boards of the countries under [root], once in the page. */
+export const mountCountryBoards = (root: ParentNode) => COUNTRY_BOARDS.forEach((board) => board.mount?.(root));
+
 /** Style of the boards of the countries. */
 export const countryBoardsCss = COUNTRY_BOARDS.map((board) => board.css).join("");

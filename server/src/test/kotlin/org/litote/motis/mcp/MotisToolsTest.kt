@@ -733,6 +733,39 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `departures through a station read the pages of the station until enough stop times`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result =
+                client.callTool(
+                    "departures",
+                    mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "arriveBy" to true, "via" to "Paris", "count" to 5),
+                )
+
+            // only the train 6633 comes from Paris in the fixture: the board, its 3 next pages, the lines of the station
+            val pages = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["fetchStops"] == "true" }
+            assertEquals(4, pages.size)
+            val data = result.data(DeparturesResult.serializer())
+            assertEquals(listOf("6633"), data.stopTimes.map { it.trainNumber })
+            assertEquals(listOf("TGV INOUI"), data.stationLines?.map { it.line })
+            assertTrue(result.text().startsWith("Arrivals at ") && result.text().lines().first().endsWith(" from Paris:"), result.text())
+        }
+    }
+
+    @Test
+    fun `departures of a stop through a station read its pages until enough stop times`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result =
+                client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "arriveBy" to true, "via" to "Paris", "count" to 5))
+
+            assertEquals(listOf("6633"), result.data(DeparturesResult.serializer()).stopTimes.map { it.trainNumber })
+            val pages = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["fetchStops"] == "true" }
+            assertTrue(pages.size > 1, pages.size.toString())
+        }
+    }
+
+    @Test
     fun `departures of a station without lines filter`() {
         val motis = transitous()
         withMcpClient(motis) { client ->

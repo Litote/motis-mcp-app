@@ -244,11 +244,15 @@ describe("departures view", () => {
     await app.toolResult({ stopId: "S1", count: 3 }, sncfBoard());
 
     expect($("ol.sncf-board").classList.contains("arrivals")).toBe(false);
+    // the category and number of a train alternate with its state; its stops without their times (in the title)
     expect(trains().map(text)).toEqual([
-      "6633 23:16 Lyon Perrache+3 min 4",
-      "9852 05:50 Bruxelles Midicancelled Paris Gare de Lyon Hall 1 - 2 07:56",
-      "6602 06:04 Paris Gare de Lyon Hall 1 - 2",
+      "TGV INOUI6633+3 min 23:16 Lyon Perrache 4",
+      "TGV INOUI9852cancelled 05:50 Bruxelles Midi Paris Gare de Lyon Hall 1 - 2",
+      "TGV INOUI6602on time 06:04 Paris Gare de Lyon Hall 1 - 2",
     ]);
+    expect(trains().map((li) => li.querySelector(".repere")!.classList.contains("alterne"))).toEqual([true, true, true]);
+    expect(trains()[1].querySelector(".second-line")!.getAttribute("title")).toBe("Paris Gare de Lyon Hall 1 - 2 07:56");
+    expect($("ol.sncf-board .filigrane").textContent).toBe("Departures");
     // the fixture is in the past: its departures are gone
     expect(trains().map((li) => [...li.classList].join(" "))).toEqual(["train delayed past", "train deleted past", "train past"]);
     expect(trains()[0].querySelector(".min")!.getAttribute("title")).toBe("expected at 23:19");
@@ -283,7 +287,7 @@ describe("departures view", () => {
     data.stopTimes = [onTime, late];
     await app.toolResult({ stopId: "S1", count: 2 }, data);
 
-    expect(trains().map((li) => text(li).slice(0, 10))).toEqual(["6633 23:16", "6602 23:20"]);
+    expect(trains().map((li) => li.querySelector(".numero")!.textContent)).toEqual(["6633", "6602"]);
     app.answer(fixture<TripResult>("trip"));
     (trains()[0] as HTMLElement).click();
     await flush();
@@ -301,7 +305,8 @@ describe("departures view", () => {
     await app.toolResult({ stopId: "S1", arriveBy: true }, data);
 
     expect($("ol.sncf-board").classList.contains("arrivals")).toBe(true);
-    expect(text(trains()[1])).toBe("9852 05:50 Marseille Saint-Charlescancelled Avignon TGV 04:30");
+    expect(text(trains()[1])).toBe("TGV INOUI9852cancelled 05:50 Marseille Saint-Charles Avignon TGV");
+    expect($("ol.sncf-board .filigrane").textContent).toBe("Arrivals");
   });
 
   it("shows the origin of the arrivals of a station outside France, its headsign when unknown", async () => {
@@ -420,6 +425,106 @@ describe("departures view", () => {
     await flush();
     expect($("#status").textContent).toBe("MOTIS error: unknown stop");
     expect($("#status").dataset.kind).toBe("error");
+  });
+
+  describe("destination", () => {
+    const destination = () => $<HTMLSelectElement>("select[data-action=via]");
+    const options = () => [...destination().options].map((o) => o.textContent);
+    const choose = async (value: string) => {
+      destination().value = value;
+      destination().dispatchEvent(new Event("change"));
+      await flush();
+    };
+
+    it("lists the stations served by the departures, and shows only the trains through the one chosen", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1", count: 3 }, board());
+
+      // their stops, the headsign of a departure without them
+      expect(options()).toEqual(["All destinations", "Bruxelles Midi", "Lyon Perrache", "Paris Gare de Lyon Hall 1 - 2"]);
+      expect(destination().getAttribute("aria-label")).toBe("Destination");
+
+      const through = board();
+      through.stopTimes = [through.stopTimes[1]];
+      app.answer(through);
+      await choose("Bruxelles Midi");
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, via: "Bruxelles Midi" } });
+      expect(rows()).toHaveLength(1);
+      // the stations of the other departures are still there to choose
+      expect(options()).toHaveLength(4);
+      expect(destination().value).toBe("Bruxelles Midi");
+
+      // the pages keep the station
+      app.answer(through);
+      $("button[data-action=next]").click();
+      await flush();
+      expect(app.callServerTool).toHaveBeenLastCalledWith({
+        name: "departures",
+        arguments: { stopId: "S1", count: 3, via: "Bruxelles Midi", pageCursor: "LATER|1791864300" },
+      });
+
+      app.answer({ ...through, stopTimes: [] });
+      await choose("Lyon Perrache");
+      expect($("#content").textContent).toContain("No train via Lyon Perrache in the next departures.");
+
+      app.answer(board());
+      await choose("");
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3 } });
+      expect(rows()).toHaveLength(3);
+    });
+
+    it("chooses again among the origins of the arrivals", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      app.answer(board());
+      await choose("Lyon Perrache");
+
+      const arrivals = board();
+      arrivals.arriveBy = true;
+      arrivals.stopTimes = arrivals.stopTimes.map((st) => ({ ...st, stops: [{ name: "Marseille Saint-Charles" }] }));
+      app.answer(arrivals);
+      $("button[data-action=arrivals]").click();
+      await flush();
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true } });
+      expect(options()).toEqual(["All origins", "Marseille Saint-Charles"]);
+      expect(destination().value).toBe("");
+    });
+
+    it("shows the station asked by the model as chosen, and keeps it in the tabs of the station", async () => {
+      const app = await loadView("departures");
+      const result = station();
+      result.stopTimes = [result.stopTimes[0]];
+      app.answer(result);
+      await app.toolResult({ stopId: "IDFM:73626", via: "Dijon" }, result);
+      await flush();
+
+      expect(destination().value).toBe("Dijon");
+      expect(options()).toEqual(["All destinations", "Dijon", "Lyon Perrache"]);
+      expect(app.callServerTool).toHaveBeenLastCalledWith({
+        name: "departures",
+        arguments: expect.objectContaining({ stopId: "IDFM:73626", station: true, via: "Dijon", lines: ["TGV INOUI"] }),
+      });
+    });
+
+    it("lists a station once, whatever its spelling in the feeds", async () => {
+      const app = await loadView("departures");
+      const result = board();
+      result.stopTimes[0].stops = [{ name: "Lyon-Part-Dieu" }, { name: "Lyon Perrache" }];
+      result.stopTimes[1].stops = [{ name: "Lyon Part Dieu" }, { name: "Lyon Perrache" }];
+      result.stop.name = "Paris Gare de Lyon";
+      await app.toolResult({ stopId: "S1" }, result);
+
+      expect(options()).toEqual(["All destinations", "Lyon Perrache", "Lyon-Part-Dieu", "Paris Gare de Lyon Hall 1 - 2"]);
+    });
+
+    it("leaves out the station of the board, and the choice when no station is known", async () => {
+      const app = await loadView("departures");
+      const result = board();
+      result.stopTimes = [{ ...result.stopTimes[0], stops: [{ name: "Lyon Part-Dieu" }] }];
+      await app.toolResult({ stopId: "S1" }, result);
+
+      expect(document.querySelector("select[data-action=via]")).toBeNull();
+    });
   });
 
   it("refreshes the board from now, on the first page of its direction", async () => {

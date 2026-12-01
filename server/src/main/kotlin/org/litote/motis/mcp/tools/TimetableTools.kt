@@ -18,6 +18,7 @@ import org.litote.motis.mcp.dto.ItineraryDto
 import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.STATION_RADIUS
 import org.litote.motis.mcp.dto.StationLineDto
+import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.dto.StopTimesCursor
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.distinctTrains
@@ -27,6 +28,7 @@ import org.litote.motis.mcp.dto.onLines
 import org.litote.motis.mcp.dto.stationLines
 import org.litote.motis.mcp.dto.withStops
 import org.litote.motis.mcp.dto.toDto
+import org.litote.motis.mcp.dto.via
 import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withNearbyTrains
 import org.litote.motis.mcp.dto.withRealTimeOf
@@ -38,27 +40,31 @@ private val TRAIN_MODES =
 
 private val RAIL_LABELS = TRAIN_MODES.map { it.label() } + Mode.RAIL.label()
 
-internal fun DeparturesResult.summary(): String =
+internal fun DeparturesResult.summary(via: String? = null): String =
     buildString {
         val what = if (arriveBy) "Arrivals" else "Departures"
-        appendLine("$what at ${stop.name} (stopId=\"${stop.stopId}\"):")
+        val through = via?.let { if (arriveBy) " from $it" else " via $it" } ?: ""
+        appendLine("$what at ${stop.name} (stopId=\"${stop.stopId}\")$through:")
         if (stopTimes.isEmpty()) appendLine("none in the requested period.")
-        stopTimes.forEach { st ->
-            val delay = if (st.realTime && st.time != st.scheduledTime) " (scheduled ${hhmm(st.scheduledTime, stop.tz)})" else ""
-            val cancelled = if (st.cancelled) " CANCELLED" else ""
-            val track = st.track?.let { " track $it" } ?: ""
-            val source = st.realTimeSource?.let { " (real time: $it)" } ?: ""
-            val twin = st.realTimeTripId?.let { " realTimeTripId=\"$it\"" } ?: ""
-            // an arrival comes from somewhere: its destination is often this station
-            val origin = if (arriveBy) st.stops?.firstOrNull()?.let { " from ${it.name}" } ?: "" else ""
-            appendLine("- ${hhmm(st.time, stop.tz)}$delay ${st.mode} ${st.line}$origin → ${st.headsign}$track$cancelled$source${alertRefs(st.alerts)} tripId=\"${st.tripId}\"$twin")
-        }
+        stopTimes.forEach { appendLine(stopTimeLine(it)) }
         appendAlerts(alerts)
         stationLines?.let { lines ->
             appendLine("Lines of the station (departures with station=true, modes and lines):")
             lines.groupBy { it.mode }.forEach { (mode, l) -> appendLine("- $mode: ${l.joinToString { line -> line.line + (line.agency.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") }}") }
         }
     }.trimEnd()
+
+/** Line of a departure (an arrival) [st] of this board in its summary. */
+private fun DeparturesResult.stopTimeLine(st: StopTimeDto): String {
+    val delay = if (st.realTime && st.time != st.scheduledTime) " (scheduled ${hhmm(st.scheduledTime, stop.tz)})" else ""
+    val cancelled = if (st.cancelled) " CANCELLED" else ""
+    val track = st.track?.let { " track $it" } ?: ""
+    val source = st.realTimeSource?.let { " (real time: $it)" } ?: ""
+    val twin = st.realTimeTripId?.let { " realTimeTripId=\"$it\"" } ?: ""
+    // an arrival comes from somewhere: its destination is often this station
+    val origin = if (arriveBy) st.stops?.firstOrNull()?.let { " from ${it.name}" } ?: "" else ""
+    return "- ${hhmm(st.time, stop.tz)}$delay ${st.mode} ${st.line}$origin → ${st.headsign}$track$cancelled$source${alertRefs(st.alerts)} tripId=\"${st.tripId}\"$twin"
+}
 
 /** Text description of an itinerary, one line per leg. */
 internal fun ItineraryDto.describe(): String =
@@ -117,7 +123,7 @@ private val STATION_FAMILIES =
 /** Stop times probed per family: enough to find the lines of a big station, without the next stops of the trips. */
 private const val STATION_PROBE = 40
 
-/** Pages of MOTIS read to find [n] stop times of the requested lines. */
+/** Pages of MOTIS read to find [n] stop times of the requested lines, or through the requested station. */
 private const val LINE_PAGES = 4
 
 /** Departures (or arrivals) asked by the arguments of the departures tool. */
@@ -128,6 +134,8 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
     private val modes = args.modes("modes")
     private val station = args.boolean("station") ?: false
     private val lines = args.stringList("lines")?.toSet()
+    private val via = args.string("via")?.takeIf { it.isNotBlank() }
+    private val names = LocalizedNames.of(language)
     private val pageCursor = args.string("pageCursor")
     private val earlier = pageCursor?.let(StopTimesCursor::isEarlier) == true
 
@@ -154,7 +162,7 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
     private suspend fun departures(stop: ResolvedPlace): DeparturesResult {
         // a time without offset is in the time zone of the stop
         val board = Board(args.instant("time") { stop.tz ?: gateway.stop(stop.id)?.tz })
-        val result = if (station) board.stationStopTimes(stop.id) else board.withNearbyTrains(stop.id)
+        val result = if (station) board.stationStopTimes(stop.id) else board.stopStopTimes(stop.id)
         return with(board) { result.withCountry() }
     }
 
@@ -181,19 +189,46 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
             ),
         ).toDto(arriveBy)
 
-        /** All the stops of the station: pages of MOTIS read until n stop times of the requested lines. */
+        /**
+         * All the stops of the station: pages of MOTIS read until n stop times of the requested lines, through the
+         * requested station.
+         */
         suspend fun stationStopTimes(id: String): DeparturesResult {
             // lines asked without modes (by the model): the pages of their modes only, not filled with buses
             val modes = modes ?: lines?.let { modesOf(id, it) }
-            var page = stopTimes(id, modes, STATION_RADIUS).distinctTrains()
+            val page = stopTimes(id, modes, STATION_RADIUS).distinctTrains()
             // the whole board of the station (asked by the model): its lines, for the tabs
-            val lines = lines ?: return if (modes == null) page.withStationLines(id) else page
-            var result = page.onLines(lines)
+            val first = if (lines == null && modes == null) page.withStationLines(id) else page
+            if (lines == null && via == null) return first
+            return first.until({ it.onRequestedLines().throughVia() }) { cursor -> stopTimes(id, modes, STATION_RADIUS, cursor) }
+        }
+
+        /** The stop with the trains around it (see [withNearbyTrains]): pages read until n stop times through the requested station. */
+        suspend fun stopStopTimes(id: String): DeparturesResult {
+            val first = withNearbyTrains(id)
+            if (via == null) return first
+            return first.until({ it.throughVia() }) { cursor -> withNearbyTrains(id, cursor, withLines = false) }
+        }
+
+        private fun DeparturesResult.onRequestedLines() = lines?.let(::onLines) ?: this
+
+        private fun DeparturesResult.throughVia() = via?.let { via(it, names) } ?: this
+
+        /**
+         * The stop times of this page [kept], followed by the ones of the [next] pages (read from their cursor in the
+         * paging direction) until n stop times, [LINE_PAGES] pages at most.
+         */
+        private suspend fun DeparturesResult.until(
+            kept: (DeparturesResult) -> DeparturesResult,
+            next: suspend (cursor: String) -> DeparturesResult,
+        ): DeparturesResult {
+            var page = this
+            var result = kept(page)
             repeat(LINE_PAGES - 1) {
                 val cursor = (if (earlier) page.previousPageCursor else page.nextPageCursor) ?: return result
                 if (result.stopTimes.size >= n) return result
-                page = stopTimes(id, modes, STATION_RADIUS, cursor)
-                result = result.followedBy(page.onLines(lines), earlier)
+                page = next(cursor)
+                result = result.followedBy(kept(page), earlier)
             }
             return result
         }
@@ -204,12 +239,13 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
          * A stop of a railway station may have only buses and metros, e.g. the IDFM stop "Gare Montparnasse", its trains at
          * the SNCF stop 100 m away: MOTIS gives it a train mode.
          */
-        suspend fun withNearbyTrains(id: String): DeparturesResult {
-            val result = stopTimes(id, modes)
+        private suspend fun withNearbyTrains(id: String, cursor: String? = pageCursor, withLines: Boolean = true): DeparturesResult {
+            val result = stopTimes(id, modes, cursor = cursor)
             val trainModes = modes?.let { m -> if (Mode.RAIL in m) TRAIN_MODES else TRAIN_MODES.filter { it in m } } ?: TRAIN_MODES
             if (trainModes.isEmpty() || result.stopTimes.isNotEmpty() && !result.hasTrains()) return result
-            val nearby = stopTimes(id, trainModes, STATION_RADIUS)
-            return result.withNearbyTrains(nearby, n, earlier).withStationLines(id)
+            val nearby = stopTimes(id, trainModes, STATION_RADIUS, cursor)
+            val merged = result.withNearbyTrains(nearby, n, earlier)
+            return if (withLines) merged.withStationLines(id) else merged
         }
 
         /** Lines of the station of a board with trains. */
@@ -269,7 +305,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             For a railway station, the first answer also lists the lines of the whole station (its stops within 200 m),
             and the board shows its trains, metros and buses in tabs: call it without 'station', 'modes' and 'lines',
             unless the user asks for some modes or lines (e.g. the trains, metro line 14): then give 'station' true and
-            those 'modes' or 'lines'.
+            those 'modes' or 'lines'. For the trains to (or from, with 'arriveBy') a place, give it in 'via'.
             Not for a journey between two places (plan_journey), nor for the lines and stops around a place on a map
             (explore_area).
             $ALERTS_DESCRIPTION
@@ -285,6 +321,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             stringArray("modes", "Only these transit modes, when the user asks for them.", TRANSIT_MODES)
             boolean("station", "true: departures of all the stops of the station (within 200 m), not only of this stop.")
             stringArray("lines", "Only these lines of the station (names listed in the station lines), with 'station' true.")
+            string("via", "Only the trips stopping at this station after the stop (before it with arriveBy): its name, e.g. a city or a stop of a departure.")
             string("pageCursor", "Cursor returned by a previous call, to get the next or previous page.")
             string("language", LANGUAGE_DESCRIPTION)
         },
@@ -293,7 +330,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             DeparturesRequest(gateway, args).departures()
                 .let { r -> LocalizedNames.of(args.stringList("language"))?.departures(r) ?: r }
                 .withAlerts()
-        ToolOutput.of(result.summary(), DeparturesResult.serializer(), result)
+        ToolOutput.of(result.summary(args.string("via")?.takeIf { it.isNotBlank() }), DeparturesResult.serializer(), result)
     }
 
     motisTool(

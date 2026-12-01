@@ -34,6 +34,8 @@ export interface CountryBoard {
   row(row: BoardRow): string;
   /** `<li>` heading the departures (or the arrivals), if any: its title, its column labels. */
   header?(arriveBy: boolean): string;
+  /** Animates the boards under [root], once in the page (drawn again on each call). */
+  mount?(root: ParentNode): void;
   /** Style of the board. */
   css: string;
 }
