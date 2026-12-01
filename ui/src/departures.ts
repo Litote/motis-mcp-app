@@ -57,6 +57,7 @@ const app = startView("MOTIS departures", {
     opposite = null;
     tripFrom = null;
     destinationsByTab.clear();
+    boardCache.clear();
     closeTripPanel();
     if (data.kind !== "departures") {
       tripArgs = args;
@@ -81,9 +82,15 @@ const app = startView("MOTIS departures", {
       void loadOpposite();
       return;
     }
-    // the departures of the tab in the result first, then all of them
-    show({ ...departures, stopTimes: departures.stopTimes.filter((st) => inTab(activeTab!, st)) }, false);
-    void selectTab(activeTab);
+    // the board drawn once, with all the departures of its tab: drawn first with the few of them in the result (the
+    // buses of the station before its trains), its height would change twice, the host resizing the view and its page
+    // jumping. The departures of the result, its stop kept for the request, are drawn if the tab cannot be loaded.
+    const inResult: DeparturesResult = { ...departures, stopTimes: departures.stopTimes.filter((st) => inTab(activeTab!, st)) };
+    current = inResult;
+    destinationsByTab.set(tabKey(), stationsOf(inResult));
+    void selectTab(activeTab).then((shown) => {
+      if (!shown && rendering === lastRender && current === inResult) show(inResult, false);
+    });
   },
   displayModeChanged: () => {
     const trip = panelTrip;
@@ -110,7 +117,7 @@ async function refresh(): Promise<void> {
     if (current?.kind === "trip") show(trip, false);
     return;
   }
-  const boards = [reload({ time: undefined, pageCursor: undefined }), loadOpposite()];
+  const boards = [reload({ time: undefined, pageCursor: undefined }, true), loadOpposite()];
   await Promise.all([...boards, panelTripId ? loadPanelTrip(panelTripId, panelTripArgs) : undefined]);
 }
 
@@ -145,8 +152,11 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
   }
 }
 
-/** Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any). */
-function selectTab(tab: StationTab, changes: Args = {}): Promise<void> {
+/**
+ * Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any); false when
+ * they could not be loaded.
+ */
+function selectTab(tab: StationTab, changes: Args = {}): Promise<boolean> {
   activeTab = tab;
   const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined });
   void loadOpposite();
@@ -504,15 +514,39 @@ function fillsBoard(data: DeparturesResult): boolean {
 /** Number of the last board request: the answers of the previous ones (another tab clicked meanwhile) are ignored. */
 let lastReload = 0;
 
-async function reload(changes: Args): Promise<void> {
+/** How long a board loaded is shown again without being asked again (a tab clicked back), in ms. */
+const BOARD_CACHE_MS = 60_000;
+
+/** Boards loaded, by the arguments of their request, for [BOARD_CACHE_MS]: emptied by a new result of the host. */
+const boardCache = new Map<string, { data: DeparturesResult; at: number }>();
+
+/** Key of the arguments of a request in [boardCache]: the same whatever the order of the arguments. */
+const cacheKey = (args: Args) =>
+  JSON.stringify(Object.keys(args).sort((a, b) => a.localeCompare(b)).map((key) => [key, args[key]]).filter(([, value]) => value !== undefined));
+
+/**
+ * Shows the board of the arguments of the board with [changes]: the one loaded less than [BOARD_CACHE_MS] ago, unless
+ * [fresh]; false when it could not be loaded.
+ */
+async function reload(changes: Args, fresh = false): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
   boardArgs = { ...boardArgs, ...rest, stopId: boardArgs.stopId ?? (current?.kind === "departures" ? current.stop.stopId : undefined) };
   const request = ++lastReload;
+  const args = { ...boardArgs, pageCursor };
+  const key = cacheKey(args);
+  const cached = boardCache.get(key);
+  if (!fresh && cached && Date.now() - cached.at < BOARD_CACHE_MS) {
+    show(cached.data, false);
+    return true;
+  }
   try {
-    const data = await callTool<DeparturesResult>(app, "departures", { ...boardArgs, pageCursor });
+    const data = await callTool<DeparturesResult>(app, "departures", args);
+    boardCache.set(key, { data, at: Date.now() });
     if (request === lastReload) show(data, false);
+    return true;
   } catch {
     // reported in the status bar
+    return false;
   }
 }
 

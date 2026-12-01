@@ -65,11 +65,8 @@ describe("departures view", () => {
     app.answer(longDistance);
     await app.toolResult({ stopId: "IDFM:73626" }, station());
 
-    expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["Trains", "RER A", "Bus"]);
-    expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
-    expect(tabs()[1].querySelector("svg")).not.toBeNull();
-    // the trains of the tab in the result, before its departures
-    expect(trains()).toHaveLength(3);
+    // the board drawn once, with the departures of its tab: not first with those of the result, its height changing
+    expect(trains()).toHaveLength(0);
     expect(app.callServerTool).toHaveBeenCalledWith({
       name: "departures",
       arguments: {
@@ -81,7 +78,9 @@ describe("departures view", () => {
     });
     await flush();
     expect(trains()).toHaveLength(2);
-    expect(tabs()).toHaveLength(3);
+    expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["Trains", "RER A", "Bus"]);
+    expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
+    expect(tabs()[1].querySelector("svg")).not.toBeNull();
 
     const bus = sncfBoard();
     bus.stopTimes = [{ ...bus.stopTimes[0], mode: "BUS", line: "24", agency: "RATP", trainNumber: undefined }];
@@ -151,11 +150,51 @@ describe("departures view", () => {
     expect(tabs()).toHaveLength(0);
   });
 
+  it("shows again a tab loaded less than a minute ago without asking it again, unless refreshed", async () => {
+    const app = await loadView("departures");
+    app.answer(sncfBoard());
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
+    const bus = sncfBoard();
+    bus.stopTimes = [{ ...bus.stopTimes[0], mode: "BUS", line: "24", agency: "RATP", trainNumber: undefined }];
+    app.answer(bus);
+    tabs()[2].click();
+    await flush();
+    const calls = app.callServerTool.mock.calls.length;
+
+    tabs()[0].click();
+    await flush();
+    expect(trains()).toHaveLength(3);
+    tabs()[2].click();
+    await flush();
+    expect(rows()).toHaveLength(1);
+    expect(app.callServerTool).toHaveBeenCalledTimes(calls);
+
+    app.answer(bus);
+    $("#refresh").click();
+    await flush();
+    expect(app.callServerTool).toHaveBeenCalledTimes(calls + 1);
+
+    // a minute later, asked again
+    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ["Date"] });
+    try {
+      app.answer(sncfBoard());
+      tabs()[0].click();
+      await flush();
+      expect(app.callServerTool).toHaveBeenCalledTimes(calls + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows the answer of the last tab clicked", async () => {
     const app = await loadView("departures");
+    app.answer(sncfBoard());
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
     let answerFirst: (value: unknown) => void = () => undefined;
     app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));
-    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    tabs()[2].click();
     const rerA = sncfBoard();
     rerA.stopTimes = [{ ...rerA.stopTimes[0], mode: "REGIONAL_RAIL", line: "A", agency: "RER" }];
     app.answer(rerA);
@@ -166,6 +205,16 @@ describe("departures view", () => {
     await flush();
     expect(trains()).toHaveLength(1);
     expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("shows the departures of its tab in the result when the tab cannot be loaded", async () => {
+    const app = await loadView("departures");
+    app.callServerTool.mockRejectedValueOnce(new Error("offline"));
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
+
+    expect(trains()).toHaveLength(3);
+    expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
   });
 
   it("shows the board with delays, tracks and cancellations", async () => {
