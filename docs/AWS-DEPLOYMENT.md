@@ -155,6 +155,23 @@ the level of the logs, without deploy: `info` logs one line per tool call, `warn
 `MOTIS_APP_LOG_LEVEL` of the function (`trace`, `debug`, `info`, `warn`, `error`, `off`; `warn` when not set), kept by the deploys (`ignore_changes` in `infra/main.tf`). The new level applies within seconds:
 the update of the configuration starts new execution environments.
 
+Whatever this level, the logger `org.litote.motis.mcp.timing` logs one line per tool call without its arguments nor its
+result: its duration, the calls to the data sources by endpoint (until their response headers; the real-time feeds also
+with their whole load, `<feed>-load`) and the hits of the caches, e.g.
+
+```
+INFO org.litote.motis.mcp.timing - departures ok in 1370 ms upstream=12 [stoptimes 7×77ms max 112ms, geocode 460ms, …] cache [geocode 0/1, stationLines 0/1, …]
+```
+
+The dashboard shows their duration (metric `ToolDuration`, all tools together). By tool, with Logs Insights (billed per
+GB scanned):
+
+```
+filter @message like /org.litote.motis.mcp.timing/
+| parse @message "timing - * * in * ms *" as tool, outcome, ms, detail
+| stats count(*) as calls, pct(ms, 50) as p50, pct(ms, 95) as p95, max(ms) as max by tool
+```
+
 ## Budget and kill switch
 
 `infra/budget.tf` creates a monthly cost budget of the account (`monthly_budget_usd`, GitHub variable
@@ -200,9 +217,9 @@ per minute, with a pseudonym of the client: no IP address), counted by a metric 
 A notification is sent when an alarm goes off, not again until it is back to OK.
 
 The dashboard `<name>` (`infra/dashboard.tf`, URL in the output `dashboard_url`) shows the calls, the duration
-(min/average/max), the cold starts (count and init duration: a metric filter on the `Init Duration` of the `REPORT` lines of the
+(min/average/max), the duration of the tool calls (p50/p95/max, metric `ToolDuration`, see [Log level](#log-level)), the cold starts (count and init duration: a metric filter on the `Init Duration` of the `REPORT` lines of the
 logs, the metric `InitDuration`) and the errors (handler errors, 5xx of the function URL, throttles). It stays in the
-free tier of CloudWatch (3 dashboards, 10 custom metrics and 10 alarms a month: 3 metrics and 2 alarms here).
+free tier of CloudWatch (3 dashboards, 10 custom metrics and 10 alarms a month: 4 metrics and 2 alarms here).
 
 The metric filters, the alarms, their topic and the dashboard need permissions of the deploy and plan roles created by `bootstrap/`: on
 an account bootstrapped before, run `make bootstrap` before the next deploy.

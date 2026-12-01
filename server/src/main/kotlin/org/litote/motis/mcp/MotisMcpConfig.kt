@@ -5,6 +5,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.http.encodedPath
 import org.litote.motis.client.client.ClientConfiguration
 import org.litote.motis.client.motisClientConfiguration
 import org.litote.motis.mcp.cities.CityJourneys
@@ -95,7 +97,7 @@ data class MotisMcpConfig(
             userAgent = base.userAgent,
             engine = engine,
             json = base.json,
-            client = base.client,
+            client = base.client.measured(::motisEndpoint),
             exceptionLogger = { logger.warn(this) { "MOTIS API call failed: $this" } },
         )
     }
@@ -122,9 +124,12 @@ data class MotisMcpConfig(
     private val sncfHttpClients = ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient>()
 
     /** Client of the open data of the SNCF (same server for all its feeds), kept for the life of the process. */
-    internal fun sncfHttpClient(engine: HttpClientEngineFactory<*>): HttpClient = sncfHttpClients.computeIfAbsent(engine) { HttpClient(it) }
+    internal fun sncfHttpClient(engine: HttpClientEngineFactory<*>): HttpClient = sncfHttpClients.computeIfAbsent(engine) { HttpClient(it).measured(::sncfEndpoint) }
 
     companion object {
+        /** Name of a feed of the SNCF in the measures, e.g. `sncf-gtfs-rt-trip-updates`. */
+        private fun sncfEndpoint(request: HttpRequestBuilder): String = request.url.encodedPath.substringAfterLast('/')
+
         const val DEFAULT_BASE_URL = "https://api.transitous.org/"
 
         /** True for the Transitous API (usage policy: a way of contact in the `User-Agent`). */

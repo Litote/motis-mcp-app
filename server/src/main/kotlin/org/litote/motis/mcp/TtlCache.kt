@@ -14,11 +14,15 @@ import kotlin.time.TimeSource
  *
  * Failures are not cached (the exception of [getOrPut] loader propagates), nor the values rejected by [keep].
  * Concurrent misses of a key share a single load, e.g. the lines of a station asked by several clients (5 MOTIS calls).
+ *
+ * With a [name], the lookups are counted in the measures of the tool call ([CallStats]): a hit when the value is cached
+ * or loaded by another call, a miss when this call loads it.
  */
 internal class TtlCache<K : Any, V : Any>(
     private val maxSize: Int,
     private val ttl: Duration,
     private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val name: String? = null,
     private val keep: (V) -> Boolean = { true },
 ) {
     private class Entry<V>(val value: V, val expiry: TimeMark)
@@ -32,11 +36,26 @@ internal class TtlCache<K : Any, V : Any>(
     private val loads = mutableMapOf<K, CompletableDeferred<V>>()
 
     suspend fun getOrPut(key: K, load: suspend () -> V): V {
-        val (pending, loader) =
-            synchronized(entries) {
-                entries[key]?.let { if (it.expiry.hasNotPassedNow()) return it.value else entries.remove(key) }
-                loads[key]?.let { it to false } ?: (CompletableDeferred<V>().also { loads[key] = it } to true)
+        val cached: V?
+        val pending: CompletableDeferred<V>?
+        val loader: Boolean
+        synchronized(entries) {
+            val entry = entries[key]
+            if (entry != null && entry.expiry.hasNotPassedNow()) {
+                cached = entry.value
+                pending = null
+                loader = false
+            } else {
+                if (entry != null) entries.remove(key)
+                cached = null
+                val inProgress = loads[key]
+                pending = inProgress ?: CompletableDeferred<V>().also { loads[key] = it }
+                loader = inProgress == null
             }
+        }
+        name?.let { recordCacheLookup(it, hit = !loader) }
+        if (cached != null) return cached
+        checkNotNull(pending)
         if (!loader) {
             return try {
                 pending.await()
