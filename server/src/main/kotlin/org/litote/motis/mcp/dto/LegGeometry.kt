@@ -3,6 +3,7 @@ package org.litote.motis.mcp.dto
 import org.litote.motis.client.client.RoutingClient
 import org.litote.motis.client.model.Itinerary
 import org.litote.motis.client.model.Leg
+import org.litote.motis.client.model.Mode
 
 /**
  * Part of the shape of a transit leg replaced by a straight line (see [LegGeometry]): the part from the stop [from] to
@@ -51,11 +52,16 @@ private fun Leg.stopPoints(): List<Pair<Double, Double>> = (listOf(from) + inter
 fun Leg.hasStraightShape(): Boolean =
     tripId != null && LegGeometry.isStraight(PolylineCodec.decode(legGeometry.points, legGeometry.precision.toInt()), stopPoints())
 
+/** Shape of another line, lent to the legs drawn straight: its [points], and the [modes] of the trips following it. */
+class LineShape(val points: List<Pair<Double, Double>>, val modes: Set<Mode>)
+
 /**
- * Transit leg drawn straight (see [hasStraightShape]) with the part of one of the [paths] (shapes of other lines)
- * serving its stops instead, see [LegGeometry.borrow]: kept as is when none serves them.
+ * Transit leg drawn straight (see [hasStraightShape]) with the part of one of the [shapes] of other lines serving its
+ * stops instead, see [LegGeometry.borrow]: only the shapes of lines on the same tracks (see [LegGeometry.sameTracks]),
+ * a train does not follow a coach on the road. Kept as is when none serves its stops.
  */
-fun Leg.withBorrowedShape(paths: List<List<Pair<Double, Double>>>): Leg {
+fun Leg.withBorrowedShape(shapes: List<LineShape>): Leg {
+    val paths = shapes.filter { LegGeometry.sameTracks(mode, it.modes) }.map { it.points }
     val points = LegGeometry.borrow(stopPoints(), paths) ?: return this
     val precision = legGeometry.precision.toInt()
     return copy(legGeometry = legGeometry.copy(points = PolylineCodec.encode(points, precision), length = points.size.toLong()))
@@ -124,6 +130,26 @@ internal object LegGeometry {
     private const val MAX_END_DISTANCE_KM = 0.75
 
     /**
+     * A shape with a segment longer than this is itself drawn from stop to stop (e.g. the coach 931 of BreizhGo from
+     * Brest to Quimper in November 2026, 3 points for 60 km): it has nothing to lend. The shapes matched on the
+     * OpenStreetMap rails or roads have points every few hundred meters.
+     */
+    private const val MAX_SEGMENT_KM = 5.0
+
+    /** Modes of the trains, running on the same rails. */
+    private val RAIL_MODES =
+        setOf(Mode.RAIL, Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
+
+    /** Modes of the buses and coaches, running on the same roads. */
+    private val ROAD_MODES = setOf(Mode.BUS, Mode.COACH)
+
+    /** True when a leg in the [mode] runs on the same tracks as one of the [modes] of a line (rails, roads...). */
+    fun sameTracks(mode: Mode, modes: Set<Mode>): Boolean {
+        val tracks = listOf(RAIL_MODES, ROAD_MODES).firstOrNull { mode in it } ?: setOf(mode)
+        return modes.any { it in tracks }
+    }
+
+    /**
      * True when the [points] serving the [stops] are straight lines from stop to stop (no more points than stops), at
      * least [MIN_STRAIGHT_KM] long: the trips of the feeds without shapes that MOTIS does not match on the rails, e.g.
      * the TER BreizhGo from Paris Montparnasse in November 2026.
@@ -140,7 +166,8 @@ internal object LegGeometry {
         if (stops.size < 2) return null
         return paths
             .asSequence()
-            // straight shapes have nothing to lend; a path not passing near both ends is not searched further
+            // straight shapes have nothing to lend (see also [MAX_SEGMENT_KM]); a path not passing near both ends is not
+            // searched further
             .filter { path -> path.size > stops.size && path.passesNear(stops.first()) && path.passesNear(stops.last()) }
             .flatMap { sequenceOf(it, it.asReversed()) }
             .mapNotNull { cut(it, stops) }
@@ -164,6 +191,7 @@ internal object LegGeometry {
             }
         if (detour) return null
         val part = path.subList(matches.first().index, matches.last().index + 1)
+        if (part.zipWithNext().any { (a, b) -> distance(a, b) > MAX_SEGMENT_KM }) return null
         return listOf(stops.first()) + part + stops.last()
     }
 

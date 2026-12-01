@@ -16,10 +16,12 @@ class MotisGatewayBorrowedShapesTest {
     private val routes = javaClass.getResource("/motis/routes-line-n.json")!!.readText()
     private val query = PlanQuery(from = "48.8412,2.3209", to = "48.7955,2.1352")
 
-    private fun motis(routesStatus: HttpStatusCode = HttpStatusCode.OK) =
-        MockMotis { request ->
-            if (request.url.encodedPath.endsWith("/map/routes")) respondJson(routes, routesStatus) else respondJson(plan)
-        }
+    private fun motis(
+        routesStatus: HttpStatusCode = HttpStatusCode.OK,
+        routes: String = this.routes,
+    ) = MockMotis { request ->
+        if (request.url.encodedPath.endsWith("/map/routes")) respondJson(routes, routesStatus) else respondJson(plan)
+    }
 
     private fun MockMotis.gateway(repairShapes: Boolean = true): MotisGateway {
         val config = MotisMcpConfig(contact = "https://example.org/tests")
@@ -50,6 +52,12 @@ class MotisGatewayBorrowedShapesTest {
     @Test
     fun `keeps a leg straight when the shapes cannot be fetched`() {
         val motis = motis(HttpStatusCode.InternalServerError)
+        assertEquals(2, motis.gateway().terPoints())
+    }
+
+    @Test
+    fun `keeps a train straight rather than following a bus`() {
+        val motis = motis(routes = routes.replace("\"SUBURBAN\"", "\"BUS\""))
         assertEquals(2, motis.gateway().terPoints())
     }
 
