@@ -50,7 +50,7 @@ private val logger = KotlinLogging.logger {}
  * With a [store] (on AWS), the feeds are read from it, refreshed out of the tool calls (see [SncfFeedRefresher]): a
  * read of about 1 MB rather than the download and the parsing of the feed, kept 30 s (trip updates) or 1 minute
  * (tracks), without serving it stale (no background load, frozen with the Lambda instance after its response). A feed
- * not refreshed is downloaded as without a store (see [SncfFeedReader]).
+ * not refreshed is downloaded as without a store (see [SncfFeedReader]), and kept as long (1 or 3 minutes).
  */
 class SncfRealtimeOverlay(
     private val httpClient: HttpClient,
@@ -79,7 +79,12 @@ class SncfRealtimeOverlay(
             staleFor = if (reader.fromStore) Duration.ZERO else 2.minutes,
             backgroundScope = backgroundScope,
         ) {
-            TrainIndex(reader.read(SncfFeed.TRIP_UPDATES, ::logged) { fetch() })
+            TrainIndex(
+                reader.read(SncfFeed.TRIP_UPDATES, ::logged) {
+                    ttl = 1.minutes
+                    fetch()
+                },
+            )
         }
     private val tracks =
         CachedFeed(
@@ -90,7 +95,10 @@ class SncfRealtimeOverlay(
             staleFor = if (reader.fromStore) Duration.ZERO else 7.minutes,
             backgroundScope = backgroundScope,
         ) {
-            reader.read(SncfFeed.TRACKS, TrackIndex::decode) { httpClient.readSncfTracks(tracksUrl, userAgent, ioDispatcher) }
+            reader.read(SncfFeed.TRACKS, TrackIndex::decode) {
+                ttl = 3.minutes
+                httpClient.readSncfTracks(tracksUrl, userAgent, ioDispatcher)
+            }
         }
 
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {

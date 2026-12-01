@@ -29,6 +29,9 @@ private val logger = KotlinLogging.logger {}
  * - without a value to serve, the feed is not used for [retryDelay] ([get] returns null);
  * - in the background, the stale value is kept, and loaded again after [backgroundRetryDelay] at the earliest.
  *
+ * A load may change the [ttl] of the value it returns ([LoadScope.ttl]), e.g. shorter for a value read from a store than
+ * for one downloaded.
+ *
  * Concurrent calls share a single load, started once: those waiting for a call's load that fails get null, without
  * loading the feed again (only the cancellation of the call loading it makes another one load it); those waiting for a
  * background load that fails look the feed up again, the stale value being too old to be served. The background loads
@@ -44,9 +47,12 @@ internal class CachedFeed<T : Any>(
     private val retryDelay: Duration = 5.minutes,
     private val backgroundRetryDelay: Duration = 30.seconds,
     private val backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
-    private val load: suspend () -> T,
+    private val load: suspend LoadScope.() -> T,
 ) {
-    private class Loaded<T>(val value: T, val at: TimeMark)
+    /** Scope of a load: the [ttl] of the value it returns, [CachedFeed.ttl] unless the load changes it. */
+    class LoadScope(var ttl: Duration)
+
+    private class Loaded<T>(val value: T, val at: TimeMark, val ttl: Duration)
 
     /** What [get] does, decided under [lock]. */
     private sealed interface Lookup<out T> {
@@ -85,8 +91,8 @@ internal class CachedFeed<T : Any>(
                 val age = current?.at?.elapsedNow()
                 val inProgress = loading
                 when {
-                    current != null && age != null && age < ttl -> Lookup.Serve(current.value, refresh = null)
-                    current != null && age != null && age < ttl + staleFor -> {
+                    current != null && age != null && age < current.ttl -> Lookup.Serve(current.value, refresh = null)
+                    current != null && age != null && age < current.ttl + staleFor -> {
                         // the background load is started here, under the lock: a single one for the concurrent calls
                         val refresh =
                             if (inProgress == null && nextBackgroundLoad?.hasNotPassedNow() != true) {
@@ -156,7 +162,7 @@ internal class CachedFeed<T : Any>(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    failedInBackground(e.toString())
+                    logger.warn { "$name not refreshed ($e): stale value kept, loaded again in $backgroundRetryDelay at the earliest" }
                 }
             }.invokeOnCompletion { cause ->
                 // cancelled before it started: the load is released
@@ -174,16 +180,18 @@ internal class CachedFeed<T : Any>(
     ): T {
         val start = TimeSource.Monotonic.markNow()
         try {
+            val scope = LoadScope(ttl)
             val value =
-                withTimeoutOrNull(timeout) { load() } ?: throw FeedTimeoutException(timeout)
+                withTimeoutOrNull(timeout) { scope.load() } ?: throw FeedTimeoutException(timeout)
             synchronized(lock) {
-                loaded = Loaded(value, timeSource.markNow())
+                loaded = Loaded(value, timeSource.markNow(), scope.ttl)
                 if (loading === pending) loading = null
             }
             pending.complete(value)
             return value
         } catch (e: Throwable) {
-            release(pending, e)
+            // a failed background load delays the next one, under the lock releasing it: no call starts another before
+            release(pending, e, retryInBackground = inBackground && e !is CancellationException)
             throw e
         } finally {
             // the whole load (download and parsing, unlike its request), in the measures of the call waiting for it
@@ -191,18 +199,20 @@ internal class CachedFeed<T : Any>(
         }
     }
 
-    /** Ends [pending] with [cause] unless it is already done, and makes way for another load. */
+    /**
+     * Ends [pending] with [cause] unless it is already done, and makes way for another load: a background one after
+     * [backgroundRetryDelay] at the earliest if [retryInBackground].
+     */
     private fun release(
         pending: CompletableDeferred<T>,
         cause: Throwable,
+        retryInBackground: Boolean = false,
     ) {
-        synchronized(lock) { if (loading === pending) loading = null }
+        synchronized(lock) {
+            if (retryInBackground) nextBackgroundLoad = timeSource.markNow() + backgroundRetryDelay
+            if (loading === pending) loading = null
+        }
         pending.completeExceptionally(cause)
-    }
-
-    private fun failedInBackground(reason: String) {
-        logger.warn { "$name not refreshed ($reason): stale value kept, loaded again in $backgroundRetryDelay at the earliest" }
-        synchronized(lock) { nextBackgroundLoad = timeSource.markNow() + backgroundRetryDelay }
     }
 
     private fun disable(reason: String): Nothing? {

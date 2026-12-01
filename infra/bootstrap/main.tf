@@ -202,6 +202,13 @@ data "aws_iam_policy_document" "lambda_boundary" {
     actions   = ["s3:GetObject"]
     resources = ["${local.feeds_bucket}/sncf/*"]
   }
+
+  # a feed not written yet is then a 404, not a 403
+  statement {
+    sid       = "ListFeeds"
+    actions   = ["s3:ListBucket"]
+    resources = [local.feeds_bucket]
+  }
 }
 
 resource "aws_iam_policy" "lambda_boundary" {

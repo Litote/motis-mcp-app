@@ -39,11 +39,18 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "feeds" {
   }
 }
 
-# The MCP function only reads the feeds
+# The MCP function only reads the feeds. ListBucket: a feed not written yet is then a 404 (NoSuchKey, logged as
+# missing), not a 403 (AccessDenied). Without condition on the prefix: absent from the context of a GetObject (only
+# sncf/ in the bucket)
 data "aws_iam_policy_document" "feeds_read" {
   statement {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.feeds.arn}/sncf/*"]
+  }
+
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.feeds.arn]
   }
 }
 
@@ -178,8 +185,9 @@ resource "aws_scheduler_schedule" "feeds" {
 
 # ─── Alarm ────────────────────────────────────────────────────────────────────
 
-# A feed failing at every run for 15 minutes (the SNCF feed unavailable, a change of its format): the MCP function
-# downloads it again, slower
+# Failed refreshes for 15 minutes (the SNCF feed unavailable, a change of its format): the MCP function downloads the
+# feed again, slower. A single period of 15 minutes, 3 failures at least: reached by each feed failing alone (5 runs of
+# tracks, 7 or 8 of alerts, 15 of trip-updates), unlike periods of 5 minutes with 1 or 2 runs of tracks
 resource "aws_cloudwatch_metric_alarm" "feeds_errors" {
   alarm_name        = "${local.feeds_name}-errors"
   alarm_description = "Refresh of the SNCF feeds failing: see the logs of ${aws_cloudwatch_log_group.feeds.name}."
@@ -188,8 +196,8 @@ resource "aws_cloudwatch_metric_alarm" "feeds_errors" {
   metric_name         = "Errors"
   dimensions          = { FunctionName = aws_lambda_function.feeds.function_name }
   statistic           = "Sum"
-  period              = 300
-  evaluation_periods  = 3
+  period              = 900
+  evaluation_periods  = 1
   threshold           = 3
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"

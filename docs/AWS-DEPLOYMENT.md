@@ -155,8 +155,8 @@ the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and 
 time zone of Paris, not between 1:00 and 4:00. It writes them to the bucket `<name>-feeds-<account id>`, read by the MCP
 function (`MOTIS_SNCF_FEEDS_BUCKET`): a tool call reads about 1 MB in the region instead of downloading and parsing the
 feeds (3.4 s on average for the SIRI one, 16 % of timeouts). A feed not refreshed (older than 3, 10 and 30 minutes) is
-downloaded by the MCP function, as without the bucket. The alarm `<name>-feeds-errors` goes off when the refresh fails 3
-times in 15 minutes. About 80 000 invocations and 80 000 PUT a month: less than 0.5 USD with the always-free tier of
+downloaded by the MCP function, as without the bucket. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
+times in a period of 15 minutes (all feeds together). About 80 000 invocations and 80 000 PUT a month: less than 0.5 USD with the always-free tier of
 Lambda. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
 `<name>-feeds-boundary` and `<name>-feeds-scheduler-boundary` of `bootstrap/`: on an account bootstrapped before, run
 `make bootstrap` before the next deploy.
@@ -203,7 +203,8 @@ traffic.
 
 The next deploy (`terraform apply`, so any push to `main`) restores the concurrency: check the cost, or raise the budget,
 before. To restore it without a deploy: `aws lambda put-function-concurrency --function-name <name>
---reserved-concurrent-executions 10` (or `delete-function-concurrency` with `RESERVED_CONCURRENCY=-1`).
+--reserved-concurrent-executions 10` (or `delete-function-concurrency` with `RESERVED_CONCURRENCY=-1`), and for the
+refresh of the feeds, also stopped: `aws lambda delete-function-concurrency --function-name <name>-feeds`.
 
 The role of the kill switch has its own permissions boundary, `<name>-kill-switch-boundary`, created by `bootstrap/`
 with the SNS and Budgets permissions of the deploy and plan roles: on an account bootstrapped before, run

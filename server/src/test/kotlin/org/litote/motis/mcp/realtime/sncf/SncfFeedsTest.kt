@@ -167,6 +167,25 @@ class SncfFeedsTest {
         }
 
     @Test
+    fun `a feed downloaded rather than read from the store is kept as without a store, 1 and 3 minutes`() =
+        runBlocking {
+            val time = TestTimeSource()
+            val overlay = overlay(time)
+
+            overlay.patch(stopTimes)
+            assertEquals(2, requests.size)
+            time += 59.seconds
+            overlay.patch(stopTimes)
+            assertEquals(2, requests.size)
+            time += 2.seconds
+            overlay.patch(stopTimes)
+            assertEquals(listOf(SncfFeed.TRIP_UPDATES.url()), requests.drop(2))
+            time += 2.minutes
+            overlay.patch(stopTimes)
+            assertEquals(listOf(SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRACKS.url()), requests.drop(2).sorted())
+        }
+
+    @Test
     fun `the alerts are read from the store`() =
         runBlocking {
             stored(SncfFeed.ALERTS, age = 20.minutes)

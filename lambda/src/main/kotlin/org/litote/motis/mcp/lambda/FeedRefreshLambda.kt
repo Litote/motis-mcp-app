@@ -26,20 +26,21 @@ internal class FeedRefreshResult(val feed: String, val bytes: Int)
  */
 class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
     fun handle(event: String): String {
-        val feed = SncfFeed.byId(lambdaJson.decodeFromString<FeedRefreshEvent>(event).feed)
-        val bytes =
-            try {
-                runBlocking { refresher.refresh(feed) }
-            } catch (e: Exception) {
-                logger.error(e) { "SNCF ${feed.id} not refreshed: $e" }
-                throw e
-            }
-        return lambdaJson.encodeToString(FeedRefreshResult(feed.id, bytes))
+        // a malformed event or an unknown feed logged too: its failure would only be in the response of the runtime
+        var feed: SncfFeed? = null
+        try {
+            val read = SncfFeed.byId(lambdaJson.decodeFromString<FeedRefreshEvent>(event).feed).also { feed = it }
+            val bytes = runBlocking { refresher.refresh(read) }
+            return lambdaJson.encodeToString(FeedRefreshResult(read.id, bytes))
+        } catch (e: Exception) {
+            logger.error(e) { "SNCF ${feed?.id ?: "feed of $event"} not refreshed: $e" }
+            throw e
+        }
     }
 }
 
 /** Refresh of the feeds, configured from the environment (`MOTIS_SNCF_FEEDS_BUCKET`, `MOTIS_APP_CONTACT`). */
 fun createFeedRefreshLambda(): FeedRefreshLambda {
     val config = MotisMcpConfig.fromEnv()
-    return FeedRefreshLambda(config.sncfFeedRefresher(config.clientConfiguration().userAgent))
+    return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent()))
 }

@@ -131,15 +131,7 @@ data class MotisMcpConfig(
 
     /** The clients catch their exceptions (returned as a 500 status): they are logged here rather than printed. */
     fun clientConfiguration(engine: HttpClientEngineFactory<*> = MOTIS_ENGINE): ClientConfiguration {
-        val base =
-            motisClientConfiguration(
-                applicationName = APP_NAME,
-                applicationVersion = APP_VERSION,
-                contact = contact ?: APP_URL,
-                baseUrl = baseUrl,
-                logLevel = logLevel,
-                engine = engine,
-            )
+        val base = baseClientConfiguration(engine)
         return ClientConfiguration(
             baseUrl = base.baseUrl,
             logLevel = base.logLevel,
@@ -150,6 +142,22 @@ data class MotisMcpConfig(
             exceptionLogger = { logger.warn(this) { "MOTIS API call failed: $this" } },
         )
     }
+
+    /**
+     * The `User-Agent` of the MOTIS clients, without keeping a client (e.g. the refresh of the feeds, which does not call
+     * MOTIS): the library builds it only with its client, closed here at once.
+     */
+    fun userAgent(): String? = baseClientConfiguration(MOTIS_ENGINE).let { it.client.close(); it.userAgent }
+
+    private fun baseClientConfiguration(engine: HttpClientEngineFactory<*>): ClientConfiguration =
+        motisClientConfiguration(
+            applicationName = APP_NAME,
+            applicationVersion = APP_VERSION,
+            contact = contact ?: APP_URL,
+            baseUrl = baseUrl,
+            logLevel = logLevel,
+            engine = engine,
+        )
 
     /** Store of the stations of the journeys between cities: created once, shared by the server instances. */
     fun cityStationsStore(): CityStationsStore =

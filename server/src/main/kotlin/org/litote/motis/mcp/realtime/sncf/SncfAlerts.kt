@@ -44,7 +44,8 @@ private val logger = KotlinLogging.logger {}
  * alerts change slowly); when it fails or is too slow without a value to serve, it is not used for 5 minutes.
  *
  * With a [store] (on AWS), the feed is read from it, refreshed out of the tool calls (see [SncfFeedRefresher]), kept 1
- * minute without serving it stale; not refreshed, it is downloaded as without a store (see [SncfFeedReader]).
+ * minute without serving it stale; not refreshed, it is downloaded as without a store (see [SncfFeedReader]), and kept 2
+ * minutes.
  */
 class SncfAlerts(
     private val httpClient: HttpClient,
@@ -68,7 +69,12 @@ class SncfAlerts(
             staleFor = if (reader.fromStore) Duration.ZERO else 28.minutes,
             backgroundScope = backgroundScope,
         ) {
-            SncfAlertIndex(reader.read(SncfFeed.ALERTS, ::logged) { logged(httpClient.downloadSncfFeed(url, userAgent)) })
+            SncfAlertIndex(
+                reader.read(SncfFeed.ALERTS, ::logged) {
+                    ttl = 2.minutes
+                    logged(httpClient.downloadSncfFeed(url, userAgent))
+                },
+            )
         }
 
     /** [stopTimes] with the alerts of their SNCF trains added to those of their place. Never fails: unchanged instead. */
