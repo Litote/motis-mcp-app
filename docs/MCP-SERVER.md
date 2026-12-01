@@ -154,7 +154,8 @@ when a departures board has such trains; then, until 3 and 10 minutes old, they 
 background, so that a departures board waits for them only after a while without calls. With
 `MOTIS_SNCF_FEEDS_BUCKET`, the feeds and the alerts are read from this S3 bucket instead, where they are refreshed out
 of the tool calls (on AWS, see [AWS deployment](AWS-DEPLOYMENT.md#sncf-real-time-feeds)): the SIRI feed as a compact index of
-~430 kB; a feed missing or older than 3, 10 and 30 minutes is downloaded. They cover the trains of the next hour or so, and the tracks are only known
+~430 kB; a feed missing, unreadable within a second, or older than 3, 10 and 30 minutes (since it was written or by its own
+time) is downloaded. They cover the trains of the next hour or so, and the tracks are only known
 shortly before the departure.
 
 Transitous has no service alerts for the SNCF trains: they are taken from the open

@@ -194,13 +194,11 @@ data class MotisMcpConfig(
         }
 
     /** Refresh of the feeds of the SNCF into [sncfFeedsBucket], sending the [userAgent] of the MOTIS clients. */
-    fun sncfFeedRefresher(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): SncfFeedRefresher =
-        SncfFeedRefresher(
-            sncfHttpClient(engine),
-            userAgent,
-            requireNotNull(sncfFeedStore) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" },
-            sncfFeedBaseUrl,
-        )
+    fun sncfFeedRefresher(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): SncfFeedRefresher {
+        // the store checked before the client is created (and kept)
+        val store = requireNotNull(sncfFeedStore) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" }
+        return SncfFeedRefresher(sncfHttpClient(engine), userAgent, store, sncfFeedBaseUrl)
+    }
 
     /** Store of the feeds of the SNCF, null without [sncfFeedsBucket]: created once, shared by the overlays. */
     private val sncfFeedStore: FeedStore? by lazy {

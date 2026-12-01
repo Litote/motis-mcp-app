@@ -80,7 +80,7 @@ class SncfRealtimeOverlay(
             backgroundScope = backgroundScope,
         ) {
             TrainIndex(
-                reader.read(SncfFeed.TRIP_UPDATES, ::logged) {
+                reader.read(SncfFeed.TRIP_UPDATES, ::logged, FeedMessage::feedTime) {
                     ttl = 1.minutes
                     fetch()
                 },
@@ -95,7 +95,7 @@ class SncfRealtimeOverlay(
             staleFor = if (reader.fromStore) Duration.ZERO else 7.minutes,
             backgroundScope = backgroundScope,
         ) {
-            reader.read(SncfFeed.TRACKS, TrackIndex::decode) {
+            reader.read(SncfFeed.TRACKS, TrackIndex::decode, TrackIndex::time) {
                 ttl = 3.minutes
                 httpClient.readSncfTracks(tracksUrl, userAgent, ioDispatcher)
             }

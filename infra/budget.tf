@@ -134,11 +134,20 @@ data "archive_file" "kill_switch" {
           """Budget exceeded (SNS notification): throttles every invocation of the functions."""
           for record in event.get("Records", []):
               print(record.get("Sns", {}).get("Message"))
+          client = boto3.client("lambda")
+          failed = []
+          # each function throttled even when another one fails
           for name in FUNCTION_NAMES:
-              boto3.client("lambda").put_function_concurrency(
-                  FunctionName=name, ReservedConcurrentExecutions=0
-              )
-              print(f"{name}: reserved concurrency set to 0")
+              try:
+                  client.put_function_concurrency(
+                      FunctionName=name, ReservedConcurrentExecutions=0
+                  )
+                  print(f"{name}: reserved concurrency set to 0")
+              except Exception as e:
+                  print(f"{name}: reserved concurrency not set: {e!r}")
+                  failed.append(name)
+          if failed:
+              raise RuntimeError(f"reserved concurrency not set for {', '.join(failed)}")
     PYTHON
   }
 }

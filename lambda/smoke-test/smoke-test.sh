@@ -64,5 +64,5 @@ invoke "$journey" | jq -e '.statusCode == 200 and (.body | fromjson | .result.st
 # the alerts of the SNCF legs of the journeys read from S3 (the MCP function has no write access on AWS)
 s3_requests=$(curl -sf "http://localhost:$MOCK_S3_PORT/requests")
 echo "$s3_requests"
-grep -qx 'PUT /feeds/sncf/siri-tracks-v1.pb' <<< "$s3_requests"
+grep -qx 'PUT /feeds/sncf/siri-tracks-v2.pb' <<< "$s3_requests"
 grep -qx 'GET /feeds/sncf/gtfs-rt-service-alerts.pb' <<< "$s3_requests"

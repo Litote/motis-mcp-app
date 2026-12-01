@@ -14,9 +14,10 @@ import kotlin.time.Instant
 
 /**
  * Tracks of the SNCF trains from the SIRI Lite estimated timetable of the SNCF, by train number (`TrainNumberRef`), the
- * tracks of each journey by aimed time. The tracks are only known shortly before the departure.
+ * tracks of each journey by aimed time. The tracks are only known shortly before the departure. [time] is the time of the
+ * feed (its first `ResponseTimestamp`), null when unknown.
  */
-internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
+internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val time: Instant? = null) {
     /** Tracks by aimed time, null when not known yet; a time shared by several calls of the journey matches none of them. */
     class Journey(val departures: Map<Instant, String?>, val arrivals: Map<Instant, String?>)
 
@@ -48,6 +49,7 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
                 journeys.flatMap { (number, list) ->
                     list.map { EncodedJourney(number, it.departures.encoded(), it.arrivals.encoded()) }
                 },
+                time?.epochSeconds,
             ),
         )
 
@@ -55,7 +57,11 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
 
     /** Format of [encode]: a new format gets a new key in the store (see [SncfFeed.TRACKS]). */
     @Serializable
-    private class Encoded(@ProtoNumber(1) val journeys: List<EncodedJourney> = emptyList())
+    private class Encoded(
+        @ProtoNumber(1) val journeys: List<EncodedJourney> = emptyList(),
+        /** [time] in epoch seconds. */
+        @ProtoNumber(2) val time: Long? = null,
+    )
 
     @Serializable
     private class EncodedJourney(
@@ -78,12 +84,12 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
     companion object {
         /** Reads an index written by [encode]. */
         fun decode(bytes: ByteArray): TrackIndex =
-            TrackIndex(
-                ProtoBuf
-                    .decodeFromByteArray(Encoded.serializer(), bytes)
-                    .journeys
-                    .groupBy({ it.number }) { Journey(it.departures.decoded(), it.arrivals.decoded()) },
-            )
+            ProtoBuf.decodeFromByteArray(Encoded.serializer(), bytes).let { encoded ->
+                TrackIndex(
+                    encoded.journeys.groupBy({ it.number }) { Journey(it.departures.decoded(), it.arrivals.decoded()) },
+                    encoded.time?.let(Instant::fromEpochSeconds),
+                )
+            }
 
         private fun List<EncodedCall>.decoded(): Map<Instant, String?> = associate { Instant.fromEpochSeconds(it.time) to it.track }
 
@@ -99,11 +105,13 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
             var number: String? = null
             var calls = mutableListOf<Call>()
             var call: Call? = null
+            var time: Instant? = null
             try {
                 while (reader.hasNext()) {
                     when (reader.next()) {
                         XMLStreamConstants.START_ELEMENT ->
                             when (reader.localName) {
+                                "ResponseTimestamp" -> if (time == null) time = instant(reader.elementText)
                                 "EstimatedVehicleJourney" -> {
                                     number = null
                                     calls = mutableListOf()
@@ -129,7 +137,7 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>) {
             } finally {
                 reader.close()
             }
-            return TrackIndex(journeys.groupBy({ it.first }, { it.second }))
+            return TrackIndex(journeys.groupBy({ it.first }, { it.second }), time)
         }
 
         private fun instant(text: String): Instant? = runCatching { Instant.parse(text.trim()) }.getOrNull()

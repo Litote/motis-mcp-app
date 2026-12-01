@@ -148,7 +148,8 @@ internal class CachedFeed<T : Any>(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    disable(e.toString())
+                    // disabled by loadFor, under the lock releasing the load
+                    null
                 }
             }
         }
@@ -190,8 +191,10 @@ internal class CachedFeed<T : Any>(
             pending.complete(value)
             return value
         } catch (e: Throwable) {
-            // a failed background load delays the next one, under the lock releasing it: no call starts another before
-            release(pending, e, retryInBackground = inBackground && e !is CancellationException)
+            // a failed load delays the next one (a background load) or disables the feed (a call's load), under the lock
+            // releasing it: no call starts another before
+            val failed = e !is CancellationException
+            release(pending, e, retryInBackground = inBackground && failed, disable = !inBackground && failed)
             throw e
         } finally {
             // the whole load (download and parsing, unlike its request), in the measures of the call waiting for it
@@ -201,24 +204,21 @@ internal class CachedFeed<T : Any>(
 
     /**
      * Ends [pending] with [cause] unless it is already done, and makes way for another load: a background one after
-     * [backgroundRetryDelay] at the earliest if [retryInBackground].
+     * [backgroundRetryDelay] at the earliest if [retryInBackground], none for [retryDelay] if [disable].
      */
     private fun release(
         pending: CompletableDeferred<T>,
         cause: Throwable,
         retryInBackground: Boolean = false,
+        disable: Boolean = false,
     ) {
+        if (disable) logger.warn { "$name unavailable ($cause): disabled for $retryDelay" }
         synchronized(lock) {
             if (retryInBackground) nextBackgroundLoad = timeSource.markNow() + backgroundRetryDelay
+            if (disable) disabledUntil = timeSource.markNow() + retryDelay
             if (loading === pending) loading = null
         }
         pending.completeExceptionally(cause)
-    }
-
-    private fun disable(reason: String): Nothing? {
-        logger.warn { "$name unavailable ($reason): disabled for $retryDelay" }
-        synchronized(lock) { disabledUntil = timeSource.markNow() + retryDelay }
-        return null
     }
 }
 

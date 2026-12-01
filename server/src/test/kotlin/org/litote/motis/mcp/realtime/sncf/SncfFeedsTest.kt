@@ -43,9 +43,10 @@ class SncfFeedsTest {
     private val tracksStopTimes =
         json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()).stopTimes
 
+    /** Clock of the tool calls: a minute after the time of the recorded trip updates, before that of the SIRI feed. */
     private val clock =
         object : Clock {
-            var now = Instant.parse("2026-12-01T08:00:00Z")
+            var now = decodeGtfsRt(recordedFeed).feedTime() + 1.minutes
 
             override fun now(): Instant = now
         }
@@ -94,6 +95,8 @@ class SncfFeedsTest {
 
         val decoded = TrackIndex.decode(encoded)
 
+        assertEquals(Instant.parse("2026-10-31T10:35:21.807Z"), index.time)
+        assertEquals(Instant.parse("2026-10-31T10:35:21Z"), decoded.time)
         assertEquals(index.size, decoded.size)
         assertEquals(tracksStopTimes.map { index.patch(it)?.place?.track }, tracksStopTimes.map { decoded.patch(it)?.place?.track })
         assertTrue(tracksStopTimes.any { decoded.patch(it) != null })
@@ -140,6 +143,23 @@ class SncfFeedsTest {
             assertTrue(error.message!!.contains("older than 3m"), error.message)
             assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
             assertContentEquals(recordedFeed, store.read(SncfFeed.ALERTS.key)!!.bytes)
+        }
+
+    @Test
+    fun `a SIRI feed older than its limit by its own time, or without it, is not written`() =
+        runBlocking {
+            val siriTime = TrackIndex.parse(recordedSiri.inputStream()).time!!
+            val late =
+                object : Clock {
+                    override fun now(): Instant = siriTime + SncfFeed.TRACKS.maxAge + 1.seconds
+                }
+            val untimedSiri = recordedSiri.decodeToString().replace(Regex("<ResponseTimestamp>[^<]*</ResponseTimestamp>"), "").encodeToByteArray()
+
+            val error = assertFailsWith<IllegalStateException> { refresher(clock = late).refresh(SncfFeed.TRACKS) }
+            assertFailsWith<IllegalStateException> { refresher(client(feeds = mapOf(SncfFeed.TRACKS to untimedSiri))).refresh(SncfFeed.TRACKS) }
+
+            assertTrue(error.message!!.contains("older than 10m"), error.message)
+            assertNull(store.read(SncfFeed.TRACKS.key))
         }
 
     @Test
@@ -241,6 +261,18 @@ class SncfFeedsTest {
             assertEquals(sncfStopTimes, overlay().patch(stopTimes).keys)
 
             assertEquals(setOf(SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRACKS.url()), requests.toSet())
+        }
+
+    @Test
+    fun `a stored feed written recently but older than its limit by its own time is downloaded`() =
+        runBlocking {
+            stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, age = 10.seconds)
+            // written 10 seconds ago, but the trip updates of 3 minutes and 1 second ago
+            clock.now += 2.minutes + 1.seconds
+
+            assertEquals(sncfStopTimes, overlay().patch(stopTimes).keys)
+
+            assertEquals(listOf(SncfFeed.TRIP_UPDATES.url()), requests)
         }
 
     @Test
