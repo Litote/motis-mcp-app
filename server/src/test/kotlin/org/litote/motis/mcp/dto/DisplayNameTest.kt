@@ -32,4 +32,14 @@ class DisplayNameTest {
         assertEquals("847459", displayName("847459"))
         assertEquals("A", displayName("A"))
     }
+
+    @Test
+    fun `the mission codes of the Ile-de-France trains stay in capitals`() {
+        assertEquals("JUJU", displayHeadsign("JUJU", "Juvisy"))
+        assertEquals("VACK", displayHeadsign("VACK", "Versailles Château Rive Gauche"))
+        // a name in capitals, the terminus or a word of it
+        assertEquals("Roma", displayHeadsign("ROMA", "ROMA TERMINI"))
+        assertEquals("Metz", displayHeadsign("METZ", "Metz"))
+        assertEquals("Lyon Perrache", displayHeadsign("LYON PERRACHE", "Lyon Perrache"))
+    }
 }

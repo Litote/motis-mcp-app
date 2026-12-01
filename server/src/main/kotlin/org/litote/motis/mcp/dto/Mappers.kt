@@ -274,7 +274,7 @@ fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeD
         cancelled = cancelled || tripCancelled,
         mode = mode.label(),
         line = lineName(listOf(displayName, routeShortName), routeLongName) ?: "",
-        headsign = displayName(if (numberAsHeadsign) tripTo.name else headsign.ifBlank { tripTo.name }),
+        headsign = displayHeadsign(if (numberAsHeadsign) tripTo.name else headsign.ifBlank { tripTo.name }, tripTo.name),
         routeColor = color(routeColor),
         routeTextColor = color(routeTextColor),
         track = place.track ?: place.scheduledTrack,
@@ -318,7 +318,7 @@ fun Leg.toDto(): LegDto {
     val numberAsHeadsign = tripShortName.isNullOrBlank() && headsign.orEmpty().let { it.isNotEmpty() && it.all(Char::isDigit) }
     val start = if (train && startTime < scheduledStartTime) scheduledStartTime else startTime
     val headsign = ((if (numberAsHeadsign) null else headsign?.ifBlank { null }) ?: tripTo?.name.takeIf { tripId != null })
-        ?.let(::displayName)
+        ?.let { displayHeadsign(it, tripTo?.name) }
     return LegDto(
         mode = mode.label(),
         from = from.toDto(train),

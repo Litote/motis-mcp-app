@@ -54,7 +54,7 @@ class LegMapperTest {
     fun `the terminus of a leg whose headsign is not the name of its last stop`() {
         val dto = leg(tripShortName = "147205", headsign = "JUJU").toDto()
 
-        assertEquals("Juju", dto.headsign)
+        assertEquals("JUJU", dto.headsign)
         assertEquals("Dijon", dto.terminus)
         assertNull(leg(tripShortName = "6203", headsign = "Dijon").toDto().terminus)
     }
