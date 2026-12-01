@@ -506,6 +506,36 @@ describe("departures view", () => {
       });
     });
 
+    it("lists the stations of the departures of the tab only, the station chosen left with its tab", async () => {
+      const app = await loadView("departures");
+      const longDistance = sncfBoard();
+      longDistance.stopTimes = [longDistance.stopTimes[0]];
+      longDistance.stopTimes[0].stops = [{ name: "Lyon Perrache" }];
+      app.answer(longDistance);
+      await app.toolResult({ stopId: "IDFM:73626" }, station());
+      await flush();
+      app.answer({ ...longDistance, stopTimes: longDistance.stopTimes });
+      await choose("Lyon Perrache");
+
+      const rer = sncfBoard();
+      rer.stopTimes = [{ ...rer.stopTimes[0], mode: "REGIONAL_RAIL", line: "A", agency: "RER", stops: [{ name: "Marne-la-Vallée Chessy" }] }];
+      app.answer(rer);
+      tabs()[1].click();
+      await flush();
+      expect(app.callServerTool).toHaveBeenLastCalledWith({
+        name: "departures",
+        arguments: expect.not.objectContaining({ via: expect.anything() }),
+      });
+      expect(options()).toEqual(["All destinations", "Marne-la-Vallée Chessy"]);
+      expect(destination().value).toBe("");
+
+      app.answer(longDistance);
+      tabs()[0].click();
+      await flush();
+      // the trains of the tab in the first result, without the stations of the RER
+      expect(options()).toEqual(["All destinations", "Bruxelles Midi", "Lyon Perrache", "Paris Gare de Lyon Hall 1 - 2"]);
+    });
+
     it("lists a station once, whatever its spelling in the feeds", async () => {
       const app = await loadView("departures");
       const result = board();
