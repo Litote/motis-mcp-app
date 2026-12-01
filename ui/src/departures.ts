@@ -81,9 +81,15 @@ const app = startView("MOTIS departures", {
       void loadOpposite();
       return;
     }
-    // the departures of the tab in the result first, then all of them
-    show({ ...departures, stopTimes: departures.stopTimes.filter((st) => inTab(activeTab!, st)) }, false);
-    void selectTab(activeTab);
+    // the board drawn once, with all the departures of its tab: drawn first with the few of them in the result (the
+    // buses of the station before its trains), its height would change twice, the host resizing the view and its page
+    // jumping. The departures of the result, its stop kept for the request, are drawn if the tab cannot be loaded.
+    const inResult: DeparturesResult = { ...departures, stopTimes: departures.stopTimes.filter((st) => inTab(activeTab!, st)) };
+    current = inResult;
+    destinationsByTab.set(tabKey(), stationsOf(inResult));
+    void selectTab(activeTab).then((shown) => {
+      if (!shown && rendering === lastRender && current === inResult) show(inResult, false);
+    });
   },
   displayModeChanged: () => {
     const trip = panelTrip;
@@ -145,8 +151,11 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
   }
 }
 
-/** Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any). */
-function selectTab(tab: StationTab, changes: Args = {}): Promise<void> {
+/**
+ * Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any); false when
+ * they could not be loaded.
+ */
+function selectTab(tab: StationTab, changes: Args = {}): Promise<boolean> {
   activeTab = tab;
   const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined });
   void loadOpposite();
@@ -504,15 +513,17 @@ function fillsBoard(data: DeparturesResult): boolean {
 /** Number of the last board request: the answers of the previous ones (another tab clicked meanwhile) are ignored. */
 let lastReload = 0;
 
-async function reload(changes: Args): Promise<void> {
+async function reload(changes: Args): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
   boardArgs = { ...boardArgs, ...rest, stopId: boardArgs.stopId ?? (current?.kind === "departures" ? current.stop.stopId : undefined) };
   const request = ++lastReload;
   try {
     const data = await callTool<DeparturesResult>(app, "departures", { ...boardArgs, pageCursor });
     if (request === lastReload) show(data, false);
+    return true;
   } catch {
     // reported in the status bar
+    return false;
   }
 }
 
