@@ -110,7 +110,10 @@ function AssistantMessage() {
 function Thread() {
   return (
     <ThreadPrimitive.Root className="thread">
-      <ThreadPrimitive.Viewport className="thread-viewport">
+      {/* the question sent goes to the top and the answer is not followed: the text written under a view does not
+          push it out of the screen. No scroll on the first message either: no history is loaded, and its pending scroll
+          to the bottom would follow the view growing */}
+      <ThreadPrimitive.Viewport className="thread-viewport" turnAnchor="top" scrollToBottomOnInitialize={false}>
         <ThreadPrimitive.Empty>
           <div className="welcome">
             <h2>{t("welcome.title")}</h2>
