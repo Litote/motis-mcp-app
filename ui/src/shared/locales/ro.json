@@ -25,7 +25,7 @@
   "departures.scheduled": "programat la {time}",
   "departures.expected": "estimat la {time}",
   "departures.delay": "+{minutes} min",
-  "departures.dayShift": "{shift} zi",
+  "departures.dayShift": "{shift}z",
   "departures.cancelled": "anulat",
   "departures.onTime": "la timp",
   "departures.none": "Nicio plecare în această perioadă.",

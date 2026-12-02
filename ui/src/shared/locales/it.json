@@ -24,7 +24,7 @@
   "departures.scheduled": "previsto alle {time}",
   "departures.expected": "atteso alle {time}",
   "departures.delay": "+{minutes} min",
-  "departures.dayShift": "{shift} g",
+  "departures.dayShift": "{shift}g",
   "departures.cancelled": "soppresso",
   "departures.onTime": "in orario",
   "departures.none": "Nessuna partenza in questo periodo.",
