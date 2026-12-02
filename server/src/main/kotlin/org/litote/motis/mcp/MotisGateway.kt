@@ -68,8 +68,11 @@ class UnknownStopException(val stopId: String) :
 /** Radius of the area around a stop searched for the shapes of its lines, in km. */
 private const val NEARBY_SHAPES_RADIUS_KM = 0.3
 
-/** Points of the shapes kept by [MotisGateway] (8 bytes each, see [LineShape]): 24 MB, a few large stations. */
-private const val NEARBY_SHAPES_MAX_POINTS = 3_000_000L
+/**
+ * Points of the shapes kept by [MotisGateway] (8 bytes each, see [LineShape]): 64 MB, 15 to 30 large stations on rails
+ * (300,000 to 600,000 points each), about 10% of the heap of a Lambda of 1024 MB (lambda/build.gradle.kts).
+ */
+private const val NEARBY_SHAPES_MAX_POINTS = 8_000_000L
 
 /** Length of a degree of latitude, in km. */
 internal const val KM_PER_DEGREE = 111.32
@@ -173,12 +176,13 @@ class MotisGateway(
      * Shapes of the lines passing near a point (rounded coordinates) on some tracks (see [LegGeometry.tracks]), lent to
      * the legs drawn straight: 3 to 6 MB from MOTIS around a large station (December 2026: 700,000 points at Paris
      * Montparnasse, 1.2 million at Lyon Part-Dieu, half of them of coaches and buses), kept decoded, at most
-     * [NEARBY_SHAPES_MAX_POINTS] points in total. Not cached when empty (a transient MOTIS failure).
+     * [NEARBY_SHAPES_MAX_POINTS] points in total. Kept 6 hours: the shapes change only when MOTIS reloads its timetable,
+     * and a miss downloads megabytes from MOTIS. Not cached when empty (a transient MOTIS failure).
      */
     private val nearbyShapesCache =
         TtlCache<NearbyShapesKey, List<LineShape>>(
             maxSize = 100,
-            ttl = 1.hours,
+            ttl = 6.hours,
             timeSource,
             name = "nearbyShapes",
             keep = { it.isNotEmpty() },
@@ -526,7 +530,9 @@ class MotisGateway(
      */
     private suspend fun nearbyShapes(key: NearbyShapesKey): List<LineShape> =
         try {
+            var loaded = false
             nearbyShapesCache.getOrPut(key) {
+                loaded = true
                 // zoomed in enough for MOTIS to keep all the lines of the area
                 val body = routes(BoundingBox.around(key.lat, key.lon, NEARBY_SHAPES_RADIUS_KM), zoom = 15.0)
                 body.polylines
@@ -537,6 +543,14 @@ class MotisGateway(
                         if (modes.none { it in key.tracks }) return@mapNotNull null
                         LineShape.decode(line.polyline.points, line.polyline.precision.toInt(), modes)
                     }.filter { it.size > 2 }
+            }.also { shapes ->
+                // to size the cache (NEARBY_SHAPES_MAX_POINTS) on the real usage
+                if (loaded) {
+                    logger.info {
+                        "Shapes near ${key.lat},${key.lon} (${key.tracks.sorted().joinToString()}): ${shapes.size} lines, " +
+                            "${shapes.sumOf { it.size }} points; cache: ${nearbyShapesCache.weightKept} points"
+                    }
+                }
             }
         } catch (e: CancellationException) {
             throw e
