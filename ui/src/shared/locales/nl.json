@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Bijv. een ontbrekende trein, een verkeerde tijd, een plaats die niet gevonden wordt…",
   "report.contact": "Je e-mailadres (optioneel, voor een antwoord)",
   "report.context": "Informatie die met de melding wordt verstuurd (aan te passen)",
+  "report.screenshot": "Deze afbeelding van de weergave bijvoegen",
+  "report.screenshotCapturing": "Weergave vastleggen…",
   "report.privacy": "Alleen met de informatie hierboven naar de ontwikkelaars van deze app verstuurd, niet je gesprek.",
   "report.cancel": "Annuleren",
   "report.send": "Versturen",

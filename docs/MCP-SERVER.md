@@ -148,10 +148,13 @@ MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --http 
 
 The views and the web chat have a "Report a problem" button: a form where the user describes the problem, may give an
 e-mail address, and checks and edits what is sent with it (the view, the arguments of its last tool call, the language,
-the host, the browser). It calls the tool `report_problem`, reserved to the views (`_meta.ui.visibility` `["app"]`, not
+the host, the browser). A view attaches an image of itself (its DOM drawn by `modern-screenshot`, shown in the form, the
+user may uncheck it), the chat an image chosen or pasted by the user: a JPEG of at most 300 kB (the server takes JPEG,
+PNG or WebP up to 500 kB). It calls the tool `report_problem`, reserved to the views (`_meta.ui.visibility` `["app"]`, not
 offered to the model), which adds the version of the server, the MOTIS server and the time. The views show the button only
 when the host lets them call the tools of the server (capability `serverTools`). The report is written to
-`MOTIS_REPORTS_BUCKET` (`reports/yyyy/MM/dd/<id>.json`), else logged (one JSON line at the WARN level). Each report also
+`MOTIS_REPORTS_BUCKET` (`reports/yyyy/MM/dd/<id>.json`, its image next to it as `<id>.jpg`), else logged (one JSON
+line at the WARN level, without the image). Each report also
 logs a `PROBLEM_REPORT` line without its content, for an alarm. At most 30 reports an hour are kept by a process, and on
 AWS 5 an hour by client (`RequestGuard`).
 

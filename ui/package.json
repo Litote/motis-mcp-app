@@ -13,6 +13,7 @@
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@protomaps/basemaps": "5.7.2",
     "leaflet": "1.9.4",
+    "modern-screenshot": "4.7.0",
     "protomaps-leaflet": "5.1.0"
   },
   "devDependencies": {

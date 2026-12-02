@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type SubmitEvent } from "react";
 import { createPortal } from "react-dom";
 import { language, t } from "./i18n";
 import { callTool, connectMcp } from "./mcp";
+import { reportImage } from "./reportImage";
 
 /** Bounds of the fields, those of the server tool (server/.../tools/ReportTools.kt). */
 const MAX_DESCRIPTION_LENGTH = 4000;
@@ -21,13 +22,28 @@ async function sendReport(args: Record<string, unknown>): Promise<void> {
 }
 
 /**
- * Form of a problem report, over the page: the description, an optional e-mail address, and the [context] (what the
- * chat shows), checked and editable by the user before sending.
+ * Form of a problem report, over the page: the description, an optional e-mail address, the [context] (what the chat
+ * shows), checked and editable by the user before sending, and an optional image (a screenshot chosen or pasted).
  */
 function ReportDialog({ context, onClose, onSent }: Readonly<{ context: string; onClose(): void; onSent(): void }>) {
   const id = useId();
   const [description, setDescription] = useState("");
   const [contact, setContact] = useState("");
+  const [image, setImage] = useState<string | undefined>();
+  const [imageError, setImageError] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const attach = async (file: Blob | null | undefined) => {
+    if (!file) return;
+    const url = await reportImage(file);
+    setImage(url);
+    setImageError(!url);
+  };
+  const removeImage = () => {
+    setImage(undefined);
+    setImageError(false);
+    if (fileInput.current) fileInput.current.value = "";
+  };
   const [edited, setEdited] = useState(context);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +72,7 @@ function ReportDialog({ context, onClose, onSent }: Readonly<{ context: string; 
         context: edited.trim() || undefined,
         contact: contact.trim() || undefined,
         language: language(),
+        screenshot: image,
       });
       onSent();
     } catch (e) {
@@ -67,7 +84,17 @@ function ReportDialog({ context, onClose, onSent }: Readonly<{ context: string; 
 
   return (
     <dialog ref={dialog} className="report-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
-      <form onSubmit={(e) => void submit(e)}>
+      <form
+        onSubmit={(e) => void submit(e)}
+        onPaste={(e) => {
+          // a screenshot pasted anywhere in the form (the text pasted goes to its field)
+          const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+          if (file) {
+            e.preventDefault();
+            void attach(file);
+          }
+        }}
+      >
         <h2 id={`${id}-title`}>{t("report.title")}</h2>
         <label>
           {t("report.description")}
@@ -103,6 +130,25 @@ function ReportDialog({ context, onClose, onSent }: Readonly<{ context: string; 
             onChange={(e) => setEdited(e.target.value)}
           />
         </label>
+        <div className="report-image">
+          <label>
+            {t("report.attach")}
+            <input ref={fileInput} type="file" accept="image/*" onChange={(e) => void attach(e.target.files?.[0])} />
+          </label>
+          {image && (
+            <div className="report-thumbnail">
+              <img src={image} alt="" />
+              <button type="button" onClick={removeImage}>
+                {t("report.removeImage")}
+              </button>
+            </div>
+          )}
+          {imageError && (
+            <p className="report-error" role="alert">
+              {t("report.imageInvalid")}
+            </p>
+          )}
+        </div>
         <p className="report-privacy">{t("report.privacy")}</p>
         {error && (
           <p className="report-error" role="alert">

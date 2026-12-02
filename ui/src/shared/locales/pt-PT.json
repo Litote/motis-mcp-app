@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Ex.: um comboio em falta, uma hora errada, um local não encontrado…",
   "report.contact": "O seu e-mail (opcional, para receber uma resposta)",
   "report.context": "Informações enviadas com a comunicação (pode editá-las)",
+  "report.screenshot": "Anexar esta imagem da vista",
+  "report.screenshotCapturing": "A capturar a vista…",
   "report.privacy": "Enviado aos programadores desta aplicação apenas com as informações acima, não a sua conversa.",
   "report.cancel": "Cancelar",
   "report.send": "Enviar",

@@ -104,4 +104,44 @@ describe("report", () => {
     expect(field("description").value).toBe("bug");
     expect(done).not.toHaveBeenCalled();
   });
+
+  it("shows the image of the view, sent unless unchecked", async () => {
+    const image = "data:image/jpeg;base64,/9j/4AAQ";
+    const { app, callServerTool } = fakeApp();
+    installReport(app, () => context, () => {}, () => Promise.resolve(image));
+    toggle().click();
+    await flush();
+    const thumbnail = form().querySelector<HTMLImageElement>(".report-screenshot img")!;
+    expect(thumbnail.hidden).toBe(false);
+    expect(thumbnail.getAttribute("src")).toBe(image);
+
+    field("description").value = "bug";
+    form().requestSubmit();
+    await flush();
+    expect(callServerTool.mock.calls[0][0].arguments.screenshot).toBe(image);
+
+    toggle().click();
+    await flush();
+    const attach = form().elements.namedItem("screenshot") as HTMLInputElement;
+    expect(attach.checked).toBe(true);
+    attach.click();
+    field("description").value = "again";
+    form().requestSubmit();
+    await flush();
+    expect(callServerTool.mock.calls[1][0].arguments.screenshot).toBeUndefined();
+  });
+
+  it("sends the report without image when the view cannot be drawn", async () => {
+    const { app, callServerTool } = fakeApp();
+    installReport(app, () => context, () => {}, () => Promise.reject(new Error("tainted canvas")));
+    toggle().click();
+    await flush();
+    expect(form().querySelector<HTMLElement>(".report-screenshot label")!.hidden).toBe(true);
+    expect(form().querySelector<HTMLElement>(".report-screenshot p")!.hidden).toBe(true);
+
+    field("description").value = "bug";
+    form().requestSubmit();
+    await flush();
+    expect(callServerTool.mock.calls[0][0].arguments.screenshot).toBeUndefined();
+  });
 });

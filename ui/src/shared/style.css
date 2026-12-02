@@ -503,6 +503,36 @@ input[type="checkbox"] {
   margin: 0;
 }
 
+.report-screenshot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-screenshot label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.report-screenshot img {
+  max-width: 240px;
+  max-height: 160px;
+  object-fit: contain;
+  object-position: left top;
+  align-self: flex-start;
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-sm);
+}
+
+.report-screenshot img.excluded {
+  opacity: 0.3;
+}
+
+.report-screenshot [hidden] {
+  display: none;
+}
+
 .report-message:not([hidden]) {
   color: var(--color-text-danger);
 }

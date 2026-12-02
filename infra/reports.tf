@@ -1,5 +1,5 @@
 # Problems reported from the views and the web chat (tool report_problem, ReportTools.kt): one JSON object per report,
-# reports/yyyy/MM/dd/<id>.json, written by the MCP function, deleted after a year (privacy policies of web/public). The
+# reports/yyyy/MM/dd/<id>.json, and its image next to it (<id>.jpg, png or webp) if any, written by the MCP function, deleted after a year (privacy policies of web/public). The
 # maintainer is told by the problem-report alarm (alerts.tf), and reads the reports with the AWS console or CLI.
 # Personal data (what the users write, their e-mail address if they give one): the deploy and plan roles manage the
 # bucket, not its objects (bootstrap/), and Terraform does not empty it when destroyed.

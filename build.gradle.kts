@@ -59,8 +59,9 @@ sonar {
             "sonar.exclusions",
             "**/*.test.ts,**/*.test.tsx,ui/src/test/**,**/.terraform/**,web/src/DevHost.tsx,web/src/dev.tsx",
         )
-        // Translations: the dictionaries of each language have the same keys
-        property("sonar.cpd.exclusions", "**/i18n.ts")
+        // Translations: the dictionaries of each language have the same keys; jpeg.ts: the same file in ui/ and web/,
+        // built apart
+        property("sonar.cpd.exclusions", "**/i18n.ts,**/jpeg.ts")
         // vitest coverage (npm run coverage in ui/ and web/)
         property("sonar.javascript.lcov.reportPaths", "ui/coverage/lcov.info,web/coverage/lcov.info")
         // Access logs of the buckets and CloudFront distributions: a log bucket billed for a public demo, not needed

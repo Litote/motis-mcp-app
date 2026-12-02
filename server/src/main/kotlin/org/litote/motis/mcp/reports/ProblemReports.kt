@@ -16,7 +16,8 @@ const val PROBLEM_REPORT_MARKER = "PROBLEM_REPORT"
 
 /**
  * A problem reported by a user from a view or the web chat. [context] is what the view or the chat showed (tool,
- * arguments, language…), checked and possibly edited by the user before sending. No IP address is kept.
+ * arguments, language…), checked and possibly edited by the user before sending; [screenshot] is the name of its image,
+ * kept next to it (a capture of the view, or an image attached in the chat), if any. No IP address is kept.
  */
 @Serializable
 data class ProblemReport(
@@ -30,7 +31,28 @@ data class ProblemReport(
     val contact: String? = null,
     val language: String? = null,
     val host: String? = null,
+    val screenshot: String? = null,
 )
+
+/** Image of a report: a JPEG, PNG or WebP, checked by its first bytes. */
+class Screenshot(val bytes: ByteArray, val contentType: String, val extension: String) {
+    companion object {
+        /** Largest image kept: the views and the chat send about 300 kB at most. */
+        const val MAX_BYTES = 500_000
+
+        /** The image of [bytes], or null when they are not a JPEG, PNG or WebP. */
+        fun of(bytes: ByteArray): Screenshot? {
+            fun startsWith(vararg prefix: Int, at: Int = 0) =
+                bytes.size >= at + prefix.size && prefix.indices.all { bytes[at + it] == prefix[it].toByte() }
+            return when {
+                startsWith(0xFF, 0xD8, 0xFF) -> Screenshot(bytes, "image/jpeg", "jpg")
+                startsWith(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) -> Screenshot(bytes, "image/png", "png")
+                startsWith(0x52, 0x49, 0x46, 0x46) && startsWith(0x57, 0x45, 0x42, 0x50, at = 8) -> Screenshot(bytes, "image/webp", "webp")
+                else -> null
+            }
+        }
+    }
+}
 
 internal val reportJson =
     Json {
@@ -39,23 +61,35 @@ internal val reportJson =
         prettyPrint = true
     }
 
-/** Where the reports are kept. */
+/** Where the reports are kept, with their [ProblemReport.screenshot] if any. */
 fun interface ReportSink {
-    suspend fun store(report: ProblemReport)
+    suspend fun store(report: ProblemReport, screenshot: Screenshot?)
 }
 
-/** The reports in the logs, one JSON line each: a server without storage (self-hosting). */
+/** The reports in the logs, one JSON line each: a server without storage (self-hosting). Their images are not kept. */
 object LogReportSink : ReportSink {
     private val compact = Json(reportJson) { prettyPrint = false }
 
-    override suspend fun store(report: ProblemReport) {
-        logger.warn { "Problem report ${compact.encodeToString(ProblemReport.serializer(), report)}" }
+    override suspend fun store(report: ProblemReport, screenshot: Screenshot?) {
+        val kept = report.copy(screenshot = screenshot?.let { "not kept (${it.contentType}, ${it.bytes.size} bytes)" })
+        logger.warn { "Problem report ${compact.encodeToString(ProblemReport.serializer(), kept)}" }
     }
 }
 
-/** The reports in the S3 [bucket], one JSON object each: `reports/yyyy/MM/dd/<id>.json`. */
+/**
+ * The reports in the S3 [bucket], one JSON object each, `reports/yyyy/MM/dd/<id>.json`, and its image next to it,
+ * `reports/yyyy/MM/dd/<id>.<jpg|png|webp>` (written first: a report never names a missing image).
+ */
 class S3ReportSink(private val client: S3Client, private val bucket: String) : ReportSink {
-    override suspend fun store(report: ProblemReport) {
+    override suspend fun store(report: ProblemReport, screenshot: Screenshot?) {
+        screenshot?.let { image ->
+            client.putObject {
+                bucket = this@S3ReportSink.bucket
+                key = key(report, image.extension)
+                body = ByteStream.fromBytes(image.bytes)
+                contentType = image.contentType
+            }
+        }
         client.putObject {
             bucket = this@S3ReportSink.bucket
             key = key(report)
@@ -65,9 +99,9 @@ class S3ReportSink(private val client: S3Client, private val bucket: String) : R
     }
 
     companion object {
-        fun key(report: ProblemReport): String {
+        fun key(report: ProblemReport, extension: String = "json"): String {
             val day = report.receivedAt.substringBefore('T').replace('-', '/')
-            return "reports/$day/${report.id}.json"
+            return "reports/$day/${report.id}.$extension"
         }
     }
 }
@@ -98,16 +132,19 @@ class ProblemReports(
         return ++count <= maxPerHour
     }
 
-    /** Keeps a report built by [build] from its time of reception; [TooManyReportsException] when over the bound. */
-    suspend fun submit(build: (receivedAt: Instant) -> ProblemReport): ProblemReport {
+    /**
+     * Keeps a report built by [build] from its time of reception, with its [screenshot]; [TooManyReportsException] when
+     * over the bound.
+     */
+    suspend fun submit(screenshot: Screenshot? = null, build: (receivedAt: Instant) -> ProblemReport): ProblemReport {
         val now = clock.now()
         if (!admit(now)) {
             logger.warn { "$PROBLEM_REPORT_MARKER refused: more than $maxPerHour reports this hour" }
             throw TooManyReportsException()
         }
-        val report = build(now)
-        sink.store(report)
-        logger.warn { "$PROBLEM_REPORT_MARKER: report ${report.id} from ${report.source}" }
+        val report = build(now).let { r -> screenshot?.let { r.copy(screenshot = "${r.id}.${it.extension}") } ?: r }
+        sink.store(report, screenshot)
+        logger.warn { "$PROBLEM_REPORT_MARKER: report ${report.id} from ${report.source}${if (screenshot != null) ", with an image" else ""}" }
         return report
     }
 

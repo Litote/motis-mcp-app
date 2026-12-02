@@ -18,6 +18,8 @@ import org.litote.motis.mcp.reports.ProblemReport
 import org.litote.motis.mcp.reports.ProblemReports
 import org.litote.motis.mcp.reports.ReportSink
 import org.litote.motis.mcp.reports.S3ReportSink
+import org.litote.motis.mcp.reports.Screenshot
+import java.util.Base64
 import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,7 +32,12 @@ import kotlin.time.Instant
 
 class ReportToolsTest {
     private val stored: MutableList<ProblemReport> = Collections.synchronizedList(mutableListOf())
-    private val sink = ReportSink { stored += it }
+    private val images: MutableList<Screenshot?> = Collections.synchronizedList(mutableListOf())
+    private val sink =
+        ReportSink { report, screenshot ->
+            stored += report
+            images += screenshot
+        }
 
     private class TestClock(var now: Instant) : Clock {
         override fun now(): Instant = now
@@ -129,9 +136,49 @@ class ReportToolsTest {
 
     @Test
     fun `a storage failure is a tool error without its details`() =
-        withClient(ProblemReports({ error("S3 down") }, clock = clock)) { client ->
+        withClient(ProblemReports({ _, _ -> error("S3 down") }, clock = clock)) { client ->
             val result = client.callTool("report_problem", mapOf("description" to "bug", "source" to "web"))
             assertEquals(true, result.isError)
             assertNull(Regex("S3").find(result.text()))
         }
+
+    @Test
+    fun `an image is kept next to the report, from a data URL or plain base64`() =
+        withClient { client ->
+            val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 1, 2, 3)
+            val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0)
+            val encode = { bytes: ByteArray -> Base64.getEncoder().encodeToString(bytes) }
+            listOf("data:image/jpeg;base64,${encode(jpeg)}", encode(png)).forEach { screenshot ->
+                val result = client.callTool("report_problem", mapOf("description" to "bug", "source" to "departures", "screenshot" to screenshot))
+                assertTrue(result.isError != true, result.text())
+            }
+            assertEquals(listOf("image/jpeg", "image/png"), images.map { it?.contentType })
+            assertTrue(jpeg.contentEquals(images[0]!!.bytes))
+            assertEquals("${stored[0].id}.jpg", stored[0].screenshot)
+            assertEquals("${stored[1].id}.png", stored[1].screenshot)
+            assertEquals("reports/2026/12/02/${stored[0].id}.jpg", S3ReportSink.key(stored[0], "jpg"))
+        }
+
+    @Test
+    fun `an image too large, not in base64 or not an image is refused`() =
+        withClient { client ->
+            val tooLarge = ByteArray(Screenshot.MAX_BYTES + 1).also { it[0] = 0xFF.toByte(); it[1] = 0xD8.toByte(); it[2] = 0xFF.toByte() }
+            listOf(
+                Base64.getEncoder().encodeToString(tooLarge),
+                "not base64 !",
+                Base64.getEncoder().encodeToString("<svg onload=alert(1)>".toByteArray()),
+            ).forEach { screenshot ->
+                val result = client.callTool("report_problem", mapOf("description" to "bug", "source" to "web", "screenshot" to screenshot))
+                assertEquals(true, result.isError, result.text())
+                assertTrue(result.text().startsWith("Invalid argument: 'screenshot'"), result.text())
+            }
+            assertEquals(emptyList(), stored.toList())
+        }
+
+    @Test
+    fun `the WebP images are recognized by their RIFF header`() {
+        val webp = "RIFF".toByteArray() + byteArrayOf(0, 0, 0, 0) + "WEBPVP8 ".toByteArray()
+        assertEquals("webp", Screenshot.of(webp)?.extension)
+        assertNull(Screenshot.of("RIFF....WAVE".toByteArray()))
+    }
 }

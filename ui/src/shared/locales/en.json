@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "E.g. a missing train, a wrong time, a place not found…",
   "report.contact": "Your e-mail address (optional, to get an answer)",
   "report.context": "Information sent with the report (you can edit it)",
+  "report.screenshot": "Attach this image of the view",
+  "report.screenshotCapturing": "Capturing the view…",
   "report.privacy": "Sent to the developers of this app with the information above only, not your conversation.",
   "report.cancel": "Cancel",
   "report.send": "Send",
