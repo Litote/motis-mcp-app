@@ -23,6 +23,7 @@
   "departures.scheduled": "计划 {time}",
   "departures.expected": "预计 {time}",
   "departures.delay": "+{minutes} 分",
+  "departures.dayShift": "{shift}天",
   "departures.cancelled": "已取消",
   "departures.onTime": "准点",
   "departures.none": "此时段内无出发班次。",

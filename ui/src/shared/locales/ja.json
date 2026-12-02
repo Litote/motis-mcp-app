@@ -23,6 +23,7 @@
   "departures.scheduled": "定刻 {time}",
   "departures.expected": "{time} 見込み",
   "departures.delay": "+{minutes} 分",
+  "departures.dayShift": "{shift}日",
   "departures.cancelled": "運休",
   "departures.onTime": "定刻",
   "departures.none": "この時間帯の発車はありません。",

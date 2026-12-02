@@ -23,6 +23,7 @@
   "departures.scheduled": "예정 {time}",
   "departures.expected": "{time} 도착 예상",
   "departures.delay": "+{minutes}분",
+  "departures.dayShift": "{shift}일",
   "departures.cancelled": "운행 취소",
   "departures.onTime": "정시",
   "departures.none": "이 시간대에 출발 편이 없습니다.",
