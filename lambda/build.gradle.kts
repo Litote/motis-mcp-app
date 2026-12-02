@@ -56,6 +56,9 @@ graalvmNative {
                 "--enable-native-access=ALL-UNNAMED",
                 "--no-fallback",
                 "-H:+ReportExceptionStackTraces",
+                // The heap stops at 60% of the Lambda memory (default 80%): with the image and the threads, 80% went
+                // past the memory of the function, which froze until its timeout instead of collecting
+                "-R:MaximumHeapSizePercent=60",
             )
         }
     }
