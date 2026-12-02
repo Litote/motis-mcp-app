@@ -32,6 +32,19 @@ class PolylineCodecTest {
     }
 
     @Test
+    fun `decodes in millionths of a degree, read back as the points of a line shape`() {
+        assertEquals(
+            listOf(38_500_000, -120_200_000, 40_700_000, -120_950_000, 43_252_000, -126_453_000),
+            PolylineCodec.decodeMicroDegrees(encoded, 5).toList(),
+        )
+        val shape = LineShape.decode(PolylineCodec.encode(points, 6), 6, emptySet())
+        assertEquals(3, shape.size)
+        assertClose(points, shape.points)
+        assertClose(points.asReversed(), shape.points.asReversed())
+        assertClose(points.subList(1, 3), shape.points.subList(1, 3))
+    }
+
+    @Test
     fun `clip keeps the parts inside the box with one point outside at both ends`() {
         val line = listOf(0.0 to 0.0, 1.0 to 1.0, 2.0 to 2.0, 3.0 to 3.0, 4.0 to 4.0, 5.0 to 5.0, 2.0 to 2.5)
         val parts = PolylineCodec.clip(line, BoundingBox(1.5, 1.5, 3.5, 3.5))

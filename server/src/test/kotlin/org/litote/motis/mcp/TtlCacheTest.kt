@@ -30,6 +30,45 @@ class TtlCacheTest {
         }
 
     @Test
+    fun `the least recently used values are evicted beyond the max weight`() =
+        runBlocking {
+            val cache = TtlCache<String, String>(maxSize = 10, ttl = 5.minutes, time, maxWeight = 5, weight = { it.length.toLong() })
+
+            cache.get("a") // a1: 2
+            cache.get("b") // b2: 2
+            cache.get("a")
+            assertEquals(4, cache.weightKept)
+            cache.get("c") // c3: 2, b2 evicted
+            assertEquals(4, cache.weightKept)
+            assertEquals("a1", cache.get("a"))
+            assertEquals("c3", cache.get("c"))
+            assertEquals("b4", cache.get("b"))
+        }
+
+    @Test
+    fun `a value heavier than the max weight is not kept`() =
+        runBlocking {
+            val cache = TtlCache<String, String>(maxSize = 10, ttl = 5.minutes, time, maxWeight = 3, weight = { it.length.toLong() })
+
+            cache.get("a")
+            assertEquals("long2", cache.getOrPut("long") { "long${++loads}" })
+            assertEquals("a1", cache.get("a"))
+            assertEquals("long3", cache.getOrPut("long") { "long${++loads}" })
+            assertEquals(2, cache.weightKept)
+        }
+
+    @Test
+    fun `an expired value no longer weighs`() =
+        runBlocking {
+            val cache = TtlCache<String, String>(maxSize = 10, ttl = 5.minutes, time, maxWeight = 5, weight = { it.length.toLong() })
+
+            cache.get("a")
+            time += 5.minutes
+            assertEquals("a2", cache.get("a"))
+            assertEquals(2, cache.weightKept)
+        }
+
+    @Test
     fun `the least recently used value is evicted`() =
         runBlocking {
             val cache = TtlCache<String, String>(maxSize = 2, ttl = 5.minutes, time)
