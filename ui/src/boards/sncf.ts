@@ -122,7 +122,8 @@ const css = `
   ol.sncf-board .categorie { font-size: 0.55rem; font-weight: 600; }
   ol.sncf-board .categorie:empty { display: none; }
   ol.sncf-board .numero { font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; }
-  ol.sncf-board .etat { font-size: 0.65rem; }
+  /* "retard 20 min" on two lines rather than cut */
+  ol.sncf-board .etat { font-size: 0.65rem; line-height: 1.05; white-space: normal; }
   ol.sncf-board .alterne > .ident { animation: sncf-ident 6s steps(1, end) infinite; }
   ol.sncf-board .alterne > .etat { animation: sncf-etat 6s steps(1, end) infinite; }
   @keyframes sncf-ident { 0% { visibility: visible; } 50% { visibility: hidden; } }
