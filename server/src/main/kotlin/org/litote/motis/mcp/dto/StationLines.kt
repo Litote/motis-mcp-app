@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.dto
 
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -24,7 +25,10 @@ private val TRAIN_MODES = setOf("RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGH
  */
 fun DeparturesResult.distinctTrains(): DeparturesResult = copy(stopTimes = stopTimes.distinctTrains())
 
-/** The stop times of the same train in several feeds kept once, sorted by time (see [DeparturesResult.distinctTrains]). */
+/**
+ * The stop times of the same train in several feeds kept once, sorted by time (see [DeparturesResult.distinctTrains]), a
+ * trip through several stops of the station in a row at the first one only (see [firstOfConsecutiveStops]).
+ */
 internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
     val unique = groupBy { it.key() }.values.map { same -> same.first().withRealTimeOf(same) }
     fun StopTimeDto.slot() = Triple(scheduledTime, agency.lowercase(), lineName())
@@ -39,7 +43,21 @@ internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
                 else -> it
             }
         }
-    return kept.sortedBy { it.instant() }
+    return kept.sortedBy { it.instant() }.firstOfConsecutiveStops()
+}
+
+/**
+ * A trip through several stops of the station in a row, as a bus at the stops around a square (the 91 at Gare Montparnasse
+ * and Place de Catalogne), kept at the first one only: the stop of the next one is its next stop (its previous stop for an
+ * arrival), the trip has one stop less (one more) after it. A trip back at the station after a loop is kept again.
+ */
+private fun List<StopTimeDto>.firstOfConsecutiveStops(): List<StopTimeDto> {
+    val lastPassage = mutableMapOf<String, StopTimeDto>()
+    return filter { st ->
+        val previous = lastPassage.put(st.tripId, st)?.stops?.size
+        val stops = st.stops?.size
+        previous == null || stops == null || abs(previous - stops) != 1
+    }
 }
 
 /** This stop time with the real time of one of its [twins] (the same train in other feeds), when it has none. */

@@ -62,5 +62,6 @@ internal fun StopTimeDto.instant(): Instant = Instant.parse(time ?: scheduledTim
  */
 internal fun StopTimeDto.key(): String {
     val number = trainNumber ?: headsign.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
-    return if (number != null) "$scheduledTime $number" else tripId
+    // a trip without number at each of its stops of the station: the next ones kept or not by firstOfConsecutiveStops
+    return "$scheduledTime ${number ?: tripId}"
 }
