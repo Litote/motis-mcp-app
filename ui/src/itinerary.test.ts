@@ -35,6 +35,21 @@ describe("itinerary view", () => {
     expect($<HTMLButtonElement>("#earlier").disabled).toBe(false);
   });
 
+  it("marks the times on another day than the one asked, a journey through midnight", async () => {
+    const app = await loadView("itinerary");
+    const data = journey();
+    data.itineraries[2].endTime = "2026-10-12T22:40:00Z";
+    await app.toolResult({ time: "2026-10-12T22:00" }, data);
+
+    expect(items("#itineraries li .trip-head strong")).toEqual(["23:10 → 23:32", "23:14 → 23:38", "23:18 → 00:40+1d", "23:10 → 23:32"]);
+
+    await app.toolResult({ time: "2026-10-11T22:00" }, journey());
+
+    expect(items("#itineraries li .trip-head strong")[0]).toBe("23:10+1d → 23:32+1d");
+    expect(items("#legs > li")[0]).toBe("23:10+1d Start Walk 562 m (8 min)");
+    expect($("#legs .day-shift").title).toBe("Mon 12 Oct");
+  });
+
   it("names the ends given as coordinates in the language of the host", async () => {
     FakeApp.nextLocale = "fr-FR";
     const app = await loadView("itinerary");

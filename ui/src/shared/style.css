@@ -842,6 +842,15 @@ input[type="checkbox"] {
   gap: 5px;
 }
 
+/* a time on another day than the one asked: +1, J+1… */
+.day-shift {
+  margin-left: 2px;
+  font-size: 0.6em;
+  font-weight: 600;
+  vertical-align: super;
+  line-height: 0;
+}
+
 /* service alerts: a sign on the rows, the details in lists; red when the service is interrupted */
 .alert-mark {
   display: inline-flex;

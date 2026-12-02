@@ -1,6 +1,6 @@
 // Departures board (departures) and trip timeline (trip_details).
 import { callTool, isFullscreen, startView, type Args } from "./shared/app";
-import { day, dayShiftMark, delayMinutes, duration, esc, lineBadge, localDate, stopTimeHtml, time } from "./shared/format";
+import { askedDay, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
 import { t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
@@ -463,7 +463,7 @@ function boardHtml(data: DeparturesResult): string {
   const alerts: BoardAlerts = { table: data.alerts, own: new Set([...counts].filter(([, n]) => n === 1).map(([i]) => i)) };
   const shared = [...counts.keys()].filter((i) => !alerts.own.has(i)).filter((i) => data.alerts?.[i]);
   const note = alertBanner(alertsOf(data.alerts, shared), tz, shared.map((i) => alertTrains(data.stopTimes, i))) + theoreticalNote;
-  const reference = askedDay(data, tz);
+  const reference = boardDay(data, tz);
   const country = countryBoard(data);
   if (country) {
     // in the order of their scheduled times, shown on the board, as at the stations: a late train keeps its place
@@ -488,16 +488,7 @@ function boardHtml(data: DeparturesResult): string {
  * offset, else the day of its first departure, shown in its subtitle. The departures of the other days are marked
  * "J+1", "J-1"...
  */
-function askedDay(data: DeparturesResult, tz?: string): string | undefined {
-  const asked = typeof boardArgs.time === "string" ? boardArgs.time : undefined;
-  const date = asked && /^\d{4}-\d{2}-\d{2}/.exec(asked)?.[0];
-  if (!asked || !date) {
-    const first = data.stopTimes[0]?.time;
-    return first ? localDate(first, tz) : undefined;
-  }
-  // with an offset, the day of that instant at the station
-  return /(Z|[+-]\d{2}:?\d{2})$/.test(asked) ? localDate(asked, tz) : date;
-}
+const boardDay = (data: DeparturesResult, tz?: string): string | undefined => askedDay(boardArgs.time, data.stopTimes[0]?.time, tz);
 
 /** Scheduled time of a departure in ms, its expected one without it (sorts the boards of the countries). */
 const scheduledAt = (st: StopTimeDto) => Date.parse(st.scheduledTime ?? st.time ?? "") || 0;
@@ -937,7 +928,6 @@ style.textContent = `
   ol.timeline .dot.end { width: 14px; height: 14px; margin-left: 2px; }
   /* room for the train on the dot of its stop */
   ol.timeline .time { padding-left: 6px; font-variant-numeric: tabular-nums; }
-  .day-shift { margin-left: 2px; font-size: 0.6em; font-weight: 600; vertical-align: super; line-height: 0; }
   ol.timeline .board-stop .name { font-weight: 700; }
   /* the train where it is now: on the dot of its stop, or on the line between two stops */
   ol.timeline .between { display: grid; grid-template-columns: 18px; min-height: 26px; align-items: center; position: relative; }
