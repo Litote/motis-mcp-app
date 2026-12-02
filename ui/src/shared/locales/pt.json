@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Ex.: um trem faltando, um horário errado, um lugar não encontrado…",
   "report.contact": "Seu e-mail (opcional, para receber uma resposta)",
   "report.context": "Informações enviadas com o relato (você pode editá-las)",
+  "report.screenshot": "Anexar esta imagem da visualização",
+  "report.screenshotCapturing": "Capturando a visualização…",
   "report.privacy": "Enviado aos desenvolvedores deste app apenas com as informações acima, não a sua conversa.",
   "report.cancel": "Cancelar",
   "report.send": "Enviar",

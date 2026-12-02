@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Es.: un treno mancante, un orario sbagliato, un luogo non trovato…",
   "report.contact": "Il tuo indirizzo e-mail (facoltativo, per ricevere una risposta)",
   "report.context": "Informazioni inviate con la segnalazione (modificabili)",
+  "report.screenshot": "Allega questa immagine della vista",
+  "report.screenshotCapturing": "Acquisizione della vista…",
   "report.privacy": "Inviata agli sviluppatori di questa app solo con le informazioni qui sopra, non la tua conversazione.",
   "report.cancel": "Annulla",
   "report.send": "Invia",

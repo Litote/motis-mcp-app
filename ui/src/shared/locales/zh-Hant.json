@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "例如：缺少某班列車、時間錯誤、找不到地點…",
   "report.contact": "你的電子郵件地址（選填，用於接收回覆）",
   "report.context": "隨回報傳送的資訊（可編輯）",
+  "report.screenshot": "附上此檢視的圖片",
+  "report.screenshotCapturing": "正在擷取檢視…",
   "report.privacy": "僅將上述資訊傳送給本應用程式的開發者，不會傳送你的對話。",
   "report.cancel": "取消",
   "report.send": "傳送",

@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "مثلًا: قطار مفقود، أو وقت خاطئ، أو مكان لم يُعثر عليه…",
   "report.contact": "بريدك الإلكتروني (اختياري، لتلقي رد)",
   "report.context": "المعلومات المرسلة مع البلاغ (يمكنك تعديلها)",
+  "report.screenshot": "إرفاق صورة العرض هذه",
+  "report.screenshotCapturing": "جارٍ التقاط العرض…",
   "report.privacy": "يُرسل إلى مطوري هذا التطبيق مع المعلومات أعلاه فقط، وليس محادثتك.",
   "report.cancel": "إلغاء",
   "report.send": "إرسال",

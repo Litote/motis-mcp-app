@@ -144,7 +144,8 @@ The stations of the journeys between cities are kept in the DynamoDB table `<nam
 again on an account bootstrapped before).
 
 The problems reported from the views and the web chat are written by the Lambda to the bucket
-`<name>-reports-<account id>` (`infra/reports.tf`, `reports/yyyy/MM/dd/<id>.json`, deleted after a year), and the alarm
+`<name>-reports-<account id>` (`infra/reports.tf`, `reports/yyyy/MM/dd/<id>.json` and its image `<id>.jpg` if any,
+deleted after a year), and the alarm
 `<name>-problem-report` sends an e-mail when one arrives. They are personal data (what the users write, their e-mail address
 if they give one): the deploy and plan roles manage the bucket but cannot read its objects, read them with your own
 credentials (`aws s3 cp s3://<bucket>/reports/ . --recursive`), and delete them on request. The Lambda role needs its

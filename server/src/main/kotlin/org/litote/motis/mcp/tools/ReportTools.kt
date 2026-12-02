@@ -20,7 +20,9 @@ import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.apps.ToolVisibility
 import org.litote.motis.mcp.reports.ProblemReport
 import org.litote.motis.mcp.reports.ProblemReports
+import org.litote.motis.mcp.reports.Screenshot
 import org.litote.motis.mcp.reports.TooManyReportsException
+import java.util.Base64
 import java.util.UUID
 
 private val logger = KotlinLogging.logger {}
@@ -56,6 +58,7 @@ fun Server.addReportTools(reports: ProblemReports, motisBaseUrl: String) {
             string("contact", "E-mail address of the user, to answer the report (optional)")
             string("language", "Language of the interface")
             string("host", "Host showing the view (e.g. its name and version)")
+            string("screenshot", "Image of the problem, checked by the user: a JPEG, PNG or WebP data URL or base64 (at most ${Screenshot.MAX_BYTES / 1000} kB)")
         }
     addTool(
         Tool(
@@ -73,7 +76,8 @@ fun Server.addReportTools(reports: ProblemReports, motisBaseUrl: String) {
     ) { request ->
         val args = Args(request.arguments ?: JsonObject(emptyMap()))
         try {
-            val report = reports.submit { receivedAt -> args.toReport(receivedAt.toString(), motisBaseUrl) }
+            val screenshot = args.screenshot()
+            val report = reports.submit(screenshot) { receivedAt -> args.toReport(receivedAt.toString(), motisBaseUrl) }
             CallToolResult(
                 content = listOf(TextContent("Report ${report.id} received, thank you.")),
                 structuredContent = dtoJson.encodeToJsonElement(ReportResult.serializer(), ReportResult(report.id)).jsonObject,
@@ -116,6 +120,19 @@ private fun Args.toReport(receivedAt: String, motisBaseUrl: String): ProblemRepo
         language = bounded("language", MAX_SHORT_LENGTH),
         host = bounded("host", MAX_SHORT_LENGTH),
     )
+}
+
+/** The image of the report, from a data URL or plain base64: refused when too large or not an image. */
+private fun Args.screenshot(): Screenshot? {
+    val value = string("screenshot") ?: return null
+    val base64 = value.substringAfter("base64,")
+    val tooLarge = "'screenshot' must be at most ${Screenshot.MAX_BYTES / 1000} kB"
+    // before decoding: a bound of the memory
+    if (base64.length > (Screenshot.MAX_BYTES + 2) / 3 * 4 + 1000) invalid(tooLarge)
+    val bytes = runCatching { Base64.getDecoder().decode(base64.filterNot { it.isWhitespace() }) }.getOrNull()
+        ?: invalid("'screenshot' must be base64")
+    if (bytes.size > Screenshot.MAX_BYTES) invalid(tooLarge)
+    return Screenshot.of(bytes) ?: invalid("'screenshot' must be a JPEG, PNG or WebP image")
 }
 
 /** The text [name], at most [max] characters: refused beyond, the views bound their fields. */

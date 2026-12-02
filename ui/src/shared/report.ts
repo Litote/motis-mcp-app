@@ -2,6 +2,7 @@
 // views), with what the view shows, checked and editable by the user before sending.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { language, t } from "./i18n";
+import { captureNode } from "./screenshot";
 
 /** Bounds of the fields, those of the server tool (server/.../tools/ReportTools.kt). */
 export const MAX_DESCRIPTION_LENGTH = 4000;
@@ -54,6 +55,12 @@ const formHtml = (): string => `
     <input type="email" name="contact" maxlength="${MAX_CONTACT_LENGTH}" autocomplete="email"></label>
   <label><span data-i18n="report.context">${t("report.context")}</span>
     <textarea name="context" rows="5" maxlength="${MAX_CONTEXT_LENGTH}" spellcheck="false" dir="ltr"></textarea></label>
+  <div class="report-screenshot">
+    <p class="muted" data-i18n="report.screenshotCapturing" hidden>${t("report.screenshotCapturing")}</p>
+    <label class="check" hidden><input type="checkbox" name="screenshot" checked>
+      <span data-i18n="report.screenshot">${t("report.screenshot")}</span></label>
+    <img alt="" hidden>
+  </div>
   <p class="muted" data-i18n="report.privacy">${t("report.privacy")}</p>
   <p class="report-message" role="status" hidden></p>
   <div class="report-footer">
@@ -70,11 +77,24 @@ export function enableReport(app: App): void {
   if (toggle) toggle.hidden = !app.getHostCapabilities()?.serverTools;
 }
 
+/** Image of the view for a report, without the report panel nor the status bar; undefined when it cannot be drawn. */
+export function captureView(): Promise<string | undefined> {
+  const main = document.querySelector("main");
+  if (!main) return Promise.resolve(undefined);
+  return captureNode(main, (node) => node instanceof Element && (node.id === "report-form" || node.id === "status"));
+}
+
 /**
- * Adds the report button to the header of the view, hidden until [enableReport], and its panel under the header. [context] gives what the view
- * shows when the panel opens; [done] tells the view the report was sent.
+ * Adds the report button to the header of the view, hidden until [enableReport], and its panel under the header.
+ * [context] gives what the view shows when the panel opens, and [capture] its image, shown in the panel and sent unless
+ * the user unchecks it; [done] tells the view the report was sent.
  */
-export function installReport(app: App, context: () => ReportContext, done: (message: string) => void): void {
+export function installReport(
+  app: App,
+  context: () => ReportContext,
+  done: (message: string) => void,
+  capture: () => Promise<string | undefined> = captureView,
+): void {
   const header = document.querySelector("main > header");
   if (!header || document.getElementById("report-toggle")) return;
 
@@ -105,6 +125,29 @@ export function installReport(app: App, context: () => ReportContext, done: (mes
     message.hidden = text === "";
   };
 
+  // the image of the view when the panel opened: a capture takes a moment, the report waits for it
+  const capturing = form.querySelector<HTMLElement>(".report-screenshot > p")!;
+  const attach = form.querySelector<HTMLElement>(".report-screenshot > label")!;
+  const thumbnail = form.querySelector<HTMLImageElement>(".report-screenshot > img")!;
+  let screenshot: Promise<string | undefined> = Promise.resolve(undefined);
+  const startCapture = () => {
+    capturing.hidden = false;
+    attach.hidden = true;
+    thumbnail.hidden = true;
+    const current = capture().catch(() => undefined);
+    screenshot = current;
+    void current.then((url) => {
+      if (screenshot !== current) return;
+      capturing.hidden = true;
+      attach.hidden = !url;
+      thumbnail.hidden = !url;
+      if (url) thumbnail.src = url;
+      else thumbnail.removeAttribute("src");
+    });
+  };
+  const attached = form.querySelector<HTMLInputElement>("input[name=screenshot]")!;
+  attached.addEventListener("change", () => thumbnail.classList.toggle("excluded", !attached.checked));
+
   const setOpen = (open: boolean) => {
     form.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
@@ -112,6 +155,9 @@ export function installReport(app: App, context: () => ReportContext, done: (mes
       // what the view shows now, the description kept from a previous opening
       field("context").value = reportContextText(context());
       showMessage("");
+      attached.checked = true;
+      thumbnail.classList.remove("excluded");
+      startCapture();
       field("description").focus();
     }
   };
@@ -127,6 +173,7 @@ export function installReport(app: App, context: () => ReportContext, done: (mes
     try {
       const ctx = context();
       const contact = field("contact").value.trim();
+      const image = attached.checked ? await screenshot : undefined;
       const result = (await app.callServerTool({
         name: REPORT_TOOL,
         arguments: {
@@ -136,6 +183,7 @@ export function installReport(app: App, context: () => ReportContext, done: (mes
           contact: contact || undefined,
           language: language(),
           host: ctx.host,
+          screenshot: image,
         },
       })) as { isError?: boolean; content?: Array<{ type: string; text?: string }> };
       if (result.isError) throw new Error(result.content?.find((c) => c.type === "text")?.text ?? t("error"));

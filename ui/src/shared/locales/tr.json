@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Örn. eksik bir tren, yanlış bir saat, bulunamayan bir yer…",
   "report.contact": "E-posta adresiniz (isteğe bağlı, yanıt almak için)",
   "report.context": "Bildirimle gönderilen bilgiler (düzenleyebilirsiniz)",
+  "report.screenshot": "Görünümün bu resmini ekle",
+  "report.screenshotCapturing": "Görünüm yakalanıyor…",
   "report.privacy": "Yalnızca yukarıdaki bilgilerle bu uygulamanın geliştiricilerine gönderilir, sohbetiniz gönderilmez.",
   "report.cancel": "İptal",
   "report.send": "Gönder",

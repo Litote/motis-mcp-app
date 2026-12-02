@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "例如：缺少某趟列车、时间错误、找不到地点…",
   "report.contact": "你的电子邮箱（可选，用于接收回复）",
   "report.context": "随报告发送的信息（可编辑）",
+  "report.screenshot": "附上此视图的图片",
+  "report.screenshotCapturing": "正在截取视图…",
   "report.privacy": "仅将上述信息发送给本应用的开发者，不会发送你的对话。",
   "report.cancel": "取消",
   "report.send": "发送",

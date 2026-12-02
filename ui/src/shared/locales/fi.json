@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Esim. puuttuva juna, väärä aika, paikkaa ei löytynyt…",
   "report.contact": "Sähköpostiosoitteesi (valinnainen, vastausta varten)",
   "report.context": "Ilmoituksen mukana lähetettävät tiedot (muokattavissa)",
+  "report.screenshot": "Liitä tämä kuva näkymästä",
+  "report.screenshotCapturing": "Näkymää kaapataan…",
   "report.privacy": "Lähetetään tämän sovelluksen kehittäjille vain yllä olevien tietojen kanssa, ei keskusteluasi.",
   "report.cancel": "Peruuta",
   "report.send": "Lähetä",

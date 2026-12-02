@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "F.eks. et manglende tog, feil tidspunkt, et sted som ikke ble funnet…",
   "report.contact": "E-postadressen din (valgfritt, for å få svar)",
   "report.context": "Informasjon som sendes med rapporten (kan redigeres)",
+  "report.screenshot": "Legg ved dette bildet av visningen",
+  "report.screenshotCapturing": "Tar bilde av visningen…",
   "report.privacy": "Sendes til utviklerne av denne appen med bare informasjonen over, ikke samtalen din.",
   "report.cancel": "Avbryt",
   "report.send": "Send",

@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "De ex.: un tren lipsă, o oră greșită, un loc negăsit…",
   "report.contact": "Adresa ta de e-mail (opțional, pentru un răspuns)",
   "report.context": "Informații trimise cu raportul (le poți modifica)",
+  "report.screenshot": "Atașează această imagine a vizualizării",
+  "report.screenshotCapturing": "Se capturează vizualizarea…",
   "report.privacy": "Trimis dezvoltatorilor acestei aplicații doar cu informațiile de mai sus, nu și conversația ta.",
   "report.cancel": "Anulează",
   "report.send": "Trimite",

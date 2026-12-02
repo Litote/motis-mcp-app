@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "예: 열차 누락, 잘못된 시간, 찾을 수 없는 장소…",
   "report.contact": "이메일 주소 (선택 사항, 답변을 받으려면)",
   "report.context": "신고와 함께 전송되는 정보 (수정 가능)",
+  "report.screenshot": "이 화면 이미지 첨부",
+  "report.screenshotCapturing": "화면 캡처 중…",
   "report.privacy": "위의 정보만 이 앱의 개발자에게 전송되며, 대화 내용은 전송되지 않습니다.",
   "report.cancel": "취소",
   "report.send": "보내기",

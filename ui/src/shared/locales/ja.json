@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "例：列車がない、時刻が違う、場所が見つからない…",
   "report.contact": "メールアドレス（任意、返信を希望する場合）",
   "report.context": "報告と一緒に送信される情報（編集できます）",
+  "report.screenshot": "この表示の画像を添付",
+  "report.screenshotCapturing": "表示をキャプチャ中…",
   "report.privacy": "上記の情報のみがこのアプリの開発者に送信されます。会話は送信されません。",
   "report.cancel": "キャンセル",
   "report.send": "送信",

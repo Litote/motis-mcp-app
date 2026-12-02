@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Z. B. ein fehlender Zug, eine falsche Uhrzeit, ein nicht gefundener Ort…",
   "report.contact": "Ihre E-Mail-Adresse (optional, für eine Antwort)",
   "report.context": "Mit der Meldung gesendete Informationen (bearbeitbar)",
+  "report.screenshot": "Dieses Bild der Ansicht anhängen",
+  "report.screenshotCapturing": "Ansicht wird aufgenommen…",
   "report.privacy": "Wird nur mit den obigen Informationen an die Entwickler dieser App gesendet, nicht Ihre Unterhaltung.",
   "report.cancel": "Abbrechen",
   "report.send": "Senden",

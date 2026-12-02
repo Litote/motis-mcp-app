@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Např. chybějící vlak, špatný čas, nenalezené místo…",
   "report.contact": "Vaše e-mailová adresa (nepovinné, pro odpověď)",
   "report.context": "Informace odeslané s hlášením (lze upravit)",
+  "report.screenshot": "Přiložit tento obrázek zobrazení",
+  "report.screenshotCapturing": "Zachycování zobrazení…",
   "report.privacy": "Odesílá se vývojářům této aplikace pouze s informacemi výše, ne vaše konverzace.",
   "report.cancel": "Zrušit",
   "report.send": "Odeslat",

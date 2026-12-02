@@ -13,6 +13,8 @@
   "report.descriptionPlaceholder": "Pl. hiányzó vonat, rossz időpont, nem található hely…",
   "report.contact": "Az e-mail-címe (nem kötelező, a válaszhoz)",
   "report.context": "A jelentéssel küldött adatok (szerkeszthetők)",
+  "report.screenshot": "A nézet képének csatolása",
+  "report.screenshotCapturing": "A nézet rögzítése…",
   "report.privacy": "Csak a fenti adatokkal kerül az alkalmazás fejlesztőihez, a beszélgetése nem.",
   "report.cancel": "Mégse",
   "report.send": "Küldés",
