@@ -87,9 +87,9 @@ variable "architecture" {
 }
 
 variable "memory_mb" {
-  description = "Memory of the Lambda (the CPU is proportional)."
+  description = "Memory of the Lambda (the CPU is proportional): the heap of the native image takes up to 60% of it (lambda/build.gradle.kts). 512 MB froze an instance after a few long-distance journeys (their shapes)."
   type        = number
-  default     = 512
+  default     = 1024
 }
 
 variable "timeout_seconds" {
