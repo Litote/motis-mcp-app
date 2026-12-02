@@ -132,6 +132,49 @@ class StationLinesTest {
         assertEquals(at("10:14"), kept[1].time)
     }
 
+    private fun bus(tripId: String, hhmm: String, vararg stops: String) = st(tripId, hhmm, "BUS", "91", "Seine Orly", number = tripId).copy(stops = stops.map { StopCallDto(it) })
+
+    @Test
+    fun `keeps a trip through several stops of the station in a row at the first one, again after a loop`() {
+        val result =
+            page(
+                bus("91", "08:43", "Gare Montparnasse", "Gare Montparnasse", "Place de Catalogne", "Gare Montparnasse"),
+                bus("58", "08:44", "Gaîté"),
+                bus("91", "08:45", "Gare Montparnasse", "Place de Catalogne", "Gare Montparnasse"),
+                bus("91", "08:46", "Place de Catalogne", "Gare Montparnasse"),
+                // back at the station after Place de Catalogne, out of it
+                bus("91", "08:54"),
+            )
+
+        assertEquals(listOf("08:43", "08:44", "08:54"), result.distinctTrains().stopTimes.map { it.time!!.substring(11, 16) })
+    }
+
+    @Test
+    fun `keeps a trip without number back at the station after a loop`() {
+        val result =
+            page(
+                st("96", "08:43", "BUS", "96").copy(stops = listOf(StopCallDto("Rennes"), StopCallDto("Gare Montparnasse"))),
+                st("96", "08:43", "BUS", "96").copy(stops = listOf(StopCallDto("Rennes"), StopCallDto("Gare Montparnasse"))),
+                st("96", "08:50", "BUS", "96").copy(stops = emptyList()),
+            )
+
+        assertEquals(listOf("08:43", "08:50"), result.distinctTrains().stopTimes.map { it.time!!.substring(11, 16) })
+    }
+
+    @Test
+    fun `keeps an arrival through several stops of the station in a row at the first one`() {
+        val result = page(bus("58", "08:45", "Châtelet", "Vavin"), bus("58", "08:47", "Châtelet", "Vavin", "Gare Montparnasse"))
+
+        assertEquals(listOf("08:45"), result.distinctTrains().stopTimes.map { it.time!!.substring(11, 16) })
+    }
+
+    @Test
+    fun `keeps the stop times of a trip without its stops`() {
+        val result = page(st("91", "08:45", "BUS", "91", number = "91"), st("91", "08:46", "BUS", "91", number = "91"))
+
+        assertEquals(2, result.distinctTrains().stopTimes.size)
+    }
+
     @Test
     fun `follows a page by the next or the previous one`() {
         val first = page(st("a1", "17:31", "REGIONAL_RAIL", "A"), previous = "EARLIER|1", next = "LATER|1")
