@@ -1,7 +1,7 @@
 // Journey planner: itineraries (plan_journey) as a list, the selected one on a map.
 import L from "leaflet";
 import { callTool, callToolResult, setStatus, startView, updateModelContext, type Args } from "./shared/app";
-import { day, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
+import { askedDay, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
 import { t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
@@ -153,11 +153,19 @@ function endName(place: PlaceDto): string {
 /** All the itineraries: public transport ones, then direct ones (walk, bike...). */
 const allItineraries = (j: JourneyResult): ItineraryDto[] => [...j.itineraries, ...j.direct];
 
+/** Day asked of the journeys shown: the times of the other days are marked "+1", "J+1"… */
+let reference: string | undefined;
+
+/** [iso] time in the time zone [tz], marked when on another day than the one asked. */
+const timeOfDay = (iso: string | null | undefined, tz?: string | null) =>
+  `${time(iso, tz)}${dayShiftMark(iso, reference, tz)}`;
+
 function render(data: JourneyResult): void {
   journey = data;
   const tz = data.from.tz;
   title.textContent = `${endName(data.from)} → ${endName(data.to)}`;
   const first = data.itineraries[0] ?? data.direct[0];
+  reference = askedDay(planArgs.time, first?.startTime, tz);
   subtitle.textContent = first ? day(first.startTime, tz) : "";
   earlier.disabled = !data.previousPageCursor;
   later.disabled = !data.nextPageCursor;
@@ -173,7 +181,7 @@ function render(data: JourneyResult): void {
           const alerts = alertsOf(data.alerts, [...new Set(it.legs.flatMap((l) => l.alerts ?? []))]);
           return `
           <li class="clickable" data-index="${i}">
-            <div class="trip-head"><strong>${time(it.startTime, tz)} → ${time(it.endTime, data.to.tz)}</strong>
+            <div class="trip-head"><strong>${timeOfDay(it.startTime, tz)} → ${timeOfDay(it.endTime, data.to.tz)}</strong>
               <span class="muted">${duration(it.durationSeconds)} · ${t("transfers", { count: it.transfers })}${i >= data.itineraries.length ? ` · ${t("itinerary.direct")}` : ""}</span></div>
             <div class="badges">${badges}${alertMark(alerts)}</div>
           </li>`;
@@ -202,7 +210,7 @@ const stopTime = (stop: PlaceDto) => stop.arrival ?? stop.departure;
  */
 function intermediateStop(stop: PlaceDto, realTime: boolean): string {
   const at = realTime ? stopTimeHtml(stopTime(stop), stop.scheduledArrival ?? stop.scheduledDeparture, stop.tz) : time(stopTime(stop), stop.tz);
-  return `<li class="${stop.cancelled ? "cancelled" : ""}"><span class="time">${at}</span><span>${esc(stop.name)}</span></li>`;
+  return `<li class="${stop.cancelled ? "cancelled" : ""}"><span class="time">${at}${dayShiftMark(stopTime(stop), reference, stop.tz)}</span><span>${esc(stop.name)}</span></li>`;
 }
 
 /** Intermediate stops of a [leg], each with its time in real time. */
@@ -268,7 +276,7 @@ function legRow(at: string, place: PlaceDto, kind: string, color = "", what = ""
   const leg = index === undefined ? "" : ` data-leg="${index}" tabindex="0"`;
   return `
     <li class="${kind}" style="--leg:${esc(color)}"${leg}>
-      <span class="time">${time(at, place.tz)}${delayText}</span>
+      <span class="time">${timeOfDay(at, place.tz)}${delayText}</span>
       <span class="rail"></span>
       <div class="body"><div class="place">${esc(placeName(place))}</div> ${what}</div>
     </li>`;
