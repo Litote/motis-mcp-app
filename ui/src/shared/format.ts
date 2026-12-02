@@ -52,11 +52,12 @@ export function dayShiftMark(iso: string | null | undefined, reference: string |
 
 /**
  * Day asked (`YYYY-MM-DD`) by the [asked] time of a search, in the time zone [tz] of the place when it has an offset;
- * without a time, the day of the [first] time shown. The reference of [dayShiftMark].
+ * without a time, today at the place (the search is from now: the next trains on Saturday are marked "J+3", not shown
+ * as if of the day asked). The reference of [dayShiftMark].
  */
-export function askedDay(asked: unknown, first: string | null | undefined, tz?: string | null): string | undefined {
+export function askedDay(asked: unknown, tz?: string | null): string {
   const date = typeof asked === "string" ? /^\d{4}-\d{2}-\d{2}/.exec(asked)?.[0] : undefined;
-  if (typeof asked !== "string" || !date) return first ? localDate(first, tz) : undefined;
+  if (typeof asked !== "string" || !date) return localDate(new Date().toISOString(), tz);
   // with an offset, the day of that instant at the place
   return /(Z|[+-]\d{2}:?\d{2})$/.test(asked) ? localDate(asked, tz) : date;
 }

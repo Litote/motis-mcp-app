@@ -463,7 +463,7 @@ function boardHtml(data: DeparturesResult): string {
   const alerts: BoardAlerts = { table: data.alerts, own: new Set([...counts].filter(([, n]) => n === 1).map(([i]) => i)) };
   const shared = [...counts.keys()].filter((i) => !alerts.own.has(i)).filter((i) => data.alerts?.[i]);
   const note = alertBanner(alertsOf(data.alerts, shared), tz, shared.map((i) => alertTrains(data.stopTimes, i))) + theoreticalNote;
-  const reference = boardDay(data, tz);
+  const reference = boardDay(tz);
   const country = countryBoard(data);
   if (country) {
     // in the order of their scheduled times, shown on the board, as at the stations: a late train keeps its place
@@ -485,10 +485,9 @@ function boardHtml(data: DeparturesResult): string {
 
 /**
  * Day asked (`YYYY-MM-DD`) of a board: the one of the time of the call, in the local time of the station when without
- * offset, else the day of its first departure, shown in its subtitle. The departures of the other days are marked
- * "J+1", "J-1"...
+ * offset, else today at the station. The departures of the other days are marked "J+1", "J-1"...
  */
-const boardDay = (data: DeparturesResult, tz?: string): string | undefined => askedDay(boardArgs.time, data.stopTimes[0]?.time, tz);
+const boardDay = (tz?: string): string => askedDay(boardArgs.time, tz);
 
 /** Scheduled time of a departure in ms, its expected one without it (sorts the boards of the countries). */
 const scheduledAt = (st: StopTimeDto) => Date.parse(st.scheduledTime ?? st.time ?? "") || 0;

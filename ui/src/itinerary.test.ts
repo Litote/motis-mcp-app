@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $, FakeApp, fixture, flush, loadView } from "./test/host";
 import type { JourneyResult } from "./shared/types";
 
@@ -13,6 +13,10 @@ function journey(): JourneyResult {
   data.direct = [{ ...data.itineraries[0], transfers: 0, legs: [data.itineraries[0].legs[0]] }];
   return data;
 }
+
+// the day of the fixtures: without a time asked, their times are of today, not marked "J+1"
+beforeEach(() => vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date"] }));
+afterEach(() => vi.useRealTimers());
 
 describe("itinerary view", () => {
   it("lists the itineraries and shows the first one", async () => {
