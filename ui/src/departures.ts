@@ -845,7 +845,9 @@ function tripHeading(data: TripResult): { title: string; subtitle: string } {
 function legHeading(leg: LegDto): string {
   const { mission, direction } = legDirection(leg);
   const to = esc(direction);
-  return `<span>${mission ? route(`<strong class="mission" title="${esc(leg.trainNumber)}">${esc(mission)}</strong>`, to) : to}</span>`;
+  if (!mission) return `<span>${to}</span>`;
+  const code = `<strong class="mission" title="${esc(leg.trainNumber)}">${esc(mission)}</strong>`;
+  return `<span>${route(code, to)}</span>`;
 }
 
 /**

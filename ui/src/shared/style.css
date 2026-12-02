@@ -624,11 +624,8 @@ input[type="checkbox"] {
   box-shadow: 0 0 0 1px var(--color-border-secondary);
 }
 
-/* the maps keep their controls in place from right to left; their popups and tooltips follow their text */
-.leaflet-container {
-  direction: ltr;
-}
-
+/* the maps keep their controls in place from right to left (direction of .leaflet-container); their popups and
+   tooltips follow their text */
 .leaflet-popup-content,
 .leaflet-tooltip {
   unicode-bidi: plaintext;
@@ -667,6 +664,7 @@ input[type="checkbox"] {
 }
 
 .leaflet-container {
+  direction: ltr;
   background: var(--color-background-secondary);
   font-family: var(--font-sans);
 }

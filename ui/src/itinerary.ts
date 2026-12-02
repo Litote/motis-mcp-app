@@ -251,8 +251,9 @@ function transitDescription(leg: LegDto): string {
     ? `<details class="stops"><summary class="detail">${chevronRight}<span>${info}</span></summary>` +
       `<ol>${intermediateStops(leg)}</ol></details>`
     : `<div class="detail">${info}</div>`;
+  const badge = lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber) + numberOf(leg);
   return (
-    `<div class="what">${route(`${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber)}${numberOf(leg)}`, esc(legDirection(leg).direction))}</div>` +
+    `<div class="what">${route(badge, esc(legDirection(leg).direction))}</div>` +
     detail +
     alertList(alertsOf(journey?.alerts, leg.alerts), leg.from.tz)
   );
