@@ -165,7 +165,7 @@ function render(data: JourneyResult): void {
   const tz = data.from.tz;
   title.textContent = route(endName(data.from), endName(data.to));
   const first = data.itineraries[0] ?? data.direct[0];
-  reference = askedDay(planArgs.time, first?.startTime, tz);
+  reference = askedDay(planArgs.time, tz);
   subtitle.textContent = first ? day(first.startTime, tz) : "";
   earlier.disabled = !data.previousPageCursor;
   later.disabled = !data.nextPageCursor;

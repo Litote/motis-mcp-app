@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $, FakeApp, fixture, flush, loadView } from "./test/host";
 import type { DeparturesResult, StopTimeDto, TripResult } from "./shared/types";
 
@@ -42,6 +42,10 @@ const text = (el: Element) => {
 };
 const rows = () => [...document.querySelectorAll("tr[data-index]")].map(text);
 const trains = () => [...document.querySelectorAll("ol.sncf-board li.train")];
+
+// the day of the fixtures: without a time asked, their times are of today, not marked "J+1"
+beforeEach(() => vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date"] }));
+afterEach(() => vi.useRealTimers());
 
 describe("departures view", () => {
   /** Board of Paris Gare de Lyon: its long-distance trains, RER A and buses. */
@@ -317,8 +321,10 @@ describe("departures view", () => {
   });
 
   it("shows the board of a French station like the SNCF boards", async () => {
+    // the departures asked on the evening of the 12th, gone since
+    vi.setSystemTime(new Date("2026-10-14T00:00:00Z"));
     const app = await loadView("departures");
-    await app.toolResult({ stopId: "S1", count: 3 }, sncfBoard());
+    await app.toolResult({ stopId: "S1", count: 3, time: "2026-10-12T23:00" }, sncfBoard());
 
     expect($("ol.sncf-board").classList.contains("arrivals")).toBe(false);
     // the category and number of a train alternate with its state; its stops, its destination included, without
@@ -451,9 +457,15 @@ describe("departures view", () => {
 
     await app.toolResult({ stopId: "S1", time: "2026-10-11T12:00:00+02:00" }, board());
     expect(shifts()).toEqual(["+1d", "+2d", "+2d"]);
-    // without a time asked: the day of the first departure, in the subtitle
-    await app.toolResult({ stopId: "S1" }, board());
-    expect(shifts()).toEqual(["", "+1d", "+1d"]);
+    // without a time asked: today at the station, e.g. no train before the 12th
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-10-10T22:30:00Z")); // already the 11th in Vienna
+      await app.toolResult({ stopId: "S1" }, board());
+      expect(shifts()).toEqual(["+1d", "+2d", "+2d"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("scrolls the stops of every departure of an SNCF board, even when they fit", async () => {
