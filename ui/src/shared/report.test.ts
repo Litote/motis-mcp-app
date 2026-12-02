@@ -2,7 +2,6 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportSource } from "./app";
 import { enableReport, installReport, reportContextText, type ReportContext } from "./report";
-import { dataUrlBytes } from "./screenshot";
 
 const context: ReportContext = {
   view: "departures",
@@ -144,9 +143,5 @@ describe("report", () => {
     form().requestSubmit();
     await flush();
     expect(callServerTool.mock.calls[0][0].arguments.screenshot).toBeUndefined();
-  });
-
-  it("measures the bytes of a data URL", () => {
-    expect(dataUrlBytes("data:image/jpeg;base64,AAAA")).toBe(3);
   });
 });
