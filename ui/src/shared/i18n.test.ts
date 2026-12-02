@@ -68,6 +68,12 @@ describe("i18n", () => {
     expect(resolveLanguage("pt-PT")).toBe("pt-PT");
     expect(resolveLanguage("no")).toBe("nb");
     expect(resolveLanguage("nb-NO")).toBe("nb");
+    expect(resolveLanguage("zh-CN")).toBe("zh-Hans");
+    expect(resolveLanguage("zh")).toBe("zh-Hans");
+    expect(resolveLanguage("zh-TW")).toBe("zh-Hant");
+    expect(resolveLanguage("zh-HK")).toBe("zh-Hant");
+    expect(resolveLanguage("ja-JP")).toBe("ja");
+    expect(resolveLanguage("ko-KR")).toBe("ko");
     expect(resolveLanguage("tlh")).toBeUndefined();
     expect(resolveLanguage("not a locale")).toBeUndefined();
     expect(resolveLanguage(undefined)).toBeUndefined();
