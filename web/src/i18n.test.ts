@@ -112,6 +112,15 @@ describe("i18n", () => {
     expect(localStorage.getItem("language")).toBe("de");
   });
 
+  it("writes the page from right to left in Arabic", async () => {
+    setLanguages("fr-FR");
+    await chooseLanguage("ar");
+    expect(document.documentElement.dir).toBe("rtl");
+    expect(t("composer.send")).toBe("إرسال");
+    await chooseLanguage("de");
+    expect(document.documentElement.dir).toBe("ltr");
+  });
+
   it("keeps the region of the browser when the language chosen is the one of the browser", async () => {
     setLanguages("fr-CH");
     await chooseLanguage("fr");

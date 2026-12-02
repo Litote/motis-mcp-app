@@ -2,7 +2,7 @@
 import L from "leaflet";
 import { callTool, callToolResult, setStatus, startView, updateModelContext, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
-import { t, type MessageKey } from "./shared/i18n";
+import { route, t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
@@ -163,7 +163,7 @@ const timeOfDay = (iso: string | null | undefined, tz?: string | null) =>
 function render(data: JourneyResult): void {
   journey = data;
   const tz = data.from.tz;
-  title.textContent = `${endName(data.from)} → ${endName(data.to)}`;
+  title.textContent = route(endName(data.from), endName(data.to));
   const first = data.itineraries[0] ?? data.direct[0];
   reference = askedDay(planArgs.time, first?.startTime, tz);
   subtitle.textContent = first ? day(first.startTime, tz) : "";
@@ -181,7 +181,7 @@ function render(data: JourneyResult): void {
           const alerts = alertsOf(data.alerts, [...new Set(it.legs.flatMap((l) => l.alerts ?? []))]);
           return `
           <li class="clickable" data-index="${i}">
-            <div class="trip-head"><strong>${timeOfDay(it.startTime, tz)} → ${timeOfDay(it.endTime, data.to.tz)}</strong>
+            <div class="trip-head"><strong>${route(timeOfDay(it.startTime, tz), timeOfDay(it.endTime, data.to.tz))}</strong>
               <span class="muted">${duration(it.durationSeconds)} · ${t("transfers", { count: it.transfers })}${i >= data.itineraries.length ? ` · ${t("itinerary.direct")}` : ""}</span></div>
             <div class="badges">${badges}${alertMark(alerts)}</div>
           </li>`;
@@ -251,8 +251,9 @@ function transitDescription(leg: LegDto): string {
     ? `<details class="stops"><summary class="detail">${chevronRight}<span>${info}</span></summary>` +
       `<ol>${intermediateStops(leg)}</ol></details>`
     : `<div class="detail">${info}</div>`;
+  const badge = lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber) + numberOf(leg);
   return (
-    `<div class="what">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber)}${numberOf(leg)} → ${esc(legDirection(leg).direction)}</div>` +
+    `<div class="what">${route(badge, esc(legDirection(leg).direction))}</div>` +
     detail +
     alertList(alertsOf(journey?.alerts, leg.alerts), leg.from.tz)
   );
@@ -617,10 +618,10 @@ style.textContent = `
   .legs .time { font-weight: 600; font-variant-numeric: tabular-nums; line-height: 20px; white-space: nowrap; }
   .legs .time .delay { display: block; width: 0; margin-top: 2px; } /* overflows under the rail, not widening the column */
   .legs .rail { position: relative; }
-  .legs .rail::before { content: ""; position: absolute; z-index: 1; top: 4px; left: 2px; width: 12px; height: 12px;
+  .legs .rail::before { content: ""; position: absolute; z-index: 1; top: 4px; inset-inline-start: 2px; width: 12px; height: 12px;
     border: 3px solid var(--leg); border-radius: 50%; background: var(--color-background-primary); }
-  .legs .rail::after { content: ""; position: absolute; top: 16px; bottom: -4px; left: 6px; width: 4px; border-radius: 2px; background: var(--leg); }
-  .legs .street .rail::after { left: 6.5px; width: 0; border-radius: 0; background: none; border-left: 3px dotted var(--leg); }
+  .legs .rail::after { content: ""; position: absolute; top: 16px; bottom: -4px; inset-inline-start: 6px; width: 4px; border-radius: 2px; background: var(--leg); }
+  .legs .street .rail::after { inset-inline-start: 6.5px; width: 0; border-radius: 0; background: none; border-inline-start: 3px dotted var(--leg); }
   .legs .end .rail::after { display: none; }
   .legs .end .rail::before { border-color: var(--color-text-primary); background: var(--color-text-primary);
     box-shadow: inset 0 0 0 2px var(--color-background-primary); }
@@ -634,7 +635,7 @@ style.textContent = `
   .legs .stops > summary::-webkit-details-marker { display: none; }
   .legs .stops > summary:hover { text-decoration-style: solid; }
   .legs .stops > summary:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--border-radius-sm); }
-  .legs .stops > summary .icon { flex: none; width: 14px; height: 14px; margin-left: -2px; transition: transform var(--ease); }
+  .legs .stops > summary .icon { flex: none; width: 14px; height: 14px; margin-inline-start: -2px; transition: transform var(--ease); }
   .legs .stops[open] > summary .icon { transform: rotate(90deg); }
   .legs .stops ol { list-style: none; margin: 6px 0 0; padding: 0; font-size: var(--font-text-sm-size); }
   .legs .stops li { display: flex; gap: 8px; padding: 2px 0; }

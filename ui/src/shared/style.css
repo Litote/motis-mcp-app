@@ -207,6 +207,11 @@ button .icon {
   flex: none;
 }
 
+/* right to left (Arabic…): the arrows and chevrons point the other way */
+[dir="rtl"] .icon.directional {
+  transform: scaleX(-1);
+}
+
 button:hover:not(:disabled) {
   background: var(--color-background-secondary);
 }
@@ -272,15 +277,17 @@ button.icon {
 }
 
 .button-group > button + button {
-  margin-left: -1px;
+  margin-inline-start: -1px;
 }
 
 .button-group > button:first-child {
-  border-radius: var(--border-radius-md) 0 0 var(--border-radius-md);
+  border-start-start-radius: var(--border-radius-md);
+  border-end-start-radius: var(--border-radius-md);
 }
 
 .button-group > button:last-child {
-  border-radius: 0 var(--border-radius-md) var(--border-radius-md) 0;
+  border-start-end-radius: var(--border-radius-md);
+  border-end-end-radius: var(--border-radius-md);
 }
 
 .button-group > button:focus-visible {
@@ -617,6 +624,13 @@ input[type="checkbox"] {
   box-shadow: 0 0 0 1px var(--color-border-secondary);
 }
 
+/* the maps keep their controls in place from right to left (direction of .leaflet-container); their popups and
+   tooltips follow their text */
+.leaflet-popup-content,
+.leaflet-tooltip {
+  unicode-bidi: plaintext;
+}
+
 .leaflet-popup-content {
   margin: 12px 14px;
   font-family: var(--font-sans);
@@ -650,6 +664,7 @@ input[type="checkbox"] {
 }
 
 .leaflet-container {
+  direction: ltr;
   background: var(--color-background-secondary);
   font-family: var(--font-sans);
 }
@@ -844,7 +859,7 @@ input[type="checkbox"] {
 
 /* a time on another day than the one asked: +1, J+1… */
 .day-shift {
-  margin-left: 2px;
+  margin-inline-start: 2px;
   font-size: 0.6em;
   font-weight: 600;
   vertical-align: super;
@@ -854,7 +869,7 @@ input[type="checkbox"] {
 /* service alerts: a sign on the rows, the details in lists; red when the service is interrupted */
 .alert-mark {
   display: inline-flex;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   color: var(--color-text-warning);
   vertical-align: -2px;
 }

@@ -59,6 +59,20 @@ export function resolveLanguage(tag: string | undefined): string | undefined {
 
 export const language = (): string => resolveLanguage(hostLocale()) ?? "en";
 
+/** Languages written from right to left. */
+const RTL = new Set(["ar", "fa", "he", "ur"]);
+
+/** Direction of the texts of [lang] (default: the current language), for the `dir` attribute. */
+export const textDirection = (lang: string = language()): "ltr" | "rtl" =>
+  RTL.has(lang.split("-")[0].toLowerCase()) ? "rtl" : "ltr";
+
+/**
+ * [from] → [to]. From right to left, the arrow points left and each end is isolated (FSI…PDI): Latin names or
+ * times keep their order in the Arabic text. Plain text, also in HTML (the ends are inserted as given).
+ */
+export const route = (from: string, to: string): string =>
+  textDirection() === "rtl" ? `\u2068${from}\u2069 ← \u2068${to}\u2069` : `${from} → ${to}`;
+
 const pluralRules = new Map<string, Intl.PluralRules>();
 
 function pluralCategory(lang: string, count: number): Intl.LDMLPluralRule {
@@ -95,6 +109,7 @@ export function tOptional(key: string): string | undefined {
 export function translateDocument(): void {
   if (typeof document === "undefined") return;
   document.documentElement.lang = language();
+  document.documentElement.dir = textDirection();
   document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n as MessageKey);
   });

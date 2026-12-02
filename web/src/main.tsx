@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { language, loadLanguage } from "./i18n";
+import { applyLanguage, loadLanguage } from "./i18n";
 import { applyTheme } from "./theme";
 import "./styles.css";
 
-document.documentElement.lang = language();
+applyLanguage();
 // the theme chosen from the first render
 applyTheme();
 

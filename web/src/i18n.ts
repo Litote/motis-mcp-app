@@ -130,8 +130,21 @@ export async function chooseLanguage(tag: string | undefined): Promise<void> {
   // loaded before it is shown: a render meanwhile stays in the old language, not in English
   await loadLanguage(resolved ?? resolveLanguage(browserLocale()) ?? "en");
   chosen = resolved;
-  if (globalThis.document) document.documentElement.lang = language();
+  if (globalThis.document) applyLanguage();
   for (const listener of listeners) listener();
+}
+
+/** Languages written from right to left. */
+const RTL = new Set(["ar", "fa", "he", "ur"]);
+
+/** Direction of the texts of [lang] (default: the language shown), for the `dir` attribute. */
+export const textDirection = (lang: string = language()): "ltr" | "rtl" =>
+  RTL.has(lang.split("-")[0].toLowerCase()) ? "rtl" : "ltr";
+
+/** Language and direction of the page: those of the language shown. */
+export function applyLanguage(): void {
+  document.documentElement.lang = language();
+  document.documentElement.dir = textDirection();
 }
 
 /**

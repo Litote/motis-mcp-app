@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { language, resolveLanguage, setLocale, t, tOptional } from "./i18n";
+import { language, resolveLanguage, route, setLocale, t, textDirection, tOptional } from "./i18n";
 
 // relative to ui/, the root of the tests (import.meta.url is not a file URL in jsdom)
 const LOCALES = "src/shared/locales";
@@ -57,6 +57,22 @@ describe("i18n", () => {
     expect(t("transfers", { count: 2 })).toBe("2 transfers");
     setLocale("fr-FR");
     expect(t("transfers", { count: 2 })).toBe("2 correspondances");
+  });
+
+  it("writes Arabic from right to left, the arrows pointing left and the ends isolated", () => {
+    setLocale("fr-FR");
+    expect(document.documentElement.dir).toBe("ltr");
+    expect(route("08:45", "10:27")).toBe("08:45 → 10:27");
+    setLocale("ar-EG");
+    expect(language()).toBe("ar");
+    expect(textDirection()).toBe("rtl");
+    expect(document.documentElement.dir).toBe("rtl");
+    expect(document.documentElement.lang).toBe("ar");
+    expect(route("08:45", "10:27")).toBe("\u206808:45\u2069 ← \u206810:27\u2069");
+    expect(t("transfers", { count: 2 })).toBe("تبديلان");
+    expect(t("transfers", { count: 5 })).toBe("5 تبديلات");
+    expect(textDirection("he-IL")).toBe("rtl");
+    expect(textDirection("ja")).toBe("ltr");
   });
 
   it("resolves the locale to a translated language, else to undefined", () => {
