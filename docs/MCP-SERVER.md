@@ -144,6 +144,16 @@ MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --http 
 | `MOTIS_SNCF_FEED_BASE_URL` | `https://proxy.transport.data.gouv.fr/resource/` | base URL of the SNCF feeds (a mirror, tests) |
 | `MOTIS_REPAIR_SHAPES`    | `true`                                           | repair of the detours of the shapes of the journeys (see below) |
 | `MOTIS_CITY_STATIONS_TABLE` | in memory                                     | DynamoDB table of the stations of the journeys between cities (partition key `pair`, string; TTL attribute `expiresAt`), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_DYNAMODB`, e.g. DynamoDB Local), with the default AWS credentials |
+| `MOTIS_REPORTS_BUCKET`   | in the logs                                      | S3 bucket of the problems reported from the views and the web chat (see below), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_S3`), written with the default AWS credentials |
+
+The views and the web chat have a "Report a problem" button: a form where the user describes the problem, may give an
+e-mail address, and checks and edits what is sent with it (the view, the arguments of its last tool call, the language,
+the host, the browser). It calls the tool `report_problem`, reserved to the views (`_meta.ui.visibility` `["app"]`, not
+offered to the model), which adds the version of the server, the MOTIS server and the time. The views show the button only
+when the host lets them call the tools of the server (capability `serverTools`). The report is written to
+`MOTIS_REPORTS_BUCKET` (`reports/yyyy/MM/dd/<id>.json`), else logged (one JSON line at the WARN level). Each report also
+logs a `PROBLEM_REPORT` line without its content, for an alarm. At most 30 reports an hour are kept by a process, and on
+AWS 5 an hour by client (`RequestGuard`).
 
 When MOTIS has no real time for the SNCF trains (feed `fr-horaires-sncf` of Transitous, or regional feeds of TER such
 as ZOU !), the departures take their

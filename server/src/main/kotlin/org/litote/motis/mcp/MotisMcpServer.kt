@@ -12,6 +12,7 @@ import org.litote.motis.mcp.cities.CityStationsStore
 import org.litote.motis.mcp.tools.addAreaTools
 import org.litote.motis.mcp.tools.addPlaceTools
 import org.litote.motis.mcp.tools.addRentalTools
+import org.litote.motis.mcp.tools.addReportTools
 import org.litote.motis.mcp.tools.addRoutingTools
 import org.litote.motis.mcp.tools.addSourceTools
 import org.litote.motis.mcp.tools.addTimetableTools
@@ -97,4 +98,5 @@ fun createMotisMcpServer(
         addRoutingTools(gateway, CityJourneys(gateway, cityStations, rediscover = rediscoverStations), views)
         addRentalTools(gateway, views)
         addSourceTools(gateway, config)
+        addReportTools(config.problemReports, config.baseUrl)
     }

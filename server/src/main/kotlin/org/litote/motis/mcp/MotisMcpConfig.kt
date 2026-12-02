@@ -24,6 +24,10 @@ import org.litote.motis.mcp.realtime.sncf.SncfFeed
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
 import org.litote.motis.mcp.realtime.sncf.SncfAlerts
 import org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay
+import org.litote.motis.mcp.realtime.s3Client
+import org.litote.motis.mcp.reports.LogReportSink
+import org.litote.motis.mcp.reports.ProblemReports
+import org.litote.motis.mcp.reports.S3ReportSink
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
@@ -105,6 +109,9 @@ internal const val MAX_REQUESTS_PER_HOST = 16
  * keep them in memory, see [CityJourneys]. [dynamoDbEndpoint] replaces the endpoint of the region, e.g. DynamoDB Local.
  *
  * [identity] is the title and the website of the instance shown by the MCP clients.
+ *
+ * [reportsBucket] is the S3 bucket of the problems reported from the views and the web chat (in [awsRegion]), null to
+ * write them in the logs, see [ProblemReports].
  */
 data class MotisMcpConfig(
     val contact: String?,
@@ -122,6 +129,7 @@ data class MotisMcpConfig(
     val sncfFeedsBucket: String? = null,
     val sncfFeedBaseUrl: String = SNCF_FEED_BASE_URL,
     val s3Endpoint: String? = null,
+    val reportsBucket: String? = null,
 ) {
     init {
         require(contact != null || !isTransitous(baseUrl)) {
@@ -207,6 +215,15 @@ data class MotisMcpConfig(
         }
     }
 
+    /** The problems reported, in [reportsBucket] or the logs: created once, shared by the server instances. */
+    val problemReports: ProblemReports by lazy {
+        ProblemReports(
+            reportsBucket?.let { bucket ->
+                S3ReportSink(s3Client(requireNotNull(awsRegion) { "AWS_REGION is required with MOTIS_REPORTS_BUCKET" }, s3Endpoint), bucket)
+            } ?: LogReportSink,
+        )
+    }
+
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */
     private val sncfHttpClients = ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient>()
 
@@ -262,6 +279,7 @@ data class MotisMcpConfig(
                 sncfFeedsBucket = env["MOTIS_SNCF_FEEDS_BUCKET"]?.takeIf { it.isNotBlank() },
                 sncfFeedBaseUrl = env["MOTIS_SNCF_FEED_BASE_URL"]?.takeIf { it.isNotBlank() } ?: SNCF_FEED_BASE_URL,
                 s3Endpoint = env["AWS_ENDPOINT_URL_S3"]?.takeIf { it.isNotBlank() },
+                reportsBucket = env["MOTIS_REPORTS_BUCKET"]?.takeIf { it.isNotBlank() },
             )
 
         private fun Map<String, String>.boolean(name: String): Boolean? =

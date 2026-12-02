@@ -105,7 +105,10 @@ export function tOptional(key: string): string | undefined {
   return key in en || `${key}_other` in en ? t(key as MessageKey) : undefined;
 }
 
-/** Translates the static texts: `data-i18n` (text content) and `data-i18n-title` (title) attributes. */
+/**
+ * Translates the static texts: `data-i18n` (text content), `data-i18n-title` (title) and `data-i18n-placeholder`
+ * (placeholder) attributes.
+ */
 export function translateDocument(): void {
   if (typeof document === "undefined") return;
   document.documentElement.lang = language();
@@ -115,5 +118,8 @@ export function translateDocument(): void {
   });
   document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((el) => {
     el.title = t(el.dataset.i18nTitle as MessageKey);
+  });
+  document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-i18n-placeholder]").forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder as MessageKey);
   });
 }

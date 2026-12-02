@@ -31,7 +31,8 @@ import {
   type Model,
 } from "./openrouter";
 import { AppendMessageContext, ToolCall } from "./ToolCall";
-import { copyOrDownload, transcript } from "./transcript";
+import { ReportButton } from "./ReportDialog";
+import { copyOrDownload, reportContext, transcript } from "./transcript";
 
 function MarkdownText() {
   return <MarkdownTextPrimitive remarkPlugins={[remarkGfm]} className="markdown" />;
@@ -275,6 +276,16 @@ export default function Chat({ apiKey }: Readonly<{ apiKey: string }>) {
           <ModelPicker models={models} model={model} onSelect={selectModel} />
           <LocationButton />
           <ExportButton messages={() => runtime.thread.getState().messages} model={model} />
+          <ReportButton
+            context={() =>
+              reportContext(runtime.thread.getState().messages, {
+                page: `${window.location.origin}${window.location.pathname}`,
+                model,
+                locale: locale(),
+                userAgent: navigator.userAgent,
+              })
+            }
+          />
           {quota && (
             <span className="quota" title={t("quota.title")}>
               {t("quota.left", { count: quota.remaining, limit: quota.limit })}

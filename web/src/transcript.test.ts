@@ -1,6 +1,6 @@
 import type { ThreadMessage } from "@assistant-ui/react";
 import { describe, expect, it } from "vitest";
-import { MAX_EXPORTED_RESULT_CHARS, transcript } from "./transcript";
+import { MAX_EXPORTED_RESULT_CHARS, MAX_REPORT_TOOL_CALLS, reportContext, transcript } from "./transcript";
 
 const CONTEXT = {
   page: "https://errance.litote.org/",
@@ -141,5 +141,44 @@ Arguments:
     expect(markdown).toContain("### Assistant\n\n> **Incomplete (error)**: Rate limited\n> retry later\n");
     expect(markdown).toContain("Part\n\n_(stopped by the user)_");
     expect(markdown).toContain("### Assistant\n\n_(still running at the export)_");
+  });
+});
+
+describe("reportContext", () => {
+  it("gives the page, the model, the language, the browser and the last tool calls with their arguments only", () => {
+    const text = reportContext(
+      [
+        user("Departures at Lyon"),
+        assistant([
+          { type: "text", text: "Here:" },
+          { type: "tool-call", toolName: "departures", args: { stop: "Lyon" }, result: { content: [{ type: "text", text: "12:04" }] } },
+          { type: "tool-call", toolName: "trip_details", args: { tripId: "t" }, result: { content: [], isError: true } },
+        ]),
+      ],
+      CONTEXT,
+    );
+
+    expect(text).toBe(`page: https://errance.litote.org/
+model: openai/gpt-5
+language: fr-FR
+browser: Firefox
+last tool calls:
+- departures {"stop":"Lyon"}
+- trip_details {"tripId":"t"} (error)`);
+    expect(text).not.toContain("Departures at Lyon");
+    expect(text).not.toContain("12:04");
+  });
+
+  it("keeps the last tool calls only, and tells an answer that did not complete", () => {
+    const calls = Array.from({ length: MAX_REPORT_TOOL_CALLS + 2 }, (_, i) => ({ type: "tool-call", toolName: `tool${i}`, args: {} }));
+    const text = reportContext([assistant(calls, { type: "incomplete", reason: "error", error: "rate limited" })], CONTEXT);
+
+    expect(text).not.toContain("tool1 ");
+    expect(text).toContain(`- tool${MAX_REPORT_TOOL_CALLS + 1} {}`);
+    expect(text).toContain("last answer: > **Incomplete (error)**: rate limited");
+  });
+
+  it("has no tool calls before the first question", () => {
+    expect(reportContext([], CONTEXT)).toBe("page: https://errance.litote.org/\nmodel: openai/gpt-5\nlanguage: fr-FR\nbrowser: Firefox");
   });
 });

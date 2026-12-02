@@ -8,6 +8,7 @@ import {
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
 import { setLocale, t, translateDocument } from "./i18n";
+import { enableReport, hostName, installReport } from "./report";
 import "./style.css";
 
 export type Args = Record<string, unknown>;
@@ -136,10 +137,27 @@ export function currentTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** Source of the reports of the view [name]: e.g. `departures` for "MOTIS departures". */
+export const reportSource = (name: string): string =>
+  name.replace(/^MOTIS\s+/i, "").toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").replaceAll(/^-|-$/g, "");
+
+/** Last tool call of the view, by the host or by the view itself: sent with a problem report. */
+let lastCall: { tool?: string; args: Args } = { args: {} };
+
 /** Creates the view App, wires the host notifications, and connects to the host. */
 export function startView(name: string, handlers: ViewHandlers): App {
   const app = new App({ name, version: "1.0.0" });
   let lastArgs: Args = {};
+  installReport(
+    app,
+    () => ({
+      view: reportSource(name),
+      ...lastCall,
+      host: hostName(app),
+      displayMode: document.documentElement.dataset.displayMode,
+    }),
+    (message) => setStatus(message),
+  );
   // static texts in the language of the browser until the host gives its locale
   translateDocument();
   if (statusEl()?.dataset.kind === "loading") setStatus(t("loading"), "loading");
@@ -147,6 +165,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
   // handlers are set before connect() so that the initial tool input/result are not missed
   app.ontoolinput = (params) => {
     lastArgs = (params.arguments ?? {}) as Args;
+    lastCall = { tool: app.getHostContext()?.toolInfo?.tool.name, args: lastArgs };
     setStatus(t("loading"), "loading");
   };
   app.ontoolresult = (result) => {
@@ -209,6 +228,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
     .then(() => {
       const ctx = app.getHostContext();
       if (ctx) applyContext(ctx, handlers);
+      enableReport(app);
     })
     .catch((e: unknown) => setStatus(t("connectionFailed", { error: String(e) }), "error"));
   return app;
@@ -225,6 +245,7 @@ export interface CallOptions {
  */
 export async function callToolResult<T>(app: App, name: string, args: Args, options: CallOptions = {}): Promise<{ data: T; text: string }> {
   if (!options.quiet) setStatus(t("loading"), "loading");
+  lastCall = { tool: name, args };
   try {
     const result = (await app.callServerTool({ name, arguments: args })) as ToolResultLike;
     if (result.isError) throw new Error(textOf(result) || t("toolFailed", { name }));

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { $, fixture, flush, loadView } from "./test/host";
 import type { RentalsResult } from "./shared/types";
 
-const providers = () => [...document.querySelectorAll("label")].map((el) => el.textContent!.replace(/\s+/g, " ").trim());
+const providers = () => [...document.querySelectorAll("#content label")].map((el) => el.textContent!.replace(/\s+/g, " ").trim());
 
 describe("rentals view", () => {
   it("shows the providers of the area, with their stations and vehicles", async () => {

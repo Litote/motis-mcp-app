@@ -50,6 +50,8 @@ Environment:
   MCP_ALLOWED_HOSTS    comma-separated host names accepted in HTTP mode (default: localhost only)
   MOTIS_SNCF_REALTIME  true (default): real time of the SNCF GTFS-RT feed for the SNCF trains without real time in MOTIS,
                        and service alerts of the SNCF trains
+  MOTIS_REPORTS_BUCKET S3 bucket of the problems reported from the views and the web chat (default: none, in the logs);
+                       requires AWS_REGION
 """
 
 /** Options of the command line. */

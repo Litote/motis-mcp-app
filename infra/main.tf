@@ -127,7 +127,9 @@ resource "aws_lambda_function" "mcp" {
       MOTIS_CITY_STATIONS_TABLE = aws_dynamodb_table.city_stations.name
       # SNCF feeds refreshed by the feeds function (feeds.tf)
       MOTIS_SNCF_FEEDS_BUCKET = aws_s3_bucket.feeds.id
-      MOTIS_ORIGIN_SECRET     = random_password.origin_secret.result
+      # problems reported from the views and the web chat (reports.tf)
+      MOTIS_REPORTS_BUCKET = aws_s3_bucket.reports.id
+      MOTIS_ORIGIN_SECRET  = random_password.origin_secret.result
       # tool calls a minute of a client on one instance (RequestGuard.kt)
       MOTIS_RATE_LIMIT_PER_MINUTE = tostring(var.rate_limit_per_minute)
     }, local.optional_env)

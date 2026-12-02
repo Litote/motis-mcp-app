@@ -5,6 +5,8 @@
 #     minute per instance)
 #   - rate limited: a client above rate_limit_per_minute tool calls (logged once per client and per minute, with a
 #     pseudonym of the client, no IP address)
+#   - problem report: a problem reported from a view or the web chat (ProblemReports.kt), to read in the bucket of
+#     reports.tf; not an abuse, but the same alarm
 
 locals {
   alarm_namespace = var.name
@@ -13,6 +15,11 @@ locals {
       marker      = "ORIGIN_REJECTED"
       metric      = "OriginRejected"
       description = "Requests to the function URL without the origin header of CloudFront (called directly): see the logs of ${aws_cloudwatch_log_group.lambda.name}."
+    }
+    problem-report = {
+      marker      = "PROBLEM_REPORT"
+      metric      = "ProblemReports"
+      description = "Problems reported from the views or the web chat: see the bucket ${aws_s3_bucket.reports.id} (reports/<date>/), and the logs of ${aws_cloudwatch_log_group.lambda.name}."
     }
     rate-limited = {
       marker      = "RATE_LIMITED"

@@ -148,3 +148,26 @@ a { color: var(--accent); }
 .dev-actions { display: flex; gap: 8px; }
 .dev-description { color: var(--muted); font-size: 0.85rem; margin: 0; white-space: pre-wrap; }
 .dev-messages { color: var(--muted); font-size: 0.85rem; }
+
+/* Problem report (ReportDialog.tsx): a form over the page */
+.report-dialog {
+  width: min(560px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; padding: 20px;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.25); text-align: start;
+}
+.report-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.report-dialog form { display: flex; flex-direction: column; gap: 12px; }
+.report-dialog h2 { margin: 0; font-size: 1.1rem; }
+.report-dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; font-weight: 500; }
+.report-dialog textarea, .report-dialog input {
+  font: inherit; font-weight: normal; color: inherit; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 8px; resize: vertical;
+}
+.report-dialog .report-context { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+.report-dialog p { margin: 0; }
+.report-privacy { color: var(--muted); font-size: 0.85rem; }
+.report-error { color: var(--error); }
+.report-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.link-button {
+  padding: 0; border: 0; background: none; color: var(--accent); text-decoration: underline; font-size: inherit; cursor: pointer;
+}
