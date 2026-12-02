@@ -599,13 +599,15 @@ style.textContent = `
   #itineraries .badges { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
 
   /* legs of the selected itinerary, as a timeline: plain rail on board, dotted in the street */
-  .legs { list-style: none; margin: 14px 0 0; padding: 0 2px; }
-  .legs > li { display: grid; grid-template-columns: 48px 16px 1fr; column-gap: 10px; border-radius: var(--border-radius-sm); }
+  /* the times in one column, as wide as the widest (12-hour clocks: "上午08:45", "08:45 AM") */
+  .legs { display: grid; grid-template-columns: minmax(48px, max-content) 16px minmax(0, 1fr); column-gap: 10px; list-style: none;
+    margin: 14px 0 0; padding: 0 2px; }
+  .legs > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; border-radius: var(--border-radius-sm); }
   .legs > li[data-leg] { cursor: pointer; }
   .legs > li[data-leg]:hover { background: var(--color-background-secondary); }
   .legs > li[data-leg]:focus-visible { outline: none; box-shadow: var(--focus-ring); }
   .legs .time { font-weight: 600; font-variant-numeric: tabular-nums; line-height: 20px; white-space: nowrap; }
-  .legs .time .delay { display: block; width: max-content; margin-top: 2px; }
+  .legs .time .delay { display: block; width: 0; margin-top: 2px; } /* overflows under the rail, not widening the column */
   .legs .rail { position: relative; }
   .legs .rail::before { content: ""; position: absolute; z-index: 1; top: 4px; left: 2px; width: 12px; height: 12px;
     border: 3px solid var(--leg); border-radius: 50%; background: var(--color-background-primary); }
