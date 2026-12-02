@@ -149,7 +149,7 @@ const css = `
   ol.sncf-board .platform { flex: none; display: flex; align-items: center; justify-content: center; min-width: 1.8rem; height: 1.8rem; padding: 0 0.15rem;
     box-sizing: border-box; border: 2px solid #fff; border-radius: 6px; color: #fff; font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
   ol.sncf-board .platform.empty { border-color: transparent; }
-  ol.sncf-board .deleted .platform { color: #ffc9c9; border-color: #ffc9c9; }
+  ol.sncf-board .deleted .platform:not(.empty) { color: #ffc9c9; border-color: #ffc9c9; }
   ol.sncf-board .train.open { box-shadow: inset 0 0 0 3px var(--yellow); }
   @media (prefers-reduced-motion: reduce) {
     ol.sncf-board .ruban.actif { animation: none; }
