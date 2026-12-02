@@ -8,7 +8,7 @@ import {
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
 import { setLocale, t, translateDocument } from "./i18n";
-import { hostName, installReport } from "./report";
+import { enableReport, hostName, installReport } from "./report";
 import "./style.css";
 
 export type Args = Record<string, unknown>;
@@ -228,6 +228,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
     .then(() => {
       const ctx = app.getHostContext();
       if (ctx) applyContext(ctx, handlers);
+      enableReport(app);
     })
     .catch((e: unknown) => setStatus(t("connectionFailed", { error: String(e) }), "error"));
   return app;

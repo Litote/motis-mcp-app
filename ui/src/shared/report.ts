@@ -62,7 +62,16 @@ const formHtml = (): string => `
   </div>`;
 
 /**
- * Adds the report button to the header of the view, and its panel under the header. [context] gives what the view
+ * Shows the report button when the host lets the view call the tools of the server (capability `serverTools`, known
+ * once connected): hidden otherwise, the report could not be sent.
+ */
+export function enableReport(app: App): void {
+  const toggle = document.getElementById("report-toggle");
+  if (toggle) toggle.hidden = !app.getHostCapabilities()?.serverTools;
+}
+
+/**
+ * Adds the report button to the header of the view, hidden until [enableReport], and its panel under the header. [context] gives what the view
  * shows when the panel opens; [done] tells the view the report was sent.
  */
 export function installReport(app: App, context: () => ReportContext, done: (message: string) => void): void {
@@ -75,6 +84,7 @@ export function installReport(app: App, context: () => ReportContext, done: (mes
   toggle.className = "ghost icon";
   toggle.dataset.i18nTitle = "report.button";
   toggle.title = t("report.button");
+  toggle.hidden = true;
   toggle.setAttribute("aria-expanded", "false");
   toggle.setAttribute("aria-controls", "report-form");
   toggle.innerHTML = FLAG_ICON;

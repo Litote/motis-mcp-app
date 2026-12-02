@@ -1,7 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportSource } from "./app";
-import { installReport, reportContextText, type ReportContext } from "./report";
+import { enableReport, installReport, reportContextText, type ReportContext } from "./report";
 
 const context: ReportContext = {
   view: "departures",
@@ -11,9 +11,10 @@ const context: ReportContext = {
   displayMode: "inline",
 };
 
-function fakeApp(result: unknown = { content: [{ type: "text", text: "Report r1 received" }] }) {
+function fakeApp(result: unknown = { content: [{ type: "text", text: "Report r1 received" }] }, serverTools: boolean = true) {
   const callServerTool = vi.fn().mockResolvedValue(result);
-  return { app: { callServerTool } as unknown as App, callServerTool };
+  const getHostCapabilities = () => (serverTools ? { serverTools: {} } : {});
+  return { app: { callServerTool, getHostCapabilities } as unknown as App, callServerTool };
 }
 
 const form = () => document.getElementById("report-form") as HTMLFormElement;
@@ -38,6 +39,15 @@ describe("report", () => {
     expect(reportSource("MOTIS departures")).toBe("departures");
     expect(reportSource("MOTIS journey planner")).toBe("journey-planner");
     expect(reportSource("MOTIS map explorer")).toBe("map-explorer");
+  });
+
+  it("shows the button only when the host lets the view call the tools of the server", () => {
+    installReport(fakeApp().app, () => context, () => {});
+    expect(toggle().hidden).toBe(true);
+    enableReport(fakeApp(undefined, false).app);
+    expect(toggle().hidden).toBe(true);
+    enableReport(fakeApp().app);
+    expect(toggle().hidden).toBe(false);
   });
 
   it("opens a panel under the header, with the context of the view to check and edit", () => {
