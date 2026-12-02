@@ -252,11 +252,11 @@ style.textContent = `
   #route-stops .route-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   #route-stops ol { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
   #route-stops button { position: relative; width: 100%; justify-content: flex-start; gap: 10px; padding: 0 8px 0 0;
-    min-height: 32px; color: var(--color-text-primary); font-weight: 400; text-align: left; white-space: normal; }
-  #route-stops button::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 4px; background: var(--line); }
+    min-height: 32px; color: var(--color-text-primary); font-weight: 400; text-align: start; white-space: normal; }
+  #route-stops button::before { content: ""; position: absolute; inset-inline-start: 7px; top: 0; bottom: 0; width: 4px; background: var(--line); }
   #route-stops li:first-child button::before { top: 50%; }
   #route-stops li:last-child button::before { bottom: 50%; }
-  #route-stops .dot { position: relative; flex: none; width: 10px; height: 10px; margin-left: 4px; border-radius: 50%;
+  #route-stops .dot { position: relative; flex: none; width: 10px; height: 10px; margin-inline-start: 4px; border-radius: 50%;
     border: 2px solid var(--line); background: var(--color-background-primary); }
   @media (max-width: 640px) {
     #route-stops { top: auto; left: 10px; width: auto; max-height: 40%; }

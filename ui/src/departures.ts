@@ -1,7 +1,7 @@
 // Departures board (departures) and trip timeline (trip_details).
 import { callTool, isFullscreen, startView, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
-import { t } from "./shared/i18n";
+import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
 import { TRAIN_MODES, legDirection, train } from "./shared/sncf";
@@ -478,7 +478,7 @@ function boardHtml(data: DeparturesResult): string {
       .join("");
     const otherLines = others.length ? `<h3>${t("departures.otherLines")}</h3>${boardTable(others, data.arriveBy, mark, tz, alerts, reference)}` : "";
     const header = country.header?.(data.arriveBy) ?? "";
-    return `${note}<ol class="${country.className} ${data.arriveBy ? "arrivals" : ""}">${header}${rows}</ol>${otherLines}`;
+    return `${note}<ol dir="ltr" class="${country.className} ${data.arriveBy ? "arrivals" : ""}">${header}${rows}</ol>${otherLines}`;
   }
   return all.length ? note + boardTable(all, data.arriveBy, mark, tz, alerts, reference) : `<p class="muted">${t("departures.none")}</p>`;
 }
@@ -836,7 +836,7 @@ function tripHeading(data: TripResult): { title: string; subtitle: string } {
   const agency = main.agency ? ` · ${main.agency}` : "";
   const { mission, direction } = legDirection(main);
   return {
-    title: `${[main.line, mission].filter(Boolean).join(" ")} → ${direction}`,
+    title: route([main.line, mission].filter(Boolean).join(" "), direction),
     subtitle: `${day(main.startTime, main.from.tz)} · ${duration(data.itinerary.durationSeconds)}${agency}`,
   };
 }
@@ -844,8 +844,8 @@ function tripHeading(data: TripResult): { title: string; subtitle: string } {
 /** Mission code of the train of [leg] (its number in its title), if any, and where it goes. */
 function legHeading(leg: LegDto): string {
   const { mission, direction } = legDirection(leg);
-  const code = mission ? `<strong class="mission" title="${esc(leg.trainNumber)}">${esc(mission)}</strong> → ` : "";
-  return `<span>${code}${esc(direction)}</span>`;
+  const to = esc(direction);
+  return `<span>${mission ? route(`<strong class="mission" title="${esc(leg.trainNumber)}">${esc(mission)}</strong>`, to) : to}</span>`;
 }
 
 /**
@@ -906,7 +906,7 @@ style.textContent = `
   /* the departures gone, before the time of the board: "earlier" pages back */
   table.board tr.past td { opacity: 0.5; }
   table.board td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
-  table.board td:last-child { text-align: right; }
+  table.board td:last-child { text-align: end; }
   table.board .scheduled { font-weight: 400; }
   .toolbar select.destination { min-width: 0; max-width: min(240px, 45vw); text-overflow: ellipsis; }
   .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--color-border-secondary); scrollbar-width: none; }
@@ -921,19 +921,19 @@ style.textContent = `
   .tabs .sncf-line svg { width: 1.25rem; height: 1.25rem; }
   ol.timeline { list-style: none; margin: 0 0 8px; padding: 0; }
   ol.timeline .stop { display: grid; grid-template-columns: 18px 104px 1fr; align-items: center; min-height: 28px; position: relative; }
-  ol.timeline .stop::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 4px; background: var(--line); }
+  ol.timeline .stop::before { content: ""; position: absolute; inset-inline-start: 7px; top: 0; bottom: 0; width: 4px; background: var(--line); }
   ol.timeline .stop:first-child::before { top: 50%; }
   ol.timeline .stop:last-child::before { bottom: 50%; }
-  ol.timeline .dot { width: 10px; height: 10px; margin-left: 4px; border-radius: 50%; background: var(--color-background-primary); border: 2px solid var(--line); z-index: 1; }
-  ol.timeline .dot.end { width: 14px; height: 14px; margin-left: 2px; }
+  ol.timeline .dot { width: 10px; height: 10px; margin-inline-start: 4px; border-radius: 50%; background: var(--color-background-primary); border: 2px solid var(--line); z-index: 1; }
+  ol.timeline .dot.end { width: 14px; height: 14px; margin-inline-start: 2px; }
   /* room for the train on the dot of its stop */
-  ol.timeline .time { padding-left: 6px; font-variant-numeric: tabular-nums; }
+  ol.timeline .time { padding-inline-start: 6px; font-variant-numeric: tabular-nums; }
   ol.timeline .board-stop .name { font-weight: 700; }
   /* the train where it is now: on the dot of its stop, or on the line between two stops */
   ol.timeline .between { display: grid; grid-template-columns: 18px; min-height: 26px; align-items: center; position: relative; }
-  ol.timeline .between::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 4px; background: var(--line); }
+  ol.timeline .between::before { content: ""; position: absolute; inset-inline-start: 7px; top: 0; bottom: 0; width: 4px; background: var(--line); }
   ol.timeline .stop.train-here > .dot { display: none; }
-  ol.timeline .vehicle { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: -2px; border-radius: 50%;
+  ol.timeline .vehicle { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-inline-start: -2px; border-radius: 50%;
     background: var(--line); color: #fff; z-index: 1; box-shadow: 0 0 0 2px var(--color-background-primary); }
   .trip-panel ol.timeline .vehicle { box-shadow: 0 0 0 2px var(--color-background-secondary); }
   ol.timeline .vehicle svg { width: 15px; height: 15px; }

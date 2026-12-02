@@ -69,11 +69,11 @@ a { color: var(--accent); }
 
 .message.user {
   align-self: flex-end; background: var(--accent); color: #fff; border-radius: 16px; padding: 8px 14px;
-  width: auto; max-width: min(80%, 700px); margin: 0 0 0 auto; white-space: pre-wrap;
+  width: auto; max-width: min(80%, 700px); margin: 0; margin-inline-start: auto; white-space: pre-wrap;
 }
 .message.assistant { line-height: 1.5; }
 .markdown table { border-collapse: collapse; margin: 8px 0; display: block; overflow-x: auto; }
-.markdown th, .markdown td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+.markdown th, .markdown td { border: 1px solid var(--border); padding: 4px 8px; text-align: start; }
 .markdown pre { background: var(--surface); padding: 8px; border-radius: 8px; overflow-x: auto; }
 .message-error { color: var(--error); margin-top: 8px; }
 .message-models { color: var(--muted); font-size: 0.75rem; margin-top: 6px; overflow-wrap: anywhere; }
@@ -84,6 +84,7 @@ a { color: var(--accent); }
 /* chevron: the arguments and the result unfold on click */
 .tool-call-header summary::after { content: ""; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
 .tool-call-header[open] > summary::after { transform: rotate(45deg); }
+[dir="rtl"] .tool-call-header:not([open]) > summary::after { transform: rotate(135deg); }
 .tool-call-label { color: var(--muted); font-size: 0.8rem; margin-top: 8px; }
 .tool-call-header pre { max-height: 400px; overflow-y: auto; background: var(--surface); padding: 8px; border-radius: 8px; font-size: 0.8rem; overflow-x: auto; }
 .tool-status { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
@@ -114,8 +115,8 @@ a { color: var(--accent); }
 .login .home-tagline { margin: 0; color: var(--fg); font-size: 1.1rem; }
 .login h2 { margin: 8px 0 0; font-size: 1.15rem; }
 .login p, .login ul, .login ol { margin: 0; }
-.home-examples, .home-steps { color: var(--muted); line-height: 1.5; padding-left: 1.4em; }
-.home-examples { margin-top: 4px; list-style: none; padding-left: 0.6em; }
+.home-examples, .home-steps { color: var(--muted); line-height: 1.5; padding-inline-start: 1.4em; }
+.home-examples { margin-top: 4px; list-style: none; padding-inline-start: 0.6em; }
 .home-steps { display: flex; flex-direction: column; gap: 6px; }
 .login-settings { align-self: flex-end; display: flex; gap: 8px; }
 .theme-button { min-width: 2.5em; }
