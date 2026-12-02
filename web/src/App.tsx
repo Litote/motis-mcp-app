@@ -1,8 +1,9 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, startLogin } from "./openrouter";
 import { DEFAULT_TITLE, loadConfig } from "./config";
-import { language, t, useLanguage } from "./i18n";
+import { language, locale, t, useLanguage } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
+import { ReportButton } from "./ReportDialog";
 import { ThemeButton } from "./ThemeButton";
 
 // The chat (assistant-ui, MCP client, markdown) is loaded after the login only
@@ -27,6 +28,10 @@ function useInstance(): Instance {
   }, [instance.title]);
   return instance;
 }
+
+/** Context of a problem report from the home page: the page, the language and the browser. */
+const homeReportContext = (): string =>
+  [`page: ${window.location.origin}${window.location.pathname} (home)`, `language: ${locale()}`, `browser: ${navigator.userAgent}`].join("\n");
 
 function Login({ error, instance }: Readonly<{ error: string | null; instance: Instance }>) {
   const [pasted, setPasted] = useState("");
@@ -108,7 +113,8 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
             <a href="/privacy.html">{t("legal.privacy")}</a> · <a href="/terms.html">{t("legal.terms")}</a> ·{" "}
           </>
         )}
-        <a href="https://github.com/Litote/motis-mcp-app">{t("legal.source")}</a>
+        <a href="https://github.com/Litote/motis-mcp-app">{t("legal.source")}</a> ·{" "}
+        <ReportButton link context={homeReportContext} />
       </p>
     </div>
   );

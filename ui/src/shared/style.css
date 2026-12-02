@@ -440,6 +440,79 @@ input[type="checkbox"] {
   box-shadow: var(--focus-ring);
 }
 
+/* ─── Problem report: a panel under the header (shared/report.ts) ─── */
+
+.report {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--border-radius-md);
+  background: var(--color-background-secondary);
+  font-size: var(--font-text-sm-size);
+}
+
+.report[hidden] {
+  display: none;
+}
+
+/* fullscreen: the panel scrolls on its own, the content keeps the rest of the height */
+:root[data-display-mode="fullscreen"] .report {
+  flex: none;
+  max-height: 60%;
+  overflow: auto;
+}
+
+.report h2 {
+  margin: 0;
+  font-size: var(--font-text-md-size);
+  font-weight: 600;
+}
+
+.report label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.report textarea {
+  padding: 6px 8px;
+  font: inherit;
+  font-size: var(--font-text-sm-size);
+  color: var(--color-text-primary);
+  background: var(--color-background-primary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--border-radius-md);
+  resize: vertical;
+}
+
+.report textarea[name="context"] {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.report textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.report p {
+  margin: 0;
+}
+
+.report-message:not([hidden]) {
+  color: var(--color-text-danger);
+}
+
+.report-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* ─── Status bar ─── */
 
 #status:not([hidden]) {

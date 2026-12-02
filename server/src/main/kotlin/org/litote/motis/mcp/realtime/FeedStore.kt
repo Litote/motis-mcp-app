@@ -76,32 +76,32 @@ class S3FeedStore(
         /** Bound of a read: a feed of about 1 MB in the region, read in less than 100 ms. */
         val READ_TIMEOUT: Duration = 1.seconds
 
-        /**
-         * Client of the AWS [region], with the default AWS credentials. [endpoint] replaces the endpoint of the region
-         * (path-style addressing), e.g. a mock of S3. Its timeouts are short (defaults of 10 or 30 seconds): a slow S3
-         * fails the read, which the tool calls replace by the download of the feed.
-         */
-        fun create(bucket: String, region: String, endpoint: String? = null): S3FeedStore =
-            S3FeedStore(
-                S3Client {
-                    this.region = region
-                    endpoint?.let {
-                        endpointUrl = Url.parse(it)
-                        forcePathStyle = true
-                    }
-                    // a checksum only when the operation requires one: a plain body rather than an aws-chunked one
-                    requestChecksumCalculation = RequestHttpChecksumConfig.WHEN_REQUIRED
-                    httpClient {
-                        connectTimeout = 1.seconds
-                        connectionAcquireTimeout = 1.seconds
-                        socketReadTimeout = 2.seconds
-                        socketWriteTimeout = 5.seconds
-                    }
-                },
-                bucket,
-            )
+        /** Store of the [bucket] of the AWS [region] (see [s3Client]): a slow S3 fails the read, which the tool calls replace by the download of the feed. */
+        fun create(bucket: String, region: String, endpoint: String? = null): S3FeedStore = S3FeedStore(s3Client(region, endpoint), bucket)
     }
 }
+
+/**
+ * S3 client of the AWS [region], with the default AWS credentials. [endpoint] replaces the endpoint of the region
+ * (path-style addressing), e.g. a mock of S3. Its timeouts are short (defaults of 10 or 30 seconds): the objects are
+ * small, and a slow S3 must not hold a tool call.
+ */
+fun s3Client(region: String, endpoint: String? = null): S3Client =
+    S3Client {
+        this.region = region
+        endpoint?.let {
+            endpointUrl = Url.parse(it)
+            forcePathStyle = true
+        }
+        // a checksum only when the operation requires one: a plain body rather than an aws-chunked one
+        requestChecksumCalculation = RequestHttpChecksumConfig.WHEN_REQUIRED
+        httpClient {
+            connectTimeout = 1.seconds
+            connectionAcquireTimeout = 1.seconds
+            socketReadTimeout = 2.seconds
+            socketWriteTimeout = 5.seconds
+        }
+    }
 
 /** Feeds in memory, written now by the [clock]: tests, and a process without S3. */
 class InMemoryFeedStore(private val clock: Clock = Clock.System) : FeedStore {

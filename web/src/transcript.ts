@@ -133,3 +133,37 @@ export async function copyOrDownload(text: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Tool calls in the context of a problem report: the last ones. */
+export const MAX_REPORT_TOOL_CALLS = 5;
+
+/** Size of the context of a problem report (the bound of the server tool report_problem). */
+export const MAX_REPORT_CONTEXT_CHARS = 8000;
+
+/**
+ * Context of a problem report, checked and edited by the user before sending: the page, the model, the locale, the
+ * browser, and the last tool calls of the conversation with their arguments (not their results, nor the messages).
+ */
+export function reportContext(messages: readonly ThreadMessage[], context: Omit<TranscriptContext, "date">): string {
+  const calls = messages
+    .flatMap((m): readonly MessagePart[] => m.content)
+    .filter((content): content is Extract<MessagePart, { type: "tool-call" }> => content.type === "tool-call")
+    .slice(-MAX_REPORT_TOOL_CALLS)
+    .map((call) => {
+      const result = call.result as CallToolResult | undefined;
+      const failed = call.isError || result?.isError ? " (error)" : "";
+      return `- ${call.toolName} ${JSON.stringify(call.args ?? {})}${failed}`;
+    });
+  const last = messages.at(-1);
+  const incomplete = last && status(last);
+  return [
+    `page: ${context.page}`,
+    `model: ${context.model}`,
+    `language: ${context.locale}`,
+    `browser: ${context.userAgent}`,
+    ...(calls.length ? ["last tool calls:", ...calls] : []),
+    ...(incomplete ? [`last answer: ${incomplete}`] : []),
+  ]
+    .join("\n")
+    .slice(0, MAX_REPORT_CONTEXT_CHARS);
+}

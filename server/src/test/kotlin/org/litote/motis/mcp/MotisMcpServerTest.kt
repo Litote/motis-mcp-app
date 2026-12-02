@@ -52,7 +52,7 @@ class MotisMcpServerTest {
             assertEquals(
                 setOf(
                     "search_places", "server_info", "explore_area", "route_details", "reachability",
-                    "departures", "trip_details", "plan_journey", "rentals", "data_sources",
+                    "departures", "trip_details", "plan_journey", "rentals", "data_sources", "report_problem",
                 ),
                 tools.keys,
             )
@@ -62,7 +62,7 @@ class MotisMcpServerTest {
             assertEquals(viewUris, client.listResources().resources.map { it.uri }.toSet())
             assertEquals(TEST_APP_VIEWS[UiView.DEPARTURES].uri, tools.getValue("departures").meta?.get("ui/resourceUri")?.jsonPrimitive?.content)
             assertNull(tools.getValue("search_places").meta?.get("ui"))
-            assertTrue(tools.values.all { it.annotations?.readOnlyHint == true })
+            assertTrue(tools.values.filter { it.name != "report_problem" }.all { it.annotations?.readOnlyHint == true })
         }
     }
 
@@ -74,7 +74,9 @@ class MotisMcpServerTest {
                 assertEquals(tool.title, tool.annotations?.title)
                 assertTrue(tool.description.orEmpty().startsWith("Use this "), "description of ${tool.name}")
                 val annotations = assertNotNull(tool.annotations)
-                assertEquals(listOf(true, false, true, true), with(annotations) { listOf(readOnlyHint, destructiveHint, idempotentHint, openWorldHint) })
+                // the reports are written, once each, on this server only
+                val expected = if (tool.name == "report_problem") listOf(false, false, false, false) else listOf(true, false, true, true)
+                assertEquals(expected, with(annotations) { listOf(readOnlyHint, destructiveHint, idempotentHint, openWorldHint) })
                 assertNotNull(tool.outputSchema?.properties, "outputSchema of ${tool.name}")
                 listOf("openai/toolInvocation/invoking", "openai/toolInvocation/invoked").forEach { key ->
                     assertTrue(tool.meta?.get(key)?.jsonPrimitive?.content.orEmpty().length in 1..64, "$key of ${tool.name}")

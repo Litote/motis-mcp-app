@@ -65,6 +65,9 @@ locals {
   feeds_log       = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.feeds}"
   feeds_bucket    = "arn:aws:s3:::${local.feeds}-${local.account_id}"
   feeds_function  = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.feeds}"
+  # Problems reported from the views and the web chat (infra/reports.tf): personal data, the deploy and plan roles
+  # manage the bucket, not its objects
+  reports_bucket = "arn:aws:s3:::${var.name}-reports-${local.account_id}"
   github_oidc_provider_arn = (
     var.create_github_oidc_provider
     ? aws_iam_openid_connect_provider.github[0].arn
@@ -208,6 +211,12 @@ data "aws_iam_policy_document" "lambda_boundary" {
     sid       = "ListFeeds"
     actions   = ["s3:ListBucket"]
     resources = [local.feeds_bucket]
+  }
+
+  statement {
+    sid       = "WriteReports"
+    actions   = ["s3:PutObject"]
+    resources = ["${local.reports_bucket}/reports/*"]
   }
 }
 
@@ -429,6 +438,13 @@ data "aws_iam_policy_document" "deploy" {
     resources = [local.feeds_bucket, "${local.feeds_bucket}/*"]
   }
 
+  # the bucket only (its ARN), not the reports (its objects)
+  statement {
+    sid       = "ReportsBucket"
+    actions   = ["s3:*"]
+    resources = [local.reports_bucket]
+  }
+
   statement {
     sid = "Logs"
     actions = [
@@ -637,6 +653,13 @@ data "aws_iam_policy_document" "plan" {
     sid       = "FeedsBucket"
     actions   = ["s3:Get*", "s3:List*"]
     resources = [local.feeds_bucket, "${local.feeds_bucket}/*"]
+  }
+
+  # the configuration of the bucket (ListBucket: its HeadBucket), not the reports (s3:GetObject applies to the objects)
+  statement {
+    sid       = "ReportsBucket"
+    actions   = ["s3:Get*", "s3:ListBucket"]
+    resources = [local.reports_bucket]
   }
 
   statement {

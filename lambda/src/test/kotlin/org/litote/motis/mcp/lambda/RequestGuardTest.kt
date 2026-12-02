@@ -25,8 +25,9 @@ class RequestGuardTest {
         viewer: String? = "198.51.100.10:46532",
         sourceIp: String = "130.176.1.1",
         base64: Boolean = false,
+        tool: String = "departures",
     ): FunctionUrlEvent {
-        val body = """{"jsonrpc":"2.0","id":7,"method":"$method","params":{"name":"departures","arguments":{}}}"""
+        val body = """{"jsonrpc":"2.0","id":7,"method":"$method","params":{"name":"$tool","arguments":{}}}"""
         return FunctionUrlEvent(
             requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http("POST", "/mcp", sourceIp)),
             headers =
@@ -53,6 +54,21 @@ class RequestGuardTest {
         assertEquals(403, guard.check(event(secret = null))?.statusCode)
         assertEquals(2, logs.size)
         assertTrue(logs[1].startsWith("$ORIGIN_REJECTED_MARKER: 4 request(s)"), logs[1])
+    }
+
+    @Test
+    fun `problem reports above the limit of a client are answered by a tool error, for the hour`() {
+        val guard = guard(limit = 0)
+        repeat(REPORTS_PER_HOUR) { assertNull(guard.check(event(tool = "report_problem"))) }
+        val response = assertNotNull(guard.check(event(tool = "report_problem")))
+        val result = lambdaJson.parseToJsonElement(response.body!!).jsonObject.getValue("result").jsonObject
+        assertTrue(result.getValue("isError").jsonPrimitive.boolean)
+        assertNull(response.headers["retry-after"])
+        // the other tools and the other clients are not limited
+        assertNull(guard.check(event()))
+        assertNull(guard.check(event(tool = "report_problem", viewer = "198.51.100.11:1234")))
+        now += 3_600_000
+        assertNull(guard.check(event(tool = "report_problem")))
     }
 
     @Test

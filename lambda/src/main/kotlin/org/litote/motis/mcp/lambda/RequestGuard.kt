@@ -13,6 +13,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.net.InetAddress
 import java.security.MessageDigest
 import java.security.SecureRandom
+import org.litote.motis.mcp.tools.REPORT_PROBLEM_TOOL
 import kotlin.io.encoding.Base64
 
 private val logger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.RequestGuard") }
@@ -35,6 +36,11 @@ internal const val RATE_LIMITED_MARKER = "RATE_LIMITED"
 
 private const val WINDOW_MILLIS = 60_000L
 
+/** Problem reports an hour of a client on one Lambda instance: a bound of the reports one user can send. */
+internal const val REPORTS_PER_HOUR = 5
+
+private const val REPORT_WINDOW_MILLIS = 3_600_000L
+
 /** Clients tracked in a window: beyond, new clients are not limited (bounded memory). */
 private const val MAX_CLIENTS = 10_000
 
@@ -44,6 +50,7 @@ private const val MAX_CLIENTS = 10_000
  *   rejected (403);
  * - with a [toolCallsPerMinute] limit, the tool calls of a client above it are answered by a tool error, so that the
  *   assistant can tell the user to retry. The other requests (initialize, tools/list…) are not limited.
+ * - the problem reports (`report_problem`) of a client above [reportsPerHour] are answered by a tool error.
  *
  * The counters are in memory, per Lambda instance: as the requests of a client are spread over the instances, the
  * effective limit is between 1 and [the reserved concurrency] times [toolCallsPerMinute], and a cold start resets them.
@@ -55,6 +62,7 @@ internal class RequestGuard(
     private val toolCallsPerMinute: Int,
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = { message -> logger.warn { message } },
+    private val reportsPerHour: Int = REPORTS_PER_HOUR,
 ) {
     private val secret: ByteArray? = originSecret?.takeIf { it.isNotEmpty() }?.encodeToByteArray()
 
@@ -63,6 +71,9 @@ internal class RequestGuard(
 
     private var window = -1L
     private val toolCalls = HashMap<String, Int>()
+
+    private var reportWindow = -1L
+    private val reports = HashMap<String, Int>()
 
     private var originRejected = 0
     private var originLoggedAt: Long? = null
@@ -78,8 +89,7 @@ internal class RequestGuard(
     fun check(event: FunctionUrlEvent): FunctionUrlResponse? =
         when {
             !fromOrigin(event) -> rejectOrigin()
-            toolCallsPerMinute > 0 -> limitToolCalls(event)
-            else -> null
+            else -> limitReports(event) ?: if (toolCallsPerMinute > 0) limitToolCalls(event) else null
         }
 
     private fun fromOrigin(event: FunctionUrlEvent): Boolean =
@@ -116,6 +126,21 @@ internal class RequestGuard(
         return rateLimited(request["id"] ?: JsonNull, retryAfter)
     }
 
+    private fun limitReports(event: FunctionUrlEvent): FunctionUrlResponse? {
+        val request = toolCall(event)?.takeIf { it.toolName() == REPORT_PROBLEM_TOOL } ?: return null
+        val client = clientKey(event) ?: return null
+        val current = clock() / REPORT_WINDOW_MILLIS
+        if (current != reportWindow) {
+            reportWindow = current
+            reports.clear()
+        }
+        if (client !in reports && reports.size >= MAX_CLIENTS) return null
+        if (reports.merge(client, 1, Int::plus)!! <= reportsPerHour) return null
+        return toolError(request["id"] ?: JsonNull, "Too many reports sent: retry in an hour", retryAfter = null)
+    }
+
+    private fun JsonObject.toolName(): String? = ((this["params"] as? JsonObject)?.get("name") as? JsonPrimitive)?.content
+
     /** The JSON-RPC request of a tool call, or null (another method, or a body the MCP server will reject). */
     private fun toolCall(event: FunctionUrlEvent): JsonObject? {
         val body = event.body ?: return null
@@ -143,9 +168,10 @@ internal class RequestGuard(
             digest(client.encodeToByteArray())
         }.copyOf(6).toHexString()
 
-    private fun rateLimited(id: JsonElement, retryAfter: Long): FunctionUrlResponse {
-        val message =
-            "Rate limit of the server reached ($toolCallsPerMinute tool calls a minute): retry in $retryAfter seconds"
+    private fun rateLimited(id: JsonElement, retryAfter: Long): FunctionUrlResponse =
+        toolError(id, "Rate limit of the server reached ($toolCallsPerMinute tool calls a minute): retry in $retryAfter seconds", retryAfter)
+
+    private fun toolError(id: JsonElement, message: String, retryAfter: Long?): FunctionUrlResponse {
         val body =
             buildJsonObject {
                 put("jsonrpc", "2.0")
@@ -162,7 +188,7 @@ internal class RequestGuard(
             }
         return FunctionUrlResponse(
             statusCode = 200,
-            headers = mapOf("content-type" to "application/json", "retry-after" to retryAfter.toString()),
+            headers = mapOf("content-type" to "application/json") + listOfNotNull(retryAfter?.let { "retry-after" to it.toString() }),
             body = body.toString(),
         )
     }
