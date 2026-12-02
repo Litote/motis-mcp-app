@@ -24,6 +24,7 @@
   "departures.scheduled": "aikataulussa {time}",
   "departures.expected": "arvioitu {time}",
   "departures.delay": "+{minutes} min",
+  "departures.dayShift": "{shift} pv",
   "departures.cancelled": "peruttu",
   "departures.onTime": "ajallaan",
   "departures.none": "Ei lähtöjä tällä aikavälillä.",

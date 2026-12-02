@@ -248,8 +248,8 @@ describe("departures view", () => {
     expect($("#subtitle").textContent).toBe("Departures · Mon 12 Oct");
     expect(rows()).toEqual([
       "23:19 +3 23:16 6633 Lyon PerracheSNCF VOYAGEURS track 4",
-      "05:50 9852 Bruxelles Midi cancelledSNCF VOYAGEURS",
-      "06:04 6602 Paris Gare de Lyon Hall 1 - 2SNCF VOYAGEURS",
+      "05:50+1d 9852 Bruxelles Midi cancelledSNCF VOYAGEURS",
+      "06:04+1d 6602 Paris Gare de Lyon Hall 1 - 2SNCF VOYAGEURS",
     ]);
     expect(document.querySelectorAll("tr[data-index] .sncf-train svg")).toHaveLength(3);
     expect($("#status").hidden).toBe(true);
@@ -299,7 +299,7 @@ describe("departures view", () => {
 
     // the cancelled departure is not marked
     expect(rows()[1]).not.toContain("scheduled");
-    expect(rows()[2]).toBe("06:04 scheduled 6602 Paris Gare de Lyon Hall 1 - 2SNCF VOYAGEURS");
+    expect(rows()[2]).toBe("06:04+1d scheduled 6602 Paris Gare de Lyon Hall 1 - 2SNCF VOYAGEURS");
     expect(document.querySelector(".theoretical-note")).toBeNull();
 
     await app.toolResult({ stopId: "S1" }, { ...sncfBoard(), stopTimes: mixed.stopTimes });
@@ -321,14 +321,15 @@ describe("departures view", () => {
     await app.toolResult({ stopId: "S1", count: 3 }, sncfBoard());
 
     expect($("ol.sncf-board").classList.contains("arrivals")).toBe(false);
-    // the category and number of a train alternate with its state; its stops without their times (in the title)
+    // the category and number of a train alternate with its state; its stops, its destination included, without
+    // their times (in the title)
     expect(trains().map(text)).toEqual([
-      "TGV INOUI6633+3 min 23:16 Lyon Perrache 4",
-      "TGV INOUI9852cancelled 05:50 Bruxelles Midi Paris Gare de Lyon Hall 1 - 2",
-      "TGV INOUI6602on time 06:04 Paris Gare de Lyon Hall 1 - 2",
+      "TGV INOUI6633+3 min 23:16 Lyon Perrache Lyon Perrache 4",
+      "TGV INOUI9852cancelled 05:50+1d Bruxelles Midi Paris Gare de Lyon Hall 1 - 2Bruxelles Midi",
+      "TGV INOUI6602on time 06:04+1d Paris Gare de Lyon Hall 1 - 2",
     ]);
     expect(trains().map((li) => li.querySelector(".repere")!.classList.contains("alterne"))).toEqual([true, true, true]);
-    expect(trains()[1].querySelector(".second-line")!.getAttribute("title")).toBe("Paris Gare de Lyon Hall 1 - 2 07:56");
+    expect(trains()[1].querySelector(".second-line")!.getAttribute("title")).toBe("Paris Gare de Lyon Hall 1 - 2 07:56 • Bruxelles Midi 09:30");
     expect($("ol.sncf-board .filigrane").textContent).toBe("Departures");
     // the fixture is in the past: its departures are gone
     expect(trains().map((li) => [...li.classList].join(" "))).toEqual(["train delayed past", "train deleted past", "train past"]);
@@ -382,7 +383,7 @@ describe("departures view", () => {
     await app.toolResult({ stopId: "S1", arriveBy: true }, data);
 
     expect($("ol.sncf-board").classList.contains("arrivals")).toBe(true);
-    expect(text(trains()[1])).toBe("TGV INOUI9852cancelled 05:50 Marseille Saint-Charles Avignon TGV");
+    expect(text(trains()[1])).toBe("TGV INOUI9852cancelled 05:50+1d Marseille Saint-Charles Marseille Saint-CharlesAvignon TGV");
     expect($("ol.sncf-board .filigrane").textContent).toBe("Arrivals");
   });
 
@@ -429,6 +430,30 @@ describe("departures view", () => {
     expect(trains()[0].querySelector(".categorie")!.textContent).toBe("");
     // a headsign which is not a mission code: the number of the train
     expect(trains()[1].querySelector(".numero")!.textContent).toBe("147207");
+  });
+
+  it("marks the departures of an SNCF board on the days after the one asked", async () => {
+    const app = await loadView("departures");
+    await app.toolResult({ stopId: "S1", time: "2026-10-12T23:00" }, sncfBoard());
+
+    const shifts = trains().map((li) => li.querySelector(".heure .day-shift")?.textContent ?? "");
+    expect(shifts).toEqual(["", "+1d", "+1d"]);
+    expect(trains()[1].querySelector(".day-shift")!.getAttribute("title")).toMatch(/\b13\b/);
+  });
+
+  it("marks the departures of a generic board on the other days than the one asked, its offset taken into account", async () => {
+    const app = await loadView("departures");
+    const shifts = () => [...document.querySelectorAll("tr[data-index]")].map((tr) => tr.querySelector(".day-shift")?.textContent ?? "");
+    // 22:30 UTC on the 12th: already the 13th in Vienna, the first departure the day before
+    await app.toolResult({ stopId: "S1", time: "2026-10-12T22:30:00Z" }, board());
+    expect(shifts()).toEqual(["−1d", "", ""]);
+    expect(document.querySelector(".day-shift")!.getAttribute("title")).toMatch(/\b12\b/);
+
+    await app.toolResult({ stopId: "S1", time: "2026-10-11T12:00:00+02:00" }, board());
+    expect(shifts()).toEqual(["+1d", "+2d", "+2d"]);
+    // without a time asked: the day of the first departure, in the subtitle
+    await app.toolResult({ stopId: "S1" }, board());
+    expect(shifts()).toEqual(["", "+1d", "+1d"]);
   });
 
   it("scrolls the stops of every departure of an SNCF board, even when they fit", async () => {
@@ -1302,8 +1327,8 @@ describe("departures view at a German station", () => {
     expect($("ol.db-board").classList.contains("arrivals")).toBe(false);
     expect(trains().map(text)).toEqual([
       "23:16 ICE 546 Köln Hbf 03:46+3 min Berlin-Spandau 23:30 6",
-      "05:50 RE 2018516 Lübbenau, Bahnhofcancelled 1",
-      "06:04 S3 S Spandau Bhf (Berlin)scheduled 16",
+      "05:50+1d RE 2018516 Lübbenau, Bahnhofcancelled 1",
+      "06:04+1d S3 S Spandau Bhf (Berlin)scheduled 16",
     ]);
     // a regional line apart from its train number, without its leading zeros
     expect(trains()[1].querySelector(".nummer")!.textContent).toBe("18516");
@@ -1388,8 +1413,8 @@ describe("departures view at the stations of the other countries with a board of
     expect([...document.querySelectorAll("ol.rfi-board .intestazione > span")].map(text)).toEqual(["Impresa", "Categoria", "Treno", "Per", "Orario", "Ritardo", "Binario"]);
     expect(rowsOf("rfi-board")).toEqual([
       "Frecciarossa AV 9540 MILANO CENTRALE 23:16 5 8",
-      "Trenord RE 2229 Bergamocancelled 05:50 20 BIS",
-      "Trenord S5 Treviglio 06:04",
+      "Trenord RE 2229 Bergamocancelled 05:50+1d 20 BIS",
+      "Trenord S5 Treviglio 06:04+1d",
     ]);
     expect(document.querySelector("tr[data-index='3']")).not.toBeNull();
   });
@@ -1409,8 +1434,8 @@ describe("departures view at the stations of the other countries with a board of
     expect(text($("ol.adif-board .titulo"))).toBe("Salidas DEPARTURES");
     expect(rowsOf("adif-board")).toEqual([
       "23:16 Barcelona-Sants renfeAVE 03143 +5 min",
-      "05:50 Valencia ouigo 06231 cancelled",
-      "06:04 Parla C4a",
+      "05:50+1d Valencia ouigo 06231 cancelled",
+      "06:04+1d Parla C4a",
     ]);
     expect([...document.querySelectorAll("ol.adif-board .operador")].map((p) => p.className)).toEqual(["operador renfe", "operador ouigo"]);
   });
@@ -1428,8 +1453,8 @@ describe("departures view at the stations of the other countries with a board of
 
     expect(rowsOf("sncb-board")).toEqual([
       "23:16 IC2812 Liège-Guillemins+5' Stop A 12",
-      "05:50 EST9126 London St. Pancras Int.cancelled",
-      "06:04 S1 Anvers-Central",
+      "05:50+1d EST9126 London St. Pancras Int.cancelled",
+      "06:04+1d S1 Anvers-Central",
     ]);
   });
 
@@ -1448,8 +1473,8 @@ describe("departures view at the stations of the other countries with a board of
     expect(text($("ol.sbb-board .kopf"))).toBe("Départ Abfahrt Partenza");
     expect(rowsOf("sbb-board")).toEqual([
       "IC 23:16 Stop ASt. Gallen 32 +5'",
-      "IR36 05:50 Basel SBB 16 cancelled",
-      "S12 06:04 Brugg AG 41/42",
+      "IR36 05:50+1d Basel SBB 16 cancelled",
+      "S12 06:04+1d Brugg AG 41/42",
     ]);
     expect([...document.querySelectorAll("ol.sbb-board .piktogramm")].map((p) => p.classList.contains("rot"))).toEqual([true, true, false]);
   });
@@ -1468,8 +1493,8 @@ describe("departures view at the stations of the other countries with a board of
     // the delay next to the time, the type of train and its operator
     expect(rowsOf("ns-board")).toEqual([
       "23:16+5 Frankfurt (M) Hbf Stop A 2b ICENS International",
-      "05:50 Den Haag Centraalcancelled 2a IntercityNS",
-      "06:04 Rotterdam Centraal 10b SprinterNS",
+      "05:50+1d Den Haag Centraalcancelled 2a IntercityNS",
+      "06:04+1d Rotterdam Centraal 10b SprinterNS",
     ]);
   });
 
@@ -1502,8 +1527,8 @@ describe("departures view at the stations of the other countries with a board of
     // in the time zone of London; the time it is expected at when late, "on time" in real time
     expect(rowsOf("nr-board")).toEqual([
       "22:16 Leeds Stop A LNER 5 22:21",
-      "04:50 Cambridge Great Northern 10 cancelled",
-      "05:04 Brighton Thameslink A on time",
+      "04:50+1d Cambridge Great Northern 10 cancelled",
+      "05:04+1d Brighton Thameslink A on time",
     ]);
   });
 });

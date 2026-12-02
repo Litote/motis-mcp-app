@@ -13,7 +13,7 @@ function trein(st: StopTimeDto): string {
   return `<span class="type">${esc(tr.category)}</span><span class="numero">${esc(tr.number)}</span>`;
 }
 
-function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical }: BoardRow): string {
+function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const end = tripEnd(st, arriveBy);
   const via = end.via.map((s) => esc(s.name)).join(" – ");
   const delay = delayOf(st);
@@ -23,7 +23,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   else if (markTheoretical && !st.realTime) remark = theoreticalMark();
   return `
     <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
-      <span class="heure">${boardTime(st.scheduledTime ?? st.time, tz)}</span>
+      <span class="heure">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <span class="trein">${trein(st)}</span>
       <div class="destination">
         <div class="nom"><span>${esc(end.label)}</span>${alertMark}${remark}</div>

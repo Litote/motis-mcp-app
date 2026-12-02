@@ -24,6 +24,7 @@
   "departures.scheduled": "gepland {time}",
   "departures.expected": "verwacht om {time}",
   "departures.delay": "+{minutes} min",
+  "departures.dayShift": "{shift}d",
   "departures.cancelled": "rijdt niet",
   "departures.onTime": "op tijd",
   "departures.none": "Geen vertrek in deze periode.",

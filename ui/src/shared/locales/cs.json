@@ -25,6 +25,7 @@
   "departures.scheduled": "plánovaně {time}",
   "departures.expected": "očekáváno v {time}",
   "departures.delay": "+{minutes} min",
+  "departures.dayShift": "{shift} d.",
   "departures.cancelled": "zrušeno",
   "departures.onTime": "včas",
   "departures.none": "V tomto období žádný odjezd.",
