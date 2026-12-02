@@ -31,19 +31,17 @@ function ReportDialog({ context, onClose, onSent }: Readonly<{ context: string; 
   const [edited, setEdited] = useState(context);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const first = useRef<HTMLTextAreaElement>(null);
 
-  // the latest onClose, without opening the form again when the page renders it again
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
+  // modal once, when it opens: the rest of the page is inert, Escape closes it (cancel, then close)
   useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) {
+      if (typeof element.showModal === "function") element.showModal();
+      else element.setAttribute("open", "");
+    }
     first.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeRef.current();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -68,8 +66,8 @@ function ReportDialog({ context, onClose, onSent }: Readonly<{ context: string; 
   };
 
   return (
-    <div className="report-backdrop">
-      <form className="report-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`} onSubmit={(e) => void submit(e)}>
+    <dialog ref={dialog} className="report-dialog" aria-labelledby={`${id}-title`} onClose={onClose}>
+      <form onSubmit={(e) => void submit(e)}>
         <h2 id={`${id}-title`}>{t("report.title")}</h2>
         <label>
           {t("report.description")}
@@ -120,7 +118,7 @@ function ReportDialog({ context, onClose, onSent }: Readonly<{ context: string; 
           </button>
         </div>
       </form>
-    </div>
+    </dialog>
   );
 }
 
