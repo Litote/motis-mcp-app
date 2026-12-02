@@ -17,6 +17,7 @@ import org.litote.motis.client.client.RoutingClient
 import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.client.model.HealthResponse
 import org.litote.motis.client.model.Itinerary
+import org.litote.motis.client.model.Leg
 import org.litote.motis.client.model.Error as MotisError
 import org.litote.motis.client.model.LocationType
 import org.litote.motis.client.model.Match
@@ -24,7 +25,7 @@ import org.litote.motis.client.model.Mode
 import org.litote.motis.client.model.PedestrianProfile
 import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.Reachable
-import org.litote.motis.mcp.dto.PolylineCodec
+import org.litote.motis.mcp.dto.LegGeometry
 import org.litote.motis.mcp.dto.ShapeRepair
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.displayName
@@ -66,6 +67,9 @@ class UnknownStopException(val stopId: String) :
 
 /** Radius of the area around a stop searched for the shapes of its lines, in km. */
 private const val NEARBY_SHAPES_RADIUS_KM = 0.3
+
+/** Points of the shapes kept by [MotisGateway] (8 bytes each, see [LineShape]): 24 MB, a few large stations. */
+private const val NEARBY_SHAPES_MAX_POINTS = 3_000_000L
 
 /** Length of a degree of latitude, in km. */
 internal const val KM_PER_DEGREE = 111.32
@@ -166,11 +170,21 @@ class MotisGateway(
     private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
 
     /**
-     * Shapes of the lines passing near a point (rounded coordinates), lent to the legs drawn straight: about 2 MB from
-     * MOTIS around a large station, kept decoded. Not cached when empty (a transient MOTIS failure).
+     * Shapes of the lines passing near a point (rounded coordinates) on some tracks (see [LegGeometry.tracks]), lent to
+     * the legs drawn straight: 3 to 6 MB from MOTIS around a large station (December 2026: 700,000 points at Paris
+     * Montparnasse, 1.2 million at Lyon Part-Dieu, half of them of coaches and buses), kept decoded, at most
+     * [NEARBY_SHAPES_MAX_POINTS] points in total. Not cached when empty (a transient MOTIS failure).
      */
     private val nearbyShapesCache =
-        TtlCache<Pair<Double, Double>, List<LineShape>>(maxSize = 100, ttl = 1.hours, timeSource, name = "nearbyShapes") { it.isNotEmpty() }
+        TtlCache<NearbyShapesKey, List<LineShape>>(
+            maxSize = 100,
+            ttl = 1.hours,
+            timeSource,
+            name = "nearbyShapes",
+            keep = { it.isNotEmpty() },
+            maxWeight = NEARBY_SHAPES_MAX_POINTS,
+            weight = { shapes -> shapes.sumOf { it.size.toLong() } },
+        )
 
     // route indexes are those of the timetable loaded by MOTIS: kept a short time, as they change when it is reloaded
     private val routeDetailsCache =
@@ -483,7 +497,7 @@ class MotisGateway(
         val shapes =
             coroutineScope {
                 straight
-                    .map { shapesKey(it.from) }
+                    .map { shapesKey(it) }
                     .distinct()
                     .map { key -> async { key to nearbyShapes(key) } }
                     .awaitAll()
@@ -493,35 +507,41 @@ class MotisGateway(
             itinerary.copy(
                 legs =
                     itinerary.legs.map { leg ->
-                        if (leg.hasStraightShape()) leg.withBorrowedShape(shapes[shapesKey(leg.from)].orEmpty()) else leg
+                        if (leg.hasStraightShape()) leg.withBorrowedShape(shapes[shapesKey(leg)].orEmpty()) else leg
                     },
             )
         }
     }
 
+    /** Point of the cache of the shapes near the first stop of a [leg], on its tracks (see [nearbyShapesCache]). */
+    private data class NearbyShapesKey(val lat: Double, val lon: Double, val tracks: Set<Mode>)
+
     // coordinates rounded to about 100 m: the same station in several feeds or journeys shares its shapes
-    private fun shapesKey(place: Place): Pair<Double, Double> = round(place.lat * 1000) / 1000 to round(place.lon * 1000) / 1000
+    private fun shapesKey(leg: Leg) =
+        NearbyShapesKey(round(leg.from.lat * 1000) / 1000, round(leg.from.lon * 1000) / 1000, LegGeometry.tracks(leg.mode))
 
     /**
-     * Shapes of the lines passing within about 300 m of [point], with more than 2 points (the others are straight), and
-     * the modes of their trips: whole, not cut to the area. Empty when MOTIS fails.
+     * Shapes of the lines passing within about 300 m of the point of [key], on its tracks, with more than 2 points (the
+     * others are straight), and the modes of their trips: whole, not cut to the area. Empty when MOTIS fails.
      */
-    private suspend fun nearbyShapes(point: Pair<Double, Double>): List<LineShape> =
+    private suspend fun nearbyShapes(key: NearbyShapesKey): List<LineShape> =
         try {
-            nearbyShapesCache.getOrPut(point) {
+            nearbyShapesCache.getOrPut(key) {
                 // zoomed in enough for MOTIS to keep all the lines of the area
-                val body = routes(BoundingBox.around(point.first, point.second, NEARBY_SHAPES_RADIUS_KM), zoom = 15.0)
+                val body = routes(BoundingBox.around(key.lat, key.lon, NEARBY_SHAPES_RADIUS_KM), zoom = 15.0)
                 body.polylines
-                    .map { line ->
+                    .mapNotNull { line ->
                         // the route indexes are positions in the routes of the response
                         val modes = line.routeIndexes.mapNotNull { body.routes.getOrNull(it.toInt())?.mode }.toSet()
-                        LineShape(PolylineCodec.decode(line.polyline.points, line.polyline.precision.toInt()), modes)
-                    }.filter { it.points.size > 2 }
+                        // the other lines are not decoded: a train does not follow a coach on the road
+                        if (modes.none { it in key.tracks }) return@mapNotNull null
+                        LineShape.decode(line.polyline.points, line.polyline.precision.toInt(), modes)
+                    }.filter { it.size > 2 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.warn(e) { "Shapes of the lines near $point not fetched" }
+            logger.warn(e) { "Shapes of the lines near ${key.lat},${key.lon} not fetched" }
             emptyList()
         }
 

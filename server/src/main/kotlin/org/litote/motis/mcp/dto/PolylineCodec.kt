@@ -4,6 +4,7 @@ import org.litote.motis.mcp.BoundingBox
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** Google encoded polyline format, as used by MOTIS (precision 5 or 6 decimals). */
@@ -11,9 +12,47 @@ object PolylineCodec {
     fun decode(points: String, precision: Int): List<Pair<Double, Double>> {
         val factor = 10.0.pow(precision)
         val result = mutableListOf<Pair<Double, Double>>()
-        var index = 0
+        forEachPoint(points) { lat, lon -> result += lat / factor to lon / factor }
+        return result
+    }
+
+    /**
+     * [points] as latitudes and longitudes in millionths of a degree (about 0.1 m), interleaved: 8 bytes a point, for
+     * the shapes kept in memory (see [LineShape]).
+     */
+    fun decodeMicroDegrees(points: String, precision: Int): IntArray {
+        val scale = 10.0.pow(MICRO_DEGREES_PRECISION - precision)
+        // a point takes at least 2 characters
+        var result = IntArray(points.length)
+        var size = 0
+        forEachPoint(points) { lat, lon ->
+            result[size++] = (lat * scale).roundToInt()
+            result[size++] = (lon * scale).roundToInt()
+        }
+        return if (size == result.size) result else result.copyOf(size)
+    }
+
+    /** Precision of [decodeMicroDegrees]. */
+    const val MICRO_DEGREES_PRECISION = 6
+
+    /** Calls [action] with the integer coordinates of each point of [points]. */
+    private inline fun forEachPoint(points: String, action: (lat: Long, lon: Long) -> Unit) {
+        val reader = Reader(points)
         var lat = 0L
         var lon = 0L
+        while (reader.hasNext()) {
+            lat += reader.next()
+            lon += reader.next()
+            action(lat, lon)
+        }
+    }
+
+    /** Reads the signed values of an encoded polyline. */
+    private class Reader(private val points: String) {
+        private var index = 0
+
+        fun hasNext() = index < points.length
+
         fun next(): Long {
             var shift = 0
             var value = 0L
@@ -25,12 +64,6 @@ object PolylineCodec {
             } while (b >= 0x20)
             return if (value and 1L != 0L) (value shr 1).inv() else value shr 1
         }
-        while (index < points.length) {
-            lat += next()
-            lon += next()
-            result += lat / factor to lon / factor
-        }
-        return result
     }
 
     fun encode(coordinates: List<Pair<Double, Double>>, precision: Int): String {

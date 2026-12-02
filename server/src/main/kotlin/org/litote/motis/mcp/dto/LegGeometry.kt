@@ -4,6 +4,7 @@ import org.litote.motis.client.client.RoutingClient
 import org.litote.motis.client.model.Itinerary
 import org.litote.motis.client.model.Leg
 import org.litote.motis.client.model.Mode
+import kotlin.math.pow
 
 /**
  * Part of the shape of a transit leg replaced by a straight line (see [LegGeometry]): the part from the stop [from] to
@@ -52,8 +53,34 @@ private fun Leg.stopPoints(): List<Pair<Double, Double>> = (listOf(from) + inter
 fun Leg.hasStraightShape(): Boolean =
     tripId != null && LegGeometry.isStraight(PolylineCodec.decode(legGeometry.points, legGeometry.precision.toInt()), stopPoints())
 
-/** Shape of another line, lent to the legs drawn straight: its [points], and the [modes] of the trips following it. */
-class LineShape(val points: List<Pair<Double, Double>>, val modes: Set<Mode>)
+/**
+ * Shape of another line, lent to the legs drawn straight: its [points], and the [modes] of the trips following it.
+ *
+ * Kept in memory by thousands (about a million points for the lines around a large station): the points are stored as
+ * millionths of a degree (see [PolylineCodec.decodeMicroDegrees]), 8 bytes a point instead of about 50 for pairs of
+ * boxed doubles, and decoded when read.
+ */
+class LineShape(private val coordinates: IntArray, val modes: Set<Mode>) {
+    /** Number of [points]. */
+    val size: Int get() = coordinates.size / 2
+
+    val points: List<Pair<Double, Double>> =
+        object : AbstractList<Pair<Double, Double>>(), RandomAccess {
+            override val size: Int get() = this@LineShape.size
+
+            // out of bounds: the index of the array is too
+            override fun get(index: Int): Pair<Double, Double> =
+                coordinates[2 * index] / MICRO_DEGREES to coordinates[2 * index + 1] / MICRO_DEGREES
+        }
+
+    companion object {
+        private val MICRO_DEGREES = 10.0.pow(PolylineCodec.MICRO_DEGREES_PRECISION)
+
+        /** Shape of the encoded [polyline] (Google format, see [PolylineCodec]) followed by trips in the [modes]. */
+        fun decode(polyline: String, precision: Int, modes: Set<Mode>): LineShape =
+            LineShape(PolylineCodec.decodeMicroDegrees(polyline, precision), modes)
+    }
+}
 
 /**
  * Transit leg drawn straight (see [hasStraightShape]) with the part of one of the [shapes] of other lines serving its
@@ -143,9 +170,12 @@ internal object LegGeometry {
     /** Modes of the buses and coaches, running on the same roads. */
     private val ROAD_MODES = setOf(Mode.BUS, Mode.COACH)
 
+    /** Modes running on the same tracks as the [mode] (rails, roads...), the [mode] included. */
+    fun tracks(mode: Mode): Set<Mode> = listOf(RAIL_MODES, ROAD_MODES).firstOrNull { mode in it } ?: setOf(mode)
+
     /** True when a leg in the [mode] runs on the same tracks as one of the [modes] of a line (rails, roads...). */
     fun sameTracks(mode: Mode, modes: Set<Mode>): Boolean {
-        val tracks = listOf(RAIL_MODES, ROAD_MODES).firstOrNull { mode in it } ?: setOf(mode)
+        val tracks = tracks(mode)
         return modes.any { it in tracks }
     }
 

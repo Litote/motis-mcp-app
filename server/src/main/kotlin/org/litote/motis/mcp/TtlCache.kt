@@ -10,7 +10,8 @@ import kotlin.time.TimeSource
 
 /**
  * In-memory cache of the MOTIS responses that do not depend on real time, shared by the requests of a process (or
- * of a warm Lambda instance): values are kept [ttl], at most [maxSize] of them (the least recently used is evicted).
+ * of a warm Lambda instance): values are kept [ttl], at most [maxSize] of them and at most [maxWeight] in total by their
+ * [weight], e.g. points of shapes (the least recently used are evicted; a value heavier than [maxWeight] alone is not kept).
  *
  * Failures are not cached (the exception of [getOrPut] loader propagates), nor the values rejected by [keep].
  * Concurrent misses of a key share a single load, e.g. the lines of a station asked by several clients (5 MOTIS calls).
@@ -23,14 +24,38 @@ internal class TtlCache<K : Any, V : Any>(
     private val ttl: Duration,
     private val timeSource: TimeSource = TimeSource.Monotonic,
     private val name: String? = null,
+    private val maxWeight: Long = Long.MAX_VALUE,
+    private val weight: (V) -> Long = { 0 },
     private val keep: (V) -> Boolean = { true },
 ) {
-    private class Entry<V>(val value: V, val expiry: TimeMark)
+    private class Entry<V>(val value: V, val expiry: TimeMark, val weight: Long)
 
-    private val entries =
-        object : LinkedHashMap<K, Entry<V>>(16, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, Entry<V>>): Boolean = size > maxSize
+    // access order: the first entry is the least recently used
+    private val entries = LinkedHashMap<K, Entry<V>>(16, 0.75f, true)
+
+    /** Sum of the weights of the [entries], guarded by them. */
+    private var totalWeight = 0L
+
+    /** Total weight of the values kept. */
+    internal val weightKept: Long get() = synchronized(entries) { totalWeight }
+
+    private fun remove(key: K) {
+        entries.remove(key)?.let { totalWeight -= it.weight }
+    }
+
+    /** Keeps [value] under [key], evicting the least recently used entries beyond [maxSize] or [maxWeight]. */
+    private fun put(key: K, value: V) {
+        val valueWeight = weight(value)
+        remove(key)
+        if (valueWeight > maxWeight) return
+        entries[key] = Entry(value, timeSource.markNow() + ttl, valueWeight)
+        totalWeight += valueWeight
+        val eldest = entries.entries.iterator()
+        while (entries.size > maxSize || totalWeight > maxWeight) {
+            totalWeight -= eldest.next().value.weight
+            eldest.remove()
         }
+    }
 
     /** Loads in progress, guarded by [entries]. */
     private val loads = mutableMapOf<K, CompletableDeferred<V>>()
@@ -46,7 +71,7 @@ internal class TtlCache<K : Any, V : Any>(
                 pending = null
                 loader = false
             } else {
-                if (entry != null) entries.remove(key)
+                if (entry != null) remove(key)
                 cached = null
                 val inProgress = loads[key]
                 pending = inProgress ?: CompletableDeferred<V>().also { loads[key] = it }
@@ -68,7 +93,7 @@ internal class TtlCache<K : Any, V : Any>(
         try {
             val value = load()
             synchronized(entries) {
-                if (keep(value)) entries[key] = Entry(value, timeSource.markNow() + ttl)
+                if (keep(value)) put(key, value)
                 loads.remove(key)
             }
             pending.complete(value)
