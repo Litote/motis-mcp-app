@@ -16,9 +16,13 @@ import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.rejectUnknownMcpHosts
 import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.viewDomain
+import kotlin.time.TimeSource
 
 // lazy: created after the level of the logs is set (applyLogLevel)
 private val logger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.Main") }
+
+/** One line per request ([requestLine]), always logged like the timing of the tool calls, for the dashboard. */
+private val requestLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.requests") }
 
 /** Level of the logs of the application (slf4j-simple), e.g. `info` to log each tool call. */
 internal const val LOG_LEVEL_ENV = "MOTIS_APP_LOG_LEVEL"
@@ -56,7 +60,15 @@ class McpLambda internal constructor(private val guard: RequestGuard?, createSer
             mcpStatelessStreamableHttp(path = MCP_ROUTE, enableDnsRebindingProtection = false) { createServer() }
         }.apply { start(wait = false) }
 
-    suspend fun handle(event: FunctionUrlEvent): FunctionUrlResponse = guard?.check(event) ?: server.engine.handle(event)
+    suspend fun handle(event: FunctionUrlEvent): FunctionUrlResponse {
+        val start = TimeSource.Monotonic.markNow()
+        var statusCode = 500
+        try {
+            return (guard?.check(event) ?: server.engine.handle(event)).also { statusCode = it.statusCode }
+        } finally {
+            requestLogger.info { requestLine(event, statusCode, start.elapsedNow().inWholeMilliseconds) }
+        }
+    }
 
     /** Handles a function URL event serialized in JSON. */
     fun handle(event: String): String {
