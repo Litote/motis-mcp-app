@@ -15,6 +15,7 @@ import io.ktor.utils.io.jvm.javaio.toInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -23,6 +24,7 @@ import org.litote.motis.mcp.realtime.FeedStore
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
@@ -55,10 +57,16 @@ enum class SncfFeed(val id: String, val path: String, val key: String, val maxAg
     }
 }
 
+/** An HTTP error [status] of a feed of the SNCF. */
+internal class SncfFeedHttpException(val status: Int) : IllegalStateException("HTTP status $status") {
+    /** An error of the server (5xx), often passing: a 503 now and then, the next call answered. */
+    val serverError: Boolean get() = status >= 500
+}
+
 /** Downloads the feed at [url], failing on an HTTP error. */
 internal suspend fun downloadSncfFeed(httpClient: HttpClient, url: String, userAgent: String?): ByteArray {
     val response = httpClient.get(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }
-    check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
+    if (!response.status.isSuccess()) throw SncfFeedHttpException(response.status.value)
     return response.bodyAsBytes()
 }
 
@@ -68,7 +76,7 @@ internal suspend fun downloadSncfFeed(httpClient: HttpClient, url: String, userA
  */
 internal suspend fun readSncfTracks(httpClient: HttpClient, url: String, userAgent: String?, ioDispatcher: CoroutineDispatcher = Dispatchers.IO): TrackIndex =
     httpClient.prepareGet(url) { userAgent?.let { header(HttpHeaders.UserAgent, it) } }.execute { response ->
-        check(response.status.isSuccess()) { "HTTP status ${response.status.value}" }
+        if (!response.status.isSuccess()) throw SncfFeedHttpException(response.status.value)
         val channel = response.bodyAsChannel()
         val (index, duration) = withContext(ioDispatcher) { measureTimedValue { channel.toInputStream().use(TrackIndex::parse) } }
         logger.info { "SNCF tracks: ${index.size} journeys, read in $duration" }
@@ -87,6 +95,10 @@ internal fun FeedMessage.feedTime(): Instant = Instant.fromEpochSeconds(header.t
  * A feed older than its [SncfFeed.maxAge] by its own time (the upstream feed no longer updated), or a SIRI one without
  * any journey, is not written, so that the stored one ages and the MCP function downloads the feed itself rather than
  * serve it as fresh.
+ *
+ * A feed answered with an error of the server (5xx) is downloaded once again after [retryDelay]: the SNCF feeds answer a
+ * 503 now and then, the next call a few seconds later answered, and a refresh failing alone would raise the alarm of the
+ * refresh (3 failures in 15 minutes) for nothing.
  */
 class SncfFeedRefresher(
     private val httpClient: HttpClient,
@@ -94,6 +106,7 @@ class SncfFeedRefresher(
     private val store: FeedStore,
     private val baseUrl: String = SNCF_FEED_BASE_URL,
     private val clock: Clock = Clock.System,
+    private val retryDelay: Duration = SNCF_FEED_RETRY_DELAY,
 ) {
     /** Refreshes [feed]: the size written, in bytes. Fails when the feed cannot be downloaded or read, or is stale. */
     suspend fun refresh(feed: SncfFeed): Int {
@@ -101,14 +114,14 @@ class SncfFeedRefresher(
         val (bytes, content) =
             when (feed) {
                 SncfFeed.TRACKS ->
-                    readSncfTracks(httpClient, feed.url(baseUrl), userAgent).let { index ->
+                    retryingServerErrors(feed) { readSncfTracks(httpClient, feed.url(baseUrl), userAgent) }.let { index ->
                         check(index.size > 0) { "no journey in the SIRI feed" }
                         val feedTime = checkNotNull(index.time) { "no ResponseTimestamp in the SIRI feed" }
                         checkFresh(feed, feedTime)
                         index.encode() to "${index.size} journeys of $feedTime"
                     }
                 SncfFeed.TRIP_UPDATES, SncfFeed.ALERTS ->
-                    downloadSncfFeed(httpClient, feed.url(baseUrl), userAgent).let { bytes ->
+                    retryingServerErrors(feed) { downloadSncfFeed(httpClient, feed.url(baseUrl), userAgent) }.let { bytes ->
                         val message = decodeGtfsRt(bytes)
                         val feedTime = message.feedTime()
                         checkFresh(feed, feedTime)
@@ -121,8 +134,21 @@ class SncfFeedRefresher(
         return bytes.size
     }
 
+    private suspend fun <T> retryingServerErrors(feed: SncfFeed, download: suspend () -> T): T =
+        try {
+            download()
+        } catch (e: SncfFeedHttpException) {
+            if (!e.serverError) throw e
+            logger.warn { "SNCF ${feed.id}: HTTP status ${e.status}, downloaded again in $retryDelay" }
+            delay(retryDelay)
+            download()
+        }
+
     private fun checkFresh(feed: SncfFeed, feedTime: Instant) = check(clock.now() - feedTime <= feed.maxAge) { "feed of $feedTime, older than ${feed.maxAge}" }
 }
+
+/** Delay before the second download of a feed answered with an error of the server, by [SncfFeedRefresher]. */
+internal val SNCF_FEED_RETRY_DELAY = 3.seconds
 
 /**
  * Reads a feed of the SNCF from the [store] when there is one (see [SncfFeedRefresher]), else downloads it. A stored feed
