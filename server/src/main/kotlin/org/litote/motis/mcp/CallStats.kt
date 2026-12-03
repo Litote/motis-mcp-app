@@ -72,6 +72,15 @@ internal class CallStats : AbstractCoroutineContextElement(Key) {
             }
         return "upstream=$total" + (if (total > 0) endpoints else "") + (if (caches.isEmpty()) "" else lookups)
     }
+
+    /**
+     * One line by endpoint, e.g. `stoptimes for departures: 3 calls 1830 ms max 700 ms`: the number of calls, their
+     * total and longest duration, for the counts and durations by endpoint of the dashboard (infra/dashboard.tf).
+     */
+    fun endpointLines(tool: String): List<String> =
+        upstream.entries.sortedBy { it.key }.map { (endpoint, u) ->
+            "$endpoint for $tool: ${u.count.get()} calls ${u.totalMs.get()} ms max ${u.maxMs.get()} ms"
+        }
 }
 
 /** Counts a call to the data source [endpoint] in the measures of the current tool call, if any. */

@@ -1,13 +1,37 @@
-# CloudWatch dashboard of the MCP Lambda: calls, duration, cold starts, errors. In the free tier: 3 dashboards, 10
-# custom metrics and alarms a month. Lambda has no metric of the cold starts: a metric filter takes the Init Duration
-# of the REPORT lines (only on a cold start), its sample count is the number of cold starts. No Logs Insights query:
-# billed per GB scanned, at each display of the dashboard.
+# CloudWatch dashboard of the MCP Lambda: calls, duration, cold starts, errors, and calls and duration by tool and by
+# data source. In the free tier: 3 dashboards, 10 custom metrics and alarms a month. Lambda has no metric of the cold
+# starts: a metric filter takes the Init Duration of the REPORT lines (only on a cold start), its sample count is the
+# number of cold starts. By tool and by data source, Logs Insights queries rather than a custom metric by tool or
+# endpoint (beyond the free tier, and the endpoints of the real-time feeds are not a fixed list): billed per GB scanned
+# (the log group over the time range of the dashboard) at each display, within the 5 GB of logs a month of the free
+# tier at the current traffic.
 
 locals {
   dashboard_period = 300
   lambda_metric    = ["AWS/Lambda", "Duration", "FunctionName", aws_lambda_function.mcp.function_name]
   init_metric      = [local.alarm_namespace, "InitDuration"]
   tool_metric      = [local.alarm_namespace, "ToolDuration"]
+  log_source       = "SOURCE '${aws_cloudwatch_log_group.lambda.name}'"
+
+  # Lines of the logger org.litote.motis.mcp.timing (see tool_duration)
+  tools_query = <<-EOT
+    ${local.log_source}
+    | filter @message like /org\.litote\.motis\.mcp\.timing - /
+    | parse @message /org\.litote\.motis\.mcp\.timing - (?<tool>\S+) \S+ in (?<duration>\d+) ms/
+    | stats count(*) as calls, avg(duration) as avg_ms, pct(duration, 50) as p50_ms, pct(duration, 95) as p95_ms, max(duration) as max_ms by tool
+    | sort calls desc
+  EOT
+
+  # Lines of the logger org.litote.motis.mcp.upstream, one by endpoint of a tool call (CallStats.endpointLines), e.g.
+  # "INFO org.litote.motis.mcp.upstream - stoptimes for departures: 3 calls 1830 ms max 700 ms": endpoints of MOTIS
+  # (Transitous) and of the real-time feeds (<feed>-load, <feed>-wait). tool_calls: the tool calls that called it
+  upstream_query = <<-EOT
+    ${local.log_source}
+    | filter @message like /org\.litote\.motis\.mcp\.upstream - /
+    | parse @message /org\.litote\.motis\.mcp\.upstream - (?<endpoint>\S+) for \S+: (?<n>\d+) calls (?<total>\d+) ms max (?<longest>\d+) ms/
+    | stats sum(n) as calls, count(*) as tool_calls, sum(total) / sum(n) as avg_ms, max(longest) as max_ms, sum(total) as total_ms by endpoint
+    | sort calls desc
+  EOT
 }
 
 # Text format of the REPORT lines (tab separated), e.g. "REPORT RequestId: <id>  Duration: 144.07 ms  Billed Duration:
@@ -140,9 +164,35 @@ resource "aws_cloudwatch_dashboard" "lambda" {
         }
       },
       {
-        type   = "metric"
+        type   = "log"
         x      = 0
         y      = 18
+        width  = 12
+        height = 8
+        properties = {
+          title  = "Calls and duration (ms) by tool"
+          region = var.aws_region
+          view   = "table"
+          query  = replace(trimspace(local.tools_query), "\n", " ")
+        }
+      },
+      {
+        type   = "log"
+        x      = 12
+        y      = 18
+        width  = 12
+        height = 8
+        properties = {
+          title  = "Calls and duration (ms) by data source (Transitous, real-time feeds)"
+          region = var.aws_region
+          view   = "table"
+          query  = replace(trimspace(local.upstream_query), "\n", " ")
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 26
         width  = 24
         height = 6
         properties = {

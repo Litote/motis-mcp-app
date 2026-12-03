@@ -188,13 +188,23 @@ INFO org.litote.motis.mcp.timing - departures ok in 1370 ms upstream=12 [stoptim
 The function `<name>-feeds` logs one line per refresh (level `info`, set by hand on this function), e.g.
 `SNCF tracks refreshed: 1776 journeys, 426953 bytes, downloaded in 2.1s, written in 40ms`, and its errors.
 
-The dashboard shows their duration (metric `ToolDuration`, all tools together). By tool, with Logs Insights (billed per
-GB scanned):
+The logger `org.litote.motis.mcp.upstream` also logs, whatever this level, one line per data source endpoint called by a
+tool call: its number of calls, their total and longest duration, e.g.
+
+```
+INFO org.litote.motis.mcp.upstream - stoptimes for departures: 7 calls 539 ms max 112 ms
+```
+
+The dashboard shows the duration of the tool calls (metric `ToolDuration`, all tools together), and two tables of Logs
+Insights queries on these lines: the calls and duration (average, p50, p95, max) by tool, and the calls and duration
+(average, max, total) by data source endpoint (MOTIS/Transitous, real-time feeds). These queries are billed per GB
+scanned, at each display of the dashboard (the log group over its time range). The same queries can be run in Logs
+Insights, e.g. by tool and outcome:
 
 ```
 filter @message like /org.litote.motis.mcp.timing/
 | parse @message "timing - * * in * ms *" as tool, outcome, ms, detail
-| stats count(*) as calls, pct(ms, 50) as p50, pct(ms, 95) as p95, max(ms) as max by tool
+| stats count(*) as calls, pct(ms, 50) as p50, pct(ms, 95) as p95, max(ms) as max by tool, outcome
 ```
 
 ## Budget and kill switch
@@ -243,7 +253,7 @@ per minute, with a pseudonym of the client: no IP address), counted by a metric 
 A notification is sent when an alarm goes off, not again until it is back to OK.
 
 The dashboard `<name>` (`infra/dashboard.tf`, URL in the output `dashboard_url`) shows the calls, the duration
-(min/average/max), the duration of the tool calls (p50/p95/max, metric `ToolDuration`, see [Log level](#log-level)), the cold starts (count and init duration: a metric filter on the `Init Duration` of the `REPORT` lines of the
+(min/average/max), the duration of the tool calls (p50/p95/max, metric `ToolDuration`, see [Log level](#log-level)), the calls and duration by tool and by data source (Logs Insights tables), the cold starts (count and init duration: a metric filter on the `Init Duration` of the `REPORT` lines of the
 logs, the metric `InitDuration`) and the errors (handler errors, 5xx of the function URL, throttles). It stays in the
 free tier of CloudWatch (3 dashboards, 10 custom metrics and 10 alarms a month: 4 metrics and 2 alarms here).
 

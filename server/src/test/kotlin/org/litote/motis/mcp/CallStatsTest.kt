@@ -30,6 +30,24 @@ class CallStatsTest {
     }
 
     @Test
+    fun `one line by endpoint with its calls, total and longest duration`() {
+        val stats = CallStats()
+        stats.upstream("stoptimes", 500.milliseconds)
+        stats.upstream("stoptimes", 700.milliseconds)
+        stats.upstream("map/routes", 120.milliseconds)
+        stats.cache("geocode", hit = true)
+
+        assertEquals(
+            listOf(
+                "map/routes for departures: 1 calls 120 ms max 120 ms",
+                "stoptimes for departures: 2 calls 1200 ms max 700 ms",
+            ),
+            stats.endpointLines("departures"),
+        )
+        assertEquals(emptyList(), CallStats().endpointLines("departures"))
+    }
+
+    @Test
     fun `the summary of a call without calls nor caches`() {
         assertEquals("upstream=0", CallStats().summary())
     }
