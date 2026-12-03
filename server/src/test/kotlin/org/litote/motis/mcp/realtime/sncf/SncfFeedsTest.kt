@@ -62,7 +62,7 @@ class SncfFeedsTest {
         store: FeedStore = this.store,
         baseUrl: String = SNCF_FEED_BASE_URL,
         clock: Clock = feedClock,
-    ) = SncfFeedRefresher(client, "tests", store, baseUrl, clock)
+    ) = SncfFeedRefresher(client, "tests", store, baseUrl, clock, retryDelay = Duration.ZERO)
 
     /** Store counting its reads. */
     private class CountingStore(private val store: InMemoryFeedStore) : FeedStore by store {
@@ -127,6 +127,42 @@ class SncfFeedsTest {
 
             assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
             assertNull(store.read(SncfFeed.ALERTS.key))
+        }
+
+    @Test
+    fun `a feed answered with an error of the server is downloaded once again, not one answered with another error`() =
+        runBlocking {
+            val statuses = mutableMapOf(SncfFeed.TRIP_UPDATES to ArrayDeque(listOf(HttpStatusCode.ServiceUnavailable)), SncfFeed.TRACKS to ArrayDeque(listOf(HttpStatusCode.BadGateway)))
+            val feeds = mapOf(SncfFeed.TRIP_UPDATES to recordedFeed, SncfFeed.TRACKS to recordedSiri, SncfFeed.ALERTS to recordedFeed)
+            val flaky =
+                HttpClient(
+                    MockEngine { request ->
+                        requests += request.url.toString()
+                        val feed = SncfFeed.entries.first { it.url() == request.url.toString() }
+                        statuses[feed]?.removeFirstOrNull()?.let { respond("", it) } ?: respond(feeds.getValue(feed))
+                    },
+                )
+
+            refresher(flaky).refresh(SncfFeed.TRIP_UPDATES)
+            refresher(flaky).refresh(SncfFeed.TRACKS)
+            statuses[SncfFeed.ALERTS] = ArrayDeque(listOf(HttpStatusCode.NotFound))
+            val notFound = assertFailsWith<SncfFeedHttpException> { refresher(flaky).refresh(SncfFeed.ALERTS) }
+
+            assertContentEquals(recordedFeed, store.read(SncfFeed.TRIP_UPDATES.key)!!.bytes)
+            assertTrue(store.read(SncfFeed.TRACKS.key) != null)
+            assertEquals(404, notFound.status)
+            assertNull(store.read(SncfFeed.ALERTS.key))
+            assertEquals(listOf(SncfFeed.TRIP_UPDATES, SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, SncfFeed.TRACKS, SncfFeed.ALERTS).map { it.url() }, requests)
+        }
+
+    @Test
+    fun `a feed answered twice with an error of the server is not written`() =
+        runBlocking {
+            val error = assertFailsWith<SncfFeedHttpException> { refresher(client(feeds = emptyMap())).refresh(SncfFeed.TRIP_UPDATES) }
+
+            assertEquals(503, error.status)
+            assertEquals(2, requests.size)
+            assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
         }
 
     @Test
