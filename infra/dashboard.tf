@@ -1,10 +1,10 @@
-# CloudWatch dashboard of the MCP Lambda: calls, duration, cold starts, errors, and calls and duration by tool and by
-# data source. In the free tier: 3 dashboards, 10 custom metrics and alarms a month. Lambda has no metric of the cold
-# starts: a metric filter takes the Init Duration of the REPORT lines (only on a cold start), its sample count is the
-# number of cold starts. By tool and by data source, Logs Insights queries rather than a custom metric by tool or
-# endpoint (beyond the free tier, and the endpoints of the real-time feeds are not a fixed list): billed per GB scanned
-# (the log group over the time range of the dashboard) at each display, within the 5 GB of logs a month of the free
-# tier at the current traffic.
+# CloudWatch dashboard of the MCP Lambda: calls, duration, cold starts, errors, calls and duration by tool and by data
+# source, requests by MCP method and connections by client software. In the free tier: 3 dashboards, 10 custom metrics
+# and alarms a month. Lambda has no metric of the cold starts: a metric filter takes the Init Duration of the REPORT
+# lines (only on a cold start), its sample count is the number of cold starts. By tool, data source, method and client,
+# Logs Insights queries rather than custom metrics with a dimension (beyond the free tier, and the endpoints of the
+# real-time feeds and the clients are not a fixed list): billed per GB scanned (the log group over the time range of the
+# dashboard) at each display, within the 5 GB of logs a month of the free tier at the current traffic.
 
 locals {
   dashboard_period = 300
@@ -31,6 +31,26 @@ locals {
     | parse @message /org\.litote\.motis\.mcp\.upstream - (?<endpoint>\S+) for \S+: (?<n>\d+) calls (?<total>\d+) ms max (?<longest>\d+) ms/
     | stats sum(n) as calls, count(*) as tool_calls, sum(total) / sum(n) as avg_ms, max(longest) as max_ms, sum(total) as total_ms by endpoint
     | sort calls desc
+  EOT
+
+  # Lines of the logger org.litote.motis.mcp.requests, one per request (requestLine in the Lambda), e.g. "INFO
+  # org.litote.motis.mcp.requests - POST /mcp/claude initialize 200 in 12 ms client=claude-ai protocol=2025-11-25": all
+  # the requests, not only the tool calls (the invocations of the Lambda)
+  requests_query = <<-EOT
+    ${local.log_source}
+    | filter @message like /org\.litote\.motis\.mcp\.requests - /
+    | parse @message /org\.litote\.motis\.mcp\.requests - (?<http>\S+) (?<path>\S+) (?<rpc>\S+) (?<status>\d+) in (?<duration>\d+) ms/
+    | stats count(*) as requests, avg(duration) as avg_ms, max(duration) as max_ms by rpc, http, path, status
+    | sort requests desc
+  EOT
+
+  # The client software of the initialize requests (clientInfo.name, given by the client)
+  clients_query = <<-EOT
+    ${local.log_source}
+    | filter @message like /org\.litote\.motis\.mcp\.requests - .* initialize .*client=/
+    | parse @message /(?<path>\/mcp\S*) initialize \d+ in \d+ ms client=(?<client>\S+) protocol=(?<protocol>\S+)/
+    | stats count(*) as sessions by client, protocol, path
+    | sort sessions desc
   EOT
 }
 
@@ -190,9 +210,35 @@ resource "aws_cloudwatch_dashboard" "lambda" {
         }
       },
       {
-        type   = "metric"
+        type   = "log"
         x      = 0
         y      = 26
+        width  = 12
+        height = 8
+        properties = {
+          title  = "Requests by MCP method (all the invocations, not only the tool calls)"
+          region = var.aws_region
+          view   = "table"
+          query  = replace(trimspace(local.requests_query), "\n", " ")
+        }
+      },
+      {
+        type   = "log"
+        x      = 12
+        y      = 26
+        width  = 12
+        height = 8
+        properties = {
+          title  = "Connections (initialize) by client software"
+          region = var.aws_region
+          view   = "table"
+          query  = replace(trimspace(local.clients_query), "\n", " ")
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 34
         width  = 24
         height = 6
         properties = {
