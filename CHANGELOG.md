@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.3.0](https://github.com/Litote/motis-mcp-app/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+
+### Features
+
+* an image with the problem reports: a capture of the view, or a screenshot attached in the chat ([#264](https://github.com/Litote/motis-mcp-app/issues/264)) ([859a22f](https://github.com/Litote/motis-mcp-app/commit/859a22f584cfabd59e273d11e505b0087a892e34))
+* **infra:** the calls and duration by tool and by data source in the dashboard ([#266](https://github.com/Litote/motis-mcp-app/issues/266)) ([f2ce0cb](https://github.com/Litote/motis-mcp-app/commit/f2ce0cb8a18f45427fe894b577d0d5987aa13bef))
+* **infra:** the requests by MCP method and the connections by client software in the dashboard ([#267](https://github.com/Litote/motis-mcp-app/issues/267)) ([b7c9478](https://github.com/Litote/motis-mcp-app/commit/b7c94787d298c5ead4446a8e872414cc9d09ec08))
+* report a problem from the views and the web chat, privately and without an account ([#262](https://github.com/Litote/motis-mcp-app/issues/262)) ([8f89dc0](https://github.com/Litote/motis-mcp-app/commit/8f89dc00d541db9492384f63923104295046f6b7))
+* **server:** the duration of each tool call and of its calls to the data sources in the logs ([#239](https://github.com/Litote/motis-mcp-app/issues/239)) ([59329ee](https://github.com/Litote/motis-mcp-app/commit/59329ee063520b7ad75ac0228e3faf7f7fc2ec12))
+* **server:** the trips drawn straight follow the shape of another line serving their stops ([#235](https://github.com/Litote/motis-mcp-app/issues/235)) ([e713033](https://github.com/Litote/motis-mcp-app/commit/e7130338bf42ebd2a3df45c9e1674fd4fe34c76c))
+* **server:** the URI of a view changes with its HTML, the previous ones are still read ([#232](https://github.com/Litote/motis-mcp-app/issues/232)) ([2007845](https://github.com/Litote/motis-mcp-app/commit/2007845b866041f0756d2d6775aa01e748383c03))
+* the departures board filtered by a destination, the SNCF board closer to the screens of the stations ([#238](https://github.com/Litote/motis-mcp-app/issues/238)) ([c5a4591](https://github.com/Litote/motis-mcp-app/commit/c5a4591f5e9b10e2dd235a4de49796b5db5322dd))
+* the mission codes of the RER and Transilien trains in place of their numbers, the stops of every train of the SNCF board scrolling ([#242](https://github.com/Litote/motis-mcp-app/issues/242)) ([5d246fc](https://github.com/Litote/motis-mcp-app/commit/5d246fc7280632af94fedee2b80dc4ebf7f0d95d))
+* translate the views and the chat into Arabic, written from right to left ([#253](https://github.com/Litote/motis-mcp-app/issues/253)) ([95487e6](https://github.com/Litote/motis-mcp-app/commit/95487e6850560b245e9e2be34c4747abcbca2c9c))
+* translate the views and the chat into Chinese (simplified and traditional), Japanese and Korean ([#252](https://github.com/Litote/motis-mcp-app/issues/252)) ([7b3f3ef](https://github.com/Litote/motis-mcp-app/commit/7b3f3efd1954feabb51c5d5ea485c9509cbd1e46))
+* **ui:** the destination among the scrolling stops of the SNCF board; the departures of another day than the one asked marked J+1, J-1 on every board ([#251](https://github.com/Litote/motis-mcp-app/issues/251)) ([2d11a33](https://github.com/Litote/motis-mcp-app/commit/2d11a3318da77183da3105437739f91064f7cbb6))
+* **ui:** the destinations of the departures board chosen by tab, among the stations of its own lines ([#241](https://github.com/Litote/motis-mcp-app/issues/241)) ([80e5815](https://github.com/Litote/motis-mcp-app/commit/80e5815f3b7b71c2ec7c1d95c363b2be909b608b))
+* **ui:** the times of a journey on another day than the one asked marked J+1, +1d…, as on the boards ([#255](https://github.com/Litote/motis-mcp-app/issues/255)) ([95e1029](https://github.com/Litote/motis-mcp-app/commit/95e10292b1c0974044d000b848ce37a373177b41))
+* **ui:** the train numbers of the legs in the itinerary view ([#236](https://github.com/Litote/motis-mcp-app/issues/236)) ([a2d61f5](https://github.com/Litote/motis-mcp-app/commit/a2d61f563e88d6cafb80d05b1883dab552486081))
+
+
+### Bug Fixes
+
+* a bus through several stops of the station in a row shown once on its board, at the first one; again when back after a loop ([#260](https://github.com/Litote/motis-mcp-app/issues/260)) ([7444db5](https://github.com/Litote/motis-mcp-app/commit/7444db50d2ca5c5d67049f6b305cf266927c4d79))
+* **feeds:** an SNCF feed answered with a 5xx downloaded once again 3 seconds later by the refresh ([#265](https://github.com/Litote/motis-mcp-app/issues/265)) ([4aa9c6c](https://github.com/Litote/motis-mcp-app/commit/4aa9c6caeb8d5cd2d0a7064bc01ce8f0bc068ce7))
+* **lambda:** 1024 MB of memory and a heap capped at 60% of it; at 512 MB the heap of the native image went past the memory of the function, which froze until its timeout ([#256](https://github.com/Litote/motis-mcp-app/issues/256)) ([2393708](https://github.com/Litote/motis-mcp-app/commit/23937085622b659067b20316eecfab7a88e1fef0))
+* **server:** the stdio server stops at the end of a short input, the AOT training of the Docker image no longer hangs ([#225](https://github.com/Litote/motis-mcp-app/issues/225)) ([f01a609](https://github.com/Litote/motis-mcp-app/commit/f01a6092a8a8c1c96e72eccb0676d1b5d9e6d726))
+* **server:** the trips drawn straight borrow only the shapes of the lines on the same tracks, not drawn straight ([#237](https://github.com/Litote/motis-mcp-app/issues/237)) ([bb566b2](https://github.com/Litote/motis-mcp-app/commit/bb566b236b68349a3979c5074e97703315e2f13f))
+* the nearby shapes cache kept compact and bounded by points ([#257](https://github.com/Litote/motis-mcp-app/issues/257)) ([cab5a5f](https://github.com/Litote/motis-mcp-app/commit/cab5a5ff19b1813e970bd6a5e959df070b6074d3))
+* **ui:** a delay of the SNCF board on two lines rather than cut (retard / 20 min) ([#254](https://github.com/Litote/motis-mcp-app/issues/254)) ([d0c6d55](https://github.com/Litote/motis-mcp-app/commit/d0c6d55326389166b976cd228944ced2492f4fa0))
+* **ui:** a tab, a page, a direction or a destination of the board loaded under the tabs only; in fullscreen, the destination filters the departures ([#250](https://github.com/Litote/motis-mcp-app/issues/250)) ([602c781](https://github.com/Litote/motis-mcp-app/commit/602c781ed2356685e339a2faf1b9640637723b9b))
+* **ui:** no empty track square on a cancelled train without a track on the SNCF board ([#263](https://github.com/Litote/motis-mcp-app/issues/263)) ([552ab6a](https://github.com/Litote/motis-mcp-app/commit/552ab6a9d7f12a4f079ad47bc30e1fbb9408a5ec))
+* **ui:** the board of a station drawn once, with all the departures of its tab; a board loaded less than a minute ago shown again at once ([#243](https://github.com/Litote/motis-mcp-app/issues/243)) ([a884c8b](https://github.com/Litote/motis-mcp-app/commit/a884c8bbe20f9251aad7f953de4c5ab289ea3415))
+* **ui:** without a time asked, the departures and journeys of another day than today marked J+3, …: the next trains on Saturday no longer shown as of the day asked ([#259](https://github.com/Litote/motis-mcp-app/issues/259)) ([8387fba](https://github.com/Litote/motis-mcp-app/commit/8387fbaf79e488eda815f9522fa00ed1f36ccc69))
+* **web:** no more CSP violation in the console of the chat: zod no longer probes eval (jitless) ([#258](https://github.com/Litote/motis-mcp-app/issues/258)) ([5ca9d5f](https://github.com/Litote/motis-mcp-app/commit/5ca9d5f723984e2f6e2efdf586cb9896f71490ac))
+* **web:** the Glama connector claim served at /mcp/.well-known/glama.json ([#227](https://github.com/Litote/motis-mcp-app/issues/227)) ([98d4ef9](https://github.com/Litote/motis-mcp-app/commit/98d4ef9575a19a3f4c263044d1349f7f2878154a))
+* **web:** the text written under a view no longer scrolls it out of the chat: the question sent goes to the top, the answer is not followed ([#261](https://github.com/Litote/motis-mcp-app/issues/261)) ([f0d7f68](https://github.com/Litote/motis-mcp-app/commit/f0d7f687153d38ae07749dd1434d05fa9a15dfa0))
+
+
+### Performance Improvements
+
+* **server:** the real-time feeds served stale while downloaded again in the background, 16 calls at once to a data source ([#240](https://github.com/Litote/motis-mcp-app/issues/240)) ([661bc3f](https://github.com/Litote/motis-mcp-app/commit/661bc3f202af314e8356e5e61ed7cfa95b71279d))
+
 ## [0.2.0](https://github.com/Litote/motis-mcp-app/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
