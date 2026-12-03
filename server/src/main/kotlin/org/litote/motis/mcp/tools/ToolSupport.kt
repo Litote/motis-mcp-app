@@ -43,6 +43,12 @@ private val logger = KotlinLogging.logger {}
  */
 private val timingLogger = KotlinLogging.logger("org.litote.motis.mcp.timing")
 
+/**
+ * The calls to each data source of a tool call ([CallStats.endpointLines]), one line by endpoint: logged in normal
+ * operation like [timingLogger], for the counts and durations by endpoint of the dashboard.
+ */
+private val upstreamLogger = KotlinLogging.logger("org.litote.motis.mcp.upstream")
+
 internal val dtoJson =
     Json {
         encodeDefaults = true
@@ -293,6 +299,7 @@ fun Server.motisTool(
             CallToolResult(content = listOf(TextContent("Internal error of the tool $name")), isError = true)
         } finally {
             timingLogger.info { "$name $outcome in ${start.elapsedNow().inWholeMilliseconds} ms ${stats.summary()}" }
+            if (upstreamLogger.isInfoEnabled()) stats.endpointLines(name).forEach { upstreamLogger.info { it } }
         }
     }
 }
