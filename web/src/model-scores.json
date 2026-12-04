@@ -1,4 +1,71 @@
 {
+  "~recursive/flint-latest:free": {
+    "arrive_by": {
+      "ok": true,
+      "seconds": 109.8,
+      "date": "2026-12-04"
+    },
+    "data_sources": {
+      "ok": true,
+      "seconds": 45.2,
+      "date": "2026-12-04"
+    },
+    "departures": {
+      "ok": true,
+      "seconds": 26.7,
+      "date": "2026-12-03"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 141.7,
+      "date": "2026-12-03"
+    },
+    "local_time": {
+      "ok": true,
+      "seconds": 71.6,
+      "date": "2026-12-04"
+    },
+    "plan_journey": {
+      "ok": true,
+      "seconds": 36.5,
+      "date": "2026-12-03"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 52.8,
+      "date": "2026-12-03"
+    },
+    "rentals": {
+      "ok": false,
+      "seconds": 41.9,
+      "date": "2026-12-04"
+    },
+    "route_details": {
+      "ok": false,
+      "seconds": 103,
+      "date": "2026-12-03"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 59.4,
+      "date": "2026-12-04"
+    },
+    "server_info": {
+      "ok": true,
+      "seconds": 12.8,
+      "date": "2026-12-04"
+    },
+    "trip_details": {
+      "ok": false,
+      "seconds": 381.6,
+      "date": "2026-12-04"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 75.9,
+      "date": "2026-12-04"
+    }
+  },
   "baidu/ernie-5.5-flash-preview:free": {
     "alerts": {
       "ok": true,
@@ -14,6 +81,11 @@
       "ok": true,
       "seconds": 5,
       "date": "2026-11-26"
+    },
+    "data_sources": {
+      "ok": true,
+      "seconds": 6.3,
+      "date": "2026-12-02"
     },
     "departures": {
       "ok": true,
@@ -65,6 +137,16 @@
       "seconds": 4.3,
       "date": "2026-11-26"
     },
+    "station board": {
+      "ok": true,
+      "seconds": 3.8,
+      "date": "2026-11-30"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 11.9,
+      "date": "2026-11-30"
+    },
     "tram_only": {
       "ok": true,
       "seconds": 6.2,
@@ -82,6 +164,16 @@
     }
   },
   "liquid/lfm-3-1.7b:free": {
+    "arrive_by": {
+      "ok": false,
+      "seconds": 22.8,
+      "date": "2026-12-02"
+    },
+    "data_sources": {
+      "ok": false,
+      "seconds": 4.8,
+      "date": "2026-12-02"
+    },
     "departures": {
       "ok": false,
       "seconds": 14.4,
@@ -92,6 +184,11 @@
       "seconds": 16,
       "date": "2026-11-29"
     },
+    "local_time": {
+      "ok": false,
+      "seconds": 8.6,
+      "date": "2026-12-02"
+    },
     "plan_journey": {
       "ok": false,
       "seconds": 7.6,
@@ -101,6 +198,16 @@
       "ok": true,
       "seconds": 8.1,
       "date": "2026-11-29"
+    },
+    "rentals": {
+      "ok": false,
+      "seconds": 9.3,
+      "date": "2026-12-02"
+    },
+    "route_details": {
+      "ok": true,
+      "seconds": 8.6,
+      "date": "2026-12-02"
     },
     "trip_details": {
       "ok": true,
@@ -123,6 +230,11 @@
       "ok": true,
       "seconds": 39.3,
       "date": "2026-11-28"
+    },
+    "data_sources": {
+      "ok": true,
+      "seconds": 28.2,
+      "date": "2026-11-30"
     },
     "departures": {
       "ok": true,
@@ -174,6 +286,16 @@
       "seconds": 5.3,
       "date": "2026-11-28"
     },
+    "station board": {
+      "ok": true,
+      "seconds": 26.8,
+      "date": "2026-11-30"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 11.1,
+      "date": "2026-12-03"
+    },
     "tram_only": {
       "ok": true,
       "seconds": 10.1,
@@ -217,6 +339,11 @@
       "ok": true,
       "seconds": 12.5,
       "date": "2026-11-27"
+    },
+    "data_sources": {
+      "ok": true,
+      "seconds": 10.1,
+      "date": "2026-11-30"
     },
     "departures": {
       "ok": true,
@@ -267,6 +394,16 @@
       "ok": true,
       "seconds": 13.7,
       "date": "2026-11-26"
+    },
+    "station board": {
+      "ok": true,
+      "seconds": 12.2,
+      "date": "2026-11-30"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 27,
+      "date": "2026-11-30"
     },
     "tram_only": {
       "ok": true,
