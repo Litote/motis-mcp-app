@@ -22,30 +22,49 @@ class Messages private constructor(val language: String, private val messages: M
         val LANGUAGES: Set<String> =
             setOf("cs", "da", "de", "el", "en", "es", "fi", "fr", "hu", "it", "nb", "nl", "pl", "pt", "pt-PT", "ro", "ru", "sv", "tr", "uk")
 
+        /** Languages of the pages of the views (ViewPages): all those of the web app, a page having the fonts of the browser. */
+        val PAGE_LANGUAGES: Set<String> = LANGUAGES + setOf("ar", "ja", "ko", "zh-Hans", "zh-Hant")
+
+        private const val IMAGE_LOCALES = "/render/locales"
+        private const val PAGE_LOCALES = "/render/viewer"
+
         private val cache = ConcurrentHashMap<String, Map<String, String>>()
 
         /** Messages of the first language of [preferred] (e.g. `fr-CH,fr;q=0.9`, or `fr`) an image can be written in, else English. */
         fun of(preferred: String?): Messages {
             val language = supported(preferred) ?: "en"
-            return Messages(language, load(language), load("en"))
+            return Messages(language, load(IMAGE_LOCALES, language), load(IMAGE_LOCALES, "en"))
         }
 
-        /** The language of [preferred] an image can be written in, or null. */
-        fun supported(preferred: String?): String? =
+        /** Messages of the web viewer (web/src/locales) in the first language of [preferred] it is translated in, else English. */
+        fun page(preferred: String?): Messages {
+            val language = supported(preferred, PAGE_LANGUAGES) ?: "en"
+            return Messages(language, load(PAGE_LOCALES, language), load(PAGE_LOCALES, "en"))
+        }
+
+        /** The language of [preferred] among [languages] (by default those an image can be written in), or null. */
+        fun supported(preferred: String?, languages: Set<String> = LANGUAGES): String? =
             preferred.orEmpty().split(',').asSequence()
                 .map { it.substringBefore(';').trim() }
                 .filter { it.isNotEmpty() }
                 .flatMap { tag ->
-                    val exact = LANGUAGES.firstOrNull { it.equals(tag, ignoreCase = true) }
-                    sequenceOf(exact, LANGUAGES.firstOrNull { it.equals(tag.substringBefore('-'), ignoreCase = true) })
+                    val exact = languages.firstOrNull { it.equals(tag, ignoreCase = true) }
+                    sequenceOf(exact, languages.firstOrNull { it.equals(tag.substringBefore('-'), ignoreCase = true) }, chinese(tag, languages))
                 }
                 .filterNotNull()
                 .firstOrNull()
 
-        private fun load(language: String): Map<String, String> =
-            cache.getOrPut(language) {
+        /** Chinese of [tag] (`zh`, `zh-TW`…) in its script, if one of [languages]. */
+        private fun chinese(tag: String, languages: Set<String>): String? {
+            if (!tag.substringBefore('-').equals("zh", ignoreCase = true)) return null
+            val traditional = Regex("-(hant|tw|hk|mo)\\b", RegexOption.IGNORE_CASE).containsMatchIn(tag)
+            return (if (traditional) "zh-Hant" else "zh-Hans").takeIf { it in languages }
+        }
+
+        private fun load(directory: String, language: String): Map<String, String> =
+            cache.getOrPut("$directory/$language") {
                 val text =
-                    Messages::class.java.getResourceAsStream("/render/locales/$language.json")?.use { it.readBytes().decodeToString() }
+                    Messages::class.java.getResourceAsStream("$directory/$language.json")?.use { it.readBytes().decodeToString() }
                         ?: return@getOrPut emptyMap()
                 (Json.parseToJsonElement(text) as JsonObject).mapNotNull { (key, value) -> (value as? JsonPrimitive)?.content?.let { key to it } }.toMap()
             }

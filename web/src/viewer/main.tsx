@@ -19,7 +19,7 @@ applyTheme();
 // the theme and the language of the URL (an embedded view follows its site), not remembered
 const theme = params.get("theme");
 if (theme === "light" || theme === "dark") showTheme(theme);
-if (params.get("lang")) await showLanguage(params.get("lang")!);
-else await loadLanguage();
+// a language not translated: the one of the browser
+if (!(await showLanguage(params.get("lang") ?? undefined))) await loadLanguage();
 
 createRoot(document.getElementById("root")!).render(<Viewer />);

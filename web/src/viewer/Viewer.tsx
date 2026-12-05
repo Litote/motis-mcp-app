@@ -34,11 +34,17 @@ interface Call {
   result: CallToolResult;
 }
 
-/** Places matching [text] (search_places), for the suggestions of a place field. */
-function usePlaceSuggestions(mcp: McpServer | null, text: string): string[] {
+/**
+ * Places matching [text] (search_places), for the suggestions of a place field: only for a text typed in it, not for the
+ * value of the URL (each search is a call to the server, counted by its rate limit).
+ */
+function usePlaceSuggestions(mcp: McpServer | null, text: string | null): string[] {
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
-    if (!mcp || text.trim().length < 3) return;
+    if (!mcp || text === null || text.trim().length < 3) {
+      setNames([]);
+      return;
+    }
     let active = true;
     const timer = setTimeout(() => {
       void callTool(mcp, "search_places", { text, limit: 6, language: language() }).then((result) => {
@@ -60,7 +66,8 @@ function FieldInput({
   onChange,
   mcp,
 }: Readonly<{ field: Field; value: string; onChange(value: string): void; mcp: McpServer | null }>) {
-  const suggestions = usePlaceSuggestions(field.type === "place" ? mcp : null, value);
+  const [typed, setTyped] = useState<string | null>(null);
+  const suggestions = usePlaceSuggestions(field.type === "place" ? mcp : null, typed);
   const id = `field-${field.name}`;
   if (field.type === "checkbox") {
     return (
@@ -84,7 +91,10 @@ function FieldInput({
         value={value}
         list={field.type === "place" ? `${id}-list` : undefined}
         autoComplete="off"
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(event.target.value);
+        }}
       />
       {field.type === "place" && (
         <datalist id={`${id}-list`}>
@@ -199,6 +209,8 @@ export function Viewer() {
   const [values, setValues] = useState<Record<string, string>>(() => (view ? formValues(view, params) : {}));
   const [call, setCall] = useState<Call | null>(null);
   const [running, setRunning] = useState(false);
+  // the call in progress: aborted by the next one, so that its result is not shown in another view
+  const current = useRef<AbortController | null>(null);
   const calls = useRef(0);
   useParentResize(embedded);
 
@@ -217,17 +229,21 @@ export function Viewer() {
   // the tool called with the arguments of the URL, at the opening of the page and when they change
   const run = useCallback(
     async (server: McpServer, definition: ViewDefinition, urlParams: URLSearchParams) => {
+      current.current?.abort();
+      const controller = new AbortController();
+      current.current = controller;
       const tool = server.tools.get(definition.tool);
-      if (!tool) return;
-      const args = toolArguments(tool, urlParams);
-      if (!complete(definition, tool, args)) {
+      const args = tool ? toolArguments(tool, urlParams) : {};
+      if (!tool || !complete(definition, tool, args)) {
+        setRunning(false);
         setCall(null);
         return;
       }
       const withLanguage = "language" in (tool.inputSchema.properties ?? {}) && args.language === undefined ? { ...args, language: language() } : args;
       setRunning(true);
       setError(null);
-      const result = await callTool(server, definition.tool, withLanguage);
+      const result = await callTool(server, definition.tool, withLanguage, controller.signal);
+      if (controller.signal.aborted) return;
       setRunning(false);
       calls.current += 1;
       setCall({ id: `viewer-${calls.current}`, args, result });
@@ -248,8 +264,11 @@ export function Viewer() {
     const next = new URLSearchParams(params);
     for (const field of view.fields) {
       const value = values[field.name]?.trim();
-      if (value) next.set(field.name, value);
-      else next.delete(field.name);
+      if (value) {
+        next.set(field.name, value);
+        // the field replaces its alternatives (the stop id, the bounds of an area…), used before it by the tool
+        field.alternatives?.flat().forEach((name) => next.delete(name));
+      } else next.delete(field.name);
     }
     next.delete("pageCursor");
     window.history.pushState(null, "", pageUrl(name, next));
@@ -276,7 +295,10 @@ export function Viewer() {
   );
 
   if (embedded) {
-    const full = permalink(window.location.origin, name, call?.args ?? {}, params.get("lang") ?? undefined);
+    // the page of the same URL, without embed
+    const fullParams = new URLSearchParams(params);
+    fullParams.delete("embed");
+    const full = pageUrl(name, fullParams);
     return (
       <div className="viewer viewer-embedded">
         {viewPart}

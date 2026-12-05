@@ -14,6 +14,8 @@ export interface Field {
   type: FieldType;
   label: MessageKey;
   required?: boolean;
+  /** Arguments given instead of a required field, all of one group (e.g. the stop id of a stop). */
+  alternatives?: string[][];
   min?: number;
   max?: number;
   step?: number;
@@ -31,11 +33,20 @@ export interface ViewDefinition {
 
 const TIME: Field = { name: "time", type: "datetime", label: "viewer.field.time" };
 
+/** The place of an area: its name, or its four bounds (explore_area, rentals). */
+const AREA_PLACE: Field = {
+  name: "place",
+  type: "place",
+  label: "viewer.field.place",
+  required: true,
+  alternatives: [["minLat", "minLon", "maxLat", "maxLon"]],
+};
+
 export const VIEWS: Record<string, ViewDefinition> = {
   departures: {
     tool: "departures",
     title: "viewer.view.departures",
-    fields: [{ name: "stop", type: "place", label: "viewer.field.stop", required: true }, TIME, { name: "arriveBy", type: "checkbox", label: "viewer.field.arrivals" }],
+    fields: [{ name: "stop", type: "place", label: "viewer.field.stop", required: true, alternatives: [["stopId"]] }, TIME, { name: "arriveBy", type: "checkbox", label: "viewer.field.arrivals" }],
     image: true,
     listed: true,
   },
@@ -43,7 +54,8 @@ export const VIEWS: Record<string, ViewDefinition> = {
     tool: "plan_journey",
     title: "viewer.view.journey",
     fields: [
-      { name: "from", type: "place", label: "viewer.field.from", required: true },
+      // the position of a URL written by hand (a link of the chat has none: PRIVATE_ARGUMENTS)
+      { name: "from", type: "place", label: "viewer.field.from", required: true, alternatives: [["position"]] },
       { name: "to", type: "place", label: "viewer.field.to", required: true },
       TIME,
       { name: "arriveBy", type: "checkbox", label: "viewer.field.arriveBy" },
@@ -53,10 +65,7 @@ export const VIEWS: Record<string, ViewDefinition> = {
   area: {
     tool: "explore_area",
     title: "viewer.view.area",
-    fields: [
-      { name: "place", type: "place", label: "viewer.field.place", required: true },
-      { name: "radiusKm", type: "number", label: "viewer.field.radius", min: 0.1, max: 5, step: 0.1 },
-    ],
+    fields: [AREA_PLACE, { name: "radiusKm", type: "number", label: "viewer.field.radius", min: 0.1, max: 5, step: 0.1 }],
     listed: true,
   },
   reach: {
@@ -72,10 +81,7 @@ export const VIEWS: Record<string, ViewDefinition> = {
   rentals: {
     tool: "rentals",
     title: "viewer.view.rentals",
-    fields: [
-      { name: "place", type: "place", label: "viewer.field.place", required: true },
-      { name: "radiusKm", type: "number", label: "viewer.field.radius", min: 0.1, max: 2, step: 0.1 },
-    ],
+    fields: [AREA_PLACE, { name: "radiusKm", type: "number", label: "viewer.field.radius", min: 0.1, max: 2, step: 0.1 }],
     listed: true,
   },
   trip: { tool: "trip_details", title: "viewer.view.trip", fields: [], listed: false },
@@ -84,6 +90,17 @@ export const VIEWS: Record<string, ViewDefinition> = {
 
 /** Arguments of the URL that are not arguments of the tool: the display of the page. */
 export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed"]);
+
+/** Arguments of a tool call of the model left out of its link: the position of the user is not shared. */
+export const PRIVATE_ARGUMENTS = new Set(["position"]);
+
+/** Boolean arguments true by default: their `false` is kept in a link. */
+const TRUE_BY_DEFAULT = new Set(["withVehicles"]);
+
+/** The arguments of a tool call of the model that can be shared in a link (see [PRIVATE_ARGUMENTS]). */
+export function shareableArguments(args: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(args).filter(([name]) => !PRIVATE_ARGUMENTS.has(name)));
+}
 
 /** The view of the tool [toolName], if it has a page. */
 export function viewOfTool(toolName: string): string | undefined {
@@ -126,18 +143,24 @@ export function toolArguments(tool: Tool, params: URLSearchParams): Record<strin
   return args;
 }
 
-/** True when [args] has the required arguments of [view]: the tool can be called. */
+/** True when [args] has the required arguments of [view] (or one of their alternatives): the tool can be called. */
 export function complete(view: ViewDefinition, tool: Tool, args: Record<string, unknown>): boolean {
-  const required = [...(tool.inputSchema.required ?? []), ...view.fields.filter((field) => field.required).map((field) => field.name)];
+  const given = (name: string) => args[name] !== undefined;
+  const fields = view.fields.filter((field) => field.required);
+  const required = (tool.inputSchema.required ?? []).filter((name) => !fields.some((field) => field.name === name));
   // a trip or a line: their id, given by the link that opened them
-  return required.length > 0 ? required.every((name) => args[name] !== undefined) : Object.keys(args).length > 0;
+  if (fields.length === 0 && required.length === 0) return Object.keys(args).length > 0;
+  return (
+    required.every(given) &&
+    fields.every((field) => given(field.name) || (field.alternatives ?? []).some((group) => group.every(given)))
+  );
 }
 
 /** The query of the URL of [args] (arrays comma-separated), with the language [lang]. */
 export function query(args: Record<string, unknown>, lang?: string): URLSearchParams {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(args)) {
-    if (value === undefined || value === null || value === "" || value === false) continue;
+    if (value === undefined || value === null || value === "" || (value === false && !TRUE_BY_DEFAULT.has(name))) continue;
     params.set(name, Array.isArray(value) ? value.join(",") : String(value));
   }
   if (lang) params.set("lang", lang);
@@ -148,6 +171,12 @@ export function query(args: Record<string, unknown>, lang?: string): URLSearchPa
 export function permalink(origin: string, view: string, args: Record<string, unknown>, lang?: string): string {
   const search = query(args, lang).toString();
   return `${origin}/v/${view}${search ? `?${search}` : ""}`;
+}
+
+/** Link of [view] on the dev server (Vite), which has no pages /v: `<origin>/viewer.html?view=<view>&<args>`. */
+export function devLink(origin: string, view: string, args: Record<string, unknown>, lang?: string): string {
+  const params = query(args, lang);
+  return `${origin}/viewer.html?${new URLSearchParams([["view", view], ...params])}`;
 }
 
 /** URL of the image of [view] for [args] (`card`: preview of a link, `full`: the whole result), and of its text alternative. */

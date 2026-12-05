@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tool } from "@modelcontextprotocol/client";
-import { VIEWS, complete, imageUrl, permalink, toolArguments, viewName, viewOfTool } from "./views";
+import { VIEWS, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
 
 const departures: Tool = {
   name: "departures",
@@ -32,6 +32,21 @@ describe("views without an assistant", () => {
     expect(complete(VIEWS.trip, trip, { tripId: "t" })).toBe(true);
   });
 
+  it("calls the tool with the alternatives of a required argument", () => {
+    expect(complete(VIEWS.departures, departures, { stopId: "id" })).toBe(true);
+    const area: Tool = { name: "explore_area", inputSchema: { type: "object", properties: {} } };
+    expect(complete(VIEWS.area, area, { minLat: 1, minLon: 2, maxLat: 3 })).toBe(false);
+    expect(complete(VIEWS.area, area, { minLat: 1, minLon: 2, maxLat: 3, maxLon: 4 })).toBe(true);
+    const journey: Tool = { name: "plan_journey", inputSchema: { type: "object", properties: {}, required: ["to"] } };
+    expect(complete(VIEWS.journey, journey, { position: "45.7,4.8" })).toBe(false);
+    expect(complete(VIEWS.journey, journey, { position: "45.7,4.8", to: "Lyon" })).toBe(true);
+  });
+
+  it("shares neither the position of the user nor the false arguments, except those true by default", () => {
+    expect(shareableArguments({ from: "Lyon", position: "45.7,4.8", to: "Paris" })).toEqual({ from: "Lyon", to: "Paris" });
+    expect(query({ place: "Lyon", withVehicles: false, arriveBy: false }).toString()).toBe("place=Lyon&withVehicles=false");
+  });
+
   it("finds the view of the page and of a tool", () => {
     expect(viewName({ pathname: "/v/journey", search: "" })).toBe("journey");
     expect(viewName({ pathname: "/viewer.html", search: "?view=area" })).toBe("area");
@@ -47,6 +62,7 @@ describe("views without an assistant", () => {
     expect(imageUrl("https://e.org", "departures", args, "card", "fr")).toBe(
       "https://e.org/img/departures.png?stop=Lyon+Part-Dieu&modes=TRAM&lang=fr&at=2026-12-24T18%3A00%3A00Z&layout=card",
     );
+    expect(devLink("http://localhost:5173", "departures", { stop: "Lyon" }, "fr")).toBe("http://localhost:5173/viewer.html?view=departures&stop=Lyon&lang=fr");
     // a local time is not an instant: the image of now
     expect(imageUrl("https://e.org", "departures", { stop: "X", time: "2026-12-24T18:00" }, "full", "en", "txt")).toBe(
       "https://e.org/img/departures.txt?stop=X&lang=en&layout=full",

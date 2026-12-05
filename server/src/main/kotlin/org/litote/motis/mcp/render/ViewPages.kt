@@ -44,22 +44,23 @@ class ViewPages(
         mapOf(
             "departures" to
                 PageView(
-                    "departures.departures",
+                    "viewer.view.departures",
                     { it["stop"] },
                     imageArguments = setOf("stop", "stopId", "arriveBy", "station", "lines", "modes", "via"),
                 ),
-            "trip" to PageView("departures.title", { null }),
-            "journey" to PageView("itinerary.title", { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") }),
-            "area" to PageView("explorer.title", { it["place"] }),
-            "line" to PageView("explorer.title", { null }),
-            "reach" to PageView("explorer.title", { it["place"] }),
-            "rentals" to PageView("rentals.title", { it["place"] }),
+            "trip" to PageView("viewer.view.trip", { null }),
+            "journey" to PageView("viewer.view.journey", { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") }),
+            "area" to PageView("viewer.view.area", { it["place"] }),
+            "line" to PageView("viewer.view.line", { null }),
+            "reach" to PageView("viewer.view.reach", { it["place"] }),
+            "rentals" to PageView("viewer.view.rentals", { it["place"] }),
         )
 
     /** The page of [view] for the URL [parameters], served at [origin] (e.g. `https://errance.litote.org`). */
     fun page(view: String, parameters: Parameters, origin: String): SharedImages.Answer {
         val page = views[view] ?: return SharedImages.Answer.text(HttpStatusCode.NotFound, "Not found")
-        val messages = Messages.of(parameters["lang"])
+        // the texts of the page in the language of the viewer, its image in one of the languages of the images
+        val messages = Messages.page(parameters["lang"])
         val subject = page.subject(parameters)?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SUBJECT)
         val heading = listOfNotNull(messages.t(page.titleKey), subject).joinToString(" · ")
         val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme"))
@@ -68,7 +69,7 @@ class ViewPages(
                 val arguments = Parameters.build {
                     parameters.entries().filter { (name, _) -> name in kept }.forEach { (name, values) -> appendAll(name, values) }
                     append("layout", Layout.CARD.value)
-                    append("lang", messages.language)
+                    append("lang", Messages.of(parameters["lang"]).language)
                     append("at", at(parameters["time"]).toString())
                 }
                 Preview("$origin$IMAGES_PATH/$view.png?${arguments.formUrlEncode()}", 1200, 630, heading)

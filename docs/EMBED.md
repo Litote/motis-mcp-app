@@ -17,10 +17,10 @@ image of the result (see [Images of the results](IMAGES.md)).
 | View         | Tool            | Arguments |
 |--------------|-----------------|-----------|
 | `departures` | `departures`    | `stop` (or `stopId`), `time`, `arriveBy`, `count`, `modes`, `station`, `lines`, `via` |
-| `journey`    | `plan_journey`  | `from`, `to`, `time`, `arriveBy`, `modes`, `maxTransfers`, `wheelchair`, `count`… |
+| `journey`    | `plan_journey`  | `from` (or `position`, `lat,lon`), `to`, `time`, `arriveBy`, `modes`, `maxTransfers`, `wheelchair`, `count`… |
 | `area`       | `explore_area`  | `place`, `radiusKm` (or `minLat`, `minLon`, `maxLat`, `maxLon`), `modes` |
 | `reach`      | `reachability`  | `place`, `maxTravelTimeMinutes`, `time`, `arriveBy`, `maxTransfers`, `modes` |
-| `rentals`    | `rentals`       | `place`, `radiusKm`, `providers`, `withVehicles` |
+| `rentals`    | `rentals`       | `place`, `radiusKm` (or `minLat`, `minLon`, `maxLat`, `maxLon`), `providers`, `withVehicles` |
 | `trip`       | `trip_details`  | `tripId` (given by a departure or a journey) |
 | `line`       | `route_details` | `routeIdx` (given by an area) |
 
@@ -36,10 +36,11 @@ The page itself takes:
 | `theme`   | the theme of the browser    | `light` or `dark`. Not remembered. |
 | `embed`   | —                           | `1`: the view only, without the header and the form, for an iframe. |
 
-Without its required arguments (`stop`, `from` and `to`, `place`…), the page shows only its form.
+Without its required arguments (`stop` or `stopId`, `from` and `to`, `place` or the bounds of an area…), the page shows
+only its form.
 
 From the web chat, the link **Open on its own / share** under each view opens its page, with the arguments of the tool
-call of the model.
+call of the model but the position of the user (`position`), not shared.
 
 ## Share
 
@@ -103,5 +104,5 @@ tool, and shows its view in the sandbox of the chat (`McpAppView`).
 | Deployment                     | Pages `/v` and images `/img`                                                       |
 |--------------------------------|------------------------------------------------------------------------------------|
 | AWS ([infra/](../infra/))      | CloudFront to the Lambda, cached a minute by query string (`infra/web.tf`)          |
-| Docker ([self-hosting](SELF-HOSTING.md)) | nginx of the web image to the MCP server (`MCP_UPSTREAM`)                 |
-| Development                    | `npm run dev` in `web/`, then http://localhost:5173/viewer.html?view=departures&stop=… |
+| Docker ([self-hosting](SELF-HOSTING.md)) | nginx of the web image to the MCP server (`MCP_UPSTREAM`), with the `X-Forwarded-Host` and `X-Forwarded-Proto` of a reverse proxy in front of it |
+| Development                    | `npm run dev` in `web/`, then http://localhost:5173/viewer.html?view=departures&stop=… (the link of the chat opens it) |

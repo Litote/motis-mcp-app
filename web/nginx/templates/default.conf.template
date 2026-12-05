@@ -12,6 +12,17 @@ js_set    $sandbox_csp csp.header;
 # headers of a location are added to those of the server
 add_header_inherit merge;
 
+# Public scheme and host of a request, for the links of the pages /v: those of a proxy in front of nginx (TLS), else
+# those of the request
+map $http_x_forwarded_proto $public_proto {
+    ""      $scheme;
+    default $http_x_forwarded_proto;
+}
+map $http_x_forwarded_host $public_host {
+    ""      $http_host;
+    default $http_x_forwarded_host;
+}
+
 server {
     listen 8080;
     root   /usr/share/nginx/html;
@@ -44,8 +55,8 @@ server {
         set              $mcp_upstream ${MCP_UPSTREAM};
         proxy_pass       $mcp_upstream;
         proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-Host $http_host;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $public_host;
+        proxy_set_header X-Forwarded-Proto $public_proto;
         # embeddable by any site, no model called from them: not the headers of the chat
         add_header_inherit off;
         add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ${MCP_URL}; frame-src ${SANDBOX_ORIGIN}; object-src 'none'; base-uri 'none'; frame-ancestors *" always;

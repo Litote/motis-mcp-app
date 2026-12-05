@@ -4,7 +4,7 @@ import type { CallToolResult } from "@modelcontextprotocol/client";
 import { connectMcp } from "./mcp";
 import { language, t, useLanguage } from "./i18n";
 import { toolUiResourceUri } from "./mcp-apps";
-import { permalink, viewOfTool } from "./viewer/views";
+import { devLink, permalink, shareableArguments, viewOfTool } from "./viewer/views";
 
 // AppBridge loaded with the first view
 const McpAppView = lazy(() => import("./McpAppView").then((module) => ({ default: module.McpAppView })));
@@ -72,7 +72,13 @@ export function ToolCall({ toolCallId, toolName, args, argsText, result, isError
       {hasView && mcpResult && !isError && viewOfTool(toolName) && (
         <a
           className="tool-call-open"
-          href={permalink(window.location.origin, viewOfTool(toolName)!, (args ?? {}) as Record<string, unknown>, language())}
+          href={(import.meta.env.DEV ? devLink : permalink)(
+            window.location.origin,
+            viewOfTool(toolName)!,
+            // without the position of the user: the link is made to be shared
+            shareableArguments((args ?? {}) as Record<string, unknown>),
+            language(),
+          )}
           target="_blank"
           rel="noreferrer"
         >

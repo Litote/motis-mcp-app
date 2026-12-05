@@ -1208,6 +1208,9 @@
       "glob": "render/locales/*.json"
     },
     {
+      "glob": "render/viewer/*.json"
+    },
+    {
       "glob": "simplelogger.properties"
     },
     {

@@ -48,8 +48,23 @@ class ViewPagesTest {
     @Test
     fun `the views without image have the preview of the site`() {
         val html = pages.page("journey", parameters("from" to "Paris", "to" to "Lyon"), "https://example.org").text
-        assertEquals("Journey planner · Paris → Lyon", meta(html, "og:title"))
+        assertEquals("Journey · Paris → Lyon", meta(html, "og:title"))
         assertEquals("https://example.org/social-preview.png", meta(html, "og:image"))
+    }
+
+    @Test
+    fun `the page is in the language of the viewer, its image in English when the font has not the script of the language`() {
+        val html = pages.page("departures", parameters("stop" to "東京", "lang" to "ja"), "https://example.org").text
+        assertTrue("<html lang=\"ja\">" in html)
+        assertEquals("発車 · 東京", meta(html, "og:title"))
+        assertTrue("&amp;lang=en&amp;" in meta(html, "og:image")!!, meta(html, "og:image"))
+        assertTrue("<html lang=\"zh-Hant\">" in pages.page("line", parameters("routeIdx" to "3", "lang" to "zh-TW"), "https://example.org").text)
+    }
+
+    @Test
+    fun `the views opened from a link have their own title`() {
+        assertTrue("<title>Trip — Errance</title>" in pages.page("trip", parameters("tripId" to "x"), "https://example.org").text)
+        assertTrue("<title>Line — Errance</title>" in pages.page("line", parameters("routeIdx" to "3"), "https://example.org").text)
     }
 
     @Test

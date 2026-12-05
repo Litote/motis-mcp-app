@@ -107,6 +107,8 @@ front of it, with one host name per service:
 - **Distinct origins**: the chat and the sandbox need two host names (e.g. `chat.example.org`,
   `sandbox.example.org`); set `APP_ORIGIN`, `SANDBOX_ORIGIN` and `MCP_URL` to the public URLs.
 - **`MCP_ALLOWED_HOSTS`**: the host name of the MCP endpoint (DNS rebinding protection of the server).
+- **`X-Forwarded-Proto` and `X-Forwarded-Host`**: set by the reverse proxy, they give the public URL of the links of the
+  pages `/v` (their preview image on Mastodon…); without them, the links are those of the requests to nginx (`http`).
 - **Load**: the MCP endpoint has no authentication and accepts any origin (CORS): limit the request rate in the reverse
   proxy, and configure a tile provider (`MOTIS_TILE_URL`) for a public use.
 
