@@ -14,7 +14,7 @@ RUN npm run build
 
 # ─── resvg: the rasterizer of the images (render/Resvg.kt), for the target platform ───────────────────────────────
 # The build stage of native/resvg/Dockerfile (the library of the Lambda): keep both in step.
-FROM amazonlinux:2023@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987 AS resvg
+FROM amazonlinux:2023.12.20261120.0@sha256:edd3297df7d444ab9a7896b763d5305d4bab57d2fb3943e831c1713b97d32d9d AS resvg
 ARG RUSTUP_VERSION=1.28.2
 ARG RUST_TOOLCHAIN=1.100.1
 ARG RESVG_VERSION=0.50.0
