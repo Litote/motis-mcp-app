@@ -8,6 +8,7 @@ on:
     paths:
       - 'server/**'
       - 'lambda/**'
+      - 'native/**'
       - 'ui/**'
       - 'web/**'
       - 'infra/**'
@@ -18,11 +19,13 @@ on:
       - 'gradle.properties'
       - '.nvmrc'
       - '.github/workflows/deploy-lambda.yml'
+      - '.github/dynamodb-local/**'
   pull_request:
     branches: [main]
     paths:
       - 'server/**'
       - 'lambda/**'
+      - 'native/**'
       - 'ui/**'
       - 'web/**'
       - 'infra/**'
@@ -33,6 +36,7 @@ on:
       - 'gradle.properties'
       - '.nvmrc'
       - '.github/workflows/deploy-lambda.yml'
+      - '.github/dynamodb-local/**'
   workflow_dispatch:
 
 concurrency:
@@ -53,17 +57,14 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
 
-    # DynamoDB store of the stations of the journeys between cities, exercised by the smoke test
-    services:
-      dynamodb:
-        image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 # latest of 2026-10-15
-        ports:
-          - 8000:8000
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # DynamoDB Local, its image in .github/dynamodb-local/Dockerfile (updated by Dependabot)
+      - name: Start DynamoDB Local
+        run: docker run --detach --rm --publish 8000:8000 "$(sed -n 's/^FROM //p' .github/dynamodb-local/Dockerfile)"
 
       # GraalVM CE 25 and Gradle
       - name: Set up GraalVM and Gradle

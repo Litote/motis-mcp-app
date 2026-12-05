@@ -29,13 +29,6 @@ jobs:
     permissions:
       contents: read
 
-    # DynamoDB store of the stations of the journeys between cities (DynamoDbCityStationsStoreTest)
-    services:
-      dynamodb:
-        image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 # latest of 2026-10-15
-        ports:
-          - 8000:8000
-
     # every step: an input of the tests, which the steps after the build would otherwise run again without it (and
     # without the coverage of the DynamoDB store)
     env:
@@ -47,6 +40,10 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref }}
           fetch-depth: 0
+
+      # DynamoDB Local, its image in .github/dynamodb-local/Dockerfile (updated by Dependabot)
+      - name: Start DynamoDB Local
+        run: docker run --detach --rm --publish 8000:8000 "$(sed -n 's/^FROM //p' .github/dynamodb-local/Dockerfile)"
 
       # views (ui/) bundled by the Gradle build, web chat tests
       - name: Set up Node.js
