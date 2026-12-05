@@ -26,6 +26,18 @@ class DisplayNameTest {
     }
 
     @Test
+    fun `the Gare de of the feeds that start every station with it is dropped`() {
+        assertEquals("Clisson", displayName("Gare de Clisson", "fr-breizhgo-ter_87481440"))
+        assertEquals("La Haie-Fouassière", displayName("Gare de La Haie-Fouassière", "fr-breizhgo-ter_87481416"))
+        assertEquals("Le Pallet", displayName("Gare de Le Pallet", "fr-breizhgo-ter_87481424"))
+        assertEquals("Angers Saint-Laud", displayName("Gare d'Angers Saint-Laud", "fr-breizhgo-ter_87484006"))
+        assertEquals("Clisson", displayHeadsign("Gare de Clisson", "Gare de Clisson", "fr-breizhgo-ter_87481440"))
+        // the full name of a stop of the other feeds, or without stop id
+        assertEquals("Gare de Lyon", displayName("Gare de Lyon", "fr-idfm_IDFM:monomodalStopPlace:47900"))
+        assertEquals("Gare de Clisson", displayName("Gare de Clisson"))
+    }
+
+    @Test
     fun `names in mixed case and numbers are kept`() {
         assertEquals("Lyon Perrache", displayName("Lyon Perrache"))
         assertEquals("Gare Part-Dieu V.Merle", displayName("Gare Part-Dieu V.Merle"))

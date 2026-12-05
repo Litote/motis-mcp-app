@@ -79,7 +79,7 @@ fun Place.toDto(train: Boolean = false): PlaceDto =
 fun Match.toDto(): PlaceMatchDto =
     PlaceMatchDto(
         id = id,
-        name = if (type == LocationType.STOP) displayName(name) else name,
+        name = if (type == LocationType.STOP) displayName(name, id) else name,
         type = type.serialName(),
         lat = lat,
         lon = lon,
@@ -259,7 +259,7 @@ private fun Instant?.notBefore(scheduled: Instant?, rail: Boolean): Instant? =
 
 /** Name of a stop, of its station for a stop of a [train] named only "Gare SNCF" (see [StationNames.stationName]). */
 private fun Place.stopName(train: Boolean): String =
-    (if (train && isGenericStationName(name)) StationNames.default.stationName(name, lat, lon) else null) ?: displayName(name)
+    (if (train && isGenericStationName(name)) StationNames.default.stationName(name, lat, lon) else null) ?: displayName(name, stopId)
 
 /** [realTimeSource]: source of the real time when it is not MOTIS, see [org.litote.motis.mcp.realtime.RealtimeOverlay]. */
 fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeDto {
@@ -274,7 +274,7 @@ fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeD
         cancelled = cancelled || tripCancelled,
         mode = mode.label(),
         line = lineName(listOf(displayName, routeShortName), routeLongName) ?: "",
-        headsign = displayHeadsign(if (numberAsHeadsign) tripTo.name else headsign.ifBlank { tripTo.name }, tripTo.name),
+        headsign = displayHeadsign(if (numberAsHeadsign) tripTo.name else headsign.ifBlank { tripTo.name }, tripTo.name, tripTo.stopId),
         routeColor = color(routeColor),
         routeTextColor = color(routeTextColor),
         track = place.track ?: place.scheduledTrack,
@@ -318,7 +318,7 @@ fun Leg.toDto(): LegDto {
     val numberAsHeadsign = tripShortName.isNullOrBlank() && headsign.orEmpty().let { it.isNotEmpty() && it.all(Char::isDigit) }
     val start = if (train && startTime < scheduledStartTime) scheduledStartTime else startTime
     val headsign = ((if (numberAsHeadsign) null else headsign?.ifBlank { null }) ?: tripTo?.name.takeIf { tripId != null })
-        ?.let { displayHeadsign(it, tripTo?.name) }
+        ?.let { displayHeadsign(it, tripTo?.name, tripTo?.stopId) }
     return LegDto(
         mode = mode.label(),
         from = from.toDto(train),
@@ -402,7 +402,7 @@ fun Reachable.toDto(origin: PlaceDto, maxTravelTimeMinutes: Int): ReachabilityRe
         places =
             reachable.take(MAX_REACHABLE).map {
                 val place = requireNotNull(it.place)
-                ReachablePlaceDto(place.stopId?.let { displayName(place.name) } ?: place.name, place.lat, place.lon, place.stopId, it.duration, it.k?.let { k -> k - 1 })
+                ReachablePlaceDto(place.stopId?.let { displayName(place.name, it) } ?: place.name, place.lat, place.lon, place.stopId, it.duration, it.k?.let { k -> k - 1 })
             },
         totalPlaces = reachable.size,
     )

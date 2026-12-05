@@ -57,8 +57,13 @@ export interface Train {
 const TER_LINE_CODE = /^[A-Z]{1,2}\d{1,3}$/;
 const REGIONAL_MODES = new Set(["REGIONAL_FAST_RAIL", "REGIONAL_RAIL"]);
 
+/**
+ * A TER train: a line code of the SNCF ([TER_LINE_CODE]), or any regional train of a TER agency ("TER BreizhGo"), whose
+ * line name is the route ("Nantes - Clisson") rather than a brand.
+ */
 function isTerLine(mode: string, line: string, agency?: string | null): boolean {
-  return REGIONAL_MODES.has(mode) && /^SNCF\b/i.test(agency ?? "") && TER_LINE_CODE.test(line);
+  if (!REGIONAL_MODES.has(mode)) return false;
+  return /^TER\b/i.test(agency ?? "") || (/^SNCF\b/i.test(agency ?? "") && TER_LINE_CODE.test(line));
 }
 
 /** Brand and number of a train, from its line name ("TGV INOUI 6633" or "TER" with number 891001); null for other modes. */

@@ -372,7 +372,7 @@ class MotisGateway(
         val place = body.place
         // a parent station may come without time zone (Bruxelles-Midi of the SNCB): the one of its stops
         val tz = place.tz ?: body.stopTimes.firstNotNullOfOrNull { it.place.tz }
-        return ResolvedPlace(stopId, displayName(place.name), place.lat, place.lon, isStop = true, tz = tz)
+        return ResolvedPlace(stopId, displayName(place.name, stopId), place.lat, place.lon, isStop = true, tz = tz)
     }
 
     /**

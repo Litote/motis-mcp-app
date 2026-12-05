@@ -20,6 +20,9 @@ describe("SNCF pictograms", () => {
     // line codes of the SNCF regional trains
     expect(train("REGIONAL_RAIL", "C17", "SNCF VOYAGEURS", "847459")).toMatchObject({ brand: "TER", number: "847459" });
     expect(train("REGIONAL_RAIL", "C17", "NMBS/SNCB", "63")).toMatchObject({ brand: "C17" });
+    // the line of a TER agency named by its route: a TER all the same
+    expect(train("REGIONAL_RAIL", "Nantes - Clisson", "TER BreizhGo")).toMatchObject({ brand: "TER", number: undefined });
+    expect(train("BUS", "Nantes - Clisson", "TER BreizhGo")).toBeNull();
     // the number of the line name is not the train number
     expect(train("REGIONAL_RAIL", "K 14", "SNCF VOYAGEURS", "123")).toMatchObject({ brand: "K 14", number: "123" });
     expect(train("BUS", "TGV INOUI 6633")).toBeNull();
