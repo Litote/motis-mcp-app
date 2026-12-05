@@ -121,9 +121,9 @@ const app = startView("MOTIS journey planner", {
   refresh,
 });
 
-/** Plans the journey again, leaving now: the time asked (a departure or an arrival) is left out. */
+/** Plans the journey again, leaving now: the time asked (a departure or an arrival) and the end of its window are left out. */
 async function refresh(): Promise<void> {
-  const { time: _time, arriveBy: _arriveBy, pageCursor: _pageCursor, ...rest } = planArgs;
+  const { time: _time, arriveBy: _arriveBy, until: _until, pageCursor: _pageCursor, ...rest } = planArgs;
   const args: Args = {
     ...rest,
     from: planArgs.from ?? (journey ? `${journey.from.lat},${journey.from.lon}` : undefined),
@@ -396,8 +396,10 @@ function drawEnds(legs: LegDto[], background: string, text: string): void {
 
 async function page(pageCursor?: string): Promise<void> {
   if (!pageCursor) return;
+  // the cursor goes on from the itineraries shown, whatever their departure window ('until', refused with a cursor)
+  const { until: _until, ...args } = planArgs;
   try {
-    render(await callTool<JourneyResult>(app, "plan_journey", { ...planArgs, pageCursor }));
+    render(await callTool<JourneyResult>(app, "plan_journey", { ...args, pageCursor }));
   } catch {
     // reported in the status bar
   }
@@ -528,6 +530,7 @@ function optionArgs(): Args | null {
   const walkingSpeed = field<HTMLSelectElement>("walkingSpeed").value;
   const transferMargin = field<HTMLSelectElement>("transferMargin").value;
   const bike = field<HTMLSelectElement>("bike").value;
+  const arriveBy = (options.elements.namedItem("arriveBy") as RadioNodeList).value === "true" || undefined;
   const args: Args = {
     from: planArgs.from ?? (journey ? `${journey.from.lat},${journey.from.lon}` : undefined),
     to: planArgs.to ?? (journey ? `${journey.to.lat},${journey.to.lon}` : undefined),
@@ -536,7 +539,9 @@ function optionArgs(): Args | null {
     count: planArgs.count,
     language: planArgs.language,
     time: timeArg(time),
-    arriveBy: (options.elements.namedItem("arriveBy") as RadioNodeList).value === "true" || undefined,
+    arriveBy,
+    // the departure window of the call is kept while its time is
+    until: !arriveBy && timeArg(time) === planArgs.time ? planArgs.until : undefined,
     modes: modesArg(groups),
     maxTransfers: maxTransfers === "" ? undefined : Number(maxTransfers),
     maxWalkMinutes: maxWalkArg(field<HTMLInputElement>("maxWalkMinutes").value),

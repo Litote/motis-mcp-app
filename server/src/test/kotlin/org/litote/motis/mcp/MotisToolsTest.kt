@@ -948,6 +948,66 @@ class MotisToolsTest {
         }
     }
 
+    @Test
+    fun `plan_journey until gives every itinerary leaving in the window, and the fastest`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result =
+                client.callTool(
+                    "plan_journey",
+                    mapOf("from" to "45.7605,4.8597", "to" to "Lyon Part-Dieu", "time" to "2026-10-12T22:00", "until" to "2026-10-12T23:16"),
+                )
+
+            val request = motis.request("/api/v6/plan")
+            assertEquals("2026-10-12T20:00:00Z", request.url.parameters["time"])
+            assertEquals("4560", request.url.parameters["searchWindow"])
+            assertEquals("${MotisGateway.MAX_WINDOW_ITINERARIES}", request.url.parameters["maxItineraries"])
+            val text = result.text()
+            // the third one, leaving at 23:18, is after the window widened by MOTIS
+            assertTrue(text.startsWith("From 45.7605,4.8597 to Lyon-Part-Dieu: 2 itinerary(ies) leaving from 22:00 to 23:16.\n"), text)
+            assertTrue(text.endsWith("\nFastest: 1 (22 min)."), text)
+        }
+    }
+
+    @Test
+    fun `plan_journey without until searches the default window`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            client.callTool("plan_journey", mapOf("from" to "45.7605,4.8597", "to" to "Lyon Part-Dieu"))
+
+            val request = motis.request("/api/v6/plan")
+            assertEquals("900", request.url.parameters["searchWindow"])
+            assertNull(request.url.parameters["maxItineraries"])
+        }
+    }
+
+    @Test
+    fun `plan_journey refuses an until before the time, too far, with arriveBy or with a cursor`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            suspend fun error(vararg args: Pair<String, Any>) =
+                client.callTool("plan_journey", mapOf("from" to "45.7605,4.8597", "to" to "Lyon Part-Dieu", *args)).text()
+
+            assertEquals(
+                "Invalid argument: 'until' must come after 'time'",
+                error("time" to "2026-10-12T22:00:00+02:00", "until" to "2026-10-12T06:00:00+02:00"),
+            )
+            assertEquals(
+                "Invalid argument: 'until' must be at most 24 h after 'time'",
+                error("time" to "2026-10-12T06:00:00+02:00", "until" to "2026-10-13T07:00:00+02:00"),
+            )
+            assertEquals(
+                "Invalid argument: 'until' is the latest departure, not with 'arriveBy'",
+                error("time" to "2026-10-12T06:00:00+02:00", "until" to "2026-10-12T22:00:00+02:00", "arriveBy" to true),
+            )
+            assertEquals(
+                "Invalid argument: 'until' already gives every itinerary in between, not with 'pageCursor'",
+                error("until" to "2099-10-12T22:00:00+02:00", "pageCursor" to "CURSOR"),
+            )
+            assertTrue(motis.requests.none { it.url.encodedPath == "/api/v6/plan" })
+        }
+    }
+
     /**
      * Transitous, with a stop of the plan named in Japanese unless English is asked, and a Shinkansen never translated (the
      * Japanese feed, translated in English only).

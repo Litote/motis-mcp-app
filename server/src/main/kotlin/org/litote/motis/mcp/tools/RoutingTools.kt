@@ -23,6 +23,9 @@ import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withEndNames
 import org.litote.motis.mcp.dto.withStops
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, views: AppViews) {
     motisTool(
@@ -37,6 +40,8 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
             Between two city names (e.g. 'Paris' to 'Nantes'), the itineraries go from station to station, without the
             local legs; give an address for door to door. The itineraries may not all leave from or arrive at the same
             station: give the station, local time and track of the departure and of the arrival of each one.
+            For the best journey over a period (the fastest of the day, the last train of the evening), give 'time' and
+            'until' in ONE call: every itinerary leaving in between, rather than several calls or pages.
             Not for the area reachable within a time (reachability) nor for the departures of a stop (departures).
             $ALERTS_DESCRIPTION
             """.trimIndent(),
@@ -51,6 +56,11 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                     "else favors the places near it.",
             )
             string("time", "Departure (or arrival with arriveBy) date-time, ISO-8601: with offset, or in the local time of the origin. Default: now.")
+            string(
+                "until",
+                "Latest departure date-time, ISO-8601 like 'time', at most ${MotisGateway.MAX_SEARCH_WINDOW_HOURS} h after it: " +
+                    "every itinerary leaving between 'time' and 'until' (e.g. the whole day, to compare them). Not with arriveBy.",
+            )
             boolean("arriveBy", "true: 'time' is the latest arrival time.")
             stringArray("modes", "Allowed transit modes (default: all).", TRANSIT_MODES)
             integer("maxTransfers", "Maximum number of transfers.", minimum = 0, maximum = 10)
@@ -100,12 +110,17 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
         // MOTIS rides a bike only from/to coordinates, not from/to stops
         val fromPlace = if (bike != BikeOption.NONE) from.coordinates() else from.id
         val toPlace = if (bike == BikeOption.ON_BOARD) to.coordinates() else to.id
+        var zone: String? = null
+        val zoneOfPlaces: suspend () -> String? = { zone ?: (gateway.timeZone(from) ?: gateway.timeZone(to)).also { zone = it } }
+        val time = args.instant("time", zoneOfPlaces)
+        val arriveBy = args.boolean("arriveBy") ?: false
+        val window = departureWindow(time, args.instant("until", zoneOfPlaces), arriveBy, pageCursor)
         val query =
             PlanQuery(
                 from = fromPlace,
                 to = toPlace,
-                time = args.instant("time") { gateway.timeZone(from) ?: gateway.timeZone(to) },
-                arriveBy = args.boolean("arriveBy") ?: false,
+                time = window?.start ?: time,
+                arriveBy = arriveBy,
                 transitModes = args.modes("modes"),
                 maxTransfers = args.int("maxTransfers"),
                 maxWalkMinutes = args.int("maxWalkMinutes") ?: MotisGateway.DEFAULT_MAX_WALK_MINUTES,
@@ -114,10 +129,12 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                 transferMargin = transferMargin,
                 bike = bike,
                 numItineraries = args.int("count"),
+                searchWindowSeconds = window?.let { (it.endInclusive - it.start).inWholeSeconds },
+                maxItineraries = window?.let { MotisGateway.MAX_WINDOW_ITINERARIES },
                 pageCursor = pageCursor,
                 language = language,
             )
-        val journeys = searchJourneys(gateway, cityJourneys, from, to, query)
+        val journeys = searchJourneys(gateway, cityJourneys, from, to, query).leavingBy(window?.endInclusive)
         val named = journeys.withEndNames(from.askedName(), to.askedName(), from.area, to.area).withStops()
         val result = (LocalizedNames.of(language)?.journey(named) ?: named).withAlerts().copy(maxWalkMinutes = query.maxWalkMinutes)
         val options =
@@ -128,7 +145,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                 bike.takeIf { it != BikeOption.NONE }?.let { "bike ${it.name}" },
             )
         ToolOutput.of(
-            journeySummary(from, to, result, options),
+            journeySummary(from, to, result, options, window?.let { w -> w.label(zoneOfPlaces()) }),
             JourneyResult.serializer(),
             result,
             ToolOutput.legPolylinesMeta(result.legPolylines()),
@@ -157,10 +174,37 @@ private suspend fun searchJourneys(
     return gateway.plan(query).toDto().fromMainLineStations(from.center().takeIf { from.isCity }, to.center().takeIf { to.isCity })
 }
 
-/** Text of the journeys [result] from [from] to [to], with the non-default [options] of the search. */
-private fun journeySummary(from: ResolvedPlace, to: ResolvedPlace, result: JourneyResult, options: List<String>): String =
+/**
+ * Departures from [time] (default: now) to [until], null without [until]: checked against [arriveBy] and [pageCursor],
+ * and at most [MotisGateway.MAX_SEARCH_WINDOW_HOURS] long.
+ */
+internal fun departureWindow(time: Instant?, until: Instant?, arriveBy: Boolean, pageCursor: String?, now: Instant = Clock.System.now()): ClosedRange<Instant>? {
+    until ?: return null
+    if (arriveBy) throw MotisToolException("Invalid argument: 'until' is the latest departure, not with 'arriveBy'")
+    if (pageCursor != null) throw MotisToolException("Invalid argument: 'until' already gives every itinerary in between, not with 'pageCursor'")
+    val start = time ?: now
+    if (until <= start) throw MotisToolException("Invalid argument: 'until' must come after 'time'")
+    if (until - start > MotisGateway.MAX_SEARCH_WINDOW_HOURS.hours) {
+        throw MotisToolException("Invalid argument: 'until' must be at most ${MotisGateway.MAX_SEARCH_WINDOW_HOURS} h after 'time'")
+    }
+    return start..until
+}
+
+/** The itineraries leaving by [until]: MOTIS widens the window to get enough of them. */
+private fun JourneyResult.leavingBy(until: Instant?): JourneyResult =
+    if (until == null) this else copy(itineraries = itineraries.filter { Instant.parse(it.startTime) <= until })
+
+/** "06:00 to 22:00": the window in the local time of [tz]. */
+private fun ClosedRange<Instant>.label(tz: String?): String = "${hhmm(start.toString(), tz)} to ${hhmm(endInclusive.toString(), tz)}"
+
+/**
+ * Text of the journeys [result] from [from] to [to], with the non-default [options] of the search and its departure
+ * [window] ("06:00 to 22:00").
+ */
+private fun journeySummary(from: ResolvedPlace, to: ResolvedPlace, result: JourneyResult, options: List<String>, window: String? = null): String =
     buildString {
-        appendLine("From ${from.label} to ${to.label}: ${result.itineraries.size} itinerary(ies).")
+        val leaving = window?.let { " leaving from $it" } ?: ""
+        appendLine("From ${from.label} to ${to.label}: ${result.itineraries.size} itinerary(ies)$leaving.")
         listOfNotNull(from.label.takeIf { from.isCity }, to.label.takeIf { to.isCity })
             .takeIf { it.isNotEmpty() && result.hasMainLineLegs() }
             ?.let { appendLine("Long-distance trains from/to the stations of ${it.joinToString(" and ")}, without the local legs to/from the city center.") }
@@ -170,9 +214,27 @@ private fun journeySummary(from: ResolvedPlace, to: ResolvedPlace, result: Journ
         if (to.isCity) result.itineraries.differingStops("Arrival stations") { it.arrival?.name }?.let { appendLine(it) }
         options.takeIf { it.isNotEmpty() }?.let { appendLine("Options: ${it.joinToString()}.") }
         result.itineraries.forEachIndexed { i, it -> appendLine("${i + 1}. ${it.describe()}") }
+        result.itineraries.best()?.let { appendLine(it) }
         result.direct.firstOrNull()?.let { appendLine("Direct (without transit): ${it.describe()}") }
         appendAlerts(result.alerts)
     }.trimEnd()
+
+/**
+ * The numbers of the fastest itineraries, and of those with the fewest transfers when the fastest have more: "Fastest:
+ * 5, 11 (126 min). Fewest transfers: 2, 7 (0)." Null for less than two itineraries.
+ */
+internal fun List<ItineraryDto>.best(): String? {
+    if (size < 2) return null
+    fun numbers(selector: (ItineraryDto) -> Long): Pair<List<Int>, Long> {
+        val min = minOf(selector)
+        return withIndex().filter { selector(it.value) == min }.map { it.index + 1 } to min
+    }
+    val (fastest, duration) = numbers { it.durationSeconds }
+    val (fewest, transfers) = numbers { it.transfers }
+    val fastestTransfers = fastest.minOf { this[it - 1].transfers }
+    val fewestTransfers = if (fastestTransfers == transfers) "" else " Fewest transfers: ${fewest.joinToString()} ($transfers)."
+    return "Fastest: ${fastest.joinToString()} (${duration / 60} min).$fewestTransfers"
+}
 
 /**
  * Warning listing the stops of the [itineraries] (with their numbers) when they differ, e.g. "Departure stations differ:

@@ -630,6 +630,8 @@ class MotisGateway(
                         // without walking legs, the server default does not
                         maxMatchingDistance = null,
                         numItineraries = query.numItineraries?.toLong(),
+                        maxItineraries = query.maxItineraries?.toLong(),
+                        searchWindow = query.searchWindowSeconds ?: DEFAULT_SEARCH_WINDOW_SECONDS,
                         pageCursor = query.pageCursor,
                         language = language,
                     ).bodyOrFail()
@@ -696,6 +698,15 @@ class MotisGateway(
 
         /** Walk to the first stop and from the last stop of a journey, in minutes. */
         const val DEFAULT_MAX_WALK_MINUTES = 25
+
+        /** Departures searched after the time of a journey, in seconds (the default of MOTIS), widened to get enough. */
+        const val DEFAULT_SEARCH_WINDOW_SECONDS = 900L
+
+        /** Longest departure window of a journey ('until'): a whole day. */
+        const val MAX_SEARCH_WINDOW_HOURS = 24
+
+        /** Itineraries at most of a journey over a departure window: all the trains of a busy line in a day. */
+        const val MAX_WINDOW_ITINERARIES = 40
 
         /** Geocoding matches compared to detect an ambiguous place. */
         private const val RESOLUTION_CANDIDATES = 5
@@ -860,6 +871,10 @@ data class PlanQuery(
     val transferMargin: TransferMargin = TransferMargin.NORMAL,
     val bike: BikeOption = BikeOption.NONE,
     val numItineraries: Int? = null,
+    /** Every itinerary leaving within this window after [time] (default [MotisGateway.DEFAULT_SEARCH_WINDOW_SECONDS]). */
+    val searchWindowSeconds: Long? = null,
+    /** Itineraries at most, with a [searchWindowSeconds]. */
+    val maxItineraries: Int? = null,
     val pageCursor: String? = null,
     val language: List<String>? = null,
 )

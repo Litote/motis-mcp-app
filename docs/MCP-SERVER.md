@@ -54,6 +54,7 @@ from the request or in the **Options** panel of the itineraries view:
 | Argument          | Values                              | MOTIS                                                           |
 |-------------------|-------------------------------------|-----------------------------------------------------------------|
 | `time`, `arriveBy`| date-time, leave at / arrive by     | `time`, `arriveBy`                                              |
+| `until`           | date-time, latest departure (≤ 24 h after `time`, not with `arriveBy`) | `searchWindow`, `maxItineraries` (40) |
 | `modes`           | transit modes (panel: train, metro, tram, bus, ferry, other) | `transitModes`                         |
 | `maxTransfers`    | 0–10                                | `maxTransfers`                                                  |
 | `maxWalkMinutes`  | 1–60 (default 25)                   | `maxPreTransitTime`, `maxPostTransitTime`                       |
@@ -61,6 +62,11 @@ from the request or in the **Options** panel of the itineraries view:
 | `wheelchair`      | boolean                             | `pedestrianProfile=WHEELCHAIR`                                  |
 | `transferMargin`  | `NORMAL`, `COMFORTABLE` (+5 min per transfer) | `additionalTransferTime`                              |
 | `bike`            | `NONE`, `TO_STATION`, `ON_BOARD`    | `preTransitModes`, `postTransitModes`, `directModes`, `requireBikeTransport` |
+
+With `until`, one call gives every itinerary leaving between `time` and `until` (e.g. the fastest train of the day), not
+one call and one view per page: the itineraries MOTIS adds after `until` are left out, and the text for the model numbers
+the fastest ones (and those with the fewest transfers when the fastest have more). The pages and the refresh of the view
+leave `until` out.
 
 With a bike, the ends ridden by bike are sent as coordinates (MOTIS only rides from/to coordinates). `ON_BOARD` only
 uses trips allowing bikes: feeds without this information (e.g. Île-de-France) give no itinerary. When the options are
