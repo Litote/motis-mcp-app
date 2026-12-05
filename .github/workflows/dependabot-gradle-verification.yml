@@ -21,7 +21,7 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
-    uses: Litote/ci/.github/workflows/gradle-verification.yml@de40fbf39509c6fa5816a9f2a5991af658aacc66 # v0.16.0
+    uses: Litote/ci/.github/workflows/gradle-verification.yml@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
     with:
       # no test run: the shared workflow has neither DynamoDB Local nor GraalVM, and the views are built by npm
       gradle-tasks: resolveAllDependencies :lambda:collectReachabilityMetadata :server:compileTestKotlin :lambda:compileTestKotlin -x :server:npmInstall -x :server:buildUi
