@@ -42,6 +42,7 @@
   "departures.cancelled": "rijdt niet",
   "departures.onTime": "op tijd",
   "departures.none": "Geen vertrek in deze periode.",
+  "departures.noneArrivals": "Geen aankomst in deze periode.",
   "departures.allDestinations": "Alle bestemmingen",
   "departures.allOrigins": "Alle herkomsten",
   "departures.destination": "Bestemming",

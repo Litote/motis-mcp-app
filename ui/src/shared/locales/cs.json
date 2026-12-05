@@ -43,6 +43,7 @@
   "departures.cancelled": "zrušeno",
   "departures.onTime": "včas",
   "departures.none": "V tomto období žádný odjezd.",
+  "departures.noneArrivals": "V tomto období žádný příjezd.",
   "departures.allDestinations": "Všechny cíle",
   "departures.allOrigins": "Všechny výchozí stanice",
   "departures.destination": "Cíl",

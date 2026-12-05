@@ -13,6 +13,7 @@ import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.mcpHost
+import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.viewDomain
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,6 +64,29 @@ class McpLambdaTest {
         assertTrue(response.headers.entries.any { it.key.equals("content-type", true) && it.value.startsWith("application/json") })
         assertEquals(false, response.base64Encoded)
         return lambdaJson.parseToJsonElement(response.body!!).jsonObject.getValue("result").jsonObject
+    }
+
+    @Test
+    fun `the images answer GET and HEAD, HEAD with the headers only`() {
+        val config = MotisMcpConfig(contact = "https://example.org/tests")
+        val server =
+            createMotisMcpServer(
+                MotisGateway(config.clientConfiguration()),
+                config,
+                AppViews(UiView.entries.associateWith { "<html></html>" }),
+                InMemoryCityStationsStore(),
+            )
+        val lambda = McpLambda(null, SharedImages(server, null, "Errance", "Transitous")) { server }
+        val request = { method: String -> lambdaJson.decodeFromString<FunctionUrlResponse>(lambda.handle(event(method, path = "/img/departures.txt"))) }
+        // no stop: refused without calling MOTIS
+        val get = request("GET")
+        assertEquals(400, get.statusCode)
+        assertEquals("'stop' or 'stopId' is required", get.body)
+        val head = request("HEAD")
+        assertEquals(400, head.statusCode)
+        assertTrue(head.body.isNullOrEmpty(), head.body)
+        val cacheControl = { response: FunctionUrlResponse -> response.headers.entries.single { it.key.equals("cache-control", true) }.value }
+        assertEquals(cacheControl(get), cacheControl(head))
     }
 
     @Test

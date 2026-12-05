@@ -5,10 +5,15 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.content.OutgoingContent
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.header
+import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.get
+import io.ktor.server.routing.head
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.modelcontextprotocol.kotlin.sdk.server.ClientConnection
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -31,6 +36,8 @@ import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -134,7 +141,9 @@ class SharedImages(
             )
         }
         return try {
-            Answer(HttpStatusCode.OK, ContentType.Image.PNG, resvg!!.png(image.svg()), cache)
+            // CPU-bound (rasterization, deflate): not on the threads of the HTTP engine
+            val png = withContext(Dispatchers.Default) { resvg!!.png(image.svg()) }
+            Answer(HttpStatusCode.OK, ContentType.Image.PNG, png, cache)
         } catch (e: RenderException) {
             logger.error(e) { "Rendering of the $view image failed" }
             Answer.text(HttpStatusCode.InternalServerError, "Rendering failed")
@@ -200,15 +209,31 @@ class SharedImages(
     }
 }
 
-/** The images of [images] at `/img/<view>.<png|txt>`. */
+/** The images of [images] at `/img/<view>.<png|txt>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
 fun Application.sharedImages(images: SharedImages) {
     routing {
-        get("$IMAGES_PATH/{file}") {
-            val file = call.parameters["file"].orEmpty()
-            val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), call.request.queryParameters)
-            call.response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
-            call.respondBytes(answer.body, answer.contentType, answer.status)
+        route("$IMAGES_PATH/{file}") {
+            get { call.respondImage(images, head = false) }
+            head { call.respondImage(images, head = true) }
         }
+    }
+}
+
+private suspend fun ApplicationCall.respondImage(images: SharedImages, head: Boolean) {
+    val file = parameters["file"].orEmpty()
+    val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), request.queryParameters)
+    response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
+    if (head) {
+        // the headers of the GET, without its body
+        respond(
+            object : OutgoingContent.NoContent() {
+                override val status = answer.status
+                override val contentType = answer.contentType
+                override val contentLength = answer.body.size.toLong()
+            },
+        )
+    } else {
+        respondBytes(answer.body, answer.contentType, answer.status)
     }
 }
 

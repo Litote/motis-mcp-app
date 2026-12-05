@@ -117,8 +117,9 @@ resource "aws_cloudfront_cache_policy" "images" {
   max_ttl     = 86400
 
   parameters_in_cache_key_and_forwarded_to_origin {
-    enable_accept_encoding_brotli = false
-    enable_accept_encoding_gzip   = false
+    # the compression of the text alternatives by CloudFront (compress of the behavior); the PNG are not compressed
+    enable_accept_encoding_brotli = true
+    enable_accept_encoding_gzip   = true
     cookies_config {
       cookie_behavior = "none"
     }

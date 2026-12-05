@@ -42,6 +42,7 @@
   "departures.cancelled": "ακυρώθηκε",
   "departures.onTime": "στην ώρα του",
   "departures.none": "Καμία αναχώρηση σε αυτό το διάστημα.",
+  "departures.noneArrivals": "Καμία άφιξη σε αυτό το διάστημα.",
   "departures.allDestinations": "Όλοι οι προορισμοί",
   "departures.allOrigins": "Όλες οι αφετηρίες",
   "departures.destination": "Προορισμός",

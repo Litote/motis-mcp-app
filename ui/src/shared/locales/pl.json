@@ -44,6 +44,7 @@
   "departures.cancelled": "odwołany",
   "departures.onTime": "o czasie",
   "departures.none": "Brak odjazdów w tym okresie.",
+  "departures.noneArrivals": "Brak przyjazdów w tym okresie.",
   "departures.allDestinations": "Wszystkie kierunki",
   "departures.allOrigins": "Wszystkie stacje początkowe",
   "departures.destination": "Kierunek",

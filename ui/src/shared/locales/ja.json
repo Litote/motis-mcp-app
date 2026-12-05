@@ -41,6 +41,7 @@
   "departures.cancelled": "運休",
   "departures.onTime": "定刻",
   "departures.none": "この時間帯の発車はありません。",
+  "departures.noneArrivals": "この時間帯の到着はありません。",
   "departures.allDestinations": "すべての行先",
   "departures.allOrigins": "すべての始発駅",
   "departures.destination": "行先",

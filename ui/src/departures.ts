@@ -480,7 +480,7 @@ function boardHtml(data: DeparturesResult): string {
     const header = country.header?.(data.arriveBy) ?? "";
     return `${note}<ol dir="ltr" class="${country.className} ${data.arriveBy ? "arrivals" : ""}">${header}${rows}</ol>${otherLines}`;
   }
-  return all.length ? note + boardTable(all, data.arriveBy, mark, tz, alerts, reference) : `<p class="muted">${t("departures.none")}</p>`;
+  return all.length ? note + boardTable(all, data.arriveBy, mark, tz, alerts, reference) : `<p class="muted">${t(data.arriveBy ? "departures.noneArrivals" : "departures.none")}</p>`;
 }
 
 /**

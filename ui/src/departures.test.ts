@@ -585,7 +585,7 @@ describe("departures view", () => {
     await flush();
     expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, arriveBy: true } });
     expect($("#subtitle").textContent).toBe("Arrivals");
-    expect($("#content").textContent).toContain("No departure in this period.");
+    expect($("#content").textContent).toContain("No arrival in this period.");
 
     app.answer(new Error("MOTIS error: unknown stop"));
     $("button[data-action=departures]").click();
@@ -801,7 +801,7 @@ describe("departures view", () => {
     answer({ content: [], structuredContent: { ...board(), arriveBy: true, stopTimes: [] } });
     await flush();
     expect($("#refresh").hasAttribute("aria-busy")).toBe(false);
-    expect($("#content").textContent).toContain("No departure in this period.");
+    expect($("#content").textContent).toContain("No arrival in this period.");
 
     app.answer(new Error("MOTIS error: unknown stop"));
     $("#refresh").click();
@@ -1230,7 +1230,7 @@ describe("departures view", () => {
       await flush();
 
       expect(departures.isConnected).toBe(true);
-      expect(columns()[1].textContent).toContain("No departure in this period.");
+      expect(columns()[1].textContent).toContain("No arrival in this period.");
       app.answer(fixture("trip"));
       (departures.querySelector("tr[data-index='0']") as HTMLElement).click();
       await flush();

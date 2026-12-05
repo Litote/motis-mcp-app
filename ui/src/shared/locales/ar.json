@@ -46,6 +46,7 @@
   "departures.cancelled": "ملغاة",
   "departures.onTime": "في الموعد",
   "departures.none": "لا توجد مغادرات في هذه الفترة.",
+  "departures.noneArrivals": "لا توجد وصولات في هذه الفترة.",
   "departures.allDestinations": "كل الوجهات",
   "departures.allOrigins": "كل نقاط الانطلاق",
   "departures.destination": "الوجهة",

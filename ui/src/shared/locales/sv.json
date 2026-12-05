@@ -42,6 +42,7 @@
   "departures.cancelled": "inställd",
   "departures.onTime": "i tid",
   "departures.none": "Ingen avgång under denna period.",
+  "departures.noneArrivals": "Ingen ankomst under denna period.",
   "departures.allDestinations": "Alla destinationer",
   "departures.allOrigins": "Alla avgångsorter",
   "departures.destination": "Destination",

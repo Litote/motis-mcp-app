@@ -96,6 +96,9 @@ class DeparturesImage(
 
     private val title get() = messages.t(if (result.arriveBy) "departures.arrivals" else "departures.departures")
 
+    /** The message of an empty board. */
+    private val none get() = messages.t(if (result.arriveBy) "departures.noneArrivals" else "departures.none")
+
     fun svg(): Svg {
         val m = metrics
         val listHeight = if (rows.isEmpty()) m.rowHeight else m.rowHeight * rows.size
@@ -107,7 +110,7 @@ class DeparturesImage(
             text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, "$title · ${hhmm(at.toString(), tz)}", TextStyle(m.subtitle, Colors.SECONDARY))
             rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, Colors.BORDER)
             if (rows.isEmpty()) {
-                text(m.padding, m.headerHeight + m.rowHeight * 0.62, messages.t("departures.none"), TextStyle(m.label, Colors.SECONDARY))
+                text(m.padding, m.headerHeight + m.rowHeight * 0.62, none, TextStyle(m.label, Colors.SECONDARY))
             }
             rows.forEachIndexed { index, st -> row(m.headerHeight + index * m.rowHeight, index, st) }
             footer(height.toDouble())
@@ -127,8 +130,11 @@ class DeparturesImage(
         val badgeX = m.padding + m.timeWidth
         val badgeText = badgeText(st)
         val badgeWidth = badgeWidth(badgeText)
-        rect(badgeX, center - m.badgeHeight / 2, badgeWidth, m.badgeHeight, color(st.routeColor) ?: Colors.BADGE, radius = m.badgeHeight * 0.18)
-        text(badgeX + badgeWidth / 2, center + m.badge * 0.36, badgeText, TextStyle(m.badge, color(st.routeTextColor) ?: "#ffffff", bold = true), anchor = Anchor.MIDDLE)
+        // the text color of the line only on its own color: on the gray of a line without color, white
+        val lineColor = color(st.routeColor)
+        val lineTextColor = lineColor?.let { color(st.routeTextColor) } ?: "#ffffff"
+        rect(badgeX, center - m.badgeHeight / 2, badgeWidth, m.badgeHeight, lineColor ?: Colors.BADGE, radius = m.badgeHeight * 0.18)
+        text(badgeX + badgeWidth / 2, center + m.badge * 0.36, badgeText, TextStyle(m.badge, lineTextColor, bold = true), anchor = Anchor.MIDDLE)
 
         // track, at the right
         var end = right
@@ -167,7 +173,7 @@ class DeparturesImage(
         sequence {
             yield(title)
             yield(result.stop.name)
-            if (rows.isEmpty()) yield(messages.t("departures.none"))
+            if (rows.isEmpty()) yield(none)
             rows.forEach { st ->
                 yield(st.line.ifBlank { st.mode })
                 yield(label(st))
@@ -182,7 +188,7 @@ class DeparturesImage(
     fun altText(): String =
         buildString {
             append(title).append(" · ").append(result.stop.name).append(" · ").append(hhmm(at.toString(), tz))
-            if (rows.isEmpty()) append('\n').append(messages.t("departures.none"))
+            if (rows.isEmpty()) append('\n').append(none)
             rows.forEach { st ->
                 val line =
                     listOfNotNull(

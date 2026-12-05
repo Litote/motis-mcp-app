@@ -100,8 +100,13 @@ class Resvg private constructor(private val lookup: SymbolLookup) {
             } catch (e: IllegalArgumentException) {
                 logger.warn { "resvg library not loaded (${e.message}): no image rendering" }
                 null
-            } catch (e: IllegalStateException) {
-                logger.warn { "resvg library not usable (${e.message}): no image rendering" }
+            } catch (e: RuntimeException) {
+                // a function missing (IllegalStateException), the native access denied (IllegalCallerException)…
+                logger.warn { "resvg library not usable ($e): no image rendering" }
+                null
+            } catch (e: LinkageError) {
+                // a downcall not registered in the native image (MissingForeignRegistrationError)
+                logger.warn { "resvg library not usable ($e): no image rendering" }
                 null
             }
     }

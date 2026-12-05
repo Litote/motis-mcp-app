@@ -42,6 +42,7 @@
   "departures.cancelled": "peruttu",
   "departures.onTime": "ajallaan",
   "departures.none": "Ei lähtöjä tällä aikavälillä.",
+  "departures.noneArrivals": "Ei saapumisia tällä aikavälillä.",
   "departures.allDestinations": "Kaikki määränpäät",
   "departures.allOrigins": "Kaikki lähtöpaikat",
   "departures.destination": "Määränpää",

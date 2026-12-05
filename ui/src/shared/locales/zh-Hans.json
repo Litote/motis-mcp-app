@@ -41,6 +41,7 @@
   "departures.cancelled": "已取消",
   "departures.onTime": "准点",
   "departures.none": "此时段内无出发班次。",
+  "departures.noneArrivals": "此时段内无到达班次。",
   "departures.allDestinations": "所有目的地",
   "departures.allOrigins": "所有始发地",
   "departures.destination": "目的地",

@@ -86,6 +86,31 @@ class RenderTest {
     }
 
     @Test
+    fun `the text color of a line is used on its own color only`() {
+        val lines =
+            SAMPLE_DEPARTURES.copy(
+                stopTimes =
+                    listOf(
+                        stopTime("2026-12-05T13:10:00Z", null, line = "A", headsign = "Ici", color = "FFD700", textColor = "000000"),
+                        stopTime("2026-12-05T13:11:00Z", null, line = "B", headsign = "Là", textColor = "000000"),
+                    ),
+            )
+        val svg = DeparturesImage(lines, Layout.FULL, Messages.of("en"), AT, null, null).svg().content
+        // A: black on its gold; B: no color of its own, white on the gray badge
+        assertTrue(Regex("""fill="#000000" font-weight="700" text-anchor="middle" xml:space="preserve">A<""").containsMatchIn(svg), svg)
+        assertTrue(Regex("""fill="#ffffff" font-weight="700" text-anchor="middle" xml:space="preserve">B<""").containsMatchIn(svg), svg)
+    }
+
+    @Test
+    fun `an empty board says no departure, or no arrival`() {
+        val empty = SAMPLE_DEPARTURES.copy(stopTimes = emptyList())
+        assertTrue(DeparturesImage(empty, Layout.CARD, Messages.of("en"), AT, null, null).altText().endsWith("\nNo departure in this period."))
+        val arrivals = DeparturesImage(empty.copy(arriveBy = true), Layout.CARD, Messages.of("fr"), AT, null, null)
+        assertTrue(arrivals.altText().endsWith("\nAucune arrivée sur cette période."), arrivals.altText())
+        assertTrue("Aucune arrivée sur cette période." in arrivals.svg().content)
+    }
+
+    @Test
     fun `a text the fonts cannot draw is found before the rendering`() {
         assertNull(DeparturesImage(SAMPLE_DEPARTURES, Layout.FULL, Messages.of("ru"), AT, "Errance", "Transitous").undrawableText())
         val tokyo = SAMPLE_DEPARTURES.copy(stop = SAMPLE_DEPARTURES.stop.copy(name = "東京"))

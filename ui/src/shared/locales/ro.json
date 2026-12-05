@@ -43,6 +43,7 @@
   "departures.cancelled": "anulat",
   "departures.onTime": "la timp",
   "departures.none": "Nicio plecare în această perioadă.",
+  "departures.noneArrivals": "Nicio sosire în această perioadă.",
   "departures.allDestinations": "Toate destinațiile",
   "departures.allOrigins": "Toate originile",
   "departures.destination": "Destinație",
