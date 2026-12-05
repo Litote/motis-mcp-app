@@ -119,6 +119,18 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    // the whole day in one call ('until'), not one call (and one view) per page of trains
+    id: "fastest_of_day",
+    prompt: "Quel est le trajet le plus rapide demain sur la journée pour un Paris Nantes ?",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "until tomorrow", check: (a) => argLocalDateTime(a.until, TZ)?.startsWith(tomorrow(TZ)) === true },
+      ],
+      run: [{ label: "one plan_journey call", check: (r) => r.calls.filter((c) => c.tool === "plan_journey").length === 1 }],
+    },
+  },
+  {
     id: "wheelchair",
     prompt: "Itinéraire accessible en fauteuil roulant de Lyon Part-Dieu à la place Bellecour",
     expect: { tools: ["plan_journey"], args: [{ tool: "plan_journey", label: "wheelchair", check: (a) => a.wheelchair === true }] },
