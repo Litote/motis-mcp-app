@@ -40,10 +40,6 @@ class SvgBuilder internal constructor() {
         body.append("/>")
     }
 
-    fun circle(cx: Double, cy: Double, r: Double, fill: String) {
-        body.append("""<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="${attr(fill)}"/>""")
-    }
-
     /**
      * [value] with its baseline at [y], cut with an ellipsis to [maxWidth] when given (measured with the embedded fonts).
      * Returns the width of the text drawn.
@@ -56,21 +52,6 @@ class SvgBuilder internal constructor() {
         if (anchor != Anchor.START) body.append(""" text-anchor="${anchor.value}"""")
         body.append(""" xml:space="preserve">""").append(escape(shown)).append("</text>")
         return font.width(shown, style.size)
-    }
-
-    /** An SVG document [svg] (e.g. a logo) drawn in the box [x], [y], [width], [height], centered in it. */
-    fun image(x: Double, y: Double, width: Double, height: Double, svg: String) {
-        val data = java.util.Base64.getEncoder().encodeToString(svg.toByteArray())
-        body.append(
-            """<image x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" preserveAspectRatio="xMidYMid meet" """ +
-                """href="data:image/svg+xml;base64,$data"/>""",
-        )
-    }
-
-    fun group(translateX: Double = 0.0, translateY: Double = 0.0, block: SvgBuilder.() -> Unit) {
-        body.append("""<g transform="translate(${n(translateX)} ${n(translateY)})">""")
-        block()
-        body.append("</g>")
     }
 
     private fun attr(value: String): String = escape(value).replace("\"", "&quot;")

@@ -171,8 +171,12 @@ class SharedImages(
                 tools,
                 resvg,
                 site = config.identity.title,
-                source = if (MotisMcpConfig.isTransitous(config.baseUrl)) "Transitous" else Regex("""^https?://([^/:]+)""").find(config.baseUrl)?.groupValues?.get(1),
+                source = sourceOf(config.baseUrl),
             )
+
+        /** The source of the data of the images: Transitous, else the host of the MOTIS server at [baseUrl]. */
+        internal fun sourceOf(baseUrl: String): String? =
+            if (MotisMcpConfig.isTransitous(baseUrl)) "Transitous" else Regex("""^https?://([^/:]+)""").find(baseUrl)?.groupValues?.get(1)
     }
 }
 

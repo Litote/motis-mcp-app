@@ -92,6 +92,7 @@ class RenderTest {
         assertEquals("0.33", SvgBuilder.n(1.0 / 3))
         val svg = Svg.build(10, 10, "#fff") { text(1.0, 2.0, "\"R&D\"", TextStyle(5.0, "#000")) }
         assertTrue("\"R&amp;D\"" in svg.content, svg.content)
+        assertEquals(svg.content, svg.toString())
     }
 
     @Test

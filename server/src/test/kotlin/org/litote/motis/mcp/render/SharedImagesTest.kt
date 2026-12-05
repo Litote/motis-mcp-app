@@ -17,6 +17,7 @@ import java.time.Instant
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SharedImagesTest {
@@ -71,6 +72,18 @@ class SharedImagesTest {
     fun `without resvg, the text alternatives work and the images are unavailable`() =
         runBlocking {
             assertEquals(HttpStatusCode.ServiceUnavailable, images().answer("departures", "png", parameters("stopId" to "stop")).status)
+        }
+
+    @Test
+    fun `the images of a server are signed with its title and the source of its data`() =
+        runBlocking {
+            assertEquals("Transitous", SharedImages.sourceOf(MotisMcpConfig.DEFAULT_BASE_URL))
+            assertEquals("motis.example.org", SharedImages.sourceOf("http://motis.example.org:8080/api"))
+            assertNull(SharedImages.sourceOf("motis.example.org"))
+            val config = MotisMcpConfig(contact = "https://example.org/tests")
+            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(transitous().engine)), config, TEST_APP_VIEWS, InMemoryCityStationsStore())
+            val answer = SharedImages.of(server, null, config).answer("departures", "txt", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
         }
 
     @Test
