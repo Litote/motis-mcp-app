@@ -159,6 +159,25 @@ class DeparturesImage(
         source?.let { text(m.width - m.padding, baseline, it, TextStyle(m.footer, Colors.SECONDARY), anchor = Anchor.END) }
     }
 
+    /**
+     * The first text of the image its fonts cannot draw (a script other than Latin, Greek and Cyrillic: Chinese, Arabic…),
+     * else null: resvg would draw it blank.
+     */
+    fun undrawableText(): String? =
+        sequence {
+            yield(title)
+            yield(result.stop.name)
+            if (rows.isEmpty()) yield(messages.t("departures.none"))
+            rows.forEach { st ->
+                yield(st.line.ifBlank { st.mode })
+                yield(label(st))
+                st.track?.let { yield(it) }
+                state(st)?.let { yield(it.first) }
+            }
+            site?.let { yield(it) }
+            source?.let { yield(it) }
+        }.firstOrNull { !Fonts.regular.covers(it) || !Fonts.bold.covers(it) }
+
     /** Text alternative of the image: the same rows, one a line. */
     fun altText(): String =
         buildString {

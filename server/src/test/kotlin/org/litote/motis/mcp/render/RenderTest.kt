@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Departures of Lyon Part-Dieu: on time, late, cancelled, without real time, with a long destination. */
@@ -82,6 +83,15 @@ class RenderTest {
         val cut = fit("Saint-Étienne Châteaucreux par Givors-Ville", font, 20.0, 150.0)
         assertTrue(cut.endsWith("…") && cut.length < 40, cut)
         assertTrue(font.width(cut, 20.0) <= 150.0)
+    }
+
+    @Test
+    fun `a text the fonts cannot draw is found before the rendering`() {
+        assertNull(DeparturesImage(SAMPLE_DEPARTURES, Layout.FULL, Messages.of("ru"), AT, "Errance", "Transitous").undrawableText())
+        val tokyo = SAMPLE_DEPARTURES.copy(stop = SAMPLE_DEPARTURES.stop.copy(name = "東京"))
+        assertEquals("東京", DeparturesImage(tokyo, Layout.CARD, Messages.of("en"), AT, null, null).undrawableText())
+        val cairo = SAMPLE_DEPARTURES.copy(stopTimes = listOf(stopTime("2026-12-05T13:10:00Z", null, line = "1", headsign = "القاهرة")))
+        assertEquals("القاهرة", DeparturesImage(cairo, Layout.CARD, Messages.of("en"), AT, null, null).undrawableText())
     }
 
     @Test

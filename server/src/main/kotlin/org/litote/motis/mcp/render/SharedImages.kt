@@ -91,7 +91,10 @@ class SharedImages(
                 },
         )
 
-    /** Response to a request of an image: [body] of [contentType], cached [cacheSeconds] (none when null). */
+    /**
+     * Response to a request of an image: [body] of [contentType], cached [cacheSeconds], not cached when null (no-store:
+     * else CloudFront would keep it for the default TTL of its cache policy).
+     */
     class Answer(val status: HttpStatusCode, val contentType: ContentType, val body: ByteArray, val cacheSeconds: Int?) {
         val text: String get() = body.decodeToString()
 
@@ -115,17 +118,21 @@ class SharedImages(
                 val at = parameters["at"]?.let(::instant)
                 val messages = Messages.of(parameters["lang"])
                 val result = callTool(shared.tool, shared.arguments(parameters, layout, messages, at))
-                if (result.isError == true) {
-                    val message = (result.content.firstOrNull() as? TextContent)?.text ?: "error"
-                    return Answer.text(HttpStatusCode.NotFound, message, ERROR_CACHE_SECONDS)
-                }
+                if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error")
                 val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), result.structuredContent ?: JsonObject(emptyMap()))
                 DeparturesImage(departures, layout, messages, at ?: clock(), site, source)
             } catch (e: InvalidShareRequest) {
-                return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request")
+                return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
             }
         val cache = if (parameters["at"] != null) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
+        image.undrawableText()?.let {
+            return Answer.text(
+                HttpStatusCode.UnprocessableEntity,
+                "The images cannot draw \"$it\" (only Latin, Greek and Cyrillic letters): use the text alternative (.txt)",
+                cache,
+            )
+        }
         return try {
             Answer(HttpStatusCode.OK, ContentType.Image.PNG, resvg!!.png(image.svg()), cache)
         } catch (e: RenderException) {
@@ -133,6 +140,19 @@ class SharedImages(
             Answer.text(HttpStatusCode.InternalServerError, "Rendering failed")
         }
     }
+
+    /**
+     * The answer of an error of the tool, from its message: the request (400) and the place (404) are cached a minute;
+     * MOTIS and the server (5xx) not at all, the next request may work.
+     */
+    private fun toolError(message: String): Answer =
+        when {
+            message.startsWith("Invalid argument") || " is ambiguous" in message -> Answer.text(HttpStatusCode.BadRequest, message, ERROR_CACHE_SECONDS)
+            message.startsWith("No place found") -> Answer.text(HttpStatusCode.NotFound, message, ERROR_CACHE_SECONDS)
+            message.startsWith("MOTIS server") -> Answer.text(HttpStatusCode.ServiceUnavailable, message)
+            message.startsWith("MOTIS") -> Answer.text(HttpStatusCode.BadGateway, message)
+            else -> Answer.text(HttpStatusCode.InternalServerError, message)
+        }
 
     private suspend fun callTool(name: String, arguments: JsonObject): CallToolResult {
         val tool = tools.tools[name] ?: error("no tool $name")
@@ -186,7 +206,7 @@ fun Application.sharedImages(images: SharedImages) {
         get("$IMAGES_PATH/{file}") {
             val file = call.parameters["file"].orEmpty()
             val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), call.request.queryParameters)
-            answer.cacheSeconds?.let { call.response.header(HttpHeaders.CacheControl, "public, max-age=$it") }
+            call.response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
             call.respondBytes(answer.body, answer.contentType, answer.status)
         }
     }

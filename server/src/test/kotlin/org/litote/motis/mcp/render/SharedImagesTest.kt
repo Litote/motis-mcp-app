@@ -11,6 +11,7 @@ import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.TEST_APP_VIEWS
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.createMotisMcpServer
+import org.litote.motis.mcp.fixture
 import org.litote.motis.mcp.respondJson
 import org.litote.motis.mcp.transitous
 import java.time.Instant
@@ -87,13 +88,32 @@ class SharedImagesTest {
         }
 
     @Test
-    fun `a tool error is a 404 with its message`() =
+    fun `an invalid argument of the tool is a 400, a failure of MOTIS a 5xx not cached`() =
         runBlocking {
-            // no place of this name
-            val motis = MockMotis { respondJson("[]") }
+            val invalid = images().answer("departures", "txt", parameters("stopId" to "stop", "modes" to "FOO"))
+            assertEquals(HttpStatusCode.BadRequest, invalid.status, invalid.text)
+            assertTrue(invalid.text.startsWith("Invalid argument"), invalid.text)
+            assertEquals(60, invalid.cacheSeconds)
+            val unavailable = images(MockMotis { respondJson("", HttpStatusCode.ServiceUnavailable) }).answer("departures", "txt", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.ServiceUnavailable, unavailable.status, unavailable.text)
+            assertNull(unavailable.cacheSeconds)
+            val failed = images(MockMotis { respondJson("", HttpStatusCode.NotImplemented) }).answer("departures", "txt", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.BadGateway, failed.status, failed.text)
+            assertNull(failed.cacheSeconds)
+        }
+
+    @Test
+    fun `an unknown place is a 404 with the message of the tool`() =
+        runBlocking {
+            // no place of this name, nor stop of this id
+            val motis =
+                MockMotis { request ->
+                    if (request.url.encodedPath == "/api/v6/stoptimes") respondJson("""{"error":"stop not found"}""", HttpStatusCode.NotFound) else respondJson("[]")
+                }
             val answer = images(motis).answer("departures", "txt", parameters("stop" to "Nowhere"))
             assertEquals(HttpStatusCode.NotFound, answer.status)
-            assertTrue(answer.text.isNotBlank())
+            assertTrue(answer.text.startsWith("No place found"), answer.text)
+            assertEquals(60, answer.cacheSeconds)
         }
 
     @Test
@@ -107,5 +127,15 @@ class SharedImagesTest {
             assertEquals(1200, ImageIO.read(card.body.inputStream()).width)
             val full = images(resvg = resvg).answer("departures", "png", parameters("stopId" to "stop", "layout" to "full"))
             assertEquals(1280, ImageIO.read(full.body.inputStream()).width)
+            // a name in letters the fonts do not have: refused rather than drawn blank, its text alternative still works
+            val tokyo =
+                MockMotis { request ->
+                    val stopTimes = request.url.encodedPath == "/api/v6/stoptimes"
+                    respondJson(if (stopTimes) fixture("stoptimes").replace("\"Lyon Part Dieu\"", "\"東京駅\"") else error("unexpected ${request.url}"))
+                }
+            val refused = images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.UnprocessableEntity, refused.status, refused.text)
+            assertTrue("東京駅" in refused.text, refused.text)
+            assertEquals(HttpStatusCode.OK, images(tokyo, resvg).answer("departures", "txt", parameters("stopId" to "stop")).status)
         }
 }

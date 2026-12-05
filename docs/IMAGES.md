@@ -25,7 +25,11 @@ The departures board is the first view with an image; the others will follow.
 | `lang`     | `en`    | Language of the texts: one of the views written in Latin, Greek or Cyrillic letters (`fr`, `de`, `es`, `it`, `nl`, `pt`, `ru`, `uk`…). Arabic, Chinese, Japanese and Korean fall back to English: the embedded font has not their letters. |
 
 The answer is cached a minute (an hour with `at`): every Mastodon server fetches the preview of a link by itself, within
-seconds of the post. An unknown stop is a `404` with the message of the tool, an invalid argument a `400`.
+seconds of the post. An invalid argument is a `400`, an unknown stop a `404`, with the message of the tool, cached a
+minute. A failure of MOTIS is a `502` or a `503`, not cached: the next request may work.
+
+The embedded fonts have the Latin, Greek and Cyrillic letters only: a board with a name in other letters (Chinese,
+Japanese, Arabic…) has no image, a `422`, rather than blank names. Its text alternative works.
 
 ## Mastodon
 
