@@ -1,0 +1,202 @@
+package org.litote.motis.mcp.render
+
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import org.litote.motis.mcp.dto.DeparturesResult
+import org.litote.motis.mcp.dto.PlaceDto
+import org.litote.motis.mcp.dto.StopCallDto
+import org.litote.motis.mcp.dto.StopTimeDto
+import java.io.File
+import java.time.Instant
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Departures of Lyon Part-Dieu: on time, late, cancelled, without real time, with a long destination. */
+val SAMPLE_DEPARTURES =
+    DeparturesResult(
+        stop = PlaceDto(name = "Lyon Part-Dieu", lat = 45.7605, lon = 4.8597, tz = "Europe/Paris", country = "FR"),
+        arriveBy = false,
+        stopTimes =
+            listOf(
+                stopTime("2026-12-05T13:10:00Z", "2026-12-05T13:10:00Z", line = "TGV INOUI", headsign = "Paris Gare de Lyon", track = "7", realTime = true),
+                stopTime("2026-12-05T13:17:00Z", "2026-12-05T13:12:00Z", line = "TER", headsign = "Grenoble", track = "11", realTime = true, color = "0088CE"),
+                stopTime("2026-12-05T13:20:00Z", "2026-12-05T13:20:00Z", line = "C3", headsign = "Vaulx-en-Velin La Soie", cancelled = true, realTime = true),
+                stopTime(
+                    "2026-12-05T13:25:00Z", null, line = "TER",
+                    headsign = "Saint-Étienne Châteaucreux par Givors-Ville, Rive-de-Gier et Saint-Chamond (service partiel)",
+                ),
+                stopTime("2026-12-05T13:31:00Z", null, line = "T1", headsign = "Debourg", color = "E2001A", textColor = "FFFFFF"),
+                stopTime("2026-12-05T13:40:00Z", null, line = "TER", headsign = "Mâcon-Ville"),
+            ),
+    )
+
+fun stopTime(
+    time: String,
+    scheduled: String?,
+    line: String,
+    headsign: String,
+    track: String? = null,
+    realTime: Boolean = false,
+    cancelled: Boolean = false,
+    color: String? = null,
+    textColor: String? = null,
+) = StopTimeDto(
+    time = time,
+    scheduledTime = scheduled,
+    realTime = realTime,
+    cancelled = cancelled,
+    mode = "REGIONAL_RAIL",
+    line = line,
+    headsign = headsign,
+    routeColor = color,
+    routeTextColor = textColor,
+    track = track,
+    agency = "SNCF",
+    tripId = "trip-$time",
+    stops = listOf(StopCallDto("Lyon Part-Dieu"), StopCallDto(headsign)),
+)
+
+private val AT: Instant = Instant.parse("2026-12-05T13:05:00Z")
+
+class RenderTest {
+    private val resvg: Resvg? by lazy { Resvg.load() }
+
+    @Test
+    fun `the widths of the texts are read from the font`() {
+        val font = Fonts.regular
+        assertTrue(font.width("Lyon", 20.0) > 0)
+        assertEquals(font.width("ab", 20.0), font.width("a", 20.0) + font.width("b", 20.0), 1e-9)
+        assertEquals(2 * font.width("Lyon", 10.0), font.width("Lyon", 20.0), 1e-9)
+        assertTrue(Fonts.bold.width("Lyon", 20.0) > font.width("Lyon", 20.0))
+        assertTrue(font.covers("Zürich Łódź Αθήνα Москва"))
+        assertFalse(font.covers("東京"))
+    }
+
+    @Test
+    fun `a long text is cut with an ellipsis to fit its width`() {
+        val font = Fonts.regular
+        assertEquals("Lyon", fit("Lyon", font, 20.0, 1000.0))
+        val cut = fit("Saint-Étienne Châteaucreux par Givors-Ville", font, 20.0, 150.0)
+        assertTrue(cut.endsWith("…") && cut.length < 40, cut)
+        assertTrue(font.width(cut, 20.0) <= 150.0)
+    }
+
+    @Test
+    fun `the texts of the SVG are escaped, the coordinates short`() {
+        assertEquals("a &amp; b &lt;c&gt;", SvgBuilder.escape("a & b <c>\u0001"))
+        assertEquals("12", SvgBuilder.n(12.0))
+        assertEquals("12.5", SvgBuilder.n(12.5))
+        assertEquals("0.33", SvgBuilder.n(1.0 / 3))
+        val svg = Svg.build(10, 10, "#fff") { text(1.0, 2.0, "\"R&D\"", 5.0, "#000") }
+        assertTrue("\"R&amp;D\"" in svg.content, svg.content)
+    }
+
+    @Test
+    fun `the PNG encoder writes the pixels, opaque or not`() {
+        // premultiplied: half transparent red is 128, 0, 0, 128
+        val pixels = byteArrayOf(-1, 0, 0, -1, 0, -1, 0, -1, 0, 0, -1, -1, -128, 0, 0, -128)
+        val image = ImageIO.read(Png.encode(2, 2, pixels).inputStream())
+        assertEquals(2, image.width)
+        assertEquals(0xFFFF0000.toInt(), image.getRGB(0, 0))
+        assertEquals(0xFF00FF00.toInt(), image.getRGB(1, 0))
+        assertEquals(0xFF0000FF.toInt(), image.getRGB(0, 1))
+        assertEquals(0x80FF0000.toInt(), image.getRGB(1, 1))
+
+        val opaque = ImageIO.read(Png.encode(1, 1, byteArrayOf(10, 20, 30, -1)).inputStream())
+        assertFalse(opaque.colorModel.hasAlpha())
+        assertEquals(0xFF0A141E.toInt(), opaque.getRGB(0, 0))
+    }
+
+    @Test
+    fun `the card of a departures board shows its first departures, in the language asked`() {
+        val image = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, "Errance", "Transitous")
+        val svg = image.svg()
+        assertEquals(1200 to 630, svg.width to svg.height)
+        val content = svg.content
+        assertTrue("Lyon Part-Dieu" in content)
+        assertTrue("Départs · 14:05" in content, "time of the data, in the time zone of the stop")
+        assertTrue("retard 5\u00a0min" in content)
+        assertTrue("supprimé" in content)
+        assertTrue("à l'heure" in content)
+        assertTrue("#0088CE" in content, "color of the line")
+        assertTrue("Saint-Étienne Châteaucreux…" in content || "Saint-Étienne Châteaucreux par…" in content || "…" in content)
+        assertTrue("Debourg" in content)
+        assertFalse("Mâcon-Ville" in content, "only 5 departures on a card")
+        assertTrue("Errance" in content && "Transitous" in content)
+    }
+
+    @Test
+    fun `the full image shows every departure, its height following them`() {
+        val svg = DeparturesImage(SAMPLE_DEPARTURES, Layout.FULL, Messages.of("en"), AT, null, null).svg()
+        assertEquals(1280, svg.width)
+        assertTrue("Debourg" in svg.content && "Mâcon-Ville" in svg.content)
+        val fewer = DeparturesImage(SAMPLE_DEPARTURES.copy(stopTimes = SAMPLE_DEPARTURES.stopTimes.take(2)), Layout.FULL, Messages.of("en"), AT, null, null).svg()
+        assertTrue(fewer.height < svg.height)
+    }
+
+    @Test
+    fun `an empty board says so`() {
+        val image = DeparturesImage(SAMPLE_DEPARTURES.copy(stopTimes = emptyList()), Layout.CARD, Messages.of("en"), AT, null, null)
+        assertTrue("No departure in this period." in image.svg().content)
+        assertEquals("Departures · Lyon Part-Dieu · 14:05\nNo departure in this period.", image.altText())
+    }
+
+    @Test
+    fun `the text alternative lists the departures of the image`() {
+        val alt = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, null, null).altText()
+        val lines = alt.lines()
+        assertEquals("Départs · Lyon Part-Dieu · 14:05", lines[0])
+        assertEquals("14:10 · TGV INOUI · Paris Gare de Lyon · voie 7 · à l'heure", lines[1])
+        assertEquals("14:12 · TER · Grenoble · voie 11 · retard 5\u00a0min", lines[2])
+        assertEquals("14:20 · C3 · Vaulx-en-Velin La Soie · supprimé", lines[3])
+        assertEquals(6, lines.size)
+    }
+
+    @Test
+    fun `an arrivals board shows the origins`() {
+        val arrivals = SAMPLE_DEPARTURES.copy(arriveBy = true)
+        val alt = DeparturesImage(arrivals, Layout.CARD, Messages.of("en"), AT, null, null).altText()
+        assertTrue(alt.startsWith("Arrivals · Lyon Part-Dieu"))
+        assertTrue(alt.lines()[1].contains("Lyon Part-Dieu"), "first stop of the trip")
+    }
+
+    @Test
+    fun `the language of an image is one the font can write, else English`() {
+        assertEquals("fr", Messages.of("fr-CH,fr;q=0.9,en;q=0.8").language)
+        assertEquals("pt-PT", Messages.of("pt-PT").language)
+        assertEquals("de", Messages.of("ja,de;q=0.5").language)
+        assertEquals("en", Messages.of("ja").language)
+        assertEquals("en", Messages.of(null).language)
+    }
+
+    @Test
+    fun `resvg rasterizes the images`() {
+        val resvg = resvg
+        assumeTrue(resvg != null, "libresvg.so not built (./gradlew :server:buildResvg)")
+        val svg = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, "Errance", "Transitous").svg()
+        val png = resvg!!.png(svg)
+        assertTrue(png.size < 1_000_000, "a link preview under 1 MB: ${png.size}")
+        val image = ImageIO.read(png.inputStream())
+        assertEquals(1200, image.width)
+        assertEquals(630, image.height)
+        assertEquals(0xFFFFFFFF.toInt(), image.getRGB(5, 5), "background")
+        // text drawn: dark pixels in the title
+        assertTrue((48 until 400).any { x -> (60 until 100).any { y -> image.getRGB(x, y) and 0xFF < 0x80 } }, "title drawn")
+        // the images of the tests, to look at: server/build/render/
+        File("build/render").mkdirs()
+        File("build/render/departures-card.png").writeBytes(png)
+        File("build/render/departures-full.png").writeBytes(
+            resvg.png(DeparturesImage(SAMPLE_DEPARTURES, Layout.FULL, Messages.of("en"), AT, "Errance", "Transitous").svg()),
+        )
+    }
+
+    @Test
+    fun `an SVG resvg cannot parse is a render error`() {
+        val resvg = resvg
+        assumeTrue(resvg != null, "libresvg.so not built (./gradlew :server:buildResvg)")
+        assertFailsWith<RenderException> { resvg!!.render(Svg(10, 10, "<svg")) }
+    }
+}

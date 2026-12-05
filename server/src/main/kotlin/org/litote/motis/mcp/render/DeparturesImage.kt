@@ -1,0 +1,210 @@
+package org.litote.motis.mcp.render
+
+import org.litote.motis.mcp.dto.DeparturesResult
+import org.litote.motis.mcp.dto.StopTimeDto
+import org.litote.motis.mcp.tools.hhmm
+import java.time.Duration
+import java.time.Instant
+
+/** Format of an image: the preview of a link (small, few rows, big text) or the whole result. */
+enum class Layout(val value: String) {
+    /** Link preview (`og:image`): 1200×630, shown about 640×360 by Mastodon. */
+    CARD("card"),
+
+    /** Image of the whole result, to attach to a post: 1280 wide. */
+    FULL("full"),
+    ;
+
+    companion object {
+        fun of(value: String?): Layout? = if (value.isNullOrBlank()) CARD else entries.firstOrNull { it.value == value }
+    }
+}
+
+/** Colors of the generic board, those of the light theme of the views (ui/src/shared/style.css). */
+private object Colors {
+    const val BACKGROUND = "#ffffff"
+    const val STRIPE = "#f4f5f7"
+    const val TEXT = "#1b1d21"
+    const val SECONDARY = "#5c6370"
+    const val DANGER = "#c92a2a"
+    const val SUCCESS = "#2b8a3e"
+    const val WARNING = "#b35c00"
+    const val BORDER = "#d0d4da"
+    const val BADGE = "#5c6370"
+}
+
+/** Sizes of a [Layout], in pixels. */
+private class Metrics(
+    val width: Int,
+    val padding: Double,
+    val title: Double,
+    val subtitle: Double,
+    val headerHeight: Double,
+    val rowHeight: Double,
+    val time: Double,
+    val badge: Double,
+    val label: Double,
+    val status: Double,
+    val footer: Double,
+    val footerHeight: Double,
+    val maxRows: Int,
+) {
+    val timeWidth = time * 2.9
+    val badgeHeight = badge * 1.7
+    val badgeMaxWidth = badge * 6.5
+    val trackSize = badgeHeight
+}
+
+private val CARD_METRICS =
+    Metrics(
+        width = 1200, padding = 48.0, title = 52.0, subtitle = 30.0, headerHeight = 178.0, rowHeight = 76.0, time = 40.0, badge = 26.0,
+        label = 34.0, status = 28.0, footer = 24.0, footerHeight = 72.0, maxRows = 5,
+    )
+
+private val FULL_METRICS =
+    Metrics(
+        width = 1280, padding = 40.0, title = 40.0, subtitle = 24.0, headerHeight = 140.0, rowHeight = 60.0, time = 30.0, badge = 20.0,
+        label = 26.0, status = 22.0, footer = 20.0, footerHeight = 60.0, maxRows = 100,
+    )
+
+/**
+ * Image of a departures board (generic style of the views, the boards of the countries come later), and its text
+ * alternative.
+ *
+ * [at] is the time of the data, written on the image: a link preview stays for days on the Mastodon servers.
+ * [site] (e.g. `errance.litote.org`) and [source] (e.g. `Transitous`) are written in the footer.
+ */
+class DeparturesImage(
+    private val result: DeparturesResult,
+    private val layout: Layout,
+    private val messages: Messages,
+    private val at: Instant,
+    private val site: String?,
+    private val source: String?,
+) {
+    private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
+    private val tz = result.stop.tz
+    private val rows = result.stopTimes.take(metrics.maxRows)
+
+    /** Width of the badges column: the widest badge of the rows, so that their destinations are aligned. */
+    private val badgeColumn: Double = rows.maxOfOrNull { badgeWidth(badgeText(it)) } ?: 0.0
+
+    private fun badgeText(st: StopTimeDto): String =
+        fit(st.line.ifBlank { st.mode }, Fonts.bold, metrics.badge, metrics.badgeMaxWidth - metrics.badge)
+
+    private fun badgeWidth(text: String): Double = maxOf(metrics.badgeHeight * 1.4, Fonts.bold.width(text, metrics.badge) + metrics.badge)
+
+    private val title get() = messages.t(if (result.arriveBy) "departures.arrivals" else "departures.departures")
+
+    fun svg(): Svg {
+        val m = metrics
+        val listHeight = if (rows.isEmpty()) m.rowHeight else m.rowHeight * rows.size
+        val height =
+            if (layout == Layout.CARD) 630 else (m.headerHeight + listHeight + m.footerHeight).toInt()
+        return Svg.build(m.width, height, Colors.BACKGROUND) {
+            val right = m.width - m.padding
+            text(m.padding, m.padding + m.title * 0.9, result.stop.name, m.title, Colors.TEXT, bold = true, maxWidth = right - m.padding)
+            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, "$title · ${hhmm(at.toString(), tz)}", m.subtitle, Colors.SECONDARY)
+            rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, Colors.BORDER)
+            if (rows.isEmpty()) {
+                text(m.padding, m.headerHeight + m.rowHeight * 0.62, messages.t("departures.none"), m.label, Colors.SECONDARY)
+            }
+            rows.forEachIndexed { index, st -> row(m.headerHeight + index * m.rowHeight, index, st) }
+            footer(height.toDouble())
+        }
+    }
+
+    private fun SvgBuilder.row(top: Double, index: Int, st: StopTimeDto) {
+        val m = metrics
+        val right = m.width - m.padding
+        if (index % 2 == 1) rect(0.0, top, m.width.toDouble(), m.rowHeight, Colors.STRIPE)
+        val baseline = top + m.rowHeight / 2 + m.label * 0.35
+        val center = top + m.rowHeight / 2
+        val scheduled = hhmm(st.scheduledTime ?: st.time, tz)
+        text(m.padding, top + m.rowHeight / 2 + m.time * 0.36, scheduled, m.time, if (st.cancelled) Colors.DANGER else Colors.TEXT, bold = true)
+
+        // line badge, in the colors of the line
+        val badgeX = m.padding + m.timeWidth
+        val badgeText = badgeText(st)
+        val badgeWidth = badgeWidth(badgeText)
+        rect(badgeX, center - m.badgeHeight / 2, badgeWidth, m.badgeHeight, color(st.routeColor) ?: Colors.BADGE, radius = m.badgeHeight * 0.18)
+        text(badgeX + badgeWidth / 2, center + m.badge * 0.36, badgeText, m.badge, color(st.routeTextColor) ?: "#ffffff", bold = true, anchor = Anchor.MIDDLE)
+
+        // track, at the right
+        var end = right
+        st.track?.takeIf { it.isNotBlank() }?.let { track ->
+            val shown = fit(track, Fonts.bold, m.status, m.trackSize * 1.6)
+            val boxWidth = maxOf(m.trackSize, Fonts.bold.width(shown, m.status) + m.status * 0.8)
+            rect(right - boxWidth, center - m.trackSize / 2, boxWidth, m.trackSize, "none", radius = m.trackSize * 0.18, stroke = Colors.TEXT, strokeWidth = 2.0)
+            text(right - boxWidth / 2, center + m.status * 0.36, shown, m.status, Colors.TEXT, bold = true, anchor = Anchor.MIDDLE)
+            end = right - boxWidth - m.status
+        }
+
+        // state: cancelled, delay, on time (real time only)
+        val (state, stateColor) = state(st) ?: (null to null)
+        if (state != null && stateColor != null) {
+            end -= text(end, center + m.status * 0.36, state, m.status, stateColor, bold = st.cancelled || delay(st) > 0, anchor = Anchor.END) + m.status
+        }
+
+        val labelX = badgeX + badgeColumn + m.badge
+        text(labelX, baseline, label(st), m.label, if (st.cancelled) Colors.SECONDARY else Colors.TEXT, maxWidth = end - labelX)
+    }
+
+    private fun SvgBuilder.footer(height: Double) {
+        val m = metrics
+        val baseline = height - m.footerHeight / 2 + m.footer * 0.36
+        rect(0.0, height - m.footerHeight, m.width.toDouble(), m.footerHeight, Colors.STRIPE)
+        rect(0.0, height - m.footerHeight, m.width.toDouble(), 1.0, Colors.BORDER)
+        site?.let { text(m.padding, baseline, it, m.footer, Colors.TEXT, bold = true) }
+        source?.let { text(m.width - m.padding, baseline, it, m.footer, Colors.SECONDARY, anchor = Anchor.END) }
+    }
+
+    /** Text alternative of the image: the same rows, one a line. */
+    fun altText(): String =
+        buildString {
+            append(title).append(" · ").append(result.stop.name).append(" · ").append(hhmm(at.toString(), tz))
+            if (rows.isEmpty()) append('\n').append(messages.t("departures.none"))
+            rows.forEach { st ->
+                val line =
+                    listOfNotNull(
+                        hhmm(st.scheduledTime ?: st.time, tz),
+                        st.line.ifBlank { null },
+                        label(st),
+                        st.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) },
+                        state(st)?.first,
+                    ).joinToString(" · ")
+                if (length + line.length + 1 > MAX_ALT_TEXT) return@buildString
+                append('\n').append(line)
+            }
+        }
+
+    /** The end of the trip: its destination, or its origin on an arrivals board. */
+    private fun label(st: StopTimeDto): String =
+        if (result.arriveBy) st.stops?.firstOrNull()?.name ?: st.headsign else st.headsign
+
+    private fun delay(st: StopTimeDto): Long {
+        if (!st.realTime) return 0
+        val time = st.time ?: return 0
+        val scheduled = st.scheduledTime ?: return 0
+        return runCatching { Duration.between(Instant.parse(scheduled), Instant.parse(time)).toMinutes() }.getOrDefault(0)
+    }
+
+    private fun state(st: StopTimeDto): Pair<String, String>? {
+        val delay = delay(st)
+        return when {
+            st.cancelled -> messages.t("departures.cancelled") to Colors.DANGER
+            delay > 0 -> messages.t("departures.delay", "minutes" to delay) to Colors.WARNING
+            st.realTime -> messages.t("departures.onTime") to Colors.SUCCESS
+            else -> null
+        }
+    }
+
+    private fun color(value: String?): String? = value?.trim()?.removePrefix("#")?.takeIf { HEX.matches(it) }?.let { "#$it" }
+
+    companion object {
+        /** Longest text alternative: the limit of the old Mastodon versions is 1 500 characters. */
+        const val MAX_ALT_TEXT = 1400
+
+        private val HEX = Regex("[0-9a-fA-F]{6}")
+    }
+}

@@ -25,7 +25,7 @@ class McpLambdaTest {
             contact = "https://example.org/tests",
             viewDomains = mapOf(McpHost.CHATGPT to "https://motis.example.org"),
         ).let { config ->
-            McpLambda(guard) {
+            McpLambda(guard, null) {
                 createMotisMcpServer(
                     MotisGateway(config.clientConfiguration()),
                     config,

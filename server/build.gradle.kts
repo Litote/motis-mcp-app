@@ -57,7 +57,8 @@ application {
     mainClass = "org.litote.motis.mcp.MainKt"
     // the warnings and errors of the JVM (unified logging) go to stdout by default: stdout is the MCP transport in stdio
     // mode, they would corrupt it. Sent to stderr, as the logs of the server.
-    applicationDefaultJvmArgs = listOf("-Xlog:disable", "-Xlog:all=warning:stderr")
+    // --enable-native-access: resvg, the rasterizer of the images, is called with the FFM API (render/Resvg.kt)
+    applicationDefaultJvmArgs = listOf("-Xlog:disable", "-Xlog:all=warning:stderr", "--enable-native-access=ALL-UNNAMED")
 }
 
 // --- UI views (ui/, TypeScript + Vite): each view is bundled into a single HTML file served as a ui:// resource ---
@@ -99,6 +100,11 @@ tasks.processResources {
         include("*.html")
         into("ui")
     }
+    // the texts of the views, also those of the images (render/Messages.kt)
+    from(uiDir.dir("src/shared/locales")) {
+        include("*.json")
+        into("render/locales")
+    }
     // the logo of the web chat, given inline to the clients (serverInfo.icons): also on self-hosted instances
     from(rootProject.file("web/public")) {
         include("logo.svg", "logo-128.png")
@@ -110,8 +116,26 @@ jacoco {
     toolVersion = libs.versions.jacoco.get()
 }
 
+// --- resvg, the rasterizer of the images (native/resvg): built in Docker for the platform of the build ---
+
+/** Architecture of the build, named as the Lambda architectures (x86_64, arm64). */
+val nativeArch: String = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x86_64"
+val resvgDir = rootProject.layout.projectDirectory.dir("native/build/$nativeArch")
+
+tasks.register<Exec>("buildResvg") {
+    group = "build"
+    description = "Builds libresvg.so for the platform of the build (Docker), in native/build/<arch>."
+    workingDir = rootProject.projectDir
+    commandLine("docker", "build", "--output", "type=local,dest=native/build/$nativeArch", "native/resvg")
+    inputs.file(rootProject.file("native/resvg/Dockerfile"))
+    outputs.dir(resvgDir)
+}
+
 tasks.test {
     useJUnitPlatform()
+    // the tests of the rasterization run when libresvg.so is built (buildResvg), and are skipped otherwise
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    environment("MOTIS_RESVG_LIBRARY", resvgDir.file("libresvg.so").asFile.absolutePath)
     // DynamoDbCityStationsStoreTest runs against DynamoDB Local when set (CI service): an input, not to reuse the results
     // of a run without it
     inputs.property("dynamodbLocalEndpoint", providers.environmentVariable("DYNAMODB_LOCAL_ENDPOINT").orElse(""))

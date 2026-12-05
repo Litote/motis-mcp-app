@@ -108,6 +108,21 @@ class RequestGuardTest {
     }
 
     @Test
+    fun `the images count as tool calls, answered by a 429 above the limit`() {
+        val guard = guard()
+        val image =
+            FunctionUrlEvent(
+                requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http("GET", "/img/departures.png", "130.176.1.1")),
+                headers = mapOf(ORIGIN_SECRET_HEADER to "s3cret", VIEWER_ADDRESS_HEADER to "198.51.100.10:46532"),
+            )
+        assertNull(guard.check(image))
+        assertNull(guard.check(event()))
+        val response = assertNotNull(guard.check(image))
+        assertEquals(429, response.statusCode)
+        assertEquals("40", response.headers["retry-after"])
+    }
+
+    @Test
     fun `the clients of an IPv6 network share their limit`() {
         val guard = guard(limit = 1)
         assertNull(guard.check(event(viewer = "2001:db8:1:2::1:46532")))

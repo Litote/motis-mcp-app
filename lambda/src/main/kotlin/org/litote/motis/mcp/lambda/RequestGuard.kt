@@ -13,6 +13,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.net.InetAddress
 import java.security.MessageDigest
 import java.security.SecureRandom
+import org.litote.motis.mcp.render.IMAGES_PATH
 import org.litote.motis.mcp.tools.REPORT_PROBLEM_TOOL
 import kotlin.io.encoding.Base64
 
@@ -49,7 +50,8 @@ private const val MAX_CLIENTS = 10_000
  * - with an [originSecret], the requests that do not come through CloudFront (the function URL called directly) are
  *   rejected (403);
  * - with a [toolCallsPerMinute] limit, the tool calls of a client above it are answered by a tool error, so that the
- *   assistant can tell the user to retry. The other requests (initialize, tools/list…) are not limited.
+ *   assistant can tell the user to retry. The images (`/img`, a tool call each) count as tool calls, answered by a 429
+ *   above the limit. The other requests (initialize, tools/list…) are not limited.
  * - the problem reports (`report_problem`) of a client above [reportsPerHour] are answered by a tool error.
  *
  * The counters are in memory, per Lambda instance: as the requests of a client are spread over the instances, the
@@ -108,7 +110,8 @@ internal class RequestGuard(
     }
 
     private fun limitToolCalls(event: FunctionUrlEvent): FunctionUrlResponse? {
-        val request = toolCall(event) ?: return null
+        val image = event.rawPath.startsWith("$IMAGES_PATH/")
+        val request = if (image) null else toolCall(event) ?: return null
         val client = clientKey(event) ?: return null
         val now = clock()
         val current = now / WINDOW_MILLIS
@@ -123,7 +126,15 @@ internal class RequestGuard(
             log("$RATE_LIMITED_MARKER: client ${pseudonym(client)} above $toolCallsPerMinute tool calls a minute")
         }
         val retryAfter = ((current + 1) * WINDOW_MILLIS - now + 999) / 1000
-        return rateLimited(request["id"] ?: JsonNull, retryAfter)
+        return if (request == null) {
+            FunctionUrlResponse(
+                statusCode = 429,
+                headers = mapOf("content-type" to "text/plain", "retry-after" to retryAfter.toString()),
+                body = "Too many requests: retry in $retryAfter seconds",
+            )
+        } else {
+            rateLimited(request["id"] ?: JsonNull, retryAfter)
+        }
     }
 
     private fun limitReports(event: FunctionUrlEvent): FunctionUrlResponse? {

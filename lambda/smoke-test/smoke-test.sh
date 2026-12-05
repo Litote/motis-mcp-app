@@ -6,6 +6,8 @@
 set -euo pipefail
 
 bootstrap=$1
+# the resvg library of the images, in lib/ of the function as in its zip
+resvg=$2
 
 # DynamoDB Local checks no signature, only that the request has one
 dynamodb() {
@@ -29,6 +31,7 @@ run_function() {
     -e AWS_ENDPOINT_URL_DYNAMODB=http://host.docker.internal:8000 \
     -e "AWS_ENDPOINT_URL_S3=http://host.docker.internal:$MOCK_S3_PORT" \
     -v "$bootstrap:/var/runtime/bootstrap:ro" \
+    -v "$resvg:/var/task/lib/libresvg.so:ro" \
     public.ecr.aws/lambda/provided:al2023 "$3"
 }
 run_function lambda 9000 bootstrap
@@ -53,6 +56,15 @@ invoke '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.tools | map(.name) | index("plan_journey"))'
 invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://motis/explorer.html"}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.contents[0].text | contains("<html"))'
+
+# image of a departures board (GET /img/departures.png): the tool called in the process, the SVG rasterized by resvg
+# (FFM downcalls of the native image), a PNG of 1200×630
+jq -n '{version: "2.0", rawPath: "/img/departures.png", rawQueryString: "stopId=stop&lang=fr",
+    headers: {host: "localhost"}, requestContext: {http: {method: "GET", path: "/img/departures.png"}}, isBase64Encoded: false}' |
+  curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations > /tmp/smoke-image.json
+jq -e '.statusCode == 200 and .isBase64Encoded and
+  (.headers | with_entries(.key |= ascii_downcase) | .["content-type"] == "image/png")' /tmp/smoke-image.json
+jq -r .body /tmp/smoke-image.json | base64 -d | head -c 24 | od -An -tx1 | tr -d ' \n' | grep -q '^89504e470d0a1a0a0000000d49484452000004b000000276$'
 
 # journeys between cities: discovery of the stations kept in DynamoDB, then from station to station, read from it
 journey='{"jsonrpc":"2.0","id":3,"method":"tools/call",

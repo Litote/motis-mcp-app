@@ -86,6 +86,11 @@ jobs:
           release=$(jq -r '."."' .release-please-manifest.json)
           echo "ORG_GRADLE_PROJECT_VERSION_NAME=${release}+${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
+      # libresvg.so, the rasterizer of the images (native/resvg), in lib/ of the zip: built before the tests, which
+      # render images with it
+      - name: Build the resvg library
+        run: docker build --output type=local,dest=native/build/arm64 native/resvg
+
       # on a pull request, the tests are run by ci.yml: here only on main, as a last guard before the deploy
       - name: Test
         if: github.event_name != 'pull_request'

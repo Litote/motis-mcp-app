@@ -33,7 +33,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** MOTIS answers recorded from Transitous (around Lyon Part-Dieu), reduced: see src/test/resources/motis. */
-private val FIXTURES =
+internal val FIXTURES =
     mapOf(
         "/api/v1/geocode" to "geocode",
         "/api/v1/reverse-geocode" to "reverse",
@@ -48,9 +48,9 @@ private val FIXTURES =
         "/api/v6/one-to-all" to "onetoall",
     )
 
-private fun fixture(name: String): String = MotisToolsTest::class.java.getResource("/motis/$name.json")!!.readText()
+internal fun fixture(name: String): String = MotisToolsTest::class.java.getResource("/motis/$name.json")!!.readText()
 
-private fun transitous(): MockMotis =
+internal fun transitous(): MockMotis =
     MockMotis { request ->
         respondJson(fixture(FIXTURES[request.url.encodedPath] ?: error("unexpected ${request.url}")))
     }

@@ -85,15 +85,27 @@ val tracing by tasks.registering(JavaExec::class) {
     environment("MOTIS_APP_CONTACT", providers.environmentVariable("MOTIS_APP_CONTACT").getOrElse("https://github.com/Litote/motis-mcp-app"))
 }
 
+/** Architecture of the build, named as the Lambda architectures: native-image compiles for the platform it runs on. */
+val nativeArch: String = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x86_64"
+
+/** The resvg library of the images (native/resvg), built for [nativeArch] by `./gradlew :server:buildResvg` or `make resvg`. */
+val resvgLibrary = rootProject.layout.projectDirectory.file("native/build/$nativeArch/libresvg.so")
+
 val packageNative by tasks.registering(Zip::class) {
     group = "build"
-    description = "Packages the native executable as a provided.al2023 Lambda zip."
+    description = "Packages the native executable as a provided.al2023 Lambda zip, with the resvg library in lib/."
     dependsOn("nativeCompile")
     archiveFileName.set("lambda.zip")
     destinationDirectory.set(layout.buildDirectory.dir("libs"))
     from(layout.buildDirectory.dir("native/nativeCompile")) {
         include("bootstrap")
         filePermissions { unix("755") }
+    }
+    // lib/ is in the LD_LIBRARY_PATH of the Lambda runtime: Resvg.load() finds it by name
+    from(resvgLibrary) { into("lib") }
+    val library = resvgLibrary.asFile
+    doFirst {
+        check(library.isFile) { "$library not found: build it first (./gradlew :server:buildResvg, or make resvg in infra/)" }
     }
 }
 
@@ -103,7 +115,7 @@ val smokeTest by tasks.registering(JavaExec::class) {
     description = "Runs the native executable in the Lambda runtime image, with MOTIS mocked."
     mainClass.set("org.litote.motis.mcp.lambda.MockMotisServerKt")
     classpath = sourceSets["test"].runtimeClasspath
-    args(file("smoke-test/smoke-test.sh"), layout.buildDirectory.file("native/nativeCompile/bootstrap").get().asFile)
+    args(file("smoke-test/smoke-test.sh"), layout.buildDirectory.file("native/nativeCompile/bootstrap").get().asFile, resvgLibrary.asFile)
 }
 
 jacoco {
