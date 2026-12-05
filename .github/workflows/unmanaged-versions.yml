@@ -33,7 +33,7 @@ jobs:
           ref: main
 
       # A GitHub App token rather than GITHUB_TOKEN: its pull requests and commits trigger the CI
-      - uses: Litote/ci/.github/actions/app-token@de40fbf39509c6fa5816a9f2a5991af658aacc66 # v0.16.0
+      - uses: Litote/ci/.github/actions/app-token@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
         id: app-token
         with:
           app-id: ${{ secrets.RELEASE_PLEASE_APP_ID }}
@@ -72,7 +72,7 @@ jobs:
 
       - name: Commit the versions
         if: steps.update.outputs.changed == 'true'
-        uses: Litote/ci/.github/actions/commit-via-api@de40fbf39509c6fa5816a9f2a5991af658aacc66 # v0.16.0
+        uses: Litote/ci/.github/actions/commit-via-api@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: ${{ env.BRANCH }}
