@@ -36,6 +36,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.RequestId
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -67,6 +68,8 @@ class SharedImages(
     private val resvg: Resvg?,
     private val site: String?,
     private val source: String?,
+    /** Where the images are rasterized (CPU-bound): not on the threads of the HTTP engine. */
+    private val renderDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val clock: () -> Instant = Instant::now,
 ) {
     /** A shared view: its tool and the arguments of the URL it accepts. */
@@ -141,8 +144,7 @@ class SharedImages(
             )
         }
         return try {
-            // CPU-bound (rasterization, deflate): not on the threads of the HTTP engine
-            val png = withContext(Dispatchers.Default) { resvg!!.png(image.svg()) }
+            val png = withContext(renderDispatcher) { resvg!!.png(image.svg()) }
             Answer(HttpStatusCode.OK, ContentType.Image.PNG, png, cache)
         } catch (e: RenderException) {
             logger.error(e) { "Rendering of the $view image failed" }
@@ -213,19 +215,19 @@ class SharedImages(
 fun Application.sharedImages(images: SharedImages) {
     routing {
         route("$IMAGES_PATH/{file}") {
-            get { call.respondImage(images, head = false) }
-            head { call.respondImage(images, head = true) }
+            get { respondImage(call, images, head = false) }
+            head { respondImage(call, images, head = true) }
         }
     }
 }
 
-private suspend fun ApplicationCall.respondImage(images: SharedImages, head: Boolean) {
-    val file = parameters["file"].orEmpty()
-    val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), request.queryParameters)
-    response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
+private suspend fun respondImage(call: ApplicationCall, images: SharedImages, head: Boolean) {
+    val file = call.parameters["file"].orEmpty()
+    val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), call.request.queryParameters)
+    call.response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
     if (head) {
         // the headers of the GET, without its body
-        respond(
+        call.respond(
             object : OutgoingContent.NoContent() {
                 override val status = answer.status
                 override val contentType = answer.contentType
@@ -233,7 +235,7 @@ private suspend fun ApplicationCall.respondImage(images: SharedImages, head: Boo
             },
         )
     } else {
-        respondBytes(answer.body, answer.contentType, answer.status)
+        call.respondBytes(answer.body, answer.contentType, answer.status)
     }
 }
 
