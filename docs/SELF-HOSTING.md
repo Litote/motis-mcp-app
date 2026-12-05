@@ -39,6 +39,7 @@ The variables are read from `.env` (see `.env.sample`):
 | `MCP_URL`                                                        | `http://localhost:3001/mcp` | MCP endpoint, as seen by the browser         |
 | `APP_ORIGIN`                                                     | `http://localhost:8080`     | origin of the chat, as seen by the browser   |
 | `SANDBOX_ORIGIN`                                                 | `http://localhost:8081`     | origin of the view sandbox                   |
+| `MCP_UPSTREAM` (web image)                                       | `http://mcp:3001`           | MCP server as seen by the web container: the pages `/v` and images `/img` of the chat origin ([views without an assistant](EMBED.md)) |
 | `MOTIS_APP_TITLE`                                                | `MOTIS explorer`            | also the name of the instance in the web chat (`APP_TITLE` of its image) |
 | `WEB_LEGAL_PAGES`                                                | `false`                     | links of the chat to `privacy.html` and `terms.html` (`LEGAL_PAGES` of its image): those of errance.litote.org, to rewrite before, like those of the MCP apps (`apps/privacy.html`, `apps/terms.html`) |
 
@@ -65,6 +66,8 @@ internet access (the map tiles stay external, see `MOTIS_TILE_URL`); otherwise T
   port is a different origin: a view cannot reach the chat and the OpenRouter key.
 - **CSP of the chat**: scripts of the app only, `connect-src` limited to openrouter.ai and `MCP_URL`, frames limited to
   `SANDBOX_ORIGIN`.
+- **pages `/v` and images `/img`** ([views without an assistant](EMBED.md)): proxied to the MCP server at
+  `MCP_UPSTREAM` (resolved by the DNS of Docker), with their own CSP: embeddable by any site, no model called.
 - **CSP of the sandbox**: built per view from the `csp` query parameter by [njs](https://nginx.org/en/docs/njs/), with
   `web/sandbox-csp.cjs`, the code of the CloudFront Function and of the Vite dev server (`web/nginx/sandbox-csp.njs.js`
   is appended to it when the image is built).

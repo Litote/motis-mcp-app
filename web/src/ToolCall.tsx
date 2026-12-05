@@ -2,8 +2,9 @@ import { Suspense, createContext, lazy, useContext, useEffect, useState } from "
 import type { ToolCallMessagePartProps } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { connectMcp } from "./mcp";
-import { t, useLanguage } from "./i18n";
+import { language, t, useLanguage } from "./i18n";
 import { toolUiResourceUri } from "./mcp-apps";
+import { permalink, viewOfTool } from "./viewer/views";
 
 // AppBridge loaded with the first view
 const McpAppView = lazy(() => import("./McpAppView").then((module) => ({ default: module.McpAppView })));
@@ -67,6 +68,16 @@ export function ToolCall({ toolCallId, toolName, args, argsText, result, isError
             onMessage={append}
           />
         </Suspense>
+      )}
+      {hasView && mcpResult && !isError && viewOfTool(toolName) && (
+        <a
+          className="tool-call-open"
+          href={permalink(window.location.origin, viewOfTool(toolName)!, (args ?? {}) as Record<string, unknown>, language())}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("tool.openView")} ↗
+        </a>
       )}
     </div>
   );

@@ -1,0 +1,169 @@
+package org.litote.motis.mcp.render
+
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.formUrlEncode
+import io.ktor.server.application.Application
+import io.ktor.server.request.host
+import io.ktor.server.response.header
+import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import java.time.Instant
+import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
+
+/** Path of the views without an assistant: `/v/<view>?<arguments of its tool>`. */
+const val VIEWS_PATH = "/v"
+
+/**
+ * Pages of the views without an assistant (`/v/departures?stop=Lyon%20Part-Dieu`): the page loads the viewer of the web
+ * app (`/viewer/viewer.js`, built by web/), which calls the tool of the view with the arguments of the URL and shows its
+ * view, as the chat does after a tool call of the model.
+ *
+ * The server writes the head of the page: its title and its link preview (Open Graph), read by the crawlers of the
+ * social networks (Mastodon…), which do not run the JavaScript. The preview of a departures board is its image
+ * ([SharedImages]) at the time of the page, rounded to 5 minutes so that the Mastodon servers fetching the preview of a
+ * post within seconds get the same image, from the cache. No tool is called to write the page.
+ */
+class ViewPages(
+    private val site: String,
+    private val clock: () -> Instant = Instant::now,
+) {
+    /** A view: its tool (for the web viewer), its title, what it shows (from the arguments) and its image, if any. */
+    private class PageView(
+        val titleKey: String,
+        val subject: (Parameters) -> String?,
+        /** Arguments of the URL kept in the URL of its image, if it has one. */
+        val imageArguments: Set<String>? = null,
+    )
+
+    private val views: Map<String, PageView> =
+        mapOf(
+            "departures" to
+                PageView(
+                    "departures.departures",
+                    { it["stop"] },
+                    imageArguments = setOf("stop", "stopId", "arriveBy", "station", "lines", "modes", "via"),
+                ),
+            "trip" to PageView("departures.title", { null }),
+            "journey" to PageView("itinerary.title", { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") }),
+            "area" to PageView("explorer.title", { it["place"] }),
+            "line" to PageView("explorer.title", { null }),
+            "reach" to PageView("explorer.title", { it["place"] }),
+            "rentals" to PageView("rentals.title", { it["place"] }),
+        )
+
+    /** The page of [view] for the URL [parameters], served at [origin] (e.g. `https://errance.litote.org`). */
+    fun page(view: String, parameters: Parameters, origin: String): SharedImages.Answer {
+        val page = views[view] ?: return SharedImages.Answer.text(HttpStatusCode.NotFound, "Not found")
+        val messages = Messages.of(parameters["lang"])
+        val subject = page.subject(parameters)?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SUBJECT)
+        val heading = listOfNotNull(messages.t(page.titleKey), subject).joinToString(" · ")
+        val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme"))
+        val image =
+            page.imageArguments?.let { kept ->
+                val arguments = Parameters.build {
+                    parameters.entries().filter { (name, _) -> name in kept }.forEach { (name, values) -> appendAll(name, values) }
+                    append("layout", Layout.CARD.value)
+                    append("lang", messages.language)
+                    append("at", at(parameters["time"]).toString())
+                }
+                Preview("$origin$IMAGES_PATH/$view.png?${arguments.formUrlEncode()}", 1200, 630, heading)
+            } ?: Preview("$origin/social-preview.png", 1280, 640, DEFAULT_IMAGE_ALT)
+        val html =
+            """
+            |<!doctype html>
+            |<html lang="${messages.language}">
+            |  <head>
+            |    <meta charset="utf-8" />
+            |    <meta name="viewport" content="width=device-width, initial-scale=1" />
+            |    <meta name="color-scheme" content="light dark" />
+            |    <title>${escape("$heading — $site")}</title>
+            |    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+            |    <meta name="description" content="${escape(DESCRIPTION)}" />
+            |    <link rel="canonical" href="${escape(canonical)}" />
+            |    <meta property="og:type" content="website" />
+            |    <meta property="og:site_name" content="${escape(site)}" />
+            |    <meta property="og:title" content="${escape(heading)}" />
+            |    <meta property="og:description" content="${escape(DESCRIPTION)}" />
+            |    <meta property="og:url" content="${escape(canonical)}" />
+            |    <meta property="og:image" content="${escape(image.url)}" />
+            |    <meta property="og:image:width" content="${image.width}" />
+            |    <meta property="og:image:height" content="${image.height}" />
+            |    <meta property="og:image:alt" content="${escape(image.alt)}" />
+            |    <meta name="twitter:card" content="summary_large_image" />
+            |    <script type="module" src="/viewer/viewer.js"></script>
+            |  </head>
+            |  <body>
+            |    <div id="root"><noscript><h1>${escape(heading)}</h1><img src="${escape(image.url)}" alt="${escape(image.alt)}" width="600" /></noscript></div>
+            |  </body>
+            |</html>
+            |
+            """.trimMargin()
+        return SharedImages.Answer(HttpStatusCode.OK, ContentType.Text.Html.withParameter("charset", "utf-8"), html.toByteArray(), PAGE_CACHE_SECONDS)
+    }
+
+    private class Preview(val url: String, val width: Int, val height: Int, val alt: String)
+
+    /** Time of the preview of a board: the `time` of the URL when it is an instant, else now rounded down to 5 minutes. */
+    private fun at(time: String?): Instant =
+        time?.let {
+            try {
+                Instant.parse(it)
+            } catch (_: DateTimeParseException) {
+                null
+            }
+        } ?: clock().truncatedTo(ChronoUnit.MINUTES).let { it.minusSeconds(it.epochSecond / 60 % 5 * 60) }
+
+    private fun query(parameters: Parameters, exclude: Set<String>): String {
+        val kept = Parameters.build { parameters.entries().filter { (name, _) -> name !in exclude }.forEach { (name, values) -> appendAll(name, values) } }
+        return if (kept.isEmpty()) "" else "?" + kept.formUrlEncode()
+    }
+
+    companion object {
+        /** A minute: the time of the preview changes every 5 minutes. */
+        const val PAGE_CACHE_SECONDS = 60
+
+        private const val MAX_SUBJECT = 120
+
+        const val DESCRIPTION =
+            "Public transport worldwide: journeys, departure boards, real time and maps, from open data (Transitous)."
+
+        private const val DEFAULT_IMAGE_ALT = "A journey from Paris to Frankfurt: the connections, the map and the itinerary"
+
+        private fun escape(text: String): String =
+            text.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+    }
+}
+
+/**
+ * The public origin of a request (e.g. `https://errance.litote.org`): its `X-Forwarded-Host` (set by CloudFront, whose
+ * origin request is sent to the host of the function URL, or by a reverse proxy) else its host, in https unless it is
+ * a local address or `X-Forwarded-Proto` says http.
+ */
+internal fun publicOrigin(host: String, forwardedHost: String?, forwardedProto: String?): String {
+    val shown = forwardedHost?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() } ?: host
+    val local = shown.startsWith("localhost") || shown.startsWith("127.0.0.1") || shown.startsWith("[::1]")
+    val proto = forwardedProto?.substringBefore(',')?.trim()?.takeIf { it == "http" || it == "https" } ?: if (local) "http" else "https"
+    return "$proto://$shown"
+}
+
+/** The pages of [pages] at `/v/<view>`. */
+fun Application.viewPages(pages: ViewPages) {
+    routing {
+        get("$VIEWS_PATH/{view}") {
+            val origin =
+                publicOrigin(
+                    call.request.headers[HttpHeaders.Host] ?: call.request.host(),
+                    call.request.headers["X-Forwarded-Host"],
+                    call.request.headers["X-Forwarded-Proto"],
+                )
+            val answer = pages.page(call.parameters["view"].orEmpty(), call.request.queryParameters, origin)
+            answer.cacheSeconds?.let { call.response.header(HttpHeaders.CacheControl, "public, max-age=$it") }
+            call.respondBytes(answer.body, answer.contentType, answer.status)
+        }
+    }
+}

@@ -28,7 +28,9 @@ ENV MCP_URL=http://localhost:3001/mcp \
     SANDBOX_ORIGIN=http://localhost:8081 \
     # name of the instance (no double quote), and links to its privacy.html and terms.html (true or false)
     APP_TITLE="MOTIS explorer" \
-    LEGAL_PAGES=false
+    LEGAL_PAGES=false \
+    # MCP server as seen by this container, for the pages /v and the images /img (no trailing slash)
+    MCP_UPSTREAM=http://mcp:3001
 RUN rm /etc/nginx/conf.d/default.conf /usr/share/nginx/html/*
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/templates /etc/nginx/templates

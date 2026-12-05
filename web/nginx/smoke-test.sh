@@ -20,6 +20,12 @@ curl -sf "$app/" | grep -q '<div id="root">' || fail "index.html"
 curl -sfI "$app/" | grep -i '^content-security-policy:' | grep -q "connect-src 'self' https://openrouter.ai https://mcp.example.org/mcp; frame-src https://sandbox.example.org;" \
   || fail "app CSP"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$app/sandbox.html")" = 404 ] || fail "sandbox.html served by the app"
+curl -sf "$app/viewer/viewer.js" -o /dev/null || fail "viewer.js"
+# pages of the views (no MCP server here: 502), embeddable, without the CSP of the chat
+views=$(curl -sI "$app/v/departures?stop=x" | grep -i '^content-security-policy:') || fail "views CSP missing"
+echo "$views" | grep -q "frame-ancestors \*" || fail "views CSP: $views"
+echo "$views" | grep -q "openrouter" && fail "views CSP of the chat: $views"
+[ "$(curl -sI "$app/v/departures?stop=x" | grep -ci '^content-security-policy:')" = 1 ] || fail "views: several CSP"
 
 curl -sf "$sandbox/config.json" | jq -e '.mcpUrl == "https://mcp.example.org/mcp"
   and .sandboxUrl == "https://sandbox.example.org/sandbox.html" and .hostOrigins == ["https://chat.example.org"]

@@ -134,6 +134,19 @@ export async function chooseLanguage(tag: string | undefined): Promise<void> {
   for (const listener of listeners) listener();
 }
 
+/**
+ * Shows the texts in the language [tag] without remembering it: the language given by the URL of a page (an embedded
+ * view), which must not change the one of the chat. Ignored when the language is not translated.
+ */
+export async function showLanguage(tag: string | undefined): Promise<void> {
+  const resolved = resolveLanguage(tag);
+  if (!resolved) return;
+  await loadLanguage(resolved);
+  chosen = resolved;
+  if (globalThis.document) applyLanguage();
+  for (const listener of listeners) listener();
+}
+
 /** Languages written from right to left. */
 const RTL = new Set(["ar", "fa", "he", "ur"]);
 

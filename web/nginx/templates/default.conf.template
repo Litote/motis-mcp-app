@@ -2,7 +2,8 @@
 #   - app (8080):     the chat (index.html), with a strict CSP (the OpenRouter key of the user lives in this origin)
 #   - sandbox (8081): sandbox.html, the outer frame of the MCP App views, on another origin so that a view cannot reach
 #                     the app; its CSP is built per view by njs (web/sandbox-csp.cjs)
-# Rendered by envsubst when the container starts: ${MCP_URL}, ${APP_ORIGIN}, ${SANDBOX_ORIGIN} (web/Dockerfile).
+# Rendered by envsubst when the container starts: ${MCP_URL}, ${APP_ORIGIN}, ${SANDBOX_ORIGIN}, ${MCP_UPSTREAM}
+# (web/Dockerfile).
 
 js_path   /etc/nginx/njs/;
 js_import csp from sandbox-csp.js;
@@ -14,6 +15,8 @@ add_header_inherit merge;
 server {
     listen 8080;
     root   /usr/share/nginx/html;
+    # Docker DNS: the host of MCP_UPSTREAM (the mcp service of compose.yaml)
+    resolver 127.0.0.11 valid=30s ipv6=off;
 
     # Scripts of the app only; models and MCP called from the browser; views only in the sandbox frames
     add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://openrouter.ai ${MCP_URL}; frame-src ${SANDBOX_ORIGIN}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" always;
@@ -33,6 +36,27 @@ server {
     # served by the sandbox origin only
     location = /sandbox.html {
         return 404;
+    }
+
+    # Pages of the views without an assistant (/v/<view>) and images of the results (/img/<view>.png), made by the MCP
+    # server (docs/EMBED.md). Upstream in a variable: resolved at the request (Docker DNS), nginx starts without it
+    location /v/ {
+        set              $mcp_upstream ${MCP_UPSTREAM};
+        proxy_pass       $mcp_upstream;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # embeddable by any site, no model called from them: not the headers of the chat
+        add_header_inherit off;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ${MCP_URL}; frame-src ${SANDBOX_ORIGIN}; object-src 'none'; base-uri 'none'; frame-ancestors *" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+    }
+
+    location /img/ {
+        set              $mcp_upstream ${MCP_UPSTREAM};
+        proxy_pass       $mcp_upstream;
+        add_header Access-Control-Allow-Origin * always;
     }
 
     location = /config.json {

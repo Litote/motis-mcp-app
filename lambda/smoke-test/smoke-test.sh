@@ -78,6 +78,15 @@ jq -n '{version: "2.0", rawPath: "/img/departures.txt", rawQueryString: "stopId=
 jq -r .body /tmp/smoke-alt.json | head -1
 jq -e '.statusCode == 200 and (.body | contains("sam. 5 déc."))' /tmp/smoke-alt.json
 
+# page of a view without an assistant (GET /v/departures): written by the Lambda, its link preview the image of the board
+# on the public host (x-forwarded-host, set by CloudFront)
+jq -n '{version: "2.0", rawPath: "/v/departures", rawQueryString: "stop=Lyon&lang=fr",
+    headers: {host: "abc.lambda-url.on.aws", "x-forwarded-host": "errance.example.org"},
+    requestContext: {http: {method: "GET", path: "/v/departures"}}, isBase64Encoded: false}' |
+  curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations |
+  jq -e '.statusCode == 200 and (.body | contains("<meta property=\"og:image\" content=\"https://errance.example.org/img/departures.png?stop=Lyon&amp;layout=card&amp;lang=fr&amp;at="))
+    and (.body | contains("/viewer/viewer.js"))'
+
 # journeys between cities: discovery of the stations kept in DynamoDB, then from station to station, read from it
 journey='{"jsonrpc":"2.0","id":3,"method":"tools/call",
   "params":{"name":"plan_journey","arguments":{"from":"Paris","to":"Nantes","time":"2026-11-04T08:00:00Z"}}}'

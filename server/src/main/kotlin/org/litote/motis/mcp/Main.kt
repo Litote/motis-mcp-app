@@ -23,7 +23,9 @@ import kotlinx.io.buffered
 import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.render.ViewPages
 import org.litote.motis.mcp.render.sharedImages
+import org.litote.motis.mcp.render.viewPages
 import kotlin.system.exitProcess
 
 // lazy: the logging library must be configured before its first use (see main)
@@ -35,7 +37,8 @@ Usage: motis-mcp-app [--stdio | --http [--port <port>] [--host <host>]]
 
   --stdio          MCP over stdin/stdout (default)
   --http           MCP over Streamable HTTP, endpoint /mcp (and /mcp/chatgpt, /mcp/claude), and the images of the
-                   results at /img (e.g. /img/departures.png?stop=Lyon+Part-Dieu)
+                   results at /img (e.g. /img/departures.png?stop=Lyon+Part-Dieu), and the pages of the views without an
+                   assistant at /v (e.g. /v/departures?stop=Lyon+Part-Dieu, with the viewer of web/)
   --port <port>    HTTP port (default 3001)
   --host <host>    HTTP bind address (default 127.0.0.1)
 
@@ -143,6 +146,7 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
                 create(viewDomain(config), mcpHost())
             }
             sharedImages(SharedImages.of(create(null, null), Resvg.load(), config))
+            viewPages(ViewPages(config.identity.title))
         }.start(wait = true)
     } else {
         runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }
