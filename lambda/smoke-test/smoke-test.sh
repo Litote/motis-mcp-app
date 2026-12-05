@@ -71,8 +71,9 @@ head -c 24 /tmp/smoke-image.png | od -An -tx1 | tr -d ' \n' | grep -q '^89504e47
 # its text alternative, the day in French: the locales included in the native image (-H:IncludeLocales)
 jq -n '{version: "2.0", rawPath: "/img/departures.txt", rawQueryString: "stopId=stop&lang=fr&at=2026-12-05T13:05:00Z",
     headers: {host: "localhost"}, requestContext: {http: {method: "GET", path: "/img/departures.txt"}}, isBase64Encoded: false}' |
-  curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations |
-  jq -e '.statusCode == 200 and (.body | contains("sam. 5 déc."))'
+  curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations > /tmp/smoke-alt.json
+jq -r .body /tmp/smoke-alt.json | head -1
+jq -e '.statusCode == 200 and (.body | contains("sam. 5 déc."))' /tmp/smoke-alt.json
 
 # journeys between cities: discovery of the stations kept in DynamoDB, then from station to station, read from it
 journey='{"jsonrpc":"2.0","id":3,"method":"tools/call",
