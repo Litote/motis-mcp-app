@@ -38,10 +38,13 @@ object Png {
     }
 
     /** The rows of the image, not premultiplied, each preceded by its filter type. */
-    private fun rows(width: Int, height: Int, pixels: ByteArray, channels: Int): ByteArray {
-        val stride = width * channels
-        val raw = ByteArray(stride * height)
-        for (pixel in 0 until width * height) {
+    private fun rows(width: Int, height: Int, pixels: ByteArray, channels: Int): ByteArray =
+        filter(unpremultiply(width * height, pixels, channels), width * channels, height, channels)
+
+    /** The [count] pixels of [pixels] (premultiplied RGBA) as [channels] bytes each (RGB or RGBA), not premultiplied. */
+    private fun unpremultiply(count: Int, pixels: ByteArray, channels: Int): ByteArray {
+        val raw = ByteArray(count * channels)
+        for (pixel in 0 until count) {
             val source = pixel * 4
             val target = pixel * channels
             val alpha = pixels[source + 3].toInt() and 0xFF
@@ -51,6 +54,14 @@ object Png {
             }
             if (channels == 4) raw[target + 3] = alpha.toByte()
         }
+        return raw
+    }
+
+    /**
+     * The rows of [raw], each filtered with the filter (None, Sub or Up) giving the smallest sum of absolute values,
+     * preceded by its type.
+     */
+    private fun filter(raw: ByteArray, stride: Int, height: Int, channels: Int): ByteArray {
         val filtered = ByteArray((stride + 1) * height)
         val candidates = Array(3) { ByteArray(stride) }
         for (y in 0 until height) {
@@ -63,9 +74,10 @@ object Png {
                 candidates[1][i] = (current - left).toByte()
                 candidates[2][i] = (current - up).toByte()
             }
+            // the index of a candidate is its filter type
             val best = candidates.indices.minBy { type -> candidates[type].sumOf { b -> kotlin.math.abs(b.toInt()).toLong() } }
             val target = y * (stride + 1)
-            filtered[target] = (if (best == 0) 0 else if (best == 1) 1 else 2).toByte()
+            filtered[target] = best.toByte()
             candidates[best].copyInto(filtered, target + 1)
         }
         return filtered

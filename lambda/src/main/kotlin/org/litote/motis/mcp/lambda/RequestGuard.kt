@@ -45,6 +45,8 @@ private const val REPORT_WINDOW_MILLIS = 3_600_000L
 /** Clients tracked in a window: beyond, new clients are not limited (bounded memory). */
 private const val MAX_CLIENTS = 10_000
 
+private const val CONTENT_TYPE_HEADER = "content-type"
+
 /**
  * Checks a request before the MCP server, at the lowest cost (no MOTIS call):
  * - with an [originSecret], the requests that do not come through CloudFront (the function URL called directly) are
@@ -106,7 +108,7 @@ internal class RequestGuard(
             originRejected = 0
             originLoggedAt = now
         }
-        return FunctionUrlResponse(statusCode = 403, headers = mapOf("content-type" to "text/plain"), body = "Forbidden")
+        return FunctionUrlResponse(statusCode = 403, headers = mapOf(CONTENT_TYPE_HEADER to "text/plain"), body = "Forbidden")
     }
 
     private fun limitToolCalls(event: FunctionUrlEvent): FunctionUrlResponse? {
@@ -129,7 +131,7 @@ internal class RequestGuard(
         return if (request == null) {
             FunctionUrlResponse(
                 statusCode = 429,
-                headers = mapOf("content-type" to "text/plain", "retry-after" to retryAfter.toString()),
+                headers = mapOf(CONTENT_TYPE_HEADER to "text/plain", "retry-after" to retryAfter.toString()),
                 body = "Too many requests: retry in $retryAfter seconds",
             )
         } else {
@@ -199,7 +201,7 @@ internal class RequestGuard(
             }
         return FunctionUrlResponse(
             statusCode = 200,
-            headers = mapOf("content-type" to "application/json") + listOfNotNull(retryAfter?.let { "retry-after" to it.toString() }),
+            headers = mapOf(CONTENT_TYPE_HEADER to "application/json") + listOfNotNull(retryAfter?.let { "retry-after" to it.toString() }),
             body = body.toString(),
         )
     }

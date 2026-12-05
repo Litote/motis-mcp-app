@@ -103,11 +103,11 @@ class DeparturesImage(
             if (layout == Layout.CARD) 630 else (m.headerHeight + listHeight + m.footerHeight).toInt()
         return Svg.build(m.width, height, Colors.BACKGROUND) {
             val right = m.width - m.padding
-            text(m.padding, m.padding + m.title * 0.9, result.stop.name, m.title, Colors.TEXT, bold = true, maxWidth = right - m.padding)
-            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, "$title · ${hhmm(at.toString(), tz)}", m.subtitle, Colors.SECONDARY)
+            text(m.padding, m.padding + m.title * 0.9, result.stop.name, TextStyle(m.title, Colors.TEXT, bold = true), maxWidth = right - m.padding)
+            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, "$title · ${hhmm(at.toString(), tz)}", TextStyle(m.subtitle, Colors.SECONDARY))
             rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, Colors.BORDER)
             if (rows.isEmpty()) {
-                text(m.padding, m.headerHeight + m.rowHeight * 0.62, messages.t("departures.none"), m.label, Colors.SECONDARY)
+                text(m.padding, m.headerHeight + m.rowHeight * 0.62, messages.t("departures.none"), TextStyle(m.label, Colors.SECONDARY))
             }
             rows.forEachIndexed { index, st -> row(m.headerHeight + index * m.rowHeight, index, st) }
             footer(height.toDouble())
@@ -121,33 +121,33 @@ class DeparturesImage(
         val baseline = top + m.rowHeight / 2 + m.label * 0.35
         val center = top + m.rowHeight / 2
         val scheduled = hhmm(st.scheduledTime ?: st.time, tz)
-        text(m.padding, top + m.rowHeight / 2 + m.time * 0.36, scheduled, m.time, if (st.cancelled) Colors.DANGER else Colors.TEXT, bold = true)
+        text(m.padding, top + m.rowHeight / 2 + m.time * 0.36, scheduled, TextStyle(m.time, if (st.cancelled) Colors.DANGER else Colors.TEXT, bold = true))
 
         // line badge, in the colors of the line
         val badgeX = m.padding + m.timeWidth
         val badgeText = badgeText(st)
         val badgeWidth = badgeWidth(badgeText)
         rect(badgeX, center - m.badgeHeight / 2, badgeWidth, m.badgeHeight, color(st.routeColor) ?: Colors.BADGE, radius = m.badgeHeight * 0.18)
-        text(badgeX + badgeWidth / 2, center + m.badge * 0.36, badgeText, m.badge, color(st.routeTextColor) ?: "#ffffff", bold = true, anchor = Anchor.MIDDLE)
+        text(badgeX + badgeWidth / 2, center + m.badge * 0.36, badgeText, TextStyle(m.badge, color(st.routeTextColor) ?: "#ffffff", bold = true), anchor = Anchor.MIDDLE)
 
         // track, at the right
         var end = right
         st.track?.takeIf { it.isNotBlank() }?.let { track ->
             val shown = fit(track, Fonts.bold, m.status, m.trackSize * 1.6)
             val boxWidth = maxOf(m.trackSize, Fonts.bold.width(shown, m.status) + m.status * 0.8)
-            rect(right - boxWidth, center - m.trackSize / 2, boxWidth, m.trackSize, "none", radius = m.trackSize * 0.18, stroke = Colors.TEXT, strokeWidth = 2.0)
-            text(right - boxWidth / 2, center + m.status * 0.36, shown, m.status, Colors.TEXT, bold = true, anchor = Anchor.MIDDLE)
+            rect(right - boxWidth, center - m.trackSize / 2, boxWidth, m.trackSize, "none", radius = m.trackSize * 0.18, stroke = Stroke(Colors.TEXT, 2.0))
+            text(right - boxWidth / 2, center + m.status * 0.36, shown, TextStyle(m.status, Colors.TEXT, bold = true), anchor = Anchor.MIDDLE)
             end = right - boxWidth - m.status
         }
 
         // state: cancelled, delay, on time (real time only)
         val (state, stateColor) = state(st) ?: (null to null)
         if (state != null && stateColor != null) {
-            end -= text(end, center + m.status * 0.36, state, m.status, stateColor, bold = st.cancelled || delay(st) > 0, anchor = Anchor.END) + m.status
+            end -= text(end, center + m.status * 0.36, state, TextStyle(m.status, stateColor, bold = st.cancelled || delay(st) > 0), anchor = Anchor.END) + m.status
         }
 
         val labelX = badgeX + badgeColumn + m.badge
-        text(labelX, baseline, label(st), m.label, if (st.cancelled) Colors.SECONDARY else Colors.TEXT, maxWidth = end - labelX)
+        text(labelX, baseline, label(st), TextStyle(m.label, if (st.cancelled) Colors.SECONDARY else Colors.TEXT), maxWidth = end - labelX)
     }
 
     private fun SvgBuilder.footer(height: Double) {
@@ -155,8 +155,8 @@ class DeparturesImage(
         val baseline = height - m.footerHeight / 2 + m.footer * 0.36
         rect(0.0, height - m.footerHeight, m.width.toDouble(), m.footerHeight, Colors.STRIPE)
         rect(0.0, height - m.footerHeight, m.width.toDouble(), 1.0, Colors.BORDER)
-        site?.let { text(m.padding, baseline, it, m.footer, Colors.TEXT, bold = true) }
-        source?.let { text(m.width - m.padding, baseline, it, m.footer, Colors.SECONDARY, anchor = Anchor.END) }
+        site?.let { text(m.padding, baseline, it, TextStyle(m.footer, Colors.TEXT, bold = true)) }
+        source?.let { text(m.width - m.padding, baseline, it, TextStyle(m.footer, Colors.SECONDARY), anchor = Anchor.END) }
     }
 
     /** Text alternative of the image: the same rows, one a line. */

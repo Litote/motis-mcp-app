@@ -136,6 +136,8 @@ tasks.test {
     // the tests of the rasterization run when libresvg.so is built (buildResvg), and are skipped otherwise
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     environment("MOTIS_RESVG_LIBRARY", resvgDir.file("libresvg.so").asFile.absolutePath)
+    // an input: the results of a run without the library (rasterization skipped) are not reused once it is built
+    inputs.file(resvgDir.file("libresvg.so")).optional().withPathSensitivity(PathSensitivity.NONE).withPropertyName("resvgLibrary")
     // DynamoDbCityStationsStoreTest runs against DynamoDB Local when set (CI service): an input, not to reuse the results
     // of a run without it
     inputs.property("dynamodbLocalEndpoint", providers.environmentVariable("DYNAMODB_LOCAL_ENDPOINT").orElse(""))

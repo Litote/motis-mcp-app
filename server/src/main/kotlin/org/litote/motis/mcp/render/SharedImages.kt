@@ -195,7 +195,9 @@ fun Application.sharedImages(images: SharedImages) {
 private object DetachedConnection : ClientConnection {
     override val sessionId: String = "detached"
 
-    override suspend fun notification(notification: ServerNotification, relatedRequestId: RequestId?) {}
+    override suspend fun notification(notification: ServerNotification, relatedRequestId: RequestId?) {
+        // nothing to send: no client
+    }
 
     override suspend fun ping(request: PingRequest, options: RequestOptions?): EmptyResult = unsupported()
 
@@ -214,17 +216,29 @@ private object DetachedConnection : ClientConnection {
 
     override suspend fun createElicitation(request: ElicitRequest, options: RequestOptions?): ElicitResult = unsupported()
 
-    override suspend fun sendLoggingMessage(notification: LoggingMessageNotification) {}
+    override suspend fun sendLoggingMessage(notification: LoggingMessageNotification) {
+        // nothing to send: no client
+    }
 
-    override suspend fun sendResourceUpdated(notification: ResourceUpdatedNotification) {}
+    override suspend fun sendResourceUpdated(notification: ResourceUpdatedNotification) {
+        // nothing to send: no client
+    }
 
-    override suspend fun sendResourceListChanged() {}
+    override suspend fun sendResourceListChanged() {
+        // nothing to send: no client
+    }
 
-    override suspend fun sendToolListChanged() {}
+    override suspend fun sendToolListChanged() {
+        // nothing to send: no client
+    }
 
-    override suspend fun sendPromptListChanged() {}
+    override suspend fun sendPromptListChanged() {
+        // nothing to send: no client
+    }
 
-    override suspend fun sendElicitationComplete(notification: ElicitationCompleteNotification) {}
+    override suspend fun sendElicitationComplete(notification: ElicitationCompleteNotification) {
+        // nothing to send: no client
+    }
 
     private fun unsupported(): Nothing = throw UnsupportedOperationException("no client: tool called outside of an MCP session")
 }

@@ -75,20 +75,22 @@ class Font(val data: ByteArray) {
                 val start = buffer.getShort(starts + 2 * index).toUnsignedInt()
                 val end = buffer.getShort(ends + 2 * index).toUnsignedInt()
                 val delta = buffer.getShort(deltas + 2 * index).toInt()
-                val rangeOffset = buffer.getShort(rangeOffsets + 2 * index).toUnsignedInt()
+                val rangeAddress = rangeOffsets + 2 * index
+                val rangeOffset = buffer.getShort(rangeAddress).toUnsignedInt()
                 if (start == 0xFFFF) return@repeat
                 for (code in start..end) {
-                    val glyph =
-                        if (rangeOffset == 0) {
-                            (code + delta) and 0xFFFF
-                        } else {
-                            val address = rangeOffsets + 2 * index + rangeOffset + 2 * (code - start)
-                            buffer.getShort(address).toUnsignedInt().let { if (it == 0) 0 else (it + delta) and 0xFFFF }
-                        }
+                    val glyph = format4Glyph(code, start, delta, rangeOffset, rangeAddress)
                     if (glyph != 0) put(code, glyph)
                 }
             }
         }
+    }
+
+    /** The glyph of [code] in the segment of a format 4 table starting at [start], 0 when none. */
+    private fun format4Glyph(code: Int, start: Int, delta: Int, rangeOffset: Int, rangeAddress: Int): Int {
+        if (rangeOffset == 0) return (code + delta) and 0xFFFF
+        val glyph = buffer.getShort(rangeAddress + rangeOffset + 2 * (code - start)).toUnsignedInt()
+        return if (glyph == 0) 0 else (glyph + delta) and 0xFFFF
     }
 
     private fun Short.toUnsignedInt(): Int = toInt() and 0xFFFF

@@ -64,7 +64,9 @@ jq -n '{version: "2.0", rawPath: "/img/departures.png", rawQueryString: "stopId=
   curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations > /tmp/smoke-image.json
 jq -e '.statusCode == 200 and .isBase64Encoded and
   (.headers | with_entries(.key |= ascii_downcase) | .["content-type"] == "image/png")' /tmp/smoke-image.json
-jq -r .body /tmp/smoke-image.json | base64 -d | head -c 24 | od -An -tx1 | tr -d ' \n' | grep -q '^89504e470d0a1a0a0000000d49484452000004b000000276$'
+# decoded to a file first: head would close the pipe of base64, which pipefail turns into a failure (SIGPIPE, 141)
+jq -r .body /tmp/smoke-image.json | base64 -d > /tmp/smoke-image.png
+head -c 24 /tmp/smoke-image.png | od -An -tx1 | tr -d ' \n' | grep -q '^89504e470d0a1a0a0000000d49484452000004b000000276$'
 
 # journeys between cities: discovery of the stations kept in DynamoDB, then from station to station, read from it
 journey='{"jsonrpc":"2.0","id":3,"method":"tools/call",

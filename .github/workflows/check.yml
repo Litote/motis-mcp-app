@@ -68,6 +68,11 @@ jobs:
         with:
           pattern: '\.(kt|kts|gradle|yml|yaml|toml|ts|tsx|mjs|cjs|html|css|tf)$'
 
+      # libresvg.so, the rasterizer of the images (native/resvg): without it, the tests of the rasterization are skipped
+      # (RenderTest, SharedImagesTest). Without cache: nothing a pull request could put in the cache of the release.
+      - name: Build the resvg library
+        run: docker build --output type=local,dest=native/build/x86_64 native/resvg
+
       - name: Build & test
         run: ./gradlew check
 
