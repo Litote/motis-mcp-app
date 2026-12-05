@@ -664,6 +664,8 @@ async function openTrip(tripId: string, realTimeTripId?: string): Promise<void> 
   panelTripArgs = args;
   panelTrip = null;
   updateTripPanel();
+  // on a phone, the panel above the boards, which scroll together: brought into view from a departure lower down
+  content.querySelector(".trip-panel")?.scrollIntoView?.({ block: "nearest" });
   await loadPanelTrip(tripId, args);
 }
 

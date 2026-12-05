@@ -1148,6 +1148,25 @@ describe("departures view", () => {
       expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: trip.tripId } });
     });
 
+    it("brings the trip panel into view, above the boards on a phone, when a departure lower down is clicked", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      app.answer({ ...board(), arriveBy: true });
+      await fullscreen(app, "fullscreen");
+      const scrolled: Element[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this);
+      };
+      try {
+        app.answer({ ...fixture<TripResult>("trip"), tripId: board().stopTimes[2].tripId });
+        (columns()[0].querySelector("tr[data-index='2']") as HTMLElement).click();
+        await flush();
+        expect(scrolled.map((e) => e.className)).toEqual(["trip-panel"]);
+      } finally {
+        delete (Element.prototype as Partial<Element>).scrollIntoView;
+      }
+    });
+
     it("refreshes both boards and the trip of the panel", async () => {
       const app = await loadView("departures");
       await app.toolResult({ stopId: "S1", time: "2026-10-12T08:00:00+02:00" }, board());
