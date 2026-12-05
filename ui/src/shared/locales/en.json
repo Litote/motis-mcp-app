@@ -42,6 +42,7 @@
   "departures.cancelled": "cancelled",
   "departures.onTime": "on time",
   "departures.none": "No departure in this period.",
+  "departures.noneArrivals": "No arrival in this period.",
   "departures.allDestinations": "All destinations",
   "departures.allOrigins": "All origins",
   "departures.destination": "Destination",

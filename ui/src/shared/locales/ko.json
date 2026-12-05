@@ -41,6 +41,7 @@
   "departures.cancelled": "운행 취소",
   "departures.onTime": "정시",
   "departures.none": "이 시간대에 출발 편이 없습니다.",
+  "departures.noneArrivals": "이 시간대에 도착 편이 없습니다.",
   "departures.allDestinations": "모든 행선지",
   "departures.allOrigins": "모든 출발지",
   "departures.destination": "행선지",

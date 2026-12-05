@@ -12,6 +12,33 @@ RUN npm ci --no-audit --no-fund
 COPY ui/ ./
 RUN npm run build
 
+# ─── resvg: the rasterizer of the images (render/Resvg.kt), for the target platform ───────────────────────────────
+# The build stage of native/resvg/Dockerfile (the library of the Lambda): keep both in step.
+FROM amazonlinux:2023@sha256:3d8551cc614021b91b8079a8924cc32b8e95c556da686740db2ac38dec438987 AS resvg
+ARG RUSTUP_VERSION=1.28.2
+ARG RUST_TOOLCHAIN=1.100.1
+ARG RESVG_VERSION=0.50.0
+ARG RESVG_SHA256=816086c4173ea575807a8a3cb6c13c44dcc989710a214f265ca3058471496d3c
+RUN dnf install -y gcc tar xz && dnf clean all
+RUN set -eu; \
+    arch="$(uname -m)"; \
+    case "$arch" in \
+      x86_64) sha=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c ;; \
+      aarch64) sha=e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c ;; \
+      *) echo "unsupported architecture $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${arch}-unknown-linux-gnu/rustup-init"; \
+    echo "$sha  /tmp/rustup-init" | sha256sum -c -; \
+    chmod +x /tmp/rustup-init; \
+    /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "$RUST_TOOLCHAIN"; \
+    rm /tmp/rustup-init
+ADD --checksum=sha256:${RESVG_SHA256} \
+    https://github.com/linebender/resvg/releases/download/v${RESVG_VERSION}/resvg-${RESVG_VERSION}.tar.xz /build/resvg.tar.xz
+WORKDIR /build
+RUN tar xJf resvg.tar.xz --strip-components=1 && rm resvg.tar.xz
+RUN ~/.cargo/bin/cargo build --release --offline --locked -p resvg-capi --no-default-features --features text,system-fonts \
+    && strip target/release/libresvg.so
+
 # ─── Server ───────────────────────────────────────────────────────────────────
 FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS server
 WORKDIR /build
@@ -25,6 +52,8 @@ COPY tools/station-names/build.gradle.kts tools/station-names/
 # change: reused from the cache of the CI (ci.yml) when only the sources change
 RUN ./gradlew --no-daemon --console=plain :server:resolveInstallDistDependencies
 COPY server server
+# the texts of the views, also those of the images (server/build.gradle.kts)
+COPY ui/src/shared/locales ui/src/shared/locales
 COPY web/public/logo.svg web/public/logo-128.png web/public/
 COPY --from=ui /build/ui/dist ui/dist
 ARG VERSION_NAME=main-SNAPSHOT
@@ -38,8 +67,16 @@ RUN chmod -R a+rX server/build/install/server
 # Only the modules of the JDK used by the server (jdeps): a runtime of ~70 MB instead of the full JRE. Temurin ships no
 # jmods, jlink links the runtime it runs on: this stage runs on the target platform.
 FROM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS jre
-RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,jdk.unsupported \
+# jdk.localedata: the dates of the images in their languages (render/Messages.kt), English only otherwise
+RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,jdk.unsupported,jdk.localedata \
+    --include-locales=cs,da,de,el,en,es,fi,fr,hu,it,nb,nl,pl,pt,pt-PT,ro,ru,sv,tr,uk \
     --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output /opt/jre
+# checked with this runtime: a French date ("sam. 5 déc.", not "Dec 5, Sat")
+RUN printf '%s\n' 'public class LocaleCheck { public static void main(String[] a) { System.out.println(java.time.LocalDate.of(2026, 12, 5)' \
+      '.format(java.time.format.DateTimeFormatter.ofLocalizedPattern("MMMEd").withLocale(java.util.Locale.FRENCH))); } }' > /tmp/LocaleCheck.java \
+    && javac -d /tmp /tmp/LocaleCheck.java \
+    && /opt/jre/bin/java -cp /tmp LocaleCheck | grep -q '^sam\. 5 d' \
+    && rm /tmp/LocaleCheck.java /tmp/LocaleCheck.class
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
@@ -54,6 +91,8 @@ ENV JAVA_HOME=/opt/java
 ENV PATH="$JAVA_HOME/bin:$PATH"
 COPY --from=jre /opt/jre /opt/java
 COPY --from=server /build/server/build/install/server /opt/motis-mcp-app
+COPY --from=resvg /build/target/release/libresvg.so /opt/motis-mcp-app/lib/libresvg.so
+ENV MOTIS_RESVG_LIBRARY=/opt/motis-mcp-app/lib/libresvg.so
 # AOT cache (JEP 483, 514, 515): the classes loaded and linked, and the profiles of a training run, at the start of the
 # server (stdio: initialize, the tools, the views). Built with the runtime and the jars of this image: they must not
 # change after.

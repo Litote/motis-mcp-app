@@ -6,6 +6,8 @@
 set -euo pipefail
 
 bootstrap=$1
+# the resvg library of the images, in lib/ of the function as in its zip
+resvg=$2
 
 # DynamoDB Local checks no signature, only that the request has one
 dynamodb() {
@@ -29,8 +31,11 @@ run_function() {
     -e AWS_ENDPOINT_URL_DYNAMODB=http://host.docker.internal:8000 \
     -e "AWS_ENDPOINT_URL_S3=http://host.docker.internal:$MOCK_S3_PORT" \
     -v "$bootstrap:/var/runtime/bootstrap:ro" \
+    -v "$resvg:/var/task/lib/libresvg.so:ro" \
     public.ecr.aws/lambda/provided:al2023 "$3"
 }
+# on a failure: the logs of the function, with the exception of a failed request
+trap 'echo "--- logs of the function"; docker logs lambda 2>&1 | tail -60' ERR
 run_function lambda 9000 bootstrap
 run_function refresh 9001 refresh
 sleep 3
@@ -53,6 +58,25 @@ invoke '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.tools | map(.name) | index("plan_journey"))'
 invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://motis/explorer.html"}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.contents[0].text | contains("<html"))'
+
+# image of a departures board (GET /img/departures.png): the tool called in the process, the SVG rasterized by resvg
+# (FFM downcalls of the native image), a PNG of 1200×630
+jq -n '{version: "2.0", rawPath: "/img/departures.png", rawQueryString: "stopId=stop&lang=fr",
+    headers: {host: "localhost"}, requestContext: {http: {method: "GET", path: "/img/departures.png"}}, isBase64Encoded: false}' |
+  curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations > /tmp/smoke-image.json
+jq -c '{statusCode, body: (if .isBase64Encoded then "(binary)" else .body end)}' /tmp/smoke-image.json | cut -c1-300
+jq -e '.statusCode == 200 and .isBase64Encoded and
+  (.headers | with_entries(.key |= ascii_downcase) | .["content-type"] == "image/png")' /tmp/smoke-image.json
+# decoded to a file first: head would close the pipe of base64, which pipefail turns into a failure (SIGPIPE, 141)
+jq -r .body /tmp/smoke-image.json | base64 -d > /tmp/smoke-image.png
+head -c 24 /tmp/smoke-image.png | od -An -tx1 | tr -d ' \n' | grep -q '^89504e470d0a1a0a0000000d49484452000004b000000276$'
+
+# its text alternative, the day in French: the locales included in the native image (-H:IncludeLocales)
+jq -n '{version: "2.0", rawPath: "/img/departures.txt", rawQueryString: "stopId=stop&lang=fr&at=2026-12-05T13:05:00Z",
+    headers: {host: "localhost"}, requestContext: {http: {method: "GET", path: "/img/departures.txt"}}, isBase64Encoded: false}' |
+  curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations > /tmp/smoke-alt.json
+jq -r .body /tmp/smoke-alt.json | head -1
+jq -e '.statusCode == 200 and (.body | contains("sam. 5 déc."))' /tmp/smoke-alt.json
 
 # journeys between cities: discovery of the stations kept in DynamoDB, then from station to station, read from it
 journey='{"jsonrpc":"2.0","id":3,"method":"tools/call",

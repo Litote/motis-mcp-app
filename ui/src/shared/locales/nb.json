@@ -42,6 +42,7 @@
   "departures.cancelled": "innstilt",
   "departures.onTime": "i rute",
   "departures.none": "Ingen avgang i denne perioden.",
+  "departures.noneArrivals": "Ingen ankomst i denne perioden.",
   "departures.allDestinations": "Alle destinasjoner",
   "departures.allOrigins": "Alle avgangssteder",
   "departures.destination": "Destinasjon",

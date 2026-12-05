@@ -107,6 +107,36 @@ data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
 }
 
+# Images of the results (/img/*): cached by their URL (the query string), for the time the Lambda gives in
+# Cache-Control (a minute for the board of now, an hour for a fixed time). No header nor cookie in the key: without the
+# `lang` argument, an image is in English
+resource "aws_cloudfront_cache_policy" "images" {
+  name        = "${var.name}-images"
+  min_ttl     = 0
+  default_ttl = 60
+  max_ttl     = 86400
+
+  parameters_in_cache_key_and_forwarded_to_origin {
+    # the compression of the text alternatives by CloudFront (compress of the behavior); the PNG are not compressed
+    enable_accept_encoding_brotli = true
+    enable_accept_encoding_gzip   = true
+    cookies_config {
+      cookie_behavior = "none"
+    }
+    headers_config {
+      header_behavior = "none"
+    }
+    query_strings_config {
+      query_string_behavior = "all"
+    }
+  }
+}
+
+# Any site can read the images and their text alternatives (e.g. fetched by a page embedding a view)
+data "aws_cloudfront_response_headers_policy" "simple_cors" {
+  name = "Managed-SimpleCORS"
+}
+
 # A function URL rejects a Host header other than its own
 data "aws_cloudfront_origin_request_policy" "all_viewer_except_host" {
   name = "Managed-AllViewerExceptHostHeader"
@@ -202,6 +232,20 @@ resource "aws_cloudfront_distribution" "app" {
     compress                 = true
     cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
     origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+  }
+
+  # Images of the results, made by the Lambda (/img/<view>.png and .txt): cached, see the cache policy. The origin
+  # request policy forwards CloudFront-Viewer-Address, the client of the rate limit of the Lambda
+  ordered_cache_behavior {
+    path_pattern               = "/img/*"
+    target_origin_id           = "mcp"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = aws_cloudfront_cache_policy.images.id
+    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.simple_cors.id
   }
 
   restrictions {

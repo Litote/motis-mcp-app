@@ -1,0 +1,299 @@
+package org.litote.motis.mcp.render
+
+import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.content.OutgoingContent
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.routing.get
+import io.ktor.server.routing.head
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.modelcontextprotocol.kotlin.sdk.server.ClientConnection
+import io.modelcontextprotocol.kotlin.sdk.server.Server
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
+import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageRequest
+import io.modelcontextprotocol.kotlin.sdk.types.CreateMessageResult
+import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ElicitRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.ElicitResult
+import io.modelcontextprotocol.kotlin.sdk.types.ElicitationCompleteNotification
+import io.modelcontextprotocol.kotlin.sdk.types.EmptyResult
+import io.modelcontextprotocol.kotlin.sdk.types.ListRootsRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ListRootsResult
+import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotification
+import io.modelcontextprotocol.kotlin.sdk.types.PingRequest
+import io.modelcontextprotocol.kotlin.sdk.types.RequestId
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.ServerNotification
+import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.litote.motis.mcp.MotisMcpConfig
+import org.litote.motis.mcp.ToolErrorKind
+import org.litote.motis.mcp.dto.DeparturesResult
+import org.litote.motis.mcp.tools.ToolErrorRecorder
+import java.time.Instant
+import java.time.format.DateTimeParseException
+
+private val logger = KotlinLogging.logger {}
+
+/** Path of the images: `/img/<view>.png` (the image) and `/img/<view>.txt` (its text alternative). */
+const val IMAGES_PATH = "/img"
+
+/** An argument of a shared view that cannot be used: answered by a 400, with its message. */
+class InvalidShareRequest(message: String) : IllegalArgumentException(message)
+
+/**
+ * Images of the results of the tools, made without an assistant, to share them (e.g. on Mastodon: attached to a post,
+ * or the preview of a link to a view): the tool is called in the process, with the arguments of the URL, and its
+ * result drawn by Kotlin in SVG, rasterized by [resvg].
+ *
+ * The time of the data is fixed by the `at` argument (an instant), so that the image of a URL never changes and can be
+ * cached by CloudFront: every Mastodon server fetches the preview of a link by itself, within seconds.
+ */
+class SharedImages(
+    private val tools: Server,
+    private val resvg: Resvg?,
+    private val site: String?,
+    private val source: String?,
+    /** Where the images are rasterized (CPU-bound): not on the threads of the HTTP engine. */
+    private val renderDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val clock: () -> Instant = Instant::now,
+) {
+    /** A shared view: its tool and the arguments of the URL it accepts. */
+    private class View(val tool: String, val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject)
+
+    private val views: Map<String, View> =
+        mapOf(
+            "departures" to
+                View("departures") { parameters, layout, messages, at ->
+                    val stop = parameters["stop"]?.trim()?.takeIf { it.isNotEmpty() }
+                    val stopId = parameters["stopId"]?.trim()?.takeIf { it.isNotEmpty() }
+                    if (stop == null && stopId == null) throw InvalidShareRequest("'stop' or 'stopId' is required")
+                    val maxCount = if (layout == Layout.CARD) CARD_ROWS else MAX_FULL_ROWS
+                    val count = parameters["count"]?.let { it.toIntOrNull()?.takeIf { count -> count in 1..MAX_FULL_ROWS } ?: throw InvalidShareRequest("invalid count") }
+                    JsonObject(
+                        buildMap {
+                            stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
+                            stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
+                            at?.let { put("time", JsonPrimitive(it.toString())) }
+                            put("count", JsonPrimitive(minOf(count ?: DEFAULT_FULL_ROWS, maxCount)))
+                            parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
+                            parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }
+                            parameters["via"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("via", JsonPrimitive(it.take(MAX_TEXT))) }
+                            parameters["lines"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("lines", JsonPrimitive(it.take(MAX_TEXT))) }
+                            parameters["modes"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("modes", JsonPrimitive(it.take(MAX_TEXT))) }
+                            put("language", JsonPrimitive(messages.language))
+                        },
+                    )
+                },
+        )
+
+    /**
+     * Response to a request of an image: [body] of [contentType], cached [cacheSeconds], not cached when null (no-store:
+     * else CloudFront would keep it for the default TTL of its cache policy).
+     */
+    class Answer(val status: HttpStatusCode, val contentType: ContentType, val body: ByteArray, val cacheSeconds: Int?) {
+        val text: String get() = body.decodeToString()
+
+        companion object {
+            fun text(status: HttpStatusCode, text: String, cacheSeconds: Int? = null) =
+                Answer(status, ContentType.Text.Plain.withParameter("charset", "utf-8"), text.toByteArray(), cacheSeconds)
+        }
+    }
+
+    /**
+     * The image (`png`) or text alternative (`txt`) of [view] for the URL [parameters], in the language of their `lang`
+     * (English by default): only the URL chooses the image, the key of its cache (not Accept-Language).
+     */
+    suspend fun answer(view: String, extension: String, parameters: Parameters): Answer {
+        val shared = views[view]
+        if (shared == null || extension !in setOf("png", "txt")) return Answer.text(HttpStatusCode.NotFound, "Not found")
+        if (extension == "png" && resvg == null) return Answer.text(HttpStatusCode.ServiceUnavailable, "Images are not available on this server")
+        val image =
+            try {
+                val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
+                val at = parameters["at"]?.let(::instant)
+                val messages = Messages.of(parameters["lang"])
+                val error = ToolErrorRecorder()
+                val result = withContext(error) { callTool(shared.tool, shared.arguments(parameters, layout, messages, at)) }
+                if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
+                val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), result.structuredContent ?: JsonObject(emptyMap()))
+                DeparturesImage(departures, layout, messages, at ?: clock(), site, source)
+            } catch (e: InvalidShareRequest) {
+                return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
+            }
+        val cache = if (parameters["at"] != null) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
+        if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
+        image.undrawableText()?.let {
+            return Answer.text(
+                HttpStatusCode.UnprocessableEntity,
+                "The images cannot draw \"$it\" (only Latin, Greek and Cyrillic letters): use the text alternative (.txt)",
+                cache,
+            )
+        }
+        return try {
+            val png = withContext(renderDispatcher) { resvg!!.png(image.svg()) }
+            Answer(HttpStatusCode.OK, ContentType.Image.PNG, png, cache)
+        } catch (e: RenderException) {
+            logger.error(e) { "Rendering of the $view image failed" }
+            Answer.text(HttpStatusCode.InternalServerError, "Rendering failed")
+        }
+    }
+
+    /**
+     * The answer of an error of the tool, from its kind (recorded by the tool, see [ToolErrorRecorder]): the request
+     * (400) and the place (404) are cached a minute; MOTIS and the server (5xx) not at all, the next request may work.
+     */
+    private fun toolError(message: String, error: ToolErrorRecorder): Answer =
+        when (error.kind.takeUnless { error.internal }) {
+            ToolErrorKind.INVALID -> Answer.text(HttpStatusCode.BadRequest, message, ERROR_CACHE_SECONDS)
+            ToolErrorKind.NOT_FOUND -> Answer.text(HttpStatusCode.NotFound, message, ERROR_CACHE_SECONDS)
+            ToolErrorKind.UNAVAILABLE -> Answer.text(HttpStatusCode.ServiceUnavailable, message)
+            ToolErrorKind.UPSTREAM -> Answer.text(HttpStatusCode.BadGateway, message)
+            null -> Answer.text(HttpStatusCode.InternalServerError, message)
+        }
+
+    private suspend fun callTool(name: String, arguments: JsonObject): CallToolResult {
+        val tool = tools.tools[name] ?: error("no tool $name")
+        return tool.handler(DetachedConnection, CallToolRequest(CallToolRequestParams(name = name, arguments = arguments)))
+    }
+
+    private fun instant(value: String): Instant =
+        try {
+            // the + of an offset written as is in a URL is decoded as a space
+            Instant.parse(value.trim().replace(' ', '+'))
+        } catch (_: DateTimeParseException) {
+            throw InvalidShareRequest("'at' must be an ISO-8601 instant, e.g. 2026-12-05T14:05:00Z")
+        }
+
+    companion object {
+        /** Rows of a link preview: readable once shrunk to 640×360. */
+        const val CARD_ROWS = 5
+        const val DEFAULT_FULL_ROWS = 10
+        const val MAX_FULL_ROWS = 30
+
+        /** Longest text argument (a stop name). */
+        private const val MAX_TEXT = 200
+
+        /** Image of a fixed time (`at`): cached an hour (its real time is the one of its first rendering). */
+        const val FIXED_CACHE_SECONDS = 3600
+
+        /** Image of now: cached a minute, the time the Mastodon servers fetch the preview of a new post. */
+        const val NOW_CACHE_SECONDS = 60
+
+        private const val ERROR_CACHE_SECONDS = 60
+
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** Footer of the images of [config]: the name of the instance, and the source of the data. */
+        fun of(tools: Server, resvg: Resvg?, config: MotisMcpConfig): SharedImages =
+            SharedImages(
+                tools,
+                resvg,
+                site = config.identity.title,
+                source = sourceOf(config.baseUrl),
+            )
+
+        /** The source of the data of the images: Transitous, else the host of the MOTIS server at [baseUrl]. */
+        internal fun sourceOf(baseUrl: String): String? =
+            if (MotisMcpConfig.isTransitous(baseUrl)) "Transitous" else Regex("""^https?://([^/:]+)""").find(baseUrl)?.groupValues?.get(1)
+    }
+}
+
+/** The images of [images] at `/img/<view>.<png|txt>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
+fun Application.sharedImages(images: SharedImages) {
+    routing {
+        route("$IMAGES_PATH/{file}") {
+            get { respondImage(call, images, head = false) }
+            head { respondImage(call, images, head = true) }
+        }
+    }
+}
+
+private suspend fun respondImage(call: ApplicationCall, images: SharedImages, head: Boolean) {
+    val file = call.parameters["file"].orEmpty()
+    val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), call.request.queryParameters)
+    call.response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
+    if (head) {
+        // the headers of the GET, without its body
+        call.respond(
+            object : OutgoingContent.NoContent() {
+                override val status = answer.status
+                override val contentType = answer.contentType
+                override val contentLength = answer.body.size.toLong()
+            },
+        )
+    } else {
+        call.respondBytes(answer.body, answer.contentType, answer.status)
+    }
+}
+
+/**
+ * The connection of a tool called outside of an MCP session (the images): the tools of the server send nothing to the
+ * client, a request to it is a bug.
+ */
+private object DetachedConnection : ClientConnection {
+    override val sessionId: String = "detached"
+
+    override suspend fun notification(notification: ServerNotification, relatedRequestId: RequestId?) {
+        // nothing to send: no client
+    }
+
+    override suspend fun ping(request: PingRequest, options: RequestOptions?): EmptyResult = unsupported()
+
+    override suspend fun createMessage(request: CreateMessageRequest, options: RequestOptions?): CreateMessageResult = unsupported()
+
+    override suspend fun listRoots(request: ListRootsRequest, options: RequestOptions?): ListRootsResult = unsupported()
+
+    override suspend fun createElicitation(
+        message: String,
+        requestedSchema: ElicitRequestParams.RequestedSchema,
+        options: RequestOptions?,
+    ): ElicitResult = unsupported()
+
+    override suspend fun createElicitation(message: String, elicitationId: String, url: String, options: RequestOptions?): ElicitResult =
+        unsupported()
+
+    override suspend fun createElicitation(request: ElicitRequest, options: RequestOptions?): ElicitResult = unsupported()
+
+    override suspend fun sendLoggingMessage(notification: LoggingMessageNotification) {
+        // nothing to send: no client
+    }
+
+    override suspend fun sendResourceUpdated(notification: ResourceUpdatedNotification) {
+        // nothing to send: no client
+    }
+
+    override suspend fun sendResourceListChanged() {
+        // nothing to send: no client
+    }
+
+    override suspend fun sendToolListChanged() {
+        // nothing to send: no client
+    }
+
+    override suspend fun sendPromptListChanged() {
+        // nothing to send: no client
+    }
+
+    override suspend fun sendElicitationComplete(notification: ElicitationCompleteNotification) {
+        // nothing to send: no client
+    }
+
+    private fun unsupported(): Nothing = throw UnsupportedOperationException("no client: tool called outside of an MCP session")
+}

@@ -1202,6 +1202,12 @@
       "glob": "kotlin/kotlin.kotlin_builtins"
     },
     {
+      "glob": "render/fonts/*"
+    },
+    {
+      "glob": "render/locales/*.json"
+    },
+    {
       "glob": "simplelogger.properties"
     },
     {
@@ -1241,5 +1247,53 @@
       "module": "java.base",
       "glob": "sun/net/idn/uidna.spp"
     }
-  ]
+  ],
+  "foreign": {
+    "downcalls": [
+      {
+        "returnType": "void*",
+        "parameterTypes": []
+      },
+      {
+        "returnType": "void",
+        "parameterTypes": [
+          "void*"
+        ]
+      },
+      {
+        "returnType": "void",
+        "parameterTypes": [
+          "void*",
+          "void*"
+        ]
+      },
+      {
+        "returnType": "void",
+        "parameterTypes": [
+          "void*",
+          "void*",
+          "jlong"
+        ]
+      },
+      {
+        "returnType": "jint",
+        "parameterTypes": [
+          "void*",
+          "jlong",
+          "void*",
+          "void*"
+        ]
+      },
+      {
+        "returnType": "void",
+        "parameterTypes": [
+          "void*",
+          "struct(jfloat, jfloat, jfloat, jfloat, jfloat, jfloat)",
+          "jint",
+          "jint",
+          "void*"
+        ]
+      }
+    ]
+  }
 }

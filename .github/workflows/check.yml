@@ -29,13 +29,6 @@ jobs:
     permissions:
       contents: read
 
-    # DynamoDB store of the stations of the journeys between cities (DynamoDbCityStationsStoreTest)
-    services:
-      dynamodb:
-        image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 # latest of 2026-10-15
-        ports:
-          - 8000:8000
-
     # every step: an input of the tests, which the steps after the build would otherwise run again without it (and
     # without the coverage of the DynamoDB store)
     env:
@@ -47,6 +40,10 @@ jobs:
           persist-credentials: false
           ref: ${{ inputs.ref }}
           fetch-depth: 0
+
+      # DynamoDB Local, its image in .github/dynamodb-local/Dockerfile (updated by Dependabot)
+      - name: Start DynamoDB Local
+        run: docker run --detach --rm --publish 8000:8000 "$(sed -n 's/^FROM //p' .github/dynamodb-local/Dockerfile)"
 
       # views (ui/) bundled by the Gradle build, web chat tests
       - name: Set up Node.js
@@ -67,6 +64,11 @@ jobs:
         id: detect-changes
         with:
           pattern: '\.(kt|kts|gradle|yml|yaml|toml|ts|tsx|mjs|cjs|html|css|tf)$'
+
+      # libresvg.so, the rasterizer of the images (native/resvg): without it, the tests of the rasterization are skipped
+      # (RenderTest, SharedImagesTest). Without cache: nothing a pull request could put in the cache of the release.
+      - name: Build the resvg library
+        run: docker build --output type=local,dest=native/build/x86_64 native/resvg
 
       - name: Build & test
         run: ./gradlew check

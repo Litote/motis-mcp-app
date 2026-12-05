@@ -33,12 +33,18 @@ GRADLE := ./gradlew --no-daemon --console=plain -Dmaven.repo.local=/m2/repositor
 # ─── Build ────────────────────────────────────────────────────────────────────
 
 .PHONY: build
-build: ui gradle-permissions
+build: ui resvg gradle-permissions
 	$(DOCKER_GRADLE) "$(GRADLE) :lambda:packageNative"
 	@echo "✓ Lambda zip ($(LAMBDA_ARCH)): $(ZIP)"
 
-# DynamoDB Local of `make trace`, with the table of the stations of the journeys between cities (see ci.yml)
-DYNAMODB_IMAGE := amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+# libresvg.so, the rasterizer of the images, for the Lambda architecture (native/resvg), put in lib/ of the zip
+.PHONY: resvg
+resvg:
+	docker build --platform $(LAMBDA_PLATFORM) --output type=local,dest=$(ROOT)/native/build/$(LAMBDA_ARCH) $(ROOT)/native/resvg
+
+# DynamoDB Local of `make trace`, with the table of the stations of the journeys between cities: the image of the
+# workflows, updated by Dependabot (.github/dynamodb-local/Dockerfile)
+DYNAMODB_IMAGE := $(shell sed -n 's/^FROM //p' $(ROOT)/.github/dynamodb-local/Dockerfile)
 DYNAMODB_PORT  := 18000
 DYNAMODB_AWS   := AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_REGION=eu-west-3 aws dynamodb --endpoint-url http://localhost:$(DYNAMODB_PORT) --no-cli-pager
 

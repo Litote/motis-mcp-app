@@ -34,12 +34,13 @@ private class S3Object(val bytes: ByteArray, val lastModified: ZonedDateTime)
 
 private val s3Objects = ConcurrentHashMap<String, S3Object>()
 
-/** Resource answering a request of the journeys from Paris to Nantes, null for any other request. */
+/** Resource answering a request of the journeys from Paris to Nantes, or of the departures of a stop, null for any other request. */
 private fun fixture(path: String, query: Map<String, String>): String? =
     when (path) {
         "/api/v1/geocode" -> mapOf("Paris" to "geocode-paris", "Nantes" to "geocode-nantes")[query["text"]]
         // the centers of the cities are coordinates, the stations are stop ids
         "/api/v6/plan" -> if (query["fromPlace"].orEmpty().contains(',')) "plan-centers" else "plan-stations"
+        "/api/v6/stoptimes" -> "stoptimes"
         else -> null
     }
 

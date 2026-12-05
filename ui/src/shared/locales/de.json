@@ -42,6 +42,7 @@
   "departures.cancelled": "fällt aus",
   "departures.onTime": "pünktlich",
   "departures.none": "Keine Abfahrt in diesem Zeitraum.",
+  "departures.noneArrivals": "Keine Ankunft in diesem Zeitraum.",
   "departures.allDestinations": "Alle Ziele",
   "departures.allOrigins": "Alle Herkunftsorte",
   "departures.destination": "Ziel",

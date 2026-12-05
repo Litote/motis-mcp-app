@@ -42,6 +42,7 @@
   "departures.cancelled": "iptal",
   "departures.onTime": "zamanında",
   "departures.none": "Bu dönemde kalkış yok.",
+  "departures.noneArrivals": "Bu dönemde varış yok.",
   "departures.allDestinations": "Tüm varış noktaları",
   "departures.allOrigins": "Tüm kalkış noktaları",
   "departures.destination": "Varış noktası",

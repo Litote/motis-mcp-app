@@ -21,6 +21,9 @@ import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
 import org.litote.motis.mcp.apps.loadViews
+import org.litote.motis.mcp.render.Resvg
+import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.render.sharedImages
 import kotlin.system.exitProcess
 
 // lazy: the logging library must be configured before its first use (see main)
@@ -31,7 +34,8 @@ private const val USAGE =
 Usage: motis-mcp-app [--stdio | --http [--port <port>] [--host <host>]]
 
   --stdio          MCP over stdin/stdout (default)
-  --http           MCP over Streamable HTTP, endpoint /mcp (and /mcp/chatgpt, /mcp/claude)
+  --http           MCP over Streamable HTTP, endpoint /mcp (and /mcp/chatgpt, /mcp/claude), and the images of the
+                   results at /img (e.g. /img/departures.png?stop=Lyon+Part-Dieu)
   --port <port>    HTTP port (default 3001)
   --host <host>    HTTP bind address (default 127.0.0.1)
 
@@ -50,6 +54,8 @@ Environment:
   MCP_ALLOWED_HOSTS    comma-separated host names accepted in HTTP mode (default: localhost only)
   MOTIS_SNCF_REALTIME  true (default): real time of the SNCF GTFS-RT feed for the SNCF trains without real time in MOTIS,
                        and service alerts of the SNCF trains
+  MOTIS_RESVG_LIBRARY  path of the resvg library rendering the images (default: libresvg.so in the library path);
+                       without it, no image
   MOTIS_REPORTS_BUCKET S3 bucket of the problems reported from the views and the web chat (default: none, in the logs);
                        requires AWS_REGION
 """
@@ -136,6 +142,7 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
             mcpStatelessStreamableHttp(path = MCP_ROUTE, allowedHosts = config.allowedHosts?.plus(listOf("localhost", "127.0.0.1"))) {
                 create(viewDomain(config), mcpHost())
             }
+            sharedImages(SharedImages.of(create(null, null), Resvg.load(), config))
         }.start(wait = true)
     } else {
         runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }

@@ -98,6 +98,9 @@ The stations and free-floating vehicles (bikes, scooters, cars) around a place, 
 
 [MCP server reference](docs/MCP-SERVER.md): the tools, the configuration and the setup of the MCP clients
 
+[Images of the results](docs/IMAGES.md): the departure boards as images, to share them without an
+assistant
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): structure of the project, tests, quality, commit conventions and release.

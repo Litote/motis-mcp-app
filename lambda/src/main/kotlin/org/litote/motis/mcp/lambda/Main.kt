@@ -13,6 +13,9 @@ import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.apps.loadViews
+import org.litote.motis.mcp.render.Resvg
+import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.render.sharedImages
 import org.litote.motis.mcp.rejectUnknownMcpHosts
 import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.viewDomain
@@ -51,13 +54,18 @@ private fun applyLogLevel() {
  * [guard] rejects the requests that do not come through CloudFront, and limits the tool calls of each client.
  * The Ktor application is built once per Lambda instance and reused by its invocations.
  */
-class McpLambda internal constructor(private val guard: RequestGuard?, createServer: RoutingContext.() -> Server) {
-    constructor(createServer: RoutingContext.() -> Server) : this(null, createServer)
+class McpLambda internal constructor(
+    private val guard: RequestGuard?,
+    images: SharedImages?,
+    createServer: RoutingContext.() -> Server,
+) {
+    constructor(createServer: RoutingContext.() -> Server) : this(null, null, createServer)
 
     private val server: EmbeddedServer<LambdaEngine, LambdaEngine.Configuration> =
         embeddedServer(LambdaEngine) {
             rejectUnknownMcpHosts()
             mcpStatelessStreamableHttp(path = MCP_ROUTE, enableDnsRebindingProtection = false) { createServer() }
+            images?.let { sharedImages(it) }
         }.apply { start(wait = false) }
 
     suspend fun handle(event: FunctionUrlEvent): FunctionUrlResponse {
@@ -95,7 +103,8 @@ fun createMcpLambda(): McpLambda {
     )
     val views = loadViews(config.tiles)
     val cityStations = config.cityStationsStore()
-    return McpLambda(RequestGuard.fromEnv(System.getenv())) {
+    val images = SharedImages.of(createMotisMcpServer(gateway, config, views, cityStations), Resvg.load(), config)
+    return McpLambda(RequestGuard.fromEnv(System.getenv()), images) {
         createMotisMcpServer(gateway, config, views, cityStations, viewDomain(config), host = mcpHost())
     }
 }

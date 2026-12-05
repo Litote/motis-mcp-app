@@ -74,11 +74,15 @@ updates:
         patterns:
           - "*"
 
-  # MCP server (Dockerfile) and web chat (web/Dockerfile)
+  # MCP server (Dockerfile), web chat (web/Dockerfile), libresvg of the Lambda (native/resvg/Dockerfile) and DynamoDB
+  # Local of the workflows (.github/dynamodb-local/Dockerfile). The ARGs of the build of libresvg (rustup, Rust, resvg)
+  # are updated by .github/workflows/unmanaged-versions.yml
   - package-ecosystem: "docker"
     directories:
       - "/"
       - "/web"
+      - "/native/resvg"
+      - "/.github/dynamodb-local"
     schedule:
       interval: "weekly"
     cooldown:
@@ -93,3 +97,7 @@ updates:
       node:
         patterns:
           - "node"
+      # Dockerfile and native/resvg/Dockerfile build libresvg on the same image: bump them in a single PR
+      amazonlinux:
+        patterns:
+          - "amazonlinux"

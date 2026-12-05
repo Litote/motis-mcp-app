@@ -42,6 +42,7 @@
   "departures.cancelled": "soppresso",
   "departures.onTime": "in orario",
   "departures.none": "Nessuna partenza in questo periodo.",
+  "departures.noneArrivals": "Nessun arrivo in questo periodo.",
   "departures.allDestinations": "Tutte le destinazioni",
   "departures.allOrigins": "Tutte le provenienze",
   "departures.destination": "Destinazione",

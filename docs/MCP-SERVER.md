@@ -151,6 +151,7 @@ MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --http 
 | `MOTIS_REPAIR_SHAPES`    | `true`                                           | repair of the detours of the shapes of the journeys (see below) |
 | `MOTIS_CITY_STATIONS_TABLE` | in memory                                     | DynamoDB table of the stations of the journeys between cities (partition key `pair`, string; TTL attribute `expiresAt`), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_DYNAMODB`, e.g. DynamoDB Local), with the default AWS credentials |
 | `MOTIS_REPORTS_BUCKET`   | in the logs                                      | S3 bucket of the problems reported from the views and the web chat (see below), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_S3`), written with the default AWS credentials |
+| `MOTIS_RESVG_LIBRARY`    | `libresvg.so` in the library path                | resvg library rendering the [images of the results](IMAGES.md) (`/img`); without it, no image |
 
 The views and the web chat have a "Report a problem" button: a form where the user describes the problem, may give an
 e-mail address, and checks and edits what is sent with it (the view, the arguments of its last tool call, the language,
