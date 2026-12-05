@@ -5,6 +5,11 @@ import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.tools.hhmm
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /** Format of an image: the preview of a link (small, few rows, big text) or the whole result. */
 enum class Layout(val value: String) {
@@ -99,6 +104,29 @@ class DeparturesImage(
     /** The message of an empty board. */
     private val none get() = messages.t(if (result.arriveBy) "departures.noneArrivals" else "departures.none")
 
+    private val zone: ZoneId = runCatching { ZoneId.of(tz) }.getOrDefault(ZoneOffset.UTC)
+
+    /** Day of the board at the stop. */
+    private val boardDay = at.atZone(zone).toLocalDate()
+
+    /**
+     * Under the name of the stop: departures or arrivals, the day and the time of the data, e.g. "Departures · Sat, Dec
+     * 5 · 14:05" ("Départs · sam. 5 déc. · 14:05"): a link preview stays for days on the Mastodon servers.
+     */
+    private val heading: String get() = "$title · $day · ${hhmm(at.toString(), tz)}"
+
+    /** The day of the board in the language of the image, e.g. "Sat, Dec 5". */
+    private val day: String
+        get() = boardDay.format(DateTimeFormatter.ofLocalizedPattern("MMMEd").withLocale(Locale.forLanguageTag(messages.language)))
+
+    /** The mark of a time on another day than the board, e.g. "+1d" ("J+1" in French), as in the view; else null. */
+    private fun dayShift(st: StopTimeDto): String? {
+        val time = st.scheduledTime ?: st.time ?: return null
+        val days = runCatching { ChronoUnit.DAYS.between(boardDay, Instant.parse(time).atZone(zone).toLocalDate()) }.getOrDefault(0L)
+        if (days == 0L) return null
+        return messages.t("departures.dayShift", "shift" to if (days > 0) "+$days" else "−${-days}")
+    }
+
     fun svg(): Svg {
         val m = metrics
         val listHeight = if (rows.isEmpty()) m.rowHeight else m.rowHeight * rows.size
@@ -107,7 +135,7 @@ class DeparturesImage(
         return Svg.build(m.width, height, Colors.BACKGROUND) {
             val right = m.width - m.padding
             text(m.padding, m.padding + m.title * 0.9, result.stop.name, TextStyle(m.title, Colors.TEXT, bold = true), maxWidth = right - m.padding)
-            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, "$title · ${hhmm(at.toString(), tz)}", TextStyle(m.subtitle, Colors.SECONDARY))
+            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, Colors.SECONDARY))
             rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, Colors.BORDER)
             if (rows.isEmpty()) {
                 text(m.padding, m.headerHeight + m.rowHeight * 0.62, none, TextStyle(m.label, Colors.SECONDARY))
@@ -152,7 +180,9 @@ class DeparturesImage(
             end -= text(end, center + m.status * 0.36, state, TextStyle(m.status, stateColor, bold = st.cancelled || delay(st) > 0), anchor = Anchor.END) + m.status
         }
 
-        val labelX = badgeX + badgeColumn + m.badge
+        // before the destination: the mark of a departure on another day than the board
+        var labelX = badgeX + badgeColumn + m.badge
+        dayShift(st)?.let { labelX += text(labelX, baseline, it, TextStyle(m.label * 0.8, Colors.SECONDARY, bold = true)) + m.label * 0.4 }
         text(labelX, baseline, label(st), TextStyle(m.label, if (st.cancelled) Colors.SECONDARY else Colors.TEXT), maxWidth = end - labelX)
     }
 
@@ -171,10 +201,11 @@ class DeparturesImage(
      */
     fun undrawableText(): String? =
         sequence {
-            yield(title)
+            yield(heading)
             yield(result.stop.name)
             if (rows.isEmpty()) yield(none)
             rows.forEach { st ->
+                dayShift(st)?.let { yield(it) }
                 yield(st.line.ifBlank { st.mode })
                 yield(label(st))
                 st.track?.let { yield(it) }
@@ -182,17 +213,22 @@ class DeparturesImage(
             }
             site?.let { yield(it) }
             source?.let { yield(it) }
-        }.firstOrNull { !Fonts.regular.covers(it) || !Fonts.bold.covers(it) }
+        }.firstOrNull { text ->
+            // without the characters the SVG drops (control characters of a bad feed)
+            val drawn = SvgBuilder.drawable(text)
+            !Fonts.regular.covers(drawn) || !Fonts.bold.covers(drawn)
+        }
 
     /** Text alternative of the image: the same rows, one a line. */
     fun altText(): String =
         buildString {
-            append(title).append(" · ").append(result.stop.name).append(" · ").append(hhmm(at.toString(), tz))
+            append(title).append(" · ").append(result.stop.name).append(" · ").append(day).append(" · ").append(hhmm(at.toString(), tz))
             if (rows.isEmpty()) append('\n').append(none)
             rows.forEach { st ->
                 val line =
                     listOfNotNull(
                         hhmm(st.scheduledTime ?: st.time, tz),
+                        dayShift(st),
                         st.line.ifBlank { null },
                         label(st),
                         st.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) },
@@ -211,7 +247,8 @@ class DeparturesImage(
         if (!st.realTime) return 0
         val time = st.time ?: return 0
         val scheduled = st.scheduledTime ?: return 0
-        return runCatching { Duration.between(Instant.parse(scheduled), Instant.parse(time)).toMinutes() }.getOrDefault(0)
+        // rounded to the minute, as in the view (delayMinutes of ui/src/shared/format.ts)
+        return runCatching { Math.round(Duration.between(Instant.parse(scheduled), Instant.parse(time)).toMillis() / 60_000.0) }.getOrDefault(0)
     }
 
     private fun state(st: StopTimeDto): Pair<String, String>? {

@@ -59,8 +59,23 @@ import kotlin.time.TimeSource
 
 private val logger = KotlinLogging.logger {}
 
+/** What a [MotisToolException] is about: the HTTP status of the callers in the process (the images). */
+enum class ToolErrorKind {
+    /** An argument of the call (400). */
+    INVALID,
+
+    /** A place or a stop that does not exist (404). */
+    NOT_FOUND,
+
+    /** MOTIS unreachable, overloaded or rate limited: the call may work again soon (503). */
+    UNAVAILABLE,
+
+    /** Another error of MOTIS (502). */
+    UPSTREAM,
+}
+
 /** Error reported by the MOTIS API, or invalid user input: returned to the caller as a tool error. */
-open class MotisToolException(message: String) : RuntimeException(message)
+open class MotisToolException(message: String, val kind: ToolErrorKind = ToolErrorKind.INVALID) : RuntimeException(message)
 
 /** Id of an address or point of interest of the geocoder (OpenStreetMap), e.g. `node/26692491`: no lookup in MOTIS. */
 private val GEOCODER_ID = Regex("""(node|way|relation)/\d+""")
@@ -69,6 +84,7 @@ private val GEOCODER_ID = Regex("""(node|way|relation)/\d+""")
 class UnknownStopException(val stopId: String) :
     MotisToolException(
         "Unknown stop id \"$stopId\": get a valid one from search_places or explore_area, or give the stop name in 'stop'.",
+        ToolErrorKind.NOT_FOUND,
     )
 
 /** Radius of the area around a stop searched for the shapes of its lines, in km. */
@@ -301,7 +317,7 @@ class MotisGateway(
                 language = language,
             ).take(RESOLUTION_CANDIDATES)
         // not a name: a stop id maybe (the geocoder does not search ids)
-        val best = matches.firstOrNull() ?: return stop(input) ?: throw MotisToolException("No place found for \"$input\"")
+        val best = matches.firstOrNull() ?: return stop(input) ?: throw MotisToolException("No place found for \"$input\"", ToolErrorKind.NOT_FOUND)
         // a mere stop of that name (La Rochelle, a stop of Juilly) is not the intended place when the best match is a city
         val bestIsCity = best.isCityIn(matches)
         val candidates =
@@ -796,7 +812,7 @@ class MotisGateway(
         private fun fail(message: String): Nothing = throw failure(message)
 
         /** The error of MOTIS, thrown where it is met (see [statusFailure]). */
-        private fun failure(message: String) = MotisToolException("MOTIS error: $message")
+        private fun failure(message: String) = MotisToolException("MOTIS error: $message", ToolErrorKind.UPSTREAM)
 
         private fun failStatus(statusCode: Int): Nothing = throw statusFailure(statusCode)
 
@@ -814,6 +830,7 @@ class MotisGateway(
                     502, 503, 504 -> "MOTIS server temporarily unavailable (HTTP status $statusCode): retry in a moment"
                     else -> "MOTIS API call failed (HTTP status $statusCode)"
                 },
+                if (statusCode in setOf(500, 429, 502, 503, 504)) ToolErrorKind.UNAVAILABLE else ToolErrorKind.UPSTREAM,
             )
     }
 }

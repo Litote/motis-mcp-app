@@ -43,7 +43,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.litote.motis.mcp.MotisMcpConfig
+import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
+import org.litote.motis.mcp.tools.ToolErrorRecorder
 import java.time.Instant
 import java.time.format.DateTimeParseException
 
@@ -127,8 +129,9 @@ class SharedImages(
                 val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
                 val at = parameters["at"]?.let(::instant)
                 val messages = Messages.of(parameters["lang"])
-                val result = callTool(shared.tool, shared.arguments(parameters, layout, messages, at))
-                if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error")
+                val error = ToolErrorRecorder()
+                val result = withContext(error) { callTool(shared.tool, shared.arguments(parameters, layout, messages, at)) }
+                if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
                 val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), result.structuredContent ?: JsonObject(emptyMap()))
                 DeparturesImage(departures, layout, messages, at ?: clock(), site, source)
             } catch (e: InvalidShareRequest) {
@@ -153,16 +156,16 @@ class SharedImages(
     }
 
     /**
-     * The answer of an error of the tool, from its message: the request (400) and the place (404) are cached a minute;
-     * MOTIS and the server (5xx) not at all, the next request may work.
+     * The answer of an error of the tool, from its kind (recorded by the tool, see [ToolErrorRecorder]): the request
+     * (400) and the place (404) are cached a minute; MOTIS and the server (5xx) not at all, the next request may work.
      */
-    private fun toolError(message: String): Answer =
-        when {
-            message.startsWith("Invalid argument") || " is ambiguous" in message -> Answer.text(HttpStatusCode.BadRequest, message, ERROR_CACHE_SECONDS)
-            message.startsWith("No place found") -> Answer.text(HttpStatusCode.NotFound, message, ERROR_CACHE_SECONDS)
-            message.startsWith("MOTIS server") -> Answer.text(HttpStatusCode.ServiceUnavailable, message)
-            message.startsWith("MOTIS") -> Answer.text(HttpStatusCode.BadGateway, message)
-            else -> Answer.text(HttpStatusCode.InternalServerError, message)
+    private fun toolError(message: String, error: ToolErrorRecorder): Answer =
+        when (error.kind.takeUnless { error.internal }) {
+            ToolErrorKind.INVALID -> Answer.text(HttpStatusCode.BadRequest, message, ERROR_CACHE_SECONDS)
+            ToolErrorKind.NOT_FOUND -> Answer.text(HttpStatusCode.NotFound, message, ERROR_CACHE_SECONDS)
+            ToolErrorKind.UNAVAILABLE -> Answer.text(HttpStatusCode.ServiceUnavailable, message)
+            ToolErrorKind.UPSTREAM -> Answer.text(HttpStatusCode.BadGateway, message)
+            null -> Answer.text(HttpStatusCode.InternalServerError, message)
         }
 
     private suspend fun callTool(name: String, arguments: JsonObject): CallToolResult {
@@ -172,7 +175,8 @@ class SharedImages(
 
     private fun instant(value: String): Instant =
         try {
-            Instant.parse(value)
+            // the + of an offset written as is in a URL is decoded as a space
+            Instant.parse(value.trim().replace(' ', '+'))
         } catch (_: DateTimeParseException) {
             throw InvalidShareRequest("'at' must be an ISO-8601 instant, e.g. 2026-12-05T14:05:00Z")
         }

@@ -1,6 +1,8 @@
 package org.litote.motis.mcp.tools
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
@@ -8,6 +10,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -29,6 +32,7 @@ import kotlinx.serialization.json.putJsonObject
 import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.CallStats
 import org.litote.motis.mcp.MotisToolException
+import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
 import org.litote.motis.mcp.dto.LegPolylines
@@ -250,6 +254,17 @@ class ToolLabels(val title: String, val invoking: String, val invoked: String) {
 }
 
 /**
+ * The error of a tool call made in the process (the images), set in its coroutine context: the tool result has its
+ * message only. [kind] for a [MotisToolException], [internal] for another exception.
+ */
+class ToolErrorRecorder : AbstractCoroutineContextElement(ToolErrorRecorder) {
+    var kind: ToolErrorKind? = null
+    var internal: Boolean = false
+
+    companion object Key : CoroutineContext.Key<ToolErrorRecorder>
+}
+
+/**
  * Registers a read-only tool calling the MOTIS API, optionally rendered by [view]. [output] is the schema of its
  * `structuredContent`.
  * [MotisToolException]s are returned as tool errors (`isError = true`), the other exceptions as a generic tool error.
@@ -288,6 +303,7 @@ fun Server.motisTool(
             CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = output.meta)
         } catch (e: MotisToolException) {
             outcome = "error"
+            currentCoroutineContext()[ToolErrorRecorder]?.kind = e.kind
             logger.info { "Tool $name(${arguments.forLog()}) failed in ${start.elapsedNow().inWholeMilliseconds} ms: ${e.message}" }
             CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true)
         } catch (e: CancellationException) {
@@ -295,6 +311,7 @@ fun Server.motisTool(
             throw e
         } catch (e: Exception) {
             // a bug or an unexpected MOTIS answer: logged with its stack trace, its details are not given to the caller
+            currentCoroutineContext()[ToolErrorRecorder]?.internal = true
             logger.error(e) { "Tool $name failed unexpectedly" }
             CallToolResult(content = listOf(TextContent("Internal error of the tool $name")), isError = true)
         } finally {

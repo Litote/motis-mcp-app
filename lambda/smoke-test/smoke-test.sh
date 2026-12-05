@@ -68,6 +68,12 @@ jq -e '.statusCode == 200 and .isBase64Encoded and
 jq -r .body /tmp/smoke-image.json | base64 -d > /tmp/smoke-image.png
 head -c 24 /tmp/smoke-image.png | od -An -tx1 | tr -d ' \n' | grep -q '^89504e470d0a1a0a0000000d49484452000004b000000276$'
 
+# its text alternative, the day in French: the locales included in the native image (-H:IncludeLocales)
+jq -n '{version: "2.0", rawPath: "/img/departures.txt", rawQueryString: "stopId=stop&lang=fr&at=2026-12-05T13:05:00Z",
+    headers: {host: "localhost"}, requestContext: {http: {method: "GET", path: "/img/departures.txt"}}, isBase64Encoded: false}' |
+  curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations |
+  jq -e '.statusCode == 200 and (.body | contains("sam. 5 déc."))'
+
 # journeys between cities: discovery of the stations kept in DynamoDB, then from station to station, read from it
 journey='{"jsonrpc":"2.0","id":3,"method":"tools/call",
   "params":{"name":"plan_journey","arguments":{"from":"Paris","to":"Nantes","time":"2026-11-04T08:00:00Z"}}}'

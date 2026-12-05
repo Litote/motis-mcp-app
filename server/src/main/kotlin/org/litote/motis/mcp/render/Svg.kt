@@ -61,6 +61,9 @@ class SvgBuilder internal constructor() {
         internal fun n(value: Double): String =
             if (value == Math.rint(value)) value.toLong().toString() else String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
 
+        /** [text] without the characters [escape] drops. */
+        internal fun drawable(text: String): String = text.filter { it.isAllowedInXml() }
+
         private fun Char.isAllowedInXml(): Boolean = (this >= ' ' || this == '\t' || this == '\n' || this == '\r') && this != '\uFFFE' && this != '\uFFFF'
 
         /** [text] escaped for XML, without the characters XML forbids (control characters of a bad feed). */

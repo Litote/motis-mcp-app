@@ -56,6 +56,8 @@ graalvmNative {
                 "--enable-native-access=ALL-UNNAMED",
                 "--no-fallback",
                 "-H:+ReportExceptionStackTraces",
+                // the dates of the images in their languages (render/Messages.kt): only the locale of the build otherwise
+                "-H:IncludeLocales=cs,da,de,el,en,es,fi,fr,hu,it,nb,nl,pl,pt,pt-PT,ro,ru,sv,tr,uk",
                 // The heap stops at 60% of the Lambda memory (default 80%): with the image and the threads, 80% went
                 // past the memory of the function, which froze until its timeout instead of collecting
                 "-R:MaximumHeapSizePercent=60",

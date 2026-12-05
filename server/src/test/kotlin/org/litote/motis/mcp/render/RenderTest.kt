@@ -102,6 +102,32 @@ class RenderTest {
     }
 
     @Test
+    fun `the times on another day than the board are marked, the delays rounded to the minute as in the view`() {
+        val night =
+            SAMPLE_DEPARTURES.copy(
+                stopTimes =
+                    listOf(
+                        // 50 s late: +1 min in the view
+                        stopTime("2026-12-05T22:10:50Z", "2026-12-05T22:10:00Z", line = "A", headsign = "Ici", realTime = true),
+                        // 00:30 the next day in Paris
+                        stopTime("2026-12-05T23:30:00Z", null, line = "B", headsign = "Là"),
+                    ),
+            )
+        val image = DeparturesImage(night, Layout.FULL, Messages.of("fr"), AT, null, null)
+        val lines = image.altText().lines()
+        assertEquals("23:10 · A · Ici · retard 1\u00a0min", lines[1])
+        assertEquals("00:30 · J+1 · B · Là", lines[2])
+        assertTrue(">J+1<" in image.svg().content)
+        assertNull(image.undrawableText())
+    }
+
+    @Test
+    fun `the control characters of a bad feed do not refuse the image`() {
+        val bad = SAMPLE_DEPARTURES.copy(stopTimes = listOf(stopTime("2026-12-05T13:10:00Z", null, line = "1", headsign = "Gare\u0002 Centrale")))
+        assertNull(DeparturesImage(bad, Layout.CARD, Messages.of("en"), AT, null, null).undrawableText())
+    }
+
+    @Test
     fun `an empty board says no departure, or no arrival`() {
         val empty = SAMPLE_DEPARTURES.copy(stopTimes = emptyList())
         assertTrue(DeparturesImage(empty, Layout.CARD, Messages.of("en"), AT, null, null).altText().endsWith("\nNo departure in this period."))
@@ -153,7 +179,7 @@ class RenderTest {
         assertEquals(1200 to 630, svg.width to svg.height)
         val content = svg.content
         assertTrue("Lyon Part-Dieu" in content)
-        assertTrue("Départs · 14:05" in content, "time of the data, in the time zone of the stop")
+        assertTrue("Départs · sam. 5 déc. · 14:05" in content, "day and time of the data, in the time zone of the stop")
         assertTrue("retard 5\u00a0min" in content)
         assertTrue("supprimé" in content)
         assertTrue("à l'heure" in content)
@@ -177,14 +203,14 @@ class RenderTest {
     fun `an empty board says so`() {
         val image = DeparturesImage(SAMPLE_DEPARTURES.copy(stopTimes = emptyList()), Layout.CARD, Messages.of("en"), AT, null, null)
         assertTrue("No departure in this period." in image.svg().content)
-        assertEquals("Departures · Lyon Part-Dieu · 14:05\nNo departure in this period.", image.altText())
+        assertEquals("Departures · Lyon Part-Dieu · Sat, Dec 5 · 14:05\nNo departure in this period.", image.altText())
     }
 
     @Test
     fun `the text alternative lists the departures of the image`() {
         val alt = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, null, null).altText()
         val lines = alt.lines()
-        assertEquals("Départs · Lyon Part-Dieu · 14:05", lines[0])
+        assertEquals("Départs · Lyon Part-Dieu · sam. 5 déc. · 14:05", lines[0])
         assertEquals("14:10 · TGV INOUI · Paris Gare de Lyon · voie 7 · à l'heure", lines[1])
         assertEquals("14:12 · TER · Grenoble · voie 11 · retard 5\u00a0min", lines[2])
         assertEquals("14:20 · C3 · Vaulx-en-Velin La Soie · supprimé", lines[3])

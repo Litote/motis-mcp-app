@@ -103,6 +103,23 @@ class SharedImagesTest {
         }
 
     @Test
+    fun `an unknown stop id is a 404, cached a minute`() =
+        runBlocking {
+            val motis = MockMotis { respondJson("""{"error":"no radius: stop_found=false, center_parsed=false"}""", HttpStatusCode.BadRequest) }
+            val answer = images(motis).answer("departures", "txt", parameters("stopId" to "fr-horaires-sncf_XXX"))
+            assertEquals(HttpStatusCode.NotFound, answer.status, answer.text)
+            assertTrue(answer.text.startsWith("Unknown stop id"), answer.text)
+            assertEquals(60, answer.cacheSeconds)
+        }
+
+    @Test
+    fun `an instant with an offset is read with the + of the URL decoded as a space`() =
+        runBlocking {
+            val answer = images().answer("departures", "txt", parameters("stopId" to "stop", "at" to "2026-10-12T10:00:00 02:00"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+        }
+
+    @Test
     fun `an unknown place is a 404 with the message of the tool`() =
         runBlocking {
             // no place of this name, nor stop of this id
