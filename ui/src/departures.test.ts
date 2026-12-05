@@ -349,6 +349,27 @@ describe("departures view", () => {
     expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: data().stopTimes[0].tripId } });
   });
 
+  it("shows the regional trains of a TER agency named by their route as TER", async () => {
+    const app = await loadView("departures");
+    const data = sncfBoard();
+    data.stopTimes = [
+      {
+        ...data.stopTimes[2],
+        mode: "REGIONAL_RAIL",
+        line: "Nantes - Clisson",
+        agency: "TER BreizhGo",
+        trainNumber: undefined,
+        headsign: "Clisson",
+        stops: [{ name: "Clisson", time: "2026-10-13T04:30:00Z" }],
+      },
+    ];
+    await app.toolResult({ stopId: "S1" }, data);
+
+    expect(trains()[0].querySelector(".origine")!.textContent).toBe("TER");
+    // no number: the brand alone, alternating with the state
+    expect(trains()[0].querySelector(".categorie")!.textContent).toBe("TER");
+  });
+
   it("brings the top of the view back into view when a trip is opened from the bottom of the board", async () => {
     const app = await loadView("departures");
     await app.toolResult({ stopId: "S1" }, data());

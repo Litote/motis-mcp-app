@@ -156,6 +156,8 @@ const css = `
     ol.sncf-board .alterne > .ident, ol.sncf-board .alterne > .etat { animation: none; }
     ol.sncf-board .train:not(.delayed):not(.deleted) .alterne > .etat, ol.sncf-board :is(.delayed, .deleted) .alterne > .ident { visibility: hidden; }
   }
+  /* on a phone, no room beside the departures: the title would cover their destination and stops */
+  @media (max-width: 480px) { ol.sncf-board .filigrane { display: none; } }
   :root[data-display-mode="fullscreen"] ol.sncf-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.sncf-board .train { padding: 8px 10px; }
   :root[data-display-mode="fullscreen"] ol.sncf-board .filigrane { font-size: 4.5rem; }

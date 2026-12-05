@@ -18,13 +18,28 @@ private val ABBREVIATIONS = setOf("ST", "MT")
 private val SPANISH_STATION_PREFIX = Regex("""^Estaci[oó]n de tren\s+""", RegexOption.IGNORE_CASE)
 
 /**
+ * Feeds that start the name of every station with "Gare de " ("Gare de Clisson" of TER BreizhGo), by the prefix of their
+ * stop ids. Not the others: "Gare de Lyon" or "Gare du Nord" is the full name of a metro or RER stop.
+ */
+private val GARE_PREFIX_FEEDS = listOf("fr-breizhgo-ter_")
+
+/** "Gare de " or "Gare d'" at the start of a name: "Gare de La Baule-Escoublac" is "La Baule-Escoublac". */
+private val GARE_PREFIX = Regex("""^Gare\s+(?:de\s+|d['’]\s*)(?=\S)""", RegexOption.IGNORE_CASE)
+
+/**
  * Name of a stop or of a destination as displayed: some feeds write them in capitals ("LYON PERRACHE" of Trenitalia),
  * the others in mixed case ("Lyon Perrache"). A name in capitals gets the mixed case, except its acronyms (words without
  * vowel: "TGV", "CDG"); a name already in mixed case is kept as is. The Spanish prefix "Estación de tren" of the AVE feed is dropped ("Valence", not
- * "Estación de tren Valence").
+ * "Estación de tren Valence"), and so is the "Gare de " of the feeds of [GARE_PREFIX_FEEDS], given the [stopId] of the
+ * stop (or of the terminus of a destination): "Clisson", not "Gare de Clisson", as on the boards of the stations.
  */
-fun displayName(rawName: String): String {
-    val name = rawName.replace(SPANISH_STATION_PREFIX, "").ifBlank { rawName }
+fun displayName(rawName: String, stopId: String? = null): String {
+    val gare = stopId != null && GARE_PREFIX_FEEDS.any { stopId.startsWith(it) }
+    val name =
+        rawName
+            .replace(SPANISH_STATION_PREFIX, "")
+            .let { if (gare) it.replace(GARE_PREFIX, "").replaceFirstChar(Char::titlecase) else it }
+            .ifBlank { rawName }
     if (name.any(Char::isLowerCase) || name.count(Char::isLetter) < 2) return name
     return WORD.replace(name) { match ->
         val word = match.value
@@ -45,12 +60,12 @@ fun displayName(rawName: String): String {
 private val MISSION_CODE = Regex("""\p{Lu}{4}""")
 
 /**
- * [headsign] of a trip going to [tripTo] as displayed: a mission code ("JUJU", not a word of the name of the terminus
+ * [headsign] of a trip going to [tripTo] (of stop id [tripToStopId]) as displayed: a mission code ("JUJU", not a word of the name of the terminus
  * "Juvisy", unlike the "ROMA" of "ROMA TERMINI") kept in capitals, as on the screens of the stations; else as
  * [displayName].
  */
-fun displayHeadsign(headsign: String, tripTo: String?): String {
+fun displayHeadsign(headsign: String, tripTo: String?, tripToStopId: String? = null): String {
     val code = headsign.trim()
     val terminusWords = WORD.findAll(tripTo.orEmpty()).map { it.value.uppercase() }.toSet()
-    return if (MISSION_CODE.matches(code) && code !in terminusWords) code else displayName(headsign)
+    return if (MISSION_CODE.matches(code) && code !in terminusWords) code else displayName(headsign, tripToStopId)
 }
