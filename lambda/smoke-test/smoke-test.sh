@@ -34,6 +34,8 @@ run_function() {
     -v "$resvg:/var/task/lib/libresvg.so:ro" \
     public.ecr.aws/lambda/provided:al2023 "$3"
 }
+# on a failure: the logs of the function, with the exception of a failed request
+trap 'echo "--- logs of the function"; docker logs lambda 2>&1 | tail -60' ERR
 run_function lambda 9000 bootstrap
 run_function refresh 9001 refresh
 sleep 3
@@ -62,6 +64,7 @@ invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://
 jq -n '{version: "2.0", rawPath: "/img/departures.png", rawQueryString: "stopId=stop&lang=fr",
     headers: {host: "localhost"}, requestContext: {http: {method: "GET", path: "/img/departures.png"}}, isBase64Encoded: false}' |
   curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations > /tmp/smoke-image.json
+jq -c '{statusCode, body: (if .isBase64Encoded then "(binary)" else .body end)}' /tmp/smoke-image.json | cut -c1-300
 jq -e '.statusCode == 200 and .isBase64Encoded and
   (.headers | with_entries(.key |= ascii_downcase) | .["content-type"] == "image/png")' /tmp/smoke-image.json
 # decoded to a file first: head would close the pipe of base64, which pipefail turns into a failure (SIGPIPE, 141)
