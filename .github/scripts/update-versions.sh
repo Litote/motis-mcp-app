@@ -60,7 +60,10 @@ if [[ "$rustup_latest" != "$rustup_current" ]]; then
       sha=$(curl -fsSL "https://static.rust-lang.org/rustup/archive/$rustup_latest/$arch-unknown-linux-gnu/rustup-init.sha256" |
         cut -d' ' -f1)
       check_sha256 "$sha"
-      grep -qE "^ +$arch\) sha=[0-9a-f]{64} ;;" "${files[@]}" || fail "checksum of rustup-init ($arch) not found"
+      # each file: a grep of both would succeed with one of them only, the other left with the old checksum
+      for file in "${files[@]}"; do
+        grep -qE "^ +$arch\) sha=[0-9a-f]{64} ;;" "$file" || fail "checksum of rustup-init ($arch) not found in $file"
+      done
       sed -i -E "s|^( +$arch\) sha=)[0-9a-f]{64}( ;;)|\1$sha\2|" "${files[@]}"
     done
     set_arg RUSTUP_VERSION "$rustup_latest"
