@@ -124,7 +124,8 @@ class DeparturesImage(
         val time = st.scheduledTime ?: st.time ?: return null
         val days = runCatching { ChronoUnit.DAYS.between(boardDay, Instant.parse(time).atZone(zone).toLocalDate()) }.getOrDefault(0L)
         if (days == 0L) return null
-        return messages.t("departures.dayShift", "shift" to if (days > 0) "+$days" else "−${-days}")
+        // a hyphen, not the minus sign of the view (U+2212): the embedded fonts do not have it
+        return messages.t("departures.dayShift", "shift" to if (days > 0) "+$days" else "-${-days}")
     }
 
     fun svg(): Svg {

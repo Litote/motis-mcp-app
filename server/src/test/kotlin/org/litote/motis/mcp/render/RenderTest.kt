@@ -111,12 +111,15 @@ class RenderTest {
                         stopTime("2026-12-05T22:10:50Z", "2026-12-05T22:10:00Z", line = "A", headsign = "Ici", realTime = true),
                         // 00:30 the next day in Paris
                         stopTime("2026-12-05T23:30:00Z", null, line = "B", headsign = "Là"),
+                        // the day before
+                        stopTime("2026-12-04T13:00:00Z", null, line = "C", headsign = "Hier"),
                     ),
             )
         val image = DeparturesImage(night, Layout.FULL, Messages.of("fr"), AT, null, null)
         val lines = image.altText().lines()
         assertEquals("23:10 · A · Ici · retard 1\u00a0min", lines[1])
         assertEquals("00:30 · J+1 · B · Là", lines[2])
+        assertEquals("14:00 · J-1 · C · Hier", lines[3])
         assertTrue(">J+1<" in image.svg().content)
         assertNull(image.undrawableText())
     }
