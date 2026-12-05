@@ -25,6 +25,8 @@ import org.litote.motis.client.model.Mode
 import org.litote.motis.client.model.PedestrianProfile
 import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.Reachable
+import org.litote.motis.client.model.RouteInfo
+import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.dto.LegGeometry
 import org.litote.motis.mcp.dto.ShapeRepair
 import org.litote.motis.mcp.dto.StationLineDto
@@ -33,6 +35,10 @@ import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.endingAtHeadsigns
 import org.litote.motis.mcp.dto.LineShape
 import org.litote.motis.mcp.dto.hasStraightShape
+import org.litote.motis.mcp.dto.hasNonLatinLetters
+import org.litote.motis.mcp.dto.latinFallback
+import org.litote.motis.mcp.dto.names
+import org.litote.motis.mcp.dto.romanized
 import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.normalizeName
 import org.litote.motis.mcp.dto.toDto
@@ -403,7 +409,9 @@ class MotisGateway(
         }
 
     suspend fun stops(bbox: BoundingBox, modes: List<Mode>? = null, language: List<String>? = null): List<Place> =
-        mapClient.stops(min = bbox.min, max = bbox.max, modes = modes, language = language).bodyOrFail()
+        withLatinNames(language, { stops -> stops.asSequence().map(Place::name) }) {
+            mapClient.stops(min = bbox.min, max = bbox.max, modes = modes, language = it).bodyOrFail()
+        }
 
     suspend fun routes(bbox: BoundingBox, zoom: Double, language: List<String>? = null): MapClient.RoutesResponseBody =
         mapClient.routes(zoom = zoom, min = bbox.min, max = bbox.max, language = language).bodyOrFail()
@@ -423,7 +431,13 @@ class MotisGateway(
 
     suspend fun routeDetails(routeIdx: Long, language: List<String>? = null): MapClient.RouteDetailsResponseBody =
         routeDetailsCache.getOrPut(routeIdx to language) {
-            mapClient.routeDetails(routeIdx = routeIdx, language = language).bodyOrFail()
+            withLatinNames(
+                language,
+                { details -> details.stops.asSequence().map(Place::name) },
+                { details -> details.copy(routes = details.routes.map(RouteInfo::romanized)) },
+            ) {
+                mapClient.routeDetails(routeIdx = routeIdx, language = it).bodyOrFail()
+            }
         }
 
     suspend fun stopTimes(query: StopTimesQuery): StopTimes {
@@ -453,6 +467,15 @@ class MotisGateway(
     }
 
     private suspend fun fetchStopTimes(query: StopTimesQuery): TimetableClient.StoptimesResponseBody =
+        withLatinNames(
+            query.language,
+            { body -> sequenceOf(body.place.name) + body.stopTimes.asSequence().flatMap(StopTime::names) },
+            { body -> body.copy(stopTimes = body.stopTimes.map(StopTime::romanized)) },
+        ) {
+            fetchStopTimes(query, it)
+        }
+
+    private suspend fun fetchStopTimes(query: StopTimesQuery, language: List<String>?): TimetableClient.StoptimesResponseBody =
         timetableClient
             .stoptimes(
                 stopId = query.stopId,
@@ -466,7 +489,7 @@ class MotisGateway(
                 // next (previous) stops of each trip, shown on the departures (arrivals) board
                 fetchStops = query.fetchStops,
                 pageCursor = query.pageCursor,
-                language = query.language,
+                language = language,
             ).bodyOr {
                 // MOTIS falls back to a search around 'center' when the stop is not found, hence this message
                 if (it.error.contains("stop_found=false")) throw UnknownStopException(query.stopId) else fail(it.error)
@@ -565,7 +588,10 @@ class MotisGateway(
      * the number of the first one.
      */
     suspend fun trip(tripId: String, language: List<String>? = null): Itinerary {
-        val body = timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = language).bodyOrFail()
+        val body =
+            withLatinNames(language, Itinerary::names, Itinerary::romanized) {
+                timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = it).bodyOrFail()
+            }
         // a train ends at its announced destination, its path cut before the repair of its shape
         val trip = borrowShapes(listOf(repairShapes(body.onlyTrip(tripId).endingAtHeadsigns()) { withRepairedShapes(it) })).single()
         return withAlerts(listOf(trip), language).single()
@@ -573,37 +599,61 @@ class MotisGateway(
 
     suspend fun plan(query: PlanQuery): RoutingClient.PlanResponseBody {
         val body =
-            routingClient
-                .plan(
-                    fromPlace = query.from,
-                    toPlace = query.to,
-                    time = query.time,
-                    arriveBy = query.arriveBy,
-                    transitModes = query.transitModes,
-                    maxTransfers = query.maxTransfers?.toLong(),
-                    pedestrianSpeed = query.walkingSpeed.metersPerSecond,
-                    pedestrianProfile = if (query.wheelchair) PedestrianProfile.WHEELCHAIR else null,
-                    additionalTransferTime = query.transferMargin.additionalMinutes,
-                    // pre/post transit modes only apply to coordinates, not to stops (see PlanQuery.bike)
-                    preTransitModes = query.bike.preTransitModes,
-                    postTransitModes = query.bike.postTransitModes,
-                    directModes = query.bike.directModes,
-                    requireBikeTransport = query.bike == BikeOption.ON_BOARD,
-                    // walk to the first stop and from the last stop (MOTIS default: 15 min)
-                    maxPreTransitTime = query.maxWalkMinutes * 60L,
-                    maxPostTransitTime = query.maxWalkMinutes * 60L,
-                    // transfers of the timetable, not routed on the streets: the server caps the routed ones (about
-                    // 15 min), which drops walks between nearby stations (e.g. Paris Gare de Lyon -> Austerlitz)
-                    useRoutedTransfers = false,
-                    // not sent: the 25 m default of the client leaves stops far from a street (e.g. inside a station)
-                    // without walking legs, the server default does not
-                    maxMatchingDistance = null,
-                    numItineraries = query.numItineraries?.toLong(),
-                    pageCursor = query.pageCursor,
-                    language = query.language,
-                ).bodyOrFail()
-                .let { repairShapes(it) { withRepairedShapes(it) } }
+            withLatinNames(
+                query.language,
+                { body -> (body.itineraries + body.direct).asSequence().flatMap(Itinerary::names) },
+                { body -> body.copy(itineraries = body.itineraries.map(Itinerary::romanized), direct = body.direct.map(Itinerary::romanized)) },
+            ) { language ->
+                routingClient
+                    .plan(
+                        fromPlace = query.from,
+                        toPlace = query.to,
+                        time = query.time,
+                        arriveBy = query.arriveBy,
+                        transitModes = query.transitModes,
+                        maxTransfers = query.maxTransfers?.toLong(),
+                        pedestrianSpeed = query.walkingSpeed.metersPerSecond,
+                        pedestrianProfile = if (query.wheelchair) PedestrianProfile.WHEELCHAIR else null,
+                        additionalTransferTime = query.transferMargin.additionalMinutes,
+                        // pre/post transit modes only apply to coordinates, not to stops (see PlanQuery.bike)
+                        preTransitModes = query.bike.preTransitModes,
+                        postTransitModes = query.bike.postTransitModes,
+                        directModes = query.bike.directModes,
+                        requireBikeTransport = query.bike == BikeOption.ON_BOARD,
+                        // walk to the first stop and from the last stop (MOTIS default: 15 min)
+                        maxPreTransitTime = query.maxWalkMinutes * 60L,
+                        maxPostTransitTime = query.maxWalkMinutes * 60L,
+                        // transfers of the timetable, not routed on the streets: the server caps the routed ones (about
+                        // 15 min), which drops walks between nearby stations (e.g. Paris Gare de Lyon -> Austerlitz)
+                        useRoutedTransfers = false,
+                        // not sent: the 25 m default of the client leaves stops far from a street (e.g. inside a station)
+                        // without walking legs, the server default does not
+                        maxMatchingDistance = null,
+                        numItineraries = query.numItineraries?.toLong(),
+                        pageCursor = query.pageCursor,
+                        language = language,
+                    ).bodyOrFail()
+            }.let { repairShapes(it) { withRepairedShapes(it) } }
         return body.copy(itineraries = withAlerts(borrowShapes(body.itineraries), query.language), direct = withAlerts(body.direct, query.language))
+    }
+
+    /**
+     * The answer of [fetch] for [language], asked again with English as a fallback (see [latinFallback]) when some of its
+     * [names] are in another script than the Latin one: the stations of the Japanese feed, translated in English only. The
+     * answer in English is [romanized].
+     */
+    private suspend fun <T> withLatinNames(
+        language: List<String>?,
+        names: (T) -> Sequence<String>,
+        romanized: (T) -> T = { it },
+        fetch: suspend (List<String>?) -> T,
+    ): T {
+        val first = fetch(language)
+        val fallback = latinFallback(language) ?: return first
+        if (names(first).none { it.hasNonLatinLetters() }) return first
+        logger.debug { "Names in another script than the Latin one: asked again in $fallback" }
+        // the names of the lines are not translated: the known ones are written in Latin letters
+        return romanized(fetch(fallback))
     }
 
     suspend fun oneToAll(

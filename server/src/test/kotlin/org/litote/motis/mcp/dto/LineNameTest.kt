@@ -21,4 +21,14 @@ class LineNameTest {
         assertEquals("EST 9311", lineName(listOf("EST 9311", "BEBMI -> FRQBM"), "Bruxelles-Midi -> Bourg-St-Maurice"))
         assertNull(lineName(listOf(null, ""), null))
     }
+
+    @Test
+    fun `the services of the Shinkansen are written in Latin letters`() {
+        assertEquals("Nozomi 340", romanizedServiceName("のぞみ340号"))
+        assertEquals("Hayabusa 12", romanizedServiceName("はやぶさ12号"))
+        assertEquals("Kodama", romanizedServiceName("こだま"))
+        // other names are kept
+        assertEquals("山手線", romanizedServiceName("山手線"))
+        assertEquals("TGV INOUI 6633", romanizedServiceName("TGV INOUI 6633"))
+    }
 }

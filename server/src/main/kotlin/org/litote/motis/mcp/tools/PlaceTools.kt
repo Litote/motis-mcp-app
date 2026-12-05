@@ -14,7 +14,7 @@ import org.litote.motis.mcp.dto.toDto
 private val LOCATION_TYPES = listOf("STOP", "ADDRESS", "PLACE")
 
 internal const val LANGUAGE_DESCRIPTION =
-    "Preferred language of the names, as ISO 639-1 code (e.g. fr, de). The names of the stations are translated in fr, es, en, nl, de and it (\"Gérone\" for Girona in fr)."
+    "Preferred language of the names, as ISO 639-1 code (e.g. fr, de). The names of the stations are translated in fr, es, en, nl, de and it (\"Gérone\" for Girona in fr). The stations written in another alphabet (Japan...) are given in Latin letters, in English when the feed has no translation in the language."
 
 /** Line of a place found by search_places, with what to give to the other tools. */
 private fun PlaceMatchDto.summaryLine(): String {
