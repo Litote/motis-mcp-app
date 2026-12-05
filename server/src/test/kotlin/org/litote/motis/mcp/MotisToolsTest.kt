@@ -22,6 +22,7 @@ import org.litote.motis.mcp.dto.ServerInfoResult
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.StopCallDto
 import org.litote.motis.mcp.dto.TripResult
+import org.litote.motis.mcp.dto.hasNonLatinLetters
 import org.litote.motis.mcp.tools.feedOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -944,6 +945,56 @@ class MotisToolsTest {
             assertEquals("false", request.url.parameters["useRoutedTransfers"])
             assertNull(request.url.parameters["maxMatchingDistance"])
             assertTrue(result.text().startsWith("From 45.7605,4.8597 to Lyon-Part-Dieu: 3 itinerary(ies).\n1. "), result.text())
+        }
+    }
+
+    /**
+     * Transitous, with a stop of the plan named in Japanese unless English is asked, and a Shinkansen never translated (the
+     * Japanese feed, translated in English only).
+     */
+    private fun japaneseNamesMotis() =
+        MockMotis { request ->
+            val path = request.url.encodedPath
+            val english = request.url.parameters["language"]?.split(',')?.contains("en") == true
+            val body = fixture(FIXTURES[path] ?: error("unexpected ${request.url}"))
+            if (path != "/api/v6/plan") return@MockMotis respondJson(body)
+            val shinkansen = body.replace("\"C23\"", "\"のぞみ340号\"")
+            respondJson(if (english) shinkansen else shinkansen.replace("Hôtel de Ville L. Pradel", "新大阪"))
+        }
+
+    @Test
+    fun `plan_journey asks the names again with English as a fallback when they are not in Latin letters`() {
+        val motis = japaneseNamesMotis()
+        withMcpClient(motis) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "45.7605,4.8597", "to" to "Lyon Part-Dieu", "language" to "fr"))
+
+            val plans = motis.requests.filter { it.url.encodedPath == "/api/v6/plan" }
+            assertEquals(listOf("fr", "fr,en"), plans.map { it.url.parameters["language"] })
+            val names = result.data(JourneyResult.serializer()).itineraries.flatMap { it.legs }.flatMap { listOf(it.from.name, it.to.name) }
+            assertTrue(names.none { it.hasNonLatinLetters() }, names.toString())
+            assertEquals("Nozomi 340", result.data(JourneyResult.serializer()).itineraries.first().legs[1].line)
+        }
+    }
+
+    @Test
+    fun `plan_journey keeps the names in the script of the language of the user`() {
+        val motis = japaneseNamesMotis()
+        withMcpClient(motis) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "45.7605,4.8597", "to" to "Lyon Part-Dieu", "language" to "ja"))
+
+            assertEquals("のぞみ340号", result.data(JourneyResult.serializer()).itineraries.first().legs[1].line)
+            assertEquals(listOf("ja"), motis.requests.filter { it.url.encodedPath == "/api/v6/plan" }.map { it.url.parameters["language"] })
+        }
+    }
+
+    @Test
+    fun `plan_journey does not ask English for names in Latin letters`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            client.callTool("plan_journey", mapOf("from" to "45.7605,4.8597", "to" to "Lyon Part-Dieu", "language" to "it"))
+
+            // English would replace the names of the feeds translated in English only ("Brux.-Midi/Brus.-Zuid")
+            assertEquals(listOf("it"), motis.requests.filter { it.url.encodedPath == "/api/v6/plan" }.map { it.url.parameters["language"] })
         }
     }
 

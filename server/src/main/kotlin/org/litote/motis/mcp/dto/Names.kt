@@ -69,3 +69,22 @@ fun displayHeadsign(headsign: String, tripTo: String?, tripToStopId: String? = n
     val terminusWords = WORD.findAll(tripTo.orEmpty()).map { it.value.uppercase() }.toSet()
     return if (MISSION_CODE.matches(code) && code !in terminusWords) code else displayName(headsign, tripToStopId)
 }
+
+/** Names of the services of the Shinkansen, in hiragana in the Japanese feed: "のぞみ340号" is the Nozomi 340. */
+private val SHINKANSEN_SERVICES =
+    mapOf(
+        "のぞみ" to "Nozomi", "ひかり" to "Hikari", "こだま" to "Kodama", "みずほ" to "Mizuho", "さくら" to "Sakura",
+        "つばめ" to "Tsubame", "はやぶさ" to "Hayabusa", "はやて" to "Hayate", "やまびこ" to "Yamabiko", "なすの" to "Nasuno",
+        "こまち" to "Komachi", "つばさ" to "Tsubasa", "とき" to "Toki", "たにがわ" to "Tanigawa", "かがやき" to "Kagayaki",
+        "はくたか" to "Hakutaka", "あさま" to "Asama", "つるぎ" to "Tsurugi", "かもめ" to "Kamome",
+    )
+
+/** A Shinkansen service and its number, "号" meaning "number": "のぞみ340号". */
+private val SHINKANSEN_TRAIN = Regex("""^(${SHINKANSEN_SERVICES.keys.joinToString("|")})\s*(\d*)\s*号?$""")
+
+/** [name] of a line with the service of a Shinkansen in Latin letters ("のぞみ340号" -> "Nozomi 340"), else as is. */
+fun romanizedServiceName(name: String): String {
+    val match = SHINKANSEN_TRAIN.matchEntire(name.trim()) ?: return name
+    val (service, number) = match.destructured
+    return listOf(SHINKANSEN_SERVICES.getValue(service), number).filter { it.isNotEmpty() }.joinToString(" ")
+}
