@@ -67,8 +67,16 @@ RUN chmod -R a+rX server/build/install/server
 # Only the modules of the JDK used by the server (jdeps): a runtime of ~70 MB instead of the full JRE. Temurin ships no
 # jmods, jlink links the runtime it runs on: this stage runs on the target platform.
 FROM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS jre
-RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,jdk.unsupported \
+# jdk.localedata: the dates of the images in their languages (render/Messages.kt), English only otherwise
+RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,jdk.unsupported,jdk.localedata \
+    --include-locales=cs,da,de,el,en,es,fi,fr,hu,it,nb,nl,pl,pt,pt-PT,ro,ru,sv,tr,uk \
     --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output /opt/jre
+# checked with this runtime: a French date ("sam. 5 déc.", not "Dec 5, Sat")
+RUN printf '%s\n' 'public class LocaleCheck { public static void main(String[] a) { System.out.println(java.time.LocalDate.of(2026, 12, 5)' \
+      '.format(java.time.format.DateTimeFormatter.ofLocalizedPattern("MMMEd").withLocale(java.util.Locale.FRENCH))); } }' > /tmp/LocaleCheck.java \
+    && javac -d /tmp /tmp/LocaleCheck.java \
+    && /opt/jre/bin/java -cp /tmp LocaleCheck | grep -q '^sam\. 5 d' \
+    && rm /tmp/LocaleCheck.java /tmp/LocaleCheck.class
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0

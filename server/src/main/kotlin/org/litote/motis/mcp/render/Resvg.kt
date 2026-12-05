@@ -25,9 +25,10 @@ class RenderException(message: String) : RuntimeException(message)
 
 /**
  * Rasterizer of the SVG images: [resvg](https://github.com/linebender/resvg) (C API of the `resvg-capi` crate, built
- * by `native/resvg`), called with the Foreign Function and Memory API, on the JVM and in the native image (descriptors
- * in META-INF/native-image/org.litote/motis-mcp-render). Its options hold the embedded [Fonts] only: no system font,
- * the images are the same everywhere.
+ * by `native/resvg`), called with the Foreign Function and Memory API, on the JVM and in the native image (its
+ * downcalls are declared in lambda/src/main/resources/META-INF/native-image/org.litote/motis-mcp-lambda/
+ * reachability-metadata.json). Its options hold the embedded [Fonts] only: no system font, the images are the same
+ * everywhere.
  *
  * Created once per process; the options are only read by the renderings, which can run concurrently.
  */

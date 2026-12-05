@@ -94,6 +94,8 @@ val nativeArch: String = if (System.getProperty("os.arch") in setOf("aarch64", "
 val resvgLibrary = rootProject.layout.projectDirectory.file("native/build/$nativeArch/libresvg.so")
 
 val packageNative by tasks.registering(Zip::class) {
+    // when both are asked: the zip with the library just built
+    mustRunAfter(":server:buildResvg")
     group = "build"
     description = "Packages the native executable as a provided.al2023 Lambda zip, with the resvg library in lib/."
     dependsOn("nativeCompile")

@@ -24,11 +24,14 @@ fail() {
   exit 1
 }
 
-# value of an ARG, the same in both files
+# value of an ARG, once in each file and the same in both
 current() {
-  local values
+  local file values
+  for file in "${files[@]}"; do
+    [[ $(grep -cE "^ARG $1=" "$file") -eq 1 ]] || fail "ARG $1 is missing or repeated in $file"
+  done
   values=$(sed -nE "s/^ARG $1=(.*)$/\1/p" "${files[@]}" | sort -u)
-  [[ -n "$values" && $(wc -l <<< "$values") -eq 1 ]] || fail "ARG $1 is missing or differs between ${files[*]}"
+  [[ $(wc -l <<< "$values") -eq 1 ]] || fail "ARG $1 differs between ${files[*]}"
   echo "$values"
 }
 
