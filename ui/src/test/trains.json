@@ -1,0 +1,229 @@
+[
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "TGV INOUI 6633",
+        "agency": "SNCF VOYAGEURS",
+        "trainNumber": "6633",
+        "train": {
+            "brand": "TGV INOUI",
+            "number": "6633",
+            "logo": "inoui"
+        }
+    },
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "TGV INOUI",
+        "agency": "SNCF VOYAGEURS",
+        "trainNumber": "6633",
+        "train": {
+            "brand": "TGV INOUI",
+            "number": "6633",
+            "logo": "inoui"
+        }
+    },
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "OUIGO 7805",
+        "train": {
+            "brand": "OUIGO",
+            "number": "7805",
+            "logo": "ouigo"
+        }
+    },
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "TGV Lyria 9277",
+        "train": {
+            "brand": "TGV Lyria",
+            "number": "9277",
+            "logo": "lyria"
+        }
+    },
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "EST",
+        "agency": "Eurostar",
+        "trainNumber": "9014",
+        "train": {
+            "brand": "EST",
+            "number": "9014",
+            "logo": "eurostar"
+        }
+    },
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "FR 6650",
+        "agency": "TRENITALIA",
+        "trainNumber": "6650",
+        "train": {
+            "brand": "FR",
+            "number": "6650",
+            "logo": "frecciarossa"
+        }
+    },
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "FRS 9281",
+        "train": {
+            "brand": "FRS",
+            "number": "9281"
+        }
+    },
+    {
+        "mode": "LONG_DISTANCE",
+        "line": "IC 4202",
+        "agency": "SNCF VOYAGEURS",
+        "trainNumber": "4202",
+        "train": {
+            "brand": "IC",
+            "number": "4202",
+            "logo": "intercites"
+        }
+    },
+    {
+        "mode": "LONG_DISTANCE",
+        "line": "IC 2084",
+        "agency": "DB Fernverkehr AG",
+        "train": {
+            "brand": "IC",
+            "number": "2084"
+        }
+    },
+    {
+        "mode": "HIGHSPEED_RAIL",
+        "line": "ICE 546",
+        "agency": "DB Fernverkehr AG",
+        "trainNumber": "ICE 546",
+        "train": {
+            "brand": "ICE",
+            "number": "546"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "RE_2",
+        "agency": "DB Regio",
+        "trainNumber": "RE_2 - 2229",
+        "train": {
+            "brand": "RE_2",
+            "number": "2229"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "TER",
+        "agency": "SNCF VOYAGEURS",
+        "trainNumber": "891001",
+        "train": {
+            "brand": "TER",
+            "number": "891001"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "C17",
+        "agency": "SNCF VOYAGEURS",
+        "trainNumber": "847459",
+        "train": {
+            "brand": "TER",
+            "number": "847459"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "C17",
+        "agency": "NMBS/SNCB",
+        "trainNumber": "63",
+        "train": {
+            "brand": "C17",
+            "number": "63"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "Nantes - Clisson",
+        "agency": "TER BreizhGo",
+        "train": {
+            "brand": "TER"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "K 14",
+        "agency": "SNCF VOYAGEURS",
+        "trainNumber": "123",
+        "train": {
+            "brand": "K 14",
+            "number": "123"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "A",
+        "agency": "RER",
+        "trainNumber": "ZUMO83",
+        "headsign": "ZUMO",
+        "end": "Marne-la-Vallée Chessy",
+        "train": {
+            "brand": "A",
+            "number": "83",
+            "pictogram": "A",
+            "mission": "ZUMO"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "C",
+        "agency": "RER",
+        "headsign": "Orly",
+        "end": "Orly",
+        "train": {
+            "brand": "C",
+            "pictogram": "C"
+        }
+    },
+    {
+        "mode": "REGIONAL_RAIL",
+        "line": "N",
+        "agency": "Transilien",
+        "train": {
+            "brand": "N",
+            "pictogram": "N"
+        }
+    },
+    {
+        "mode": "SUBURBAN",
+        "line": "A",
+        "agency": "DSB",
+        "train": {
+            "brand": "A"
+        }
+    },
+    {
+        "mode": "TRAM",
+        "line": "T4",
+        "agency": "SNCF",
+        "headsign": "ABCD",
+        "end": "Bondy",
+        "train": {
+            "pictogram": "T4"
+        }
+    },
+    {
+        "mode": "TRAM",
+        "line": "T1",
+        "agency": "TCL"
+    },
+    {
+        "mode": "SUBWAY",
+        "line": "A",
+        "agency": "RATP"
+    },
+    {
+        "mode": "BUS",
+        "line": "TGV INOUI 6633"
+    },
+    {
+        "mode": "RAIL"
+    }
+]

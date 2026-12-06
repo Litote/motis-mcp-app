@@ -5,7 +5,7 @@ import { esc, lineBadge, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
 import { RAIL_MODES } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
-import { delayOf, railwayStationIn, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
+import { delayOf, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
 /** Operators written with their color (class), over the product of the train. */
 const OPERATORS = ["renfe", "ouigo", "iryo"];
@@ -13,7 +13,7 @@ const OPERATORS = ["renfe", "ouigo", "iryo"];
 /** Operator and product of a train ("renfe" over "AVE"); the badge of a Cercanías / Rodalies line. */
 function tren(st: StopTimeDto): string {
   const tr = trainName(st);
-  if (!tr?.number) return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.agency);
+  if (!tr?.number) return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train);
   const operator = OPERATORS.find((name) => st.agency.toLowerCase().includes(name));
   const name = operator ? `<span class="operador ${operator}">${operator}</span>` : `<span class="operador">${esc(st.agency)}</span>`;
   // the product, unless it is the operator ("OUIGO 06231")
@@ -103,7 +103,7 @@ const css = `
 /** Spanish railway stations, not the bus or metro stops; the trains (with the Cercanías) on the board. */
 export const adifBoard: CountryBoard = {
   className: "adif-board",
-  matches: railwayStationIn("ES", "Europe/Madrid"),
+  name: "adif",
   onBoard: (st) => RAIL_MODES.has(st.mode),
   row,
   header,

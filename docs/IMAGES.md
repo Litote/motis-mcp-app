@@ -9,7 +9,10 @@ GET /img/departures.png?stop=Lyon%20Part-Dieu&lang=fr      the image (PNG)
 GET /img/departures.txt?stop=Lyon%20Part-Dieu&lang=fr      its text alternative (plain text, UTF-8)
 ```
 
-The departures board is the first view with an image; the others will follow.
+The departures board is the first view with an image; the others will follow. A French railway station is drawn like
+the boards of the SNCF stations, as in the view: blue for the departures, green for the arrivals, the logo of the brand
+or the pictogram of the Île-de-France line, the number of the train (the mission code of a RER train) or its state when
+late or cancelled, the stops of the trip, the track in a box. The other stations have the generic board of the views.
 
 ## Arguments
 
@@ -49,6 +52,11 @@ by Kotlin (`render/DeparturesImage.kt`), with the embedded Noto Sans fonts (whos
 rasterized by [resvg](https://github.com/linebender/resvg) through the Foreign Function and Memory API
 (`render/Resvg.kt`), into a PNG (`render/Png.kt`). The texts are the translations of the views
 (`ui/src/shared/locales`).
+
+The board of a station and what is shown of its trains (brand, number, logo, pictogram, mission code) are computed once
+by the server (`dto/Trains.kt`), in the results of the tools (`board`, `train`): the views and the images draw them the
+same way. The SNCF board (`render/SncfBoard.kt`) embeds the logos and pictograms of the views (`ui/src/shared/sncf`,
+GPL v3, copied in the resources of the server).
 
 resvg is a native library, `libresvg.so`, built from its release archive by [native/resvg](../native/resvg/Dockerfile)
 (Docker, for the platform of the build):

@@ -110,6 +110,12 @@ tasks.processResources {
         include("*.json")
         into("render/locales")
     }
+    // the logos of the brands and the pictograms of the lines of the SNCF boards, also drawn by the images (GPL v3: with
+    // their license)
+    from(uiDir.dir("src/shared/sncf")) {
+        include("*.svg", "LICENSE")
+        into("render/sncf")
+    }
     // the titles of the pages of the views without an assistant (render/ViewPages.kt): those of the web viewer
     val viewerLocales = rootProject.file("web/src/locales")
     doFirst {

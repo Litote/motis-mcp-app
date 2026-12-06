@@ -4,7 +4,7 @@
 import { esc, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
 import { RAIL_MODES } from "../shared/sncf";
-import { delayOf, railwayStationIn, theoreticalMark, tripEnd, type BoardRow, type CountryBoard } from "./row";
+import { delayOf, theoreticalMark, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
 function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
   const end = tripEnd(st, arriveBy);
@@ -56,7 +56,7 @@ const css = `
 /** British railway stations, not the bus, tram or Underground stops; the trains on the board. */
 export const nationalRailBoard: CountryBoard = {
   className: "nr-board",
-  matches: railwayStationIn("GB", "Europe/London"),
+  name: "nationalRail",
   onBoard: (st) => RAIL_MODES.has(st.mode),
   row,
   css,

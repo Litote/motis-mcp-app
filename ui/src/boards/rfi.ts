@@ -5,7 +5,7 @@ import { esc, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
 import { RAIL_MODES } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
-import { delayOf, railwayStationIn, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
+import { delayOf, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
 /** Brands of the categories of trains: the Frecce of Trenitalia are high-speed (AV) trains. */
 const BRANDS: Record<string, { brand: string; category?: string }> = {
@@ -97,7 +97,7 @@ const css = `
 /** Italian railway stations, not the bus, tram or metro stops; the trains on the board. */
 export const rfiBoard: CountryBoard = {
   className: "rfi-board",
-  matches: railwayStationIn("IT", "Europe/Rome"),
+  name: "rfi",
   onBoard: (st) => RAIL_MODES.has(st.mode),
   row,
   header,

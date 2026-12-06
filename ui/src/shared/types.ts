@@ -33,6 +33,20 @@ export interface PlaceDto {
   country?: string;
 }
 
+/**
+ * What the views show of a train or of an Île-de-France line, as at the stations, computed by the server
+ * (server/…/dto/Trains.kt): [logo] and [pictogram] name the pictograms of ./sncf (`<logo>.svg`, `line-<pictogram>.svg`).
+ */
+export interface TrainDto {
+  /** Brand or category: "TGV INOUI", "TER", "ICE". */
+  brand?: string;
+  number?: string;
+  logo?: string;
+  pictogram?: string;
+  /** Mission code of a RER or Transilien train (e.g. JUJU), shown in place of its number. */
+  mission?: string;
+}
+
 export interface RouteDto {
   routeIdx: number;
   mode: string;
@@ -40,6 +54,8 @@ export interface RouteDto {
   color?: string;
   textColor?: string;
   numStops: number;
+  /** Brand or pictogram of the line. */
+  train?: TrainDto;
 }
 
 export interface AreaResult {
@@ -84,6 +100,7 @@ export interface StopTimeDto {
   stops?: { name: string; time?: string }[];
   /** Indexes of its alerts in the alerts of the result. */
   alerts?: number[];
+  train?: TrainDto;
 }
 
 export interface DeparturesResult {
@@ -97,6 +114,8 @@ export interface DeparturesResult {
   stationLines?: StationLineDto[];
   /** Alerts of the stop times, referenced by their index. */
   alerts?: AlertDto[];
+  /** Board of the station like the ones of its country (sncf, db…), for a railway station of one of them. */
+  board?: string;
 }
 
 /** Line with departures at a station: train brand ("TGV INOUI") for the long-distance trains. */
@@ -106,6 +125,8 @@ export interface StationLineDto {
   agency: string;
   routeColor?: string;
   routeTextColor?: string;
+  /** Pictogram of an Île-de-France line. */
+  train?: TrainDto;
 }
 
 export interface LegDto {
@@ -133,6 +154,7 @@ export interface LegDto {
   polyline: Polyline;
   /** Indexes of its alerts in the alerts of the result. */
   alerts?: number[];
+  train?: TrainDto;
 }
 
 export interface ItineraryDto {

@@ -43,7 +43,7 @@ function trainLines(lines: StationLineDto[]): { idf: Map<string, StationTab>; tr
   const idf = new Map<string, StationTab>();
   const trains = new Set<string>();
   for (const line of lines.filter((l) => TRAINS.includes(l.mode))) {
-    const pictogram = REGIONAL.includes(line.mode) ? linePictogram(line.mode, line.line, line.agency) : null;
+    const pictogram = REGIONAL.includes(line.mode) ? linePictogram(line.train) : null;
     if (!pictogram) trains.add(line.line);
     // the same line may be in two feeds (SNCF and IDFM): one tab
     else if (!idf.has(line.line)) {

@@ -54,6 +54,8 @@ RUN ./gradlew --no-daemon --console=plain :server:resolveInstallDistDependencies
 COPY server server
 # the texts of the views, also those of the images (server/build.gradle.kts)
 COPY ui/src/shared/locales ui/src/shared/locales
+# the pictograms of the SNCF boards, also drawn by the images (server/build.gradle.kts)
+COPY ui/src/shared/sncf ui/src/shared/sncf
 COPY web/public/logo.svg web/public/logo-128.png web/public/
 # the titles of the pages /v: the texts of the web viewer (server/build.gradle.kts)
 COPY web/src/locales web/src/locales

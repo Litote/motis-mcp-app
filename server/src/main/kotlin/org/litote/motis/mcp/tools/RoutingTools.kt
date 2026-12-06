@@ -12,6 +12,7 @@ import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.cities.StationPairsCursor
+import org.litote.motis.mcp.dto.withTrains
 import org.litote.motis.mcp.dto.LocalizedNames
 import org.litote.motis.mcp.dto.Coordinates
 import org.litote.motis.mcp.dto.ItineraryDto
@@ -136,7 +137,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
             )
         val journeys = searchJourneys(gateway, cityJourneys, from, to, query).leavingBy(window?.endInclusive)
         val named = journeys.withEndNames(from.askedName(), to.askedName(), from.area, to.area).withStops()
-        val result = (LocalizedNames.of(language)?.journey(named) ?: named).withAlerts().copy(maxWalkMinutes = query.maxWalkMinutes)
+        val result = (LocalizedNames.of(language)?.journey(named) ?: named).withAlerts().withTrains().copy(maxWalkMinutes = query.maxWalkMinutes)
         val options =
             listOfNotNull(
                 walkingSpeed.takeIf { it != WalkingSpeed.NORMAL }?.let { "walking speed ${it.name}" },

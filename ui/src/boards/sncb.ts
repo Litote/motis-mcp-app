@@ -4,12 +4,12 @@ import { esc, lineBadge, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
 import { RAIL_MODES } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
-import { delayOf, railwayStationIn, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
+import { delayOf, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
 /** Type and number of a train ("IC" 1935), the badge of an S line in its color. */
 function trein(st: StopTimeDto): string {
   const tr = trainName(st);
-  if (st.mode === "SUBURBAN" || !tr?.number) return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.agency);
+  if (st.mode === "SUBURBAN" || !tr?.number) return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train);
   return `<span class="type">${esc(tr.category)}</span><span class="numero">${esc(tr.number)}</span>`;
 }
 
@@ -68,7 +68,7 @@ const css = `
 /** Belgian railway stations, not the bus, tram or metro stops; the trains (with the S lines) on the board. */
 export const sncbBoard: CountryBoard = {
   className: "sncb-board",
-  matches: railwayStationIn("BE", "Europe/Brussels"),
+  name: "sncb",
   onBoard: (st) => RAIL_MODES.has(st.mode),
   row,
   css,

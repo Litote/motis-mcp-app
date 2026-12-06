@@ -4,7 +4,7 @@ import { esc, lineBadge, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
 import { RAIL_MODES } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
-import { LONG_DISTANCE_MODES, delayOf, railwayStationIn, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
+import { LONG_DISTANCE_MODES, delayOf, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
 /** "RE 20" for the line "RE20": the category apart from the line number, as on the timetables. */
 const spaced = (line: string) => line.replace(/^([A-Za-zÄÖÜäöü]+)(\d+)$/, "$1 $2");
@@ -14,7 +14,7 @@ const spaced = (line: string) => line.replace(/^([A-Za-zÄÖÜäöü]+)(\d+)$/, 
  * regional line), the badge of an S-Bahn line in the color of its network.
  */
 function product(st: StopTimeDto): string {
-  if (st.mode === "SUBURBAN") return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.agency);
+  if (st.mode === "SUBURBAN") return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train);
   const tr = trainName(st);
   if (!tr) return esc(st.line);
   const number = tr.number?.replace(/^0+(?=\d)/, "");
@@ -83,7 +83,7 @@ const css = `
 /** German railway stations, not the bus, tram or U-Bahn stops; the trains (with the S-Bahn) on the board. */
 export const dbBoard: CountryBoard = {
   className: "db-board",
-  matches: railwayStationIn("DE", "Europe/Berlin"),
+  name: "db",
   onBoard: (st) => RAIL_MODES.has(st.mode),
   row,
   css,

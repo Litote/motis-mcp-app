@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { vi } from "vitest";
+import { withTrains } from "./trains";
 
 type Handler = (params: Record<string, unknown>) => void;
 
@@ -50,17 +51,19 @@ export class FakeApp {
   /** The host sends the arguments, then the result of the tool call. */
   async toolResult(args: Record<string, unknown>, structuredContent: unknown): Promise<void> {
     this.ontoolinput?.({ arguments: args });
-    this.ontoolresult?.({ content: [{ type: "text", text: "summary" }], structuredContent });
+    // with what the server adds to the results for the views (the trains, the board of a station)
+    this.ontoolresult?.({ content: [{ type: "text", text: "summary" }], structuredContent: withTrains(structuredContent) });
     await Promise.resolve();
   }
 
   /** Answers the next server tool calls of the view with [results]. */
   answer(...results: unknown[]): void {
     for (const structuredContent of results) {
-      this.callServerTool.mockResolvedValueOnce(
+      // the result as given when the view asks it: a test may change it meanwhile
+      this.callServerTool.mockImplementationOnce(async () =>
         structuredContent instanceof Error
           ? { content: [{ type: "text", text: structuredContent.message }], isError: true }
-          : { content: [], structuredContent },
+          : { content: [], structuredContent: withTrains(structuredContent) },
       );
     }
   }

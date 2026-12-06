@@ -1,5 +1,6 @@
 import { hostLocale, t, tOptional } from "./i18n";
 import { sncfBadge, sncfColor } from "./sncf";
+import type { TrainDto } from "./types";
 
 /** Escapes text inserted in HTML. */
 export function esc(value: string | number | null | undefined): string {
@@ -120,14 +121,8 @@ export function modeColor(mode: string, routeColor?: string | null): string {
 }
 
 /** Color of a line: that of its badge (see [lineBadge]), so that its line on a map matches its badge. */
-export function lineColor(
-  mode: string,
-  line?: string | null,
-  color?: string | null,
-  agency?: string | null,
-  trainNumber?: string | null,
-): string {
-  return sncfColor(mode, line, agency, trainNumber) ?? modeColor(mode, color);
+export function lineColor(mode: string, color?: string | null, train?: TrainDto | null): string {
+  return sncfColor(train) ?? modeColor(mode, color);
 }
 
 /** [hex] color mixed with white (positive [amount]) or black (negative), [amount] in -1..1. */
@@ -145,11 +140,11 @@ export function shade(hex: string, amount: number): string {
  * row) is shaded, lighter or darker when already light, so that the change of vehicle shows on the map.
  */
 export function legColors(
-  legs: { mode: string; line?: string | null; routeColor?: string | null; agency?: string | null; tripId?: string | null }[],
+  legs: { mode: string; routeColor?: string | null; tripId?: string | null; train?: TrainDto | null }[],
 ): string[] {
   let previous: { base: string; shaded: boolean } | undefined;
   return legs.map((leg) => {
-    const base = lineColor(leg.mode, leg.line, leg.routeColor, leg.agency);
+    const base = lineColor(leg.mode, leg.routeColor, leg.train);
     if (!leg.tripId) return base;
     const shaded = previous?.base.toLowerCase() === base.toLowerCase() && !previous.shaded;
     previous = { base, shaded };
@@ -189,10 +184,9 @@ export function lineBadge(
   line?: string | null,
   color?: string | null,
   textColor?: string | null,
-  agency?: string | null,
-  trainNumber?: string | null,
+  train?: TrainDto | null,
 ): string {
-  const sncf = sncfBadge(mode, line, agency, trainNumber);
+  const sncf = sncfBadge(line, train);
   if (sncf) return sncf;
   const bg = modeColor(mode, color);
   return `<span class="badge" style="background:${esc(bg)};color:${esc(textOn(bg, textColor))}" title="${esc(modeLabel(mode))}">${esc(line || modeLabel(mode))}</span>`;

@@ -5,7 +5,7 @@ import { esc, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
 import { RAIL_MODES } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
-import { delayOf, railwayStationIn, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
+import { delayOf, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
 /** Stops shown before the destination (all of them in the tooltip). */
 const VIA_STOPS = 2;
@@ -80,7 +80,7 @@ const css = `
 /** Swiss railway stations, not the bus or tram stops; the trains (with the S-Bahn) on the board. */
 export const sbbBoard: CountryBoard = {
   className: "sbb-board",
-  matches: railwayStationIn("CH", "Europe/Zurich"),
+  name: "sbb",
   onBoard: (st) => RAIL_MODES.has(st.mode),
   row,
   header,
