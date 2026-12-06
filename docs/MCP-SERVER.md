@@ -76,9 +76,14 @@ Places can be given by name (geocoded, best match), stop id (checked with `stopt
 ids) or `lat,lon`. A name is an error listing the candidates when another place, more than 10 km away, matches almost
 as well (e.g. "Saint-Michel"): the model retries with an id or coordinates. The area (city) of a place asked by name is
 given with the ends of the journey (`area`), and shown when the name does not tell it: "Saint Michel (Bordeaux)".
-`plan_journey` takes the current position of the user (`position`, `lat,lon`): origin when `from` is missing, else
-favors the origins near it; the destination is searched near the origin. The views call the tools themselves for
-navigation: departures of a stop clicked on the map, line details, trip of a departure, earlier/later pages.
+`plan_journey` takes the current position of the user (`position`, `lat,lon`): it favors the origins near it, and is
+the origin when `from` is missing; the destination is searched near the origin. The schemas declare `from`
+(`plan_journey`) and `stop` (`departures`) required, though `position` or `stopId` alone are still accepted: with a
+constrained decoding of the tool calls, a small model can no longer leave them out. A model knowing no origin then writes
+one: `from` saying the position of the user ("here", "ma position", "aquí"…) is `position`, or an error asking the user
+for the origin when there is none, rather than a place of that name searched anywhere. The views call the tools
+themselves for navigation: departures of a stop clicked on the map, line details, trip of a departure, earlier/later
+pages; they give the name of the stop with its id to `departures`.
 
 Data volume is bounded before being sent to the views: route variants are grouped by line, route shapes are clipped to
 the explored area, and the number of stops, vehicles and reachable places is capped (rental stations and vehicles:

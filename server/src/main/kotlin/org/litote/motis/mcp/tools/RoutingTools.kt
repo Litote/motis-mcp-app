@@ -20,6 +20,7 @@ import org.litote.motis.mcp.dto.JourneyResult
 import org.litote.motis.mcp.dto.fromMainLineStations
 import org.litote.motis.mcp.dto.hasMainLineLegs
 import org.litote.motis.mcp.dto.latLon
+import org.litote.motis.mcp.dto.normalizeName
 import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withEndNames
@@ -49,12 +50,18 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
         output = OutputSchema(JourneyResult.serializer()),
         view = views[UiView.ITINERARY],
         schema = {
-            string("from", "Origin: place name, stop id or 'lat,lon'. Default: 'position'.")
+            // required, though 'position' alone is still accepted: with a constrained decoding of the tool calls, a small
+            // model can no longer leave the origin out
+            string(
+                "from",
+                "Origin: place name, stop id or 'lat,lon' (the position of the user when they gave no origin). " +
+                    "Never guessed: with neither an origin nor a position of the user, ask the user.",
+                required = true,
+            )
             string("to", "Destination: place name, stop id or 'lat,lon'. Names are searched near the origin.", required = true)
             string(
                 "position",
-                "Position of the user, 'lat,lon', only when the user gave or shared it: origin when 'from' is missing, " +
-                    "else favors the places near it.",
+                "Position of the user, 'lat,lon', only when the user gave or shared it: favors the places near it.",
             )
             string("time", "Departure (or arrival with arriveBy) date-time, ISO-8601: with offset, or in the local time of the origin. Default: now.")
             string(
@@ -100,10 +107,19 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
         if (position != null && MotisGateway.parseCoordinates(position) == null) {
             throw MotisToolException("Invalid argument: 'position' must be 'lat,lon'")
         }
+        // 'from' being required, a model knowing no origin writes one: "here" is the position of the user, if any
+        val origin = args.string("from")?.takeUnless { isUnknownOrigin(it) }
+        val start =
+            origin
+                ?: position
+                ?: throw MotisToolException(
+                    if (args.string("from") == null) "Invalid argument: 'from' or 'position' is required"
+                    else "Invalid argument: 'from' is unknown (no position of the user): ask the user where they leave from",
+                )
         val from =
             gateway.resolvePlace(
-                args.string("from") ?: position ?: throw MotisToolException("Invalid argument: 'from' or 'position' is required"),
-                argument = if (args.string("from") != null) "from" else "position",
+                start,
+                argument = if (origin != null) "from" else "position",
                 near = position,
                 language = language,
             )
@@ -251,3 +267,29 @@ private fun ResolvedPlace.center(): Coordinates = Coordinates(lat, lon)
 
 /** Name of a place given by name (geocoded), null for coordinates: names the ends of a journey sent as coordinates. */
 private fun ResolvedPlace.askedName(): String? = name.takeIf { MotisGateway.parseCoordinates(it) == null }
+
+/**
+ * Words a model writes as the origin when it knows none (normalized as by [normalizeName]): the position of the user, not
+ * a place to search ("here" would be any stop named so, anywhere).
+ */
+private val UNKNOWN_ORIGINS =
+    setOf(
+        // English
+        "here", "me", "my location", "current location", "my position", "current position", "my current location",
+        "my current position", "user location", "user position", "user s location", "user s position", "users location",
+        "your location", "location", "position", "near me", "where i am", "unknown", "lat lon",
+        // French
+        "ici", "moi", "ma position", "position actuelle", "ma position actuelle", "ma localisation", "localisation actuelle",
+        "mon emplacement", "emplacement actuel", "ou je suis", "la ou je suis", "pres de moi", "inconnu",
+        // German
+        "hier", "mein standort", "aktueller standort", "meine position", "aktuelle position",
+        // Spanish
+        "aqui", "mi ubicacion", "ubicacion actual", "mi posicion", "posicion actual",
+        // Italian
+        "qui", "qua", "la mia posizione", "mia posizione", "posizione attuale",
+        // Dutch
+        "mijn locatie", "huidige locatie",
+    )
+
+/** True when [from] is not a place but the position of the user ("here", "ma position"), or blank. */
+internal fun isUnknownOrigin(from: String): Boolean = normalizeName(from).let { it.isEmpty() || it in UNKNOWN_ORIGINS }

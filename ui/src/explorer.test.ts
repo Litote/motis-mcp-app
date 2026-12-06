@@ -113,7 +113,7 @@ describe("explorer view", () => {
     };
 
     expect(await popup()).toMatch(/^LYON-PART-DIEU23:166633Lyon Perrache/);
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "it-trenitalia_870072319", count: 8 } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "it-trenitalia_870072319", stop: "LYON-PART-DIEU", count: 8 } });
     expect(await popup()).toBe("LYON-PART-DIEUNo departure soon");
     expect(await popup()).toBe("LYON-PART-DIEUMOTIS error: timeout");
   });
