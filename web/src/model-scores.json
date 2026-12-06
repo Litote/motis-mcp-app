@@ -132,6 +132,11 @@
       "seconds": 15.1,
       "date": "2026-11-24"
     },
+    "fastest_of_day": {
+      "ok": true,
+      "seconds": 10.5,
+      "date": "2026-12-06"
+    },
     "local_time": {
       "ok": true,
       "seconds": 3.7,
@@ -281,6 +286,11 @@
       "seconds": 33.7,
       "date": "2026-11-27"
     },
+    "fastest_of_day": {
+      "ok": true,
+      "seconds": 21.5,
+      "date": "2026-12-06"
+    },
     "local_time": {
       "ok": true,
       "seconds": 16.6,
@@ -390,6 +400,11 @@
       "seconds": 15.7,
       "date": "2026-11-25"
     },
+    "fastest_of_day": {
+      "ok": true,
+      "seconds": 31.8,
+      "date": "2026-12-06"
+    },
     "local_time": {
       "ok": true,
       "seconds": 10.4,
@@ -466,6 +481,31 @@
       "ok": true,
       "seconds": 26,
       "date": "2026-12-05"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 8.9,
+      "date": "2026-12-06"
+    },
+    "rentals": {
+      "ok": true,
+      "seconds": 10.4,
+      "date": "2026-12-06"
+    },
+    "route_details": {
+      "ok": true,
+      "seconds": 22.4,
+      "date": "2026-12-06"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 8.3,
+      "date": "2026-12-06"
+    },
+    "trip_details": {
+      "ok": true,
+      "seconds": 22.8,
+      "date": "2026-12-06"
     }
   }
 }
