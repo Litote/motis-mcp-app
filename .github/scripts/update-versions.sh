@@ -2,9 +2,8 @@
 # Updates the versions that Dependabot does not follow:
 # - the build of libresvg (ARGs and checksums of its build stage): rustup and its checksums, the Rust toolchain, resvg and
 #   the checksum of its archive, in both Dockerfiles that build it (Dockerfile, native/resvg/Dockerfile), kept in step.
-#   Their base image (FROM) is updated by Dependabot;
-# - mcp-publisher, the CLI of the MCP registry (default version of .github/actions/install-mcp-publisher), whose archive
-#   is checked by its Sigstore signature, not by a checksum.
+#   Their base image (FROM) is updated by Dependabot.
+# mcp-publisher, the CLI of the MCP registry, is updated in its action of Litote/ci.
 #
 # A release is taken once it is COOLDOWN_DAYS old (7 by default, as the cooldown of Dependabot). The GitHub API is
 # called with gh (GH_TOKEN in a workflow). Prints one line per change ("resvg 0.50.0 → 0.51.0"), nothing when all is
@@ -16,7 +15,6 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 files=("$root/Dockerfile" "$root/native/resvg/Dockerfile")
-publisher_action="$root/.github/actions/install-mcp-publisher/action.yml"
 cutoff=$(date -u -d "-${COOLDOWN_DAYS:-7} days" +%s)
 
 fail() {
@@ -98,13 +96,3 @@ if [[ "$resvg_latest" != "$resvg_current" ]] && old_enough "$resvg_date"; then
   echo "resvg $resvg_current → $resvg_latest"
 fi
 
-# ─── mcp-publisher ────────────────────────────────────────────────────────────
-publisher_current=$(sed -nE '/^  version:$/,/^  [a-z]/ s/^    default: v(.*)$/\1/p' "$publisher_action")
-check_version "$publisher_current"
-read -r publisher_tag publisher_date < <(gh api repos/modelcontextprotocol/registry/releases/latest --jq '.tag_name + " " + .published_at')
-publisher_latest=${publisher_tag#v}
-check_version "$publisher_latest"
-if [[ "$publisher_latest" != "$publisher_current" ]] && old_enough "$publisher_date"; then
-  sed -i -E "s|^    default: v$publisher_current$|    default: v$publisher_latest|" "$publisher_action"
-  echo "mcp-publisher $publisher_current → $publisher_latest"
-fi

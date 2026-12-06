@@ -1,7 +1,7 @@
 name: Unmanaged versions
 
 # Weekly update of the versions that Dependabot does not follow (.github/scripts/update-versions.sh): the build of
-# libresvg (rustup, Rust, resvg and their checksums) in Dockerfile and native/resvg/Dockerfile, and mcp-publisher. The
+# libresvg (rustup, Rust, resvg and their checksums) in Dockerfile and native/resvg/Dockerfile. The
 # changes are proposed in a pull request (branch unmanaged-versions), whose CI builds and tests with them.
 on:
   schedule:
@@ -17,7 +17,7 @@ permissions:
 
 env:
   BRANCH: unmanaged-versions
-  FILES: Dockerfile native/resvg/Dockerfile .github/actions/install-mcp-publisher/action.yml
+  FILES: Dockerfile native/resvg/Dockerfile
 
 jobs:
   update:

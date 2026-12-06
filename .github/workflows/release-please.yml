@@ -340,7 +340,7 @@ jobs:
             cat "$file"
           done
 
-      - uses: $/.github/actions/install-mcp-publisher
+      - uses: Litote/ci/.github/actions/install-mcp-publisher@6e47ac3fc8ad79a0a3c272b0f8c1f7dcdc56ff54 # feat/install-mcp-publisher (Litote/ci#73): pin the release once published
         if: steps.check.outputs.publish == 'true'
 
       - name: Validate the entries
