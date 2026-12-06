@@ -4,7 +4,7 @@ import { askedDay, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, st
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
-import { TRAIN_MODES, legDirection, train } from "./shared/sncf";
+import { TRAIN_MODES, legDirection } from "./shared/sncf";
 import { countryBoard, countryBoardsCss, mountCountryBoards, theoreticalMark } from "./boards";
 import { inTab, stationTabs, tabOf, type StationTab } from "./shared/stationTabs";
 import type { AlertDto, DeparturesResult, LegDto, PlaceDto, StopTimeDto, TripResult } from "./shared/types";
@@ -334,7 +334,7 @@ const MAX_ALERT_TRAINS = 3;
  */
 function alertTrains(stopTimes: StopTimeDto[], index: number): string | undefined {
   const concerned = stopTimes.filter((st) => st.alerts?.includes(index));
-  const numbers = concerned.map((st) => train(st.mode, st.line, st.agency, st.trainNumber)?.number);
+  const numbers = concerned.map((st) => st.train?.number);
   if (numbers.length > MAX_ALERT_TRAINS || numbers.some((n) => !n)) return undefined;
   return [...new Set(numbers)].join(", ");
 }
@@ -523,7 +523,7 @@ function boardTable(
       ({ st, index, mark, line }) => `
       <tr class="clickable ${pastClass(st)} ${openClass(st)}" data-index="${index}">
         <td class="${st.cancelled ? "cancelled" : ""}">${timeCell(st, markTheoretical, tz, dayShiftMark(st.scheduledTime ?? st.time, reference, tz))}</td>
-        <td>${lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor)}</td>
+        <td>${lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train)}</td>
         <td>${esc((arriveBy ? st.stops?.[0]?.name : undefined) ?? st.headsign)}${mark}${st.cancelled ? ` <strong class="late">${t("departures.cancelled")}</strong>` : ""}<div class="muted">${esc(st.agency)}</div>${line}</td>
         <td>${st.track ? `<span class="track">${t("track", { track: esc(st.track) })}</span>` : ""}</td>
       </tr>`,
@@ -864,7 +864,7 @@ function tripTimeline(data: TripResult): string {
       const color = leg.routeColor ?? "#888";
       const rows = stops.map((s, i) => stopRow(s, color, i === 0 || i === stops.length - 1, s === boardStop));
       return `
-        <div class="toolbar">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency)} ${legHeading(leg)}</div>
+        <div class="toolbar">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.train)} ${legHeading(leg)}</div>
         ${alertList(alertsOf(data.alerts, leg.alerts), leg.from.tz)}
         <ol class="timeline" style="--line:${esc(color)}">${rows.join("")}</ol>`;
     })

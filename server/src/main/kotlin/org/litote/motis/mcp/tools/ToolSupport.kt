@@ -16,6 +16,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -83,10 +84,20 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
         /** Key of the fields of a result for the views only in its `_meta`: the views put them back in the result. */
         const val VIEW_META = "view"
 
+        /** Key of the [VIEW_KEYS] of a result in its `_meta` (see [split]): the views put them back in the result. */
+        const val VIEW_PATCH_META = "viewPatch"
+
+        /**
+         * Fields of the results for the views only, at any depth: the trains of the departures and legs (brand, logo,
+         * pictogram, from the line, the agency and the number the model has) and the board of a station.
+         */
+        val VIEW_KEYS = setOf("train", "board")
+
         /**
          * Output of [value]. [viewFields]: top-level fields of the result for the views only (bulky lists the model does
          * not need, the text tells it the essentials), sent in `_meta.view`; [modelFields] gives the value left to the
-         * model in place of some of them (e.g. the stops without their coordinates), the others are removed.
+         * model in place of some of them (e.g. the stops without their coordinates), the others are removed. The
+         * [VIEW_KEYS], at any depth, are sent in `_meta.viewPatch` (see [split]).
          */
         fun <T> of(
             text: String,
@@ -97,10 +108,61 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
             modelFields: Map<String, JsonElement> = emptyMap(),
         ): ToolOutput {
             val full = dtoJson.encodeToJsonElement(serializer, value).jsonObject
-            if (viewFields.isEmpty()) return ToolOutput(text, full, meta)
             val view = JsonObject(full.filterKeys { it in viewFields })
-            val structured = JsonObject(full.mapNotNull { (key, v) -> (if (key in viewFields) modelFields[key] else v)?.let { key to it } }.toMap())
-            return ToolOutput(text, structured, JsonObject(meta.orEmpty() + (VIEW_META to view)))
+            val modelPart = JsonObject(full.mapNotNull { (key, v) -> (if (key in viewFields) modelFields[key] else v)?.let { key to it } }.toMap())
+            val (structured, patch) = split(modelPart, VIEW_KEYS)
+            val viewMeta =
+                listOfNotNull(
+                    (VIEW_META to view).takeIf { viewFields.isNotEmpty() },
+                    patch?.let { VIEW_PATCH_META to it },
+                )
+            return ToolOutput(text, structured.jsonObject, if (viewMeta.isEmpty()) meta else JsonObject(meta.orEmpty() + viewMeta))
+        }
+
+        /**
+         * [element] without the fields named [keys] at any depth, and the patch putting them back (null without them):
+         * the same shape, the objects with only the fields leading to them, the arrays with null for the elements without.
+         */
+        internal fun split(element: JsonElement, keys: Set<String>): Pair<JsonElement, JsonElement?> =
+            when (element) {
+                is JsonObject -> {
+                    val kept = mutableMapOf<String, JsonElement>()
+                    val patch = mutableMapOf<String, JsonElement>()
+                    for ((key, value) in element) {
+                        if (key in keys) {
+                            patch[key] = value
+                            continue
+                        }
+                        val (rest, sub) = split(value, keys)
+                        kept[key] = rest
+                        sub?.let { patch[key] = it }
+                    }
+                    JsonObject(kept) to JsonObject(patch).takeIf { patch.isNotEmpty() }
+                }
+                is JsonArray -> {
+                    val parts = element.map { split(it, keys) }
+                    JsonArray(parts.map { it.first }) to
+                        parts.takeIf { p -> p.any { it.second != null } }?.let { p -> JsonArray(p.map { it.second ?: JsonNull }) }
+                }
+                else -> element to null
+            }
+
+        /** [structured] with the [patch] of [split] put back. */
+        fun merge(structured: JsonElement, patch: JsonElement?): JsonElement =
+            when {
+                patch == null || patch is JsonNull -> structured
+                structured is JsonObject && patch is JsonObject ->
+                    JsonObject(structured + patch.mapValues { (key, value) -> structured[key]?.let { merge(it, value) } ?: value })
+                structured is JsonArray && patch is JsonArray -> JsonArray(structured.mapIndexed { i, it -> merge(it, patch.getOrNull(i)) })
+                else -> patch
+            }
+
+        /** The structured content of [result] with the fields for the views only put back (see [of]). */
+        fun viewData(result: CallToolResult): JsonObject? {
+            val structured = result.structuredContent ?: return null
+            val meta = result.meta
+            val withView = (meta?.get(VIEW_META) as? JsonObject)?.let { JsonObject(structured + it) } ?: structured
+            return merge(withView, meta?.get(VIEW_PATCH_META)).jsonObject
         }
 
         /** `_meta` with the [LegPolylines] of a result. */

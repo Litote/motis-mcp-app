@@ -6,7 +6,7 @@ import { route, t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
-import { legDirection, train } from "./shared/sncf";
+import { legDirection, trainLogo } from "./shared/sncf";
 import type { ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
 
 const title = document.getElementById("title")!;
@@ -176,7 +176,7 @@ function render(data: JourneyResult): void {
         .map((it, i) => {
           const transit = it.legs.filter((l) => l.tripId || l.line);
           const badges = (transit.length ? transit : it.legs)
-            .map((l) => lineBadge(l.mode, l.line ?? modeLabel(l.mode), l.routeColor, l.routeTextColor, l.agency, l.trainNumber))
+            .map((l) => lineBadge(l.mode, l.line ?? modeLabel(l.mode), l.routeColor, l.routeTextColor, l.train))
             .join(" ");
           const alerts = alertsOf(data.alerts, [...new Set(it.legs.flatMap((l) => l.alerts ?? []))]);
           return `
@@ -226,7 +226,8 @@ function numberOf(leg: LegDto): string {
   const { mission } = legDirection(leg);
   if (mission) return ` <span class="train-number" title="${esc(leg.trainNumber)}">${esc(mission)}</span>`;
   const number = extraNumber(leg);
-  return number && !train(leg.mode, leg.line, leg.agency, number)?.logo ? ` <span class="train-number">${esc(number)}</span>` : "";
+  // the SNCF badges show the number with the logo
+  return number && !trainLogo(leg.train) ? ` <span class="train-number">${esc(number)}</span>` : "";
 }
 
 /**
@@ -251,7 +252,7 @@ function transitDescription(leg: LegDto): string {
     ? `<details class="stops"><summary class="detail">${chevronRight}<span>${info}</span></summary>` +
       `<ol>${intermediateStops(leg)}</ol></details>`
     : `<div class="detail">${info}</div>`;
-  const badge = lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.agency, leg.trainNumber) + numberOf(leg);
+  const badge = lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.train) + numberOf(leg);
   return (
     `<div class="what">${route(badge, esc(legDirection(leg).direction))}</div>` +
     detail +

@@ -55,4 +55,18 @@ describe("structuredData", () => {
       polylines: [{ routeIdx: [1] }],
     });
   });
+
+  it("puts the fields for the view back at any depth from the viewPatch of the _meta", () => {
+    const data = structuredData({
+      structuredContent: { kind: "departures", stop: { name: "S" }, stopTimes: [{ mode: "BUS" }, { mode: "RAIL", line: "TER" }] },
+      _meta: { viewPatch: { board: "sncf", stopTimes: [null, { train: { brand: "TER" } }] } },
+    });
+
+    expect(data).toEqual({
+      kind: "departures",
+      stop: { name: "S" },
+      stopTimes: [{ mode: "BUS" }, { mode: "RAIL", line: "TER", train: { brand: "TER" } }],
+      board: "sncf",
+    });
+  });
 });

@@ -92,7 +92,7 @@ function renderArea(data: AreaResult): void {
     data.kind === "routeDetails"
       ? ""
       : data.routes
-          .map((r) => `<span data-route="${r.routeIdx}" title="${esc(modeLabel(r.mode))}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor)}</span>`)
+          .map((r) => `<span data-route="${r.routeIdx}" title="${esc(modeLabel(r.mode))}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train)}</span>`)
           .join("");
 
   if (data.kind === "routeDetails") renderRouteStops(data);
@@ -116,7 +116,7 @@ function drawRoutes(data: AreaResult): void {
     const names = p.routeIdx
       .map((i) => routeByIdx.get(i))
       .filter((r) => r != null)
-      .map((r) => lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor))
+      .map((r) => lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train))
       .join(" ");
     if (names) line.bindTooltip(names, { sticky: true });
     if (data.kind === "area" && p.routeIdx.length > 0) line.on("click", () => void openRoute(p.routeIdx[0]));
@@ -135,7 +135,7 @@ function renderRouteStops(data: AreaResult): void {
     .map((stop, i) => `<li><button type="button" class="ghost" data-stop="${i}"><span class="dot"></span>${esc(stop.name)}</button></li>`)
     .join("");
   routeStops.innerHTML = `
-    <div class="route-head">${lineBadge(route.mode, route.names.join(" / "), route.color, route.textColor)}
+    <div class="route-head">${lineBadge(route.mode, route.names.join(" / "), route.color, route.textColor, route.train)}
       <span class="muted">${esc(t("explorer.routeStops", { mode: modeLabel(route.mode), count: data.stops.length }))}</span></div>
     <ol style="--line:${color}">${stops}</ol>`;
   routeStops.hidden = false;
@@ -189,7 +189,7 @@ async function openStop(marker: L.CircleMarker, stop: PlaceDto): Promise<void> {
       .map(
         (st) =>
           `<span class="${st.cancelled ? "cancelled" : ""}">${time(st.time, result.stop.tz)}</span>` +
-          lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.agency, st.trainNumber) +
+          lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train) +
           `<span>${esc(st.headsign)}</span>`,
       )
       .join("");

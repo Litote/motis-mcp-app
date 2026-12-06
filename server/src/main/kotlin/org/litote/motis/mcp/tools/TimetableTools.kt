@@ -12,6 +12,7 @@ import org.litote.motis.mcp.StopTimesQuery
 import org.litote.motis.mcp.UnknownStopException
 import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
+import org.litote.motis.mcp.dto.withTrains
 import org.litote.motis.mcp.dto.LocalizedNames
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.ItineraryDto
@@ -330,6 +331,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             DeparturesRequest(gateway, args).departures()
                 .let { r -> LocalizedNames.of(args.stringList("language"))?.departures(r) ?: r }
                 .withAlerts()
+                .withTrains()
         ToolOutput.of(result.summary(args.string("via")?.takeIf { it.isNotBlank() }), DeparturesResult.serializer(), result)
     }
 
@@ -373,7 +375,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
                 twin?.await()?.let { own.withRealTimeOf(it) } ?: own
             }
         val trip = TripResult(tripId = tripId, itinerary = merged.withStops())
-        val result = (LocalizedNames.of(language)?.trip(trip) ?: trip).withAlerts()
+        val result = (LocalizedNames.of(language)?.trip(trip) ?: trip).withAlerts().withTrains()
         val itinerary = result.itinerary
         val summary =
             buildString {

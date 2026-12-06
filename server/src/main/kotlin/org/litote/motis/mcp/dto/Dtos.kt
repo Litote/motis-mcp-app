@@ -137,6 +137,8 @@ data class RouteDto(
     val numStops: Long,
     /** Number of MOTIS routes (stop sequences) grouped in this line. */
     val variants: Int = 1,
+    /** Brand or pictogram of the line (see [withTrains]). */
+    val train: TrainDto? = null,
 )
 
 @Serializable
@@ -205,6 +207,8 @@ data class StopTimeDto(
     val alerts: List<Int>? = null,
     /** Alerts of the stop time, until they are put in the table of the result. */
     @Transient val pendingAlerts: List<AlertDto> = emptyList(),
+    /** Brand, number, logo, pictogram and mission code of the train (see [withTrains]). */
+    val train: TrainDto? = null,
 )
 
 /** Stop of a trip on a departures board: its name and the time the trip passes there. */
@@ -228,6 +232,11 @@ data class DeparturesResult(
     val stationLines: List<StationLineDto>? = null,
     /** Alerts of the stop times, referenced by their index. */
     val alerts: List<AlertDto>? = null,
+    /**
+     * Board of the station like the ones of its country (sncf, db, rfi, adif, sncb, nationalRail, sbb, ns), for a
+     * railway station of one of them (see [withTrains]).
+     */
+    val board: String? = null,
 )
 
 /** Line with departures at a station: train brand ("TGV INOUI") for the long-distance trains. */
@@ -238,6 +247,8 @@ data class StationLineDto(
     val agency: String,
     val routeColor: String? = null,
     val routeTextColor: String? = null,
+    /** Pictogram of the line (see [withTrains]). */
+    val train: TrainDto? = null,
 )
 
 @Serializable
@@ -275,6 +286,8 @@ data class LegDto(
     val alerts: List<Int>? = null,
     /** Alerts of the leg, until they are put in the table of the result. */
     @Transient val pendingAlerts: List<AlertDto> = emptyList(),
+    /** Brand, number, logo, pictogram and mission code of the train (see [withTrains]). */
+    val train: TrainDto? = null,
 )
 
 @Serializable

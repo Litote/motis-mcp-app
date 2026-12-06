@@ -1,6 +1,11 @@
 package org.litote.motis.mcp.tools
 
+import org.litote.motis.mcp.dto.DeparturesResult
+import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.SearchResult
+import org.litote.motis.mcp.dto.StopTimeDto
+import org.litote.motis.mcp.dto.TrainDto
+import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -19,10 +24,37 @@ import org.litote.motis.mcp.MotisToolException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
+private fun stopTime(mode: String, line: String, agency: String) =
+    StopTimeDto(time = null, scheduledTime = null, realTime = false, cancelled = false, mode = mode, line = line, headsign = "A", agency = agency, tripId = line)
+
 class ToolSupportTest {
+    @Test
+    fun `the trains and the board of a result go to the views only, put back as they were`() {
+        val result =
+            DeparturesResult(
+                stop = PlaceDto(name = "Gare", lat = 0.0, lon = 0.0),
+                arriveBy = false,
+                stopTimes =
+                    listOf(
+                        stopTime("BUS", "24", "RATP"),
+                        stopTime("HIGHSPEED_RAIL", "TGV INOUI 6633", "SNCF").copy(train = TrainDto("TGV INOUI", "6633", "inoui")),
+                    ),
+                board = "sncf",
+            )
+        val output = ToolOutput.of("text", DeparturesResult.serializer(), result)
+        val structured = output.structured!!.toString()
+        assertFalse(structured.contains("\"train\"") || structured.contains("\"board\""), structured)
+        val viewData = ToolOutput.viewData(CallToolResult(content = emptyList(), structuredContent = output.structured, meta = output.meta))!!
+        assertEquals(result, dtoJson.decodeFromJsonElement(DeparturesResult.serializer(), viewData))
+        // nor in the schema of the result given to the model
+        val schema = OutputSchema(DeparturesResult.serializer()).schema.toString()
+        assertFalse(schema.contains("\"train\"") || schema.contains("\"board\"") || schema.contains("TrainDto"), schema)
+    }
+
     @Test
     fun `the logged arguments have rounded coordinates and truncated values`() {
         val arguments =

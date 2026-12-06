@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { inTab, lineName, stationTabs, tabOf } from "./stationTabs";
+import { trainOf } from "../test/trains";
 import type { StationLineDto, StopTimeDto } from "./types";
 
-const line = (mode: string, name: string, agency = "RATP"): StationLineDto => ({ mode, line: name, agency });
+// the pictogram of an Île-de-France line, as the server gives it
+const line = (mode: string, name: string, agency = "RATP"): StationLineDto => {
+  const pictogram = trainOf(mode, name, agency)?.pictogram;
+  return { mode, line: name, agency, train: pictogram ? { pictogram } : undefined };
+};
 
 describe("station tabs", () => {
   it("has a tab for the trains, each Île-de-France line, metros, trams and buses", () => {

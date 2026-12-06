@@ -7,7 +7,6 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
-import kotlinx.serialization.descriptors.elementDescriptors
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -18,8 +17,8 @@ import kotlinx.serialization.json.putJsonObject
 
 /**
  * JSON schema of the `structuredContent` of a tool (its `outputSchema`), from the serializer of its result: the
- * [ToolOutput.of] encoding, without the fields for the views only ([viewFields]), and with [modelFields] in place of
- * some of them (the schema of the value left to the model, see [ToolOutput.of]).
+ * [ToolOutput.of] encoding, without the fields for the views only ([viewFields], and [ToolOutput.VIEW_KEYS] at any
+ * depth), and with [modelFields] in place of some of them (the schema of the value left to the model, see [ToolOutput.of]).
  *
  * The nested classes are in `$defs`. With `encodeDefaults` and without `explicitNulls` ([dtoJson]), a non-nullable
  * field is always present (required), a nullable one is omitted when null.
@@ -47,7 +46,7 @@ class OutputSchema(
             val property =
                 when (name) {
                     in modelFields -> modelFields.getValue(name)
-                    in viewFields -> continue
+                    in viewFields, in ToolOutput.VIEW_KEYS -> continue
                     else -> schemaOf(element)
                 }
             properties[name] = property
@@ -103,11 +102,12 @@ class OutputSchema(
     }
 
     private fun classSchema(descriptor: SerialDescriptor): JsonObject {
-        val required = (0 until descriptor.elementsCount).filter { !descriptor.getElementDescriptor(it).isNullable }
+        val fields = (0 until descriptor.elementsCount).filter { descriptor.getElementName(it) !in ToolOutput.VIEW_KEYS }
+        val required = fields.filter { !descriptor.getElementDescriptor(it).isNullable }
         return buildJsonObject {
             put("type", "object")
             putJsonObject("properties") {
-                descriptor.elementDescriptors.forEachIndexed { i, element -> put(descriptor.getElementName(i), schemaOf(element)) }
+                fields.forEach { i -> put(descriptor.getElementName(i), schemaOf(descriptor.getElementDescriptor(i))) }
             }
             if (required.isNotEmpty()) putJsonArray("required") { required.forEach { add(descriptor.getElementName(it)) } }
         }

@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.render
 
+import java.util.Base64
 import java.util.Locale
 
 /** An SVG document of [width]×[height] pixels, built by [Svg.build]: the source of the images rasterized by resvg. */
@@ -52,6 +53,31 @@ class SvgBuilder internal constructor() {
         if (anchor != Anchor.START) body.append(""" text-anchor="${anchor.value}"""")
         body.append(""" xml:space="preserve">""").append(escape(shown)).append("</text>")
         return font.width(shown, style.size)
+    }
+
+    fun circle(cx: Double, cy: Double, r: Double, fill: String) {
+        body.append("""<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="${attr(fill)}"/>""")
+    }
+
+    /**
+     * [value] written from top to bottom, its first letter at the top (writing-mode vertical-rl of CSS): turned a quarter
+     * clockwise around ([x], [y]), the top of the letters on the right of [x].
+     */
+    fun verticalText(x: Double, y: Double, value: String, style: TextStyle) {
+        body.append("""<text transform="translate(${n(x)} ${n(y)}) rotate(90)" font-size="${n(style.size)}" fill="${attr(style.fill)}"""")
+        if (style.bold) body.append(""" font-weight="700"""")
+        body.append(""" xml:space="preserve">""").append(escape(value)).append("</text>")
+    }
+
+    /**
+     * The SVG document [svg] (a pictogram) drawn in the box [x], [y], [width]×[height], its proportions kept, at the left
+     * of the box when [left], else at its center.
+     */
+    fun image(x: Double, y: Double, width: Double, height: Double, svg: String, left: Boolean = false) {
+        val data = Base64.getEncoder().encodeToString(svg.toByteArray(Charsets.UTF_8))
+        body.append("""<image x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}"""")
+        if (left) body.append(""" preserveAspectRatio="xMinYMid meet"""")
+        body.append(""" href="data:image/svg+xml;base64,$data"/>""")
     }
 
     private fun attr(value: String): String = escape(value).replace("\"", "&quot;")

@@ -14,6 +14,7 @@ import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.routeName
 import org.litote.motis.mcp.dto.toAreaResult
 import org.litote.motis.mcp.dto.toDto
+import org.litote.motis.mcp.dto.withTrains
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -203,7 +204,7 @@ private fun AreaResult.output(text: String): ToolOutput =
     ToolOutput.of(
         text,
         AreaResult.serializer(),
-        this,
+        withTrains(),
         viewFields = AREA_VIEW_FIELDS,
         modelFields =
             mapOf(

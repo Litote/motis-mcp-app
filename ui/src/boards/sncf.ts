@@ -2,18 +2,18 @@
 // alternates with its state, its stops scroll, its destination (origin of an arrival) among them.
 import { esc, lineBadge, boardTime } from "../shared/format";
 import { t } from "../shared/i18n";
-import { RAIL_MODES, linePictogram, missionCode, train } from "../shared/sncf";
+import { RAIL_MODES, linePictogram, trainLogo } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
-import { delayOf, railwayStationIn, theoreticalMark, tripEnd, type BoardRow, type CountryBoard } from "./row";
+import { delayOf, theoreticalMark, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
 /** Logo of the brand (or brand name) of a train, or pictogram / badge of a line. */
 function origin(st: StopTimeDto): string {
-  const pictogram = linePictogram(st.mode, st.line, st.agency);
-  if (pictogram) return `<span class="sncf-line ${st.line.startsWith("T") ? "tram" : ""}">${pictogram}</span>`;
-  const tr = train(st.mode, st.line, st.agency, st.trainNumber);
-  if (tr?.logo) return tr.logo;
-  if (tr) return `<span class="brand">${esc(tr.brand)}</span>`;
-  return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.agency);
+  const pictogram = linePictogram(st.train);
+  if (pictogram) return `<span class="sncf-line ${st.train?.pictogram?.startsWith("T") ? "tram" : ""}">${pictogram}</span>`;
+  const logo = trainLogo(st.train);
+  if (logo) return logo;
+  if (st.train?.brand) return `<span class="brand">${esc(st.train.brand)}</span>`;
+  return lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train);
 }
 
 /** State of a departure, alternating with its number: cancelled, late, on time (in real time only), else none. */
@@ -31,14 +31,14 @@ function stateOf(st: StopTimeDto, tz?: string): { state: string; status: string 
 const POINT = `<span class="point" aria-hidden="true"></span>`;
 
 function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
-  const tr = train(st.mode, st.line, st.agency, st.trainNumber);
+  const tr = st.train?.brand ? st.train : undefined;
   // the end of the trip (origin of an arrival) is the big label; the second line scrolls all the stops, it included
   const { label } = tripEnd(st, arriveBy);
   const stops = st.stops ?? [];
   // a RER or Transilien train: its mission code rather than its number, its line already shown by its pictogram
-  const mission = missionCode(st.mode, st.line, st.agency, st.headsign, label);
+  const mission = st.train?.mission;
   const number = mission ?? tr?.number;
-  const category = tr && !linePictogram(st.mode, st.line, st.agency) && tr.brand !== number ? tr.brand : "";
+  const category = tr && !st.train?.pictogram && tr.brand !== number ? tr.brand : "";
   const via = stops.map((s) => `<span class="etape">${esc(s.name)}</span>`).join(POINT);
   const { state, status } = stateOf(st, tz);
   const theoretical = markTheoretical && !st.realTime && !st.cancelled ? theoreticalMark() : "";
@@ -167,8 +167,8 @@ const css = `
 /** French railway stations, not the bus or metro stops; the trains and Île-de-France trams on the board. */
 export const sncfBoard: CountryBoard = {
   className: "sncf-board",
-  matches: railwayStationIn("FR", "Europe/Paris"),
-  onBoard: (st) => RAIL_MODES.has(st.mode) || linePictogram(st.mode, st.line, st.agency) !== null,
+  name: "sncf",
+  onBoard: (st) => RAIL_MODES.has(st.mode) || !!st.train?.pictogram,
   row,
   header,
   mount,

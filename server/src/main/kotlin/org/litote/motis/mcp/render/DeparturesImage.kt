@@ -73,23 +73,31 @@ private val FULL_METRICS =
     )
 
 /**
- * Image of a departures board (generic style of the views, the boards of the countries come later), and its text
- * alternative.
+ * Image of a departures board, and its text alternative: like the boards of the SNCF stations for a French railway
+ * station ([SncfBoard]), else in the generic style of the views.
  *
  * [at] is the time of the data, written on the image: a link preview stays for days on the Mastodon servers.
- * [site] (e.g. `errance.litote.org`) and [source] (e.g. `Transitous`) are written in the footer.
+ * [site] (e.g. `errance.litote.org`) and [source] (e.g. `Transitous`) are written in the footer. [maxRows]: the rows
+ * drawn at most, fewer than the departures of the [result] when it has more for the SNCF board (only its trains drawn).
  */
 class DeparturesImage(
-    private val result: DeparturesResult,
-    private val layout: Layout,
-    private val messages: Messages,
+    internal val result: DeparturesResult,
+    internal val layout: Layout,
+    internal val messages: Messages,
     private val at: Instant,
-    private val site: String?,
-    private val source: String?,
+    internal val site: String?,
+    internal val source: String?,
+    maxRows: Int? = null,
 ) {
     private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
+    private val maxRows = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
     private val tz = result.stop.tz
-    private val rows = result.stopTimes.take(metrics.maxRows)
+
+    /** The board of the SNCF stations, for a French railway station (chosen by the server: DeparturesResult.board). */
+    private val sncf = result.board == "sncf" && result.stopTimes.any(SncfBoard::onBoard)
+
+    /** The rows drawn: only the trains on the SNCF board, as in the view. */
+    internal val rows = if (sncf) SncfBoard.rows(result).take(this.maxRows) else result.stopTimes.take(this.maxRows)
 
     /** Width of the badges column: the widest badge of the rows, so that their destinations are aligned. */
     private val badgeColumn: Double = rows.maxOfOrNull { badgeWidth(badgeText(it)) } ?: 0.0
@@ -99,10 +107,10 @@ class DeparturesImage(
 
     private fun badgeWidth(text: String): Double = maxOf(metrics.badgeHeight * 1.4, Fonts.bold.width(text, metrics.badge) + metrics.badge)
 
-    private val title get() = messages.t(if (result.arriveBy) "departures.arrivals" else "departures.departures")
+    internal val title get() = messages.t(if (result.arriveBy) "departures.arrivals" else "departures.departures")
 
     /** The message of an empty board. */
-    private val none get() = messages.t(if (result.arriveBy) "departures.noneArrivals" else "departures.none")
+    internal val none get() = messages.t(if (result.arriveBy) "departures.noneArrivals" else "departures.none")
 
     private val zone: ZoneId = runCatching { ZoneId.of(tz) }.getOrDefault(ZoneOffset.UTC)
 
@@ -113,14 +121,14 @@ class DeparturesImage(
      * Under the name of the stop: departures or arrivals, the day and the time of the data, e.g. "Departures · Sat, Dec
      * 5 · 14:05" ("Départs · sam. 5 déc. · 14:05"): a link preview stays for days on the Mastodon servers.
      */
-    private val heading: String get() = "$title · $day · ${hhmm(at.toString(), tz)}"
+    internal val heading: String get() = "$title · $day · ${hhmm(at.toString(), tz)}"
 
     /** The day of the board in the language of the image, e.g. "Sat, Dec 5". */
     private val day: String
         get() = boardDay.format(DateTimeFormatter.ofLocalizedPattern("MMMEd").withLocale(Locale.forLanguageTag(messages.language)))
 
     /** The mark of a time on another day than the board, e.g. "+1d" ("J+1" in French), as in the view; else null. */
-    private fun dayShift(st: StopTimeDto): String? {
+    internal fun dayShift(st: StopTimeDto): String? {
         val time = st.scheduledTime ?: st.time ?: return null
         val days = runCatching { ChronoUnit.DAYS.between(boardDay, Instant.parse(time).atZone(zone).toLocalDate()) }.getOrDefault(0L)
         if (days == 0L) return null
@@ -129,6 +137,7 @@ class DeparturesImage(
     }
 
     fun svg(): Svg {
+        if (sncf) return SncfBoard(this).svg()
         val m = metrics
         val listHeight = if (rows.isEmpty()) m.rowHeight else m.rowHeight * rows.size
         val height =
@@ -209,6 +218,11 @@ class DeparturesImage(
                 dayShift(st)?.let { yield(it) }
                 yield(st.line.ifBlank { st.mode })
                 yield(label(st))
+                if (sncf) {
+                    st.train?.brand?.let { yield(it.uppercase()) }
+                    (st.train?.mission ?: st.train?.number)?.let { yield(it) }
+                    st.stops?.forEach { yield(it.name) }
+                }
                 st.track?.let { yield(it) }
                 state(st)?.let { yield(it.first) }
             }
@@ -226,7 +240,7 @@ class DeparturesImage(
                     listOfNotNull(
                         hhmm(st.scheduledTime ?: st.time, tz),
                         dayShift(st),
-                        st.line.ifBlank { null },
+                        lineText(st),
                         label(st),
                         st.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) },
                         state(st)?.first,
@@ -236,11 +250,25 @@ class DeparturesImage(
             }
         }
 
-    /** The end of the trip: its destination, or its origin on an arrivals board. */
-    private fun label(st: StopTimeDto): String =
-        if (result.arriveBy) st.stops?.firstOrNull()?.name ?: st.headsign else st.headsign
+    /** The line of a row in the text alternative: the brand and the number of a train of the SNCF board ("TGV INOUI 6633"). */
+    private fun lineText(st: StopTimeDto): String? {
+        val train = st.train?.takeIf { sncf }
+        val name = train?.pictogram ?: train?.brand ?: st.line.ifBlank { null }
+        return listOfNotNull(name, train?.mission ?: train?.number).joinToString(" ").ifEmpty { null }
+    }
 
-    private fun delay(st: StopTimeDto): Long {
+    /**
+     * The end of the trip: its destination, or its origin on an arrivals board. On the SNCF board, its last stop (its
+     * first for an arrival), as in the view: the headsign of a RER train is its mission code.
+     */
+    internal fun label(st: StopTimeDto): String =
+        when {
+            result.arriveBy -> st.stops?.firstOrNull()?.name ?: st.headsign
+            sncf -> st.stops?.lastOrNull()?.name ?: st.headsign
+            else -> st.headsign
+        }
+
+    internal fun delay(st: StopTimeDto): Long {
         if (!st.realTime) return 0
         val time = st.time ?: return 0
         val scheduled = st.scheduledTime ?: return 0
@@ -258,7 +286,7 @@ class DeparturesImage(
         }
     }
 
-    private fun color(value: String?): String? = value?.trim()?.removePrefix("#")?.takeIf { HEX.matches(it) }?.let { "#$it" }
+    internal fun color(value: String?): String? = value?.trim()?.removePrefix("#")?.takeIf { HEX.matches(it) }?.let { "#$it" }
 
     companion object {
         /** Longest text alternative: the limit of the old Mastodon versions is 1 500 characters. */
