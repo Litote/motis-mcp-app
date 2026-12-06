@@ -1,0 +1,40 @@
+name: Terraform validate
+
+# terraform init without backend and terraform validate, without AWS: the check of the Terraform configurations that a
+# Dependabot pull request can run, as it cannot read the secrets, and its Terraform plan is skipped. It checks that the
+# lock file, the providers and the Terraform version of setup-terraform agree with the configuration, for a bump of the
+# providers (terraform ecosystem) as for a bump of Litote/ci (github-actions ecosystem, in the workflows).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infra/**'
+      - '.github/workflows/**'
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Terraform validate (${{ matrix.directory }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [infra, infra/bootstrap]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: Litote/ci/.github/actions/setup-terraform@59f8c789c2eaf573ea5a65eb9b74b919dccdcd19 # Litote/ci#76, before its release
+        with:
+          working-directory: ${{ matrix.directory }}
+          backend: 'false'
+
+      - name: Terraform validate
+        working-directory: ${{ matrix.directory }}
+        run: terraform validate -no-color
