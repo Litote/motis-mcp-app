@@ -228,7 +228,7 @@ export function Viewer() {
   const [mcp, setMcp] = useState<McpServer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>(() => (view ? formValues(view, params) : {}));
-  const [lastCall, setCall] = useState<Call | null>(null);
+  const [lastCall, setLastCall] = useState<Call | null>(null);
   const call = lastCall?.view === name ? lastCall : null;
   const [running, setRunning] = useState(false);
   // the call in progress: aborted by the next one, so that its result is not shown in another view
@@ -260,7 +260,7 @@ export function Viewer() {
       const args = tool ? toolArguments(tool, urlParams) : {};
       if (!tool || !complete(definition, tool, args)) {
         setRunning(false);
-        setCall(null);
+        setLastCall(null);
         return;
       }
       const withLanguage = "language" in (tool.inputSchema.properties ?? {}) && args.language === undefined ? { ...args, language: language() } : args;
@@ -270,7 +270,7 @@ export function Viewer() {
       if (controller.signal.aborted) return;
       setRunning(false);
       calls.current += 1;
-      setCall({ id: `viewer-${calls.current}`, view: callView, args, result });
+      setLastCall({ id: `viewer-${calls.current}`, view: callView, args, result });
     },
     [],
   );
@@ -309,7 +309,7 @@ export function Viewer() {
 
   const navigate = (target: string) => {
     window.history.pushState(null, "", pageUrl(target, new URLSearchParams(params.get("lang") ? { lang: params.get("lang")! } : {})));
-    setCall(null);
+    setLastCall(null);
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
 
