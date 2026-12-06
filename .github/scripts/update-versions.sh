@@ -2,22 +2,26 @@
 # Updates the versions that Dependabot does not follow:
 # - the build of libresvg (ARGs and checksums of its build stage): rustup and its checksums, the Rust toolchain, resvg and
 #   the checksum of its archive, in both Dockerfiles that build it (Dockerfile, native/resvg/Dockerfile), kept in step.
-#   Their base image (FROM) is updated by Dependabot;
-# - mcp-publisher, the CLI of the MCP registry (default version of .github/actions/install-mcp-publisher), whose archive
-#   is checked by its Sigstore signature, not by a checksum.
+#   Their base image (FROM) is updated by Dependabot.
+# mcp-publisher, the CLI of the MCP registry, is updated in its action of Litote/ci.
 #
-# A release is taken once it is COOLDOWN_DAYS old (7 by default, as the cooldown of Dependabot). The GitHub API is
-# called with gh (GH_TOKEN in a workflow). Prints one line per change ("resvg 0.50.0 → 0.51.0"), nothing when all is
-# up to date. Not the workflows: the token of the pull request cannot change them (DynamoDB Local of the workflows is
-# in .github/dynamodb-local/Dockerfile, for Dependabot).
+# Run by update-versions.yml of Litote/ci (.github/workflows/unmanaged-versions.yml), which gives UPDATE_VERSIONS_LIB:
+# latest_release takes the highest stable release published COOLDOWN_DAYS ago at least (as the cooldown of Dependabot).
+# The GitHub API is called with gh (GH_TOKEN in the workflow). Prints one line per change ("resvg 0.50.0 → 0.51.0"),
+# nothing when all is up to date. Not the workflows: the token of the pull request cannot change them (DynamoDB Local of
+# the workflows is in .github/dynamodb-local/Dockerfile, for Dependabot).
 #
-# Usage: .github/scripts/update-versions.sh
+# Usage, outside the workflow: UPDATE_VERSIONS_LIB=<the lib of update-versions.yml> COOLDOWN_DAYS=7 \
+#   .github/scripts/update-versions.sh
 set -euo pipefail
+
+[[ -n "${UPDATE_VERSIONS_LIB:-}" ]] || { echo "error: UPDATE_VERSIONS_LIB is not set (see update-versions.yml)" >&2; exit 1; }
+# shellcheck source=/dev/null
+source "$UPDATE_VERSIONS_LIB"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 files=("$root/Dockerfile" "$root/native/resvg/Dockerfile")
-publisher_action="$root/.github/actions/install-mcp-publisher/action.yml"
-cutoff=$(date -u -d "-${COOLDOWN_DAYS:-7} days" +%s)
+cutoff=$(date -u -d "-${COOLDOWN_DAYS} days" +%s)
 
 fail() {
   echo "error: $*" >&2
@@ -55,7 +59,7 @@ old_enough() {
 rustup_current=$(current RUSTUP_VERSION)
 rustup_latest=$(curl -fsSL https://static.rust-lang.org/rustup/release-stable.toml | sed -nE "s/^version = '(.*)'$/\1/p")
 check_version "$rustup_latest"
-if [[ "$rustup_latest" != "$rustup_current" ]]; then
+if newer "$rustup_latest" "$rustup_current"; then
   # rustup has tags but no GitHub release: the date of the commit of the tag
   rustup_date=$(gh api "repos/rust-lang/rustup/commits/$rustup_latest" --jq .commit.committer.date)
   if old_enough "$rustup_date"; then
@@ -76,9 +80,9 @@ fi
 
 # ─── Rust toolchain ───────────────────────────────────────────────────────────
 rust_current=$(current RUST_TOOLCHAIN)
-read -r rust_latest rust_date < <(gh api repos/rust-lang/rust/releases/latest --jq '.tag_name + " " + .published_at')
+rust_latest=$(latest_release rust-lang/rust)
 check_version "$rust_latest"
-if [[ "$rust_latest" != "$rust_current" ]] && old_enough "$rust_date"; then
+if newer "$rust_latest" "$rust_current"; then
   set_arg RUST_TOOLCHAIN "$rust_latest"
   echo "Rust $rust_current → $rust_latest"
 fi
@@ -86,10 +90,10 @@ fi
 # ─── resvg ────────────────────────────────────────────────────────────────────
 resvg_current=$(current RESVG_VERSION)
 current RESVG_SHA256 > /dev/null
-read -r resvg_tag resvg_date < <(gh api repos/linebender/resvg/releases/latest --jq '.tag_name + " " + .published_at')
+resvg_tag=$(latest_release linebender/resvg)
 resvg_latest=${resvg_tag#v}
 check_version "$resvg_latest"
-if [[ "$resvg_latest" != "$resvg_current" ]] && old_enough "$resvg_date"; then
+if newer "$resvg_latest" "$resvg_current"; then
   sha=$(curl -fsSL "https://github.com/linebender/resvg/releases/download/v$resvg_latest/resvg-$resvg_latest.tar.xz" |
     sha256sum | cut -d' ' -f1)
   check_sha256 "$sha"
@@ -98,13 +102,3 @@ if [[ "$resvg_latest" != "$resvg_current" ]] && old_enough "$resvg_date"; then
   echo "resvg $resvg_current → $resvg_latest"
 fi
 
-# ─── mcp-publisher ────────────────────────────────────────────────────────────
-publisher_current=$(sed -nE '/^  version:$/,/^  [a-z]/ s/^    default: v(.*)$/\1/p' "$publisher_action")
-check_version "$publisher_current"
-read -r publisher_tag publisher_date < <(gh api repos/modelcontextprotocol/registry/releases/latest --jq '.tag_name + " " + .published_at')
-publisher_latest=${publisher_tag#v}
-check_version "$publisher_latest"
-if [[ "$publisher_latest" != "$publisher_current" ]] && old_enough "$publisher_date"; then
-  sed -i -E "s|^    default: v$publisher_current$|    default: v$publisher_latest|" "$publisher_action"
-  echo "mcp-publisher $publisher_current → $publisher_latest"
-fi

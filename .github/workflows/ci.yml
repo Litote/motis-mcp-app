@@ -132,13 +132,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: $/.github/actions/install-mcp-publisher
+      - uses: Litote/ci/.github/actions/install-mcp-publisher@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
 
       # the server (server.json) and its hosted instance Errance (errance.server.json)
       - name: Validate
         run: |
-          ./mcp-publisher validate server.json
-          ./mcp-publisher validate errance.server.json
+          mcp-publisher validate server.json
+          mcp-publisher validate errance.server.json
 
   # Called on every pull request: a required check of a job skipped here would stay pending
   commit-guard:
