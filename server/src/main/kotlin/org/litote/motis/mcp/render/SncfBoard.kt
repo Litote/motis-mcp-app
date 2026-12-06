@@ -86,10 +86,17 @@ internal class SncfBoard(private val image: DeparturesImage) {
     fun svg(): Svg {
         val rows = image.rows
         val mark = image.title
-        // the list as long as the title written down its side at least: cut by the footer with few rows otherwise
-        val markLength = WATERMARK_OFFSET * m.unit + Fonts.bold.width(mark, m.watermark) + m.unit * 0.25
-        val listHeight = maxOf(m.rowHeight * maxOf(rows.size, 1), markLength)
-        val height = if (image.layout == Layout.CARD) 630 else (m.headerHeight + listHeight + m.footerHeight).toInt()
+        val margins = (WATERMARK_OFFSET + 0.25) * m.unit
+        // the card of a fixed height: the title written down its side shrunk to fit above its footer ("Departures")
+        val markSize =
+            if (image.layout == Layout.CARD) {
+                minOf(m.watermark, m.watermark * (CARD_HEIGHT - m.headerHeight - m.footerHeight - margins) / Fonts.bold.width(mark, m.watermark))
+            } else {
+                m.watermark
+            }
+        // the list as long as the title at least: cut by the footer with few rows otherwise
+        val listHeight = maxOf(m.rowHeight * maxOf(rows.size, 1), Fonts.bold.width(mark, markSize) + margins)
+        val height = if (image.layout == Layout.CARD) CARD_HEIGHT else (m.headerHeight + listHeight + m.footerHeight).toInt()
         return Svg.build(m.width, height, colors.bright) {
             header()
             // the backgrounds of the rows, then the title over them, then the rows over it, as in the view
@@ -97,7 +104,7 @@ internal class SncfBoard(private val image: DeparturesImage) {
                 val fill = if (st.cancelled) CANCELLED_ROW else if (index % 2 == 1) colors.dark else null
                 fill?.let { rect(0.0, top(index), m.width.toDouble(), m.rowHeight, it) }
             }
-            verticalText(m.width - m.watermarkColumn, m.headerHeight + m.unit * WATERMARK_OFFSET, mark, TextStyle(m.watermark, colors.mark, bold = true))
+            verticalText(m.width - m.watermarkColumn, m.headerHeight + m.unit * WATERMARK_OFFSET, mark, TextStyle(markSize, colors.mark, bold = true))
             if (rows.isEmpty()) {
                 text(m.padding, m.headerHeight + m.rowHeight / 2 + m.time * 0.36, image.none, TextStyle(m.time, colors.via))
             }
@@ -238,6 +245,9 @@ internal class SncfBoard(private val image: DeparturesImage) {
     companion object {
         /** Space above the title written down the side of the board, in units of [SncfMetrics.unit]. */
         private const val WATERMARK_OFFSET = 0.25
+
+        /** Height of a link preview (`og:image`), 1200×630. */
+        private const val CARD_HEIGHT = 630
 
         /** The departures on the board: the trains, and the trams of Île-de-France (their pictogram), as in the view. */
         fun onBoard(st: StopTimeDto): Boolean = st.mode in RAIL_MODE_LABELS || st.train?.pictogram != null

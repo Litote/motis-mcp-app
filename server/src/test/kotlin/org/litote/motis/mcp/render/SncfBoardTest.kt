@@ -109,6 +109,16 @@ class SncfBoardTest {
     }
 
     @Test
+    fun `the title down the side of a card fits above its footer`() {
+        val svg = DeparturesImage(GARE_DE_LYON, Layout.CARD, Messages.of("en"), AT, null, null).svg().content
+        val size = Regex("""rotate\(90\)" font-size="([\d.]+)"""").find(svg)!!.groupValues[1].toDouble()
+        // header 104, title from 110.5, footer from 582
+        assertTrue(110.5 + Fonts.bold.width("Departures", size) <= 582, "title of $size px")
+        // a short title keeps its size: 3.2 units of 26 px
+        assertTrue(DeparturesImage(GARE_DE_LYON, Layout.CARD, Messages.of("fr"), AT, null, null).svg().content.contains("""rotate(90)" font-size="83.2""""))
+    }
+
+    @Test
     fun `resvg draws the pictograms of the SNCF board`() {
         val resvg = resvg
         assumeTrue(resvg != null, "libresvg.so not built (./gradlew :server:buildResvg)")
