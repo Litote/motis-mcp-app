@@ -55,11 +55,11 @@ jobs:
             ui/package-lock.json
             web/package-lock.json
 
-      - uses: Litote/ci/.github/actions/setup-gradle@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
+      - uses: Litote/ci/.github/actions/setup-gradle@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - uses: Litote/ci/.github/actions/detect-changes@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
+      - uses: Litote/ci/.github/actions/detect-changes@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
         if: inputs.sonar-on-code-changes-only
         id: detect-changes
         with:
@@ -87,7 +87,7 @@ jobs:
           npm run coverage
 
       # on a release: fails if the quality gate is not OK, so nothing is published
-      - uses: Litote/ci/.github/actions/sonar-gradle@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
+      - uses: Litote/ci/.github/actions/sonar-gradle@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
         if: ${{ !inputs.sonar-on-code-changes-only || steps.detect-changes.outputs.has-code-changes == 'true' }}
         with:
           sonar-token: ${{ secrets.SONAR_TOKEN }}

@@ -12,4 +12,4 @@ jobs:
   zizmor:
     permissions:
       contents: read
-    uses: Litote/ci/.github/workflows/zizmor.yml@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
+    uses: Litote/ci/.github/workflows/zizmor.yml@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
