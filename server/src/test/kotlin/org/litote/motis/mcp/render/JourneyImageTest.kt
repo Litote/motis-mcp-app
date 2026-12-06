@@ -178,6 +178,38 @@ class JourneyImageTest {
     }
 
     @Test
+    fun `a position is named as in the view, not START or END`() {
+        val start = PlaceDto(name = "START", lat = 48.87, lon = 2.35)
+        val end = PlaceDto(name = "END", lat = 50.1, lon = 8.66)
+        val journey =
+            PARIS_FRANKFURT.copy(
+                from = start,
+                to = end,
+                itineraries =
+                    listOf(
+                        itinerary(
+                            leg("WALK", start, PARIS_EST, "2026-12-05T07:02:00Z", "2026-12-05T07:10:00Z"),
+                            leg("HIGHSPEED_RAIL", PARIS_EST, FRANKFURT, "2026-12-05T07:10:00Z", "2026-12-05T11:02:00Z", "ICE 9553", "DB Fernverkehr AG", "Frankfurt (Main) Hauptbahnhof", "9553", 3, "EC0016"),
+                            leg("WALK", FRANKFURT, end, "2026-12-05T11:02:00Z", "2026-12-05T11:10:00Z"),
+                        ),
+                    ),
+            ).withTrains()
+        val image = JourneyImage(journey, null, Layout.FULL, Messages.of("fr"), AT, null, null)
+        assertTrue(image.altText().startsWith("Départ → Arrivée · "), image.altText())
+        assertFalse(image.svg().content.contains("START"), image.svg().content)
+    }
+
+    @Test
+    fun `a stop without time zone in the timeline has the one of the journey`() {
+        // an on-demand ride from an address: its place has no time zone
+        val ride = leg("FLEX", HOME.copy(tz = null), PARIS_EST, "2026-12-05T07:02:00Z", "2026-12-05T07:10:00Z", "Flex", "Flex", "Paris Est")
+        val journey = PARIS_FRANKFURT.copy(itineraries = listOf(itinerary(ride))).withTrains()
+        val image = JourneyImage(journey, null, Layout.FULL, Messages.of("en"), AT, null, null)
+        assertTrue(image.svg().content.contains(">08:02</text>"), image.svg().content)
+        assertTrue(image.altText().contains("\n08:02 10 rue de Metz · Flex · 08:10 Paris Est"), image.altText())
+    }
+
+    @Test
     fun `the timeline writes the number of a train beside its line, and the mark of another day under the time`() {
         val re = JourneyImage(PARIS_FRANKFURT.copy(itineraries = listOf(PARIS_FRANKFURT.itineraries[1])), null, Layout.FULL, Messages.of("en"), AT, null, null).svg().content
         assertTrue(re.contains(">2229</text>"), re)

@@ -134,10 +134,22 @@ class JourneyImage(
     /** The detail of the first itinerary, in the full image only. */
     private val detail: Pair<ItineraryDto, List<Polyline>?>? = itineraries.firstOrNull()?.takeIf { layout == Layout.FULL }
 
+    /**
+     * The name of a place: "Start" or "Destination" for a position, that MOTIS names START or END (placeName of the
+     * view).
+     */
+    private fun name(place: PlaceDto): String =
+        when {
+            place.stopId == null && place.name == "START" -> messages.t("itinerary.start")
+            place.stopId == null && place.name == "END" -> messages.t("itinerary.end")
+            else -> place.name
+        }
+
     /** A place of the journey, with its city or region when its name has not it (endName of the view). */
     private fun endName(place: PlaceDto): String {
-        val area = place.area?.takeIf { !place.name.lowercase().contains(it.lowercase()) }
-        return if (area != null) "${place.name} ($area)" else place.name
+        val name = name(place)
+        val area = place.area?.takeIf { !name.lowercase().contains(it.lowercase()) }
+        return if (area != null) "$name ($area)" else name
     }
 
     private fun zone(tz: String?): ZoneId = runCatching { ZoneId.of(tz) }.getOrDefault(ZoneOffset.UTC)
@@ -282,14 +294,15 @@ class JourneyImage(
 
     /** Where the vehicle of [leg] goes: its terminus for a RER train with a mission code, else its headsign. */
     private fun direction(leg: LegDto): String =
-        if (leg.train?.mission != null) leg.terminus ?: leg.to.name else leg.headsign ?: leg.to.name
+        if (leg.train?.mission != null) leg.terminus ?: name(leg.to) else leg.headsign ?: name(leg.to)
 
     /** A stop of the timeline: its time, a point on the line, its name and track. */
     private fun SvgBuilder.stop(left: Double, lineX: Double, textX: Double, top: Double, iso: String, place: PlaceDto, color: String) {
         val right = m.width - m.padding
         val center = top + Detail.STOP_HEIGHT / 2
-        val time = hhmm(iso, place.tz)
-        val shift = shift(iso, place.tz)
+        // a place that is not a stop (the end of an on-demand ride) has no time zone: the one of the journey
+        val time = hhmm(iso, place.tz ?: tz)
+        val shift = shift(iso, place.tz ?: tz)
         if (shift == null) {
             text(left, center + Detail.TIME * 0.36, time, TextStyle(Detail.TIME, JourneyColors.TEXT, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
         } else {
@@ -300,7 +313,7 @@ class JourneyImage(
         circle(lineX, center, Detail.LINE * 1.3, JourneyColors.BACKGROUND, Stroke(color, Detail.LINE * 0.7))
         val track = place.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) }
         val trackWidth = track?.let { Fonts.regular.width(it, Detail.INFO) + Detail.INFO } ?: 0.0
-        val nameWidth = text(textX, center + Detail.NAME * 0.36, place.name, TextStyle(Detail.NAME, JourneyColors.TEXT, bold = true), maxWidth = right - textX - trackWidth)
+        val nameWidth = text(textX, center + Detail.NAME * 0.36, name(place), TextStyle(Detail.NAME, JourneyColors.TEXT, bold = true), maxWidth = right - textX - trackWidth)
         track?.let { text(textX + nameWidth + Detail.INFO, center + Detail.NAME * 0.36, it, TextStyle(Detail.INFO, JourneyColors.SECONDARY)) }
     }
 
@@ -356,7 +369,7 @@ class JourneyImage(
         val named = mutableListOf<Pair<Double, Double>>()
         itinerary.legs.forEachIndexed { i, leg ->
             if (!transit(leg)) return@forEachIndexed
-            listOf(legs[i].first() to leg.from.name, legs[i].last() to leg.to.name).forEach { (point, name) ->
+            listOf(legs[i].first() to name(leg.from), legs[i].last() to name(leg.to)).forEach { (point, name) ->
                 val (x, y) = project(point)
                 if (named.any { (nx, ny) -> Math.abs(nx - x) < MAP_LABEL_SPACING && Math.abs(ny - y) < MAP_LABEL * 1.6 }) return@forEach
                 named += x to y
@@ -395,8 +408,8 @@ class JourneyImage(
                 badges(itinerary, m.badge).forEach { yieldAll(it.texts) }
             }
             detail?.first?.legs?.forEach { leg ->
-                yield(leg.from.name)
-                yield(leg.to.name)
+                yield(name(leg.from))
+                yield(name(leg.to))
                 yield(direction(leg))
                 leg.agency?.let { yield(it) }
                 trainNumber(leg)?.let { yield(it) }
@@ -424,10 +437,10 @@ class JourneyImage(
                 } +
                     detail?.first?.legs.orEmpty().filter(::transit).map { leg ->
                         listOfNotNull(
-                            "${time(leg.startTime, leg.from.tz)} ${leg.from.name}",
+                            "${time(leg.startTime, leg.from.tz ?: tz)} ${name(leg.from)}",
                             leg.from.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) },
                             leg.line,
-                            "${time(leg.endTime, leg.to.tz)} ${leg.to.name}",
+                            "${time(leg.endTime, leg.to.tz ?: toTz)} ${name(leg.to)}",
                         ).joinToString(" · ")
                     }
             for (line in lines) {
