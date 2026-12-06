@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadAssistantMessagePart } from "@assistant-ui/react";
-import { argLocalDateTime, evaluate, inOrder, localDateTime, mentionsAlerts, tomorrow, toRecord, type RunRecord } from "./checks";
+import {
+  argLocalDateTime,
+  evaluate,
+  handlesAmbiguity,
+  inOrder,
+  localDateTime,
+  mentionsAlerts,
+  retriesAmbiguity,
+  tomorrow,
+  toRecord,
+  type RunRecord,
+} from "./checks";
 import { SCENARIOS } from "./scenarios";
 
 const record = (overrides: Partial<RunRecord> = {}): RunRecord => ({
@@ -92,6 +103,30 @@ describe("evaluation checks", () => {
     expect(failed(alerted("Prenez le RER A."), { tools: ["plan_journey"], run: [{ label: "tells the alerts", check: mentionsAlerts }] })).toEqual([
       "tells the alerts",
     ]);
+  });
+
+  it("expects an ambiguous place retried with a candidate, or the user asked which one", () => {
+    const ambiguous = {
+      tool: "departures",
+      args: { stop: "Saint-Michel" },
+      isError: true,
+      result:
+        '"Saint-Michel" (\'stop\') is ambiguous, candidates:\n- Saint Michel — Bordeaux (44.834,-0.563): stopId="bordeaux"\n' +
+        '- Saint Michel — Bourges (47.105,2.424): stopId="bourges"\nCall this tool again…',
+    };
+    const retried = record({ calls: [ambiguous, { tool: "departures", args: { stopId: "bordeaux" }, isError: false, result: "ok" }] });
+    const asked = (answer: string) => record({ calls: [ambiguous], answer });
+
+    expect(handlesAmbiguity(retried)).toBe(true);
+    expect(handlesAmbiguity(asked("Lequel : Bordeaux ou Bourges ?"))).toBe(true);
+    expect(handlesAmbiguity(asked("Veuillez préciser la ville (par exemple Saint Michel — Bourges)."))).toBe(true);
+    expect(handlesAmbiguity(asked("東京駅はどちらですか？"))).toBe(true);
+    expect(handlesAmbiguity(asked("Aucun départ trouvé."))).toBe(false);
+    expect(handlesAmbiguity(record())).toBe(true);
+    // the conversation told which one: retried, not asked
+    expect(retriesAmbiguity(retried)).toBe(true);
+    expect(retriesAmbiguity(asked("Lequel : Bordeaux ou Bourges ?"))).toBe(false);
+    expect(retriesAmbiguity(record())).toBe(true);
   });
 
   it("reads the date-times of the arguments in the time zone of the place", () => {
