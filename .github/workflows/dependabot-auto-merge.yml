@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: Litote/ci/.github/workflows/dependabot-auto-merge.yml@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
+    uses: Litote/ci/.github/workflows/dependabot-auto-merge.yml@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
     with:
       ecosystems: gradle,npm_and_yarn,docker
       # Gradle plugins and the build tools run in the build without being called: they stay manual.

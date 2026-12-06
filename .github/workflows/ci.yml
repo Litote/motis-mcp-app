@@ -18,7 +18,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       pull-requests: read
-    uses: Litote/ci/.github/workflows/pr-title.yml@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
+    uses: Litote/ci/.github/workflows/pr-title.yml@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
 
   # required check: "check / Check (tests, coverage, SonarCloud)"
   check:
@@ -146,6 +146,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: Litote/ci/.github/workflows/dependabot-commit-guard.yml@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
+    uses: Litote/ci/.github/workflows/dependabot-commit-guard.yml@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
     with:
       allowed-paths: ^gradle/verification-metadata\.xml$
