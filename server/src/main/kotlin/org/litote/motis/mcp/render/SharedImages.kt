@@ -45,10 +45,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
+import org.litote.motis.mcp.dto.JourneyResult
+import org.litote.motis.mcp.dto.LEG_POLYLINES_META
+import org.litote.motis.mcp.dto.LegPolylines
 import org.litote.motis.mcp.tools.ToolErrorRecorder
 import org.litote.motis.mcp.tools.ToolOutput
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 
 private val logger = KotlinLogging.logger {}
@@ -80,11 +86,29 @@ class SharedImages(
     /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
     val drawsImages: Boolean get() = resvg != null
 
+    /** What an image is drawn from: the result of the tool, the URL and how the image is asked. */
+    private class Drawing(val result: CallToolResult, val parameters: Parameters, val layout: Layout, val messages: Messages, val at: Instant)
+
     /**
-     * A shared view: its tool, the arguments of the URL it accepts, and the rows of its image ([rows], the count asked
-     * by the URL, the tool asked for more of them).
+     * A shared view: its tool, the arguments of the URL it accepts (to call the tool), and its image drawn from the result
+     * of the tool.
      */
-    private class View(val tool: String, val rows: (Parameters, Layout) -> Int, val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject)
+    private class View(
+        val tool: String,
+        val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject,
+        val image: (Drawing) -> SharedImage,
+        /** True when a local `time` of the URL (without offset) fixes the time of the image, as `at` does. */
+        val localTime: Boolean = false,
+    )
+
+    /** The itineraries drawn: the count of the URL, the rows of a card at most. */
+    private fun journeyRows(parameters: Parameters, layout: Layout): Int {
+        val count = parameters["count"]?.let { it.toIntOrNull()?.takeIf { count -> count in 1..MAX_JOURNEY_ROWS } ?: throw InvalidShareRequest("invalid count") }
+        return minOf(count ?: DEFAULT_JOURNEY_ROWS, if (layout == Layout.CARD) CARD_JOURNEY_ROWS else MAX_JOURNEY_ROWS)
+    }
+
+    /** A text argument of the URL, trimmed and cut, or null when empty. */
+    private fun Parameters.text(name: String): String? = this[name]?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_TEXT)
 
     /** The departures drawn: the count of the URL, the rows of a card at most. */
     private fun departuresRows(parameters: Parameters, layout: Layout): Int {
@@ -96,27 +120,75 @@ class SharedImages(
     private val views: Map<String, View> =
         mapOf(
             "departures" to
-                View("departures", ::departuresRows) { parameters, layout, messages, at ->
-                    val stop = parameters["stop"]?.trim()?.takeIf { it.isNotEmpty() }
-                    val stopId = parameters["stopId"]?.trim()?.takeIf { it.isNotEmpty() }
-                    if (stop == null && stopId == null) throw InvalidShareRequest("'stop' or 'stopId' is required")
-                    JsonObject(
-                        buildMap {
-                            stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
-                            stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
-                            at?.let { put("time", JsonPrimitive(it.toString())) }
-                            // more departures than drawn: the SNCF board of a French station draws only its trains, its
-                            // buses and metros (most of the departures of a big station) left out
-                            put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
-                            parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
-                            parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }
-                            parameters["via"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("via", JsonPrimitive(it.take(MAX_TEXT))) }
-                            parameters["lines"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("lines", JsonPrimitive(it.take(MAX_TEXT))) }
-                            parameters["modes"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("modes", JsonPrimitive(it.take(MAX_TEXT))) }
-                            put("language", JsonPrimitive(messages.language))
-                        },
-                    )
-                },
+                View(
+                    "departures",
+                    image = { d ->
+                        val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(d.result) ?: JsonObject(emptyMap()))
+                        DeparturesImage(departures, d.layout, d.messages, d.at, site, source, maxRows = departuresRows(d.parameters, d.layout))
+                    },
+                    arguments = { parameters, layout, messages, at ->
+                        val stop = parameters["stop"]?.trim()?.takeIf { it.isNotEmpty() }
+                        val stopId = parameters["stopId"]?.trim()?.takeIf { it.isNotEmpty() }
+                        if (stop == null && stopId == null) throw InvalidShareRequest("'stop' or 'stopId' is required")
+                        JsonObject(
+                            buildMap {
+                                stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
+                                stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
+                                at?.let { put("time", JsonPrimitive(it.toString())) }
+                                // more departures than drawn: the SNCF board of a French station draws only its trains, its
+                                // buses and metros (most of the departures of a big station) left out
+                                put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
+                                parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
+                                parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }
+                                parameters["via"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("via", JsonPrimitive(it.take(MAX_TEXT))) }
+                                parameters["lines"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("lines", JsonPrimitive(it.take(MAX_TEXT))) }
+                                parameters["modes"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("modes", JsonPrimitive(it.take(MAX_TEXT))) }
+                                put("language", JsonPrimitive(messages.language))
+                            },
+                        )
+                    },
+                ),
+            "journey" to
+                View(
+                    "plan_journey",
+                    localTime = true,
+                    image = { d ->
+                        val journey = json.decodeFromJsonElement(JourneyResult.serializer(), ToolOutput.viewData(d.result) ?: JsonObject(emptyMap()))
+                        // the paths of the legs, for the views only: in the _meta of the result
+                        val paths = (d.result.meta?.get(LEG_POLYLINES_META) as? JsonObject)?.let { json.decodeFromJsonElement(LegPolylines.serializer(), it) }
+                        // a local time of the URL: in the time zone of the origin, as the tool reads it
+                        val asked =
+                            if (d.parameters["at"] != null) {
+                                null
+                            } else {
+                                localTime(d.parameters)?.let { time ->
+                                    time.atZone(JourneyImage.originTimeZone(journey)?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC).toInstant()
+                                }
+                            }
+                        JourneyImage(journey, paths, d.layout, d.messages, asked ?: d.at, site, source, maxRows = journeyRows(d.parameters, d.layout))
+                    },
+                    arguments = { parameters, layout, messages, at ->
+                        val to = parameters.text("to") ?: throw InvalidShareRequest("'to' is required")
+                        val from = parameters.text("from")
+                        // the position of the user: the origin without 'from', as for the tool
+                        val position = parameters.text("position")
+                        if (from == null && position == null) throw InvalidShareRequest("'from' or 'position' is required")
+                        JsonObject(
+                            buildMap {
+                                from?.let { put("from", JsonPrimitive(it)) }
+                                position?.let { put("position", JsonPrimitive(it)) }
+                                put("to", JsonPrimitive(to))
+                                (at?.toString() ?: localTime(parameters)?.toString())?.let { put("time", JsonPrimitive(it)) }
+                                put("count", JsonPrimitive(journeyRows(parameters, layout)))
+                                parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
+                                parameters.text("modes")?.let { put("modes", JsonPrimitive(it)) }
+                                // the options of the itineraries, as given: checked by the tool (an invalid one is a 400)
+                                JOURNEY_OPTIONS.forEach { name -> parameters.text(name)?.let { put(name, JsonPrimitive(it)) } }
+                                put("language", JsonPrimitive(messages.language))
+                            },
+                        )
+                    },
+                ),
         )
 
     /**
@@ -148,12 +220,12 @@ class SharedImages(
                 val error = ToolErrorRecorder()
                 val result = withContext(error) { callTool(shared.tool, shared.arguments(parameters, layout, messages, at)) }
                 if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
-                val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
-                DeparturesImage(departures, layout, messages, at ?: clock(), site, source, maxRows = shared.rows(parameters, layout))
+                shared.image(Drawing(result, parameters, layout, messages, at ?: clock()))
             } catch (e: InvalidShareRequest) {
                 return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
             }
-        val cache = if (parameters["at"] != null) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
+        val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
+        val cache = if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         image.undrawableText()?.let {
             // a link preview (og:image of the pages /v, which cannot know the names of the result): the image of the site
@@ -194,6 +266,19 @@ class SharedImages(
         return tool.handler(DetachedConnection, CallToolRequest(CallToolRequestParams(name = name, arguments = arguments)))
     }
 
+    /**
+     * The local date-time of the `time` of the URL (without offset, e.g. 2026-12-24T18:00), read by the tool in the time
+     * zone of the origin; null without `time`. A `time` with an offset is given as `at`.
+     */
+    private fun localTime(parameters: Parameters): LocalDateTime? =
+        parameters.text("time")?.let {
+            try {
+                LocalDateTime.parse(it.replace(' ', 'T'))
+            } catch (_: DateTimeParseException) {
+                throw InvalidShareRequest("'time' must be a local ISO-8601 date-time, e.g. 2026-12-24T18:00 (else give 'at')")
+            }
+        }
+
     private fun instant(value: String): Instant =
         try {
             parseInstant(value)
@@ -207,8 +292,16 @@ class SharedImages(
         const val DEFAULT_FULL_ROWS = 10
         const val MAX_FULL_ROWS = 30
 
+        /** Itineraries of a link preview, of a full image by default, and at most. */
+        const val CARD_JOURNEY_ROWS = 4
+        const val DEFAULT_JOURNEY_ROWS = 5
+        const val MAX_JOURNEY_ROWS = 10
+
         /** Departures asked to the tool for each row of an image: 90 at most ([MAX_FULL_ROWS]), the tool accepts 100. */
         private const val DEPARTURES_FETCHED_PER_ROW = 3
+
+        /** Options of plan_journey kept in the image of a journey, as they change its itineraries. */
+        val JOURNEY_OPTIONS = listOf("until", "maxTransfers", "maxWalkMinutes", "walkingSpeed", "wheelchair", "transferMargin", "bike")
 
         /** Longest text argument (a stop name). */
         private const val MAX_TEXT = 200

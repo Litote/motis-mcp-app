@@ -88,7 +88,7 @@ class DeparturesImage(
     internal val site: String?,
     internal val source: String?,
     maxRows: Int? = null,
-) {
+) : SharedImage {
     private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
     private val maxRows = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
     private val tz = result.stop.tz
@@ -136,7 +136,7 @@ class DeparturesImage(
         return messages.t("departures.dayShift", "shift" to if (days > 0) "+$days" else "-${-days}")
     }
 
-    fun svg(): Svg {
+    override fun svg(): Svg {
         if (sncf) return SncfBoard(this).svg()
         val m = metrics
         val listHeight = if (rows.isEmpty()) m.rowHeight else m.rowHeight * rows.size
@@ -205,11 +205,7 @@ class DeparturesImage(
         source?.let { text(m.width - m.padding, baseline, it, TextStyle(m.footer, Colors.SECONDARY), anchor = Anchor.END) }
     }
 
-    /**
-     * The first text of the image its fonts cannot draw (a script other than Latin, Greek and Cyrillic: Chinese, Arabic…),
-     * else null: resvg would draw it blank.
-     */
-    fun undrawableText(): String? =
+    override fun undrawableText(): String? =
         sequence {
             yield(heading)
             yield(result.stop.name)
@@ -231,7 +227,7 @@ class DeparturesImage(
         }.firstOrNull { !drawable(it) }
 
     /** Text alternative of the image: the same rows, one a line. */
-    fun altText(): String =
+    override fun altText(): String =
         buildString {
             append(title).append(" · ").append(result.stop.name).append(" · ").append(day).append(" · ").append(hhmm(at.toString(), tz))
             if (rows.isEmpty()) append('\n').append(none)

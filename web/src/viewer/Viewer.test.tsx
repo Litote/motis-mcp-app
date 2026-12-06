@@ -63,6 +63,8 @@ describe("Viewer", () => {
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon", arriveBy: true, language: "en" }, expect.any(AbortSignal));
     expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
     expect(document.title).toBe("Departures · Lyon — Errance");
+    // the text of the image (another call of the tool) only once the panel is opened
+    expect(fetch).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText("Share"));
     expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/departures?stop=Lyon&arriveBy=true&lang=en`);
