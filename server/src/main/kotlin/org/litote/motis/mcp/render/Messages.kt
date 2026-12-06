@@ -48,16 +48,25 @@ class Messages private constructor(val language: String, private val messages: M
                 .map { it.substringBefore(';').trim() }
                 .filter { it.isNotEmpty() }
                 .flatMap { tag ->
-                    val exact = languages.firstOrNull { it.equals(tag, ignoreCase = true) }
-                    sequenceOf(exact, languages.firstOrNull { it.equals(tag.substringBefore('-'), ignoreCase = true) }, chinese(tag, languages))
+                    val base = tag.substringBefore('-')
+                    sequenceOf(tag, base, ALIASES[base.lowercase()]).filterNotNull()
+                        .map { candidate -> languages.firstOrNull { it.equals(candidate, ignoreCase = true) } } +
+                        chinese(tag, languages)
                 }
                 .filterNotNull()
                 .firstOrNull()
 
-        /** Chinese of [tag] (`zh`, `zh-TW`…) in its script, if one of [languages]. */
+        /** Languages under another tag, as in the web app (web/src/i18n.ts): Norwegian is written in Bokmål. */
+        private val ALIASES = mapOf("no" to "nb")
+
+        /** Regions of Chinese written in traditional characters, without a script in the tag. */
+        private val TRADITIONAL_REGIONS = setOf("tw", "hk", "mo")
+
+        /** Chinese of [tag] (`zh`, `zh-TW`, `zh-Hans-HK`…) in its script, else the one of its region, if one of [languages]. */
         private fun chinese(tag: String, languages: Set<String>): String? {
-            if (!tag.substringBefore('-').equals("zh", ignoreCase = true)) return null
-            val traditional = Regex("-(hant|tw|hk|mo)\\b", RegexOption.IGNORE_CASE).containsMatchIn(tag)
+            val subtags = tag.lowercase().split('-')
+            if (subtags.first() != "zh") return null
+            val traditional = "hant" in subtags || ("hans" !in subtags && subtags.any { it in TRADITIONAL_REGIONS })
             return (if (traditional) "zh-Hant" else "zh-Hans").takeIf { it in languages }
         }
 

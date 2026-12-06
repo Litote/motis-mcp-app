@@ -145,8 +145,9 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
             mcpStatelessStreamableHttp(path = MCP_ROUTE, allowedHosts = config.allowedHosts?.plus(listOf("localhost", "127.0.0.1"))) {
                 create(viewDomain(config), mcpHost())
             }
-            sharedImages(SharedImages.of(create(null, null), Resvg.load(), config))
-            viewPages(ViewPages(config.identity.title))
+            val images = SharedImages.of(create(null, null), Resvg.load(), config)
+            sharedImages(images)
+            viewPages(ViewPages(config.identity.title, images.drawsImages))
         }.start(wait = true)
     } else {
         runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }

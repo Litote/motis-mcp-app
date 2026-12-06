@@ -10,7 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
-import { VIEWS, complete, imageUrl, permalink, replacedField, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, imageUrl, permalink, replacedField, subject, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -27,6 +27,8 @@ function pageUrl(view: string, params: URLSearchParams): string {
 
 interface Call {
   id: string;
+  /** The view of the call: a call of another view (before the back button of the browser) is not shown. */
+  view: string;
   args: Record<string, unknown>;
   result: CallToolResult;
 }
@@ -216,7 +218,7 @@ function useParentResize(embedded: boolean) {
 }
 
 export function Viewer() {
-  useLanguage();
+  const shownLanguage = useLanguage();
   const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const name = viewName(location) ?? "departures";
@@ -226,7 +228,8 @@ export function Viewer() {
   const [mcp, setMcp] = useState<McpServer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>(() => (view ? formValues(view, params) : {}));
-  const [call, setCall] = useState<Call | null>(null);
+  const [lastCall, setCall] = useState<Call | null>(null);
+  const call = lastCall?.view === name ? lastCall : null;
   const [running, setRunning] = useState(false);
   // the call in progress: aborted by the next one, so that its result is not shown in another view
   const current = useRef<AbortController | null>(null);
@@ -241,13 +244,15 @@ export function Viewer() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // as the title written by the server, in the language shown
+  const heading = view ? [t(view.title), subject(name, params)].filter(Boolean).join(" · ") : "";
   useEffect(() => {
-    if (view) document.title = `${t(view.title)} — ${title}`;
-  }, [view, title]);
+    if (heading) document.title = `${heading} — ${title}`;
+  }, [heading, title, shownLanguage]);
 
   // the tool called with the arguments of the URL, at the opening of the page and when they change
   const run = useCallback(
-    async (server: McpServer, definition: ViewDefinition, urlParams: URLSearchParams) => {
+    async (server: McpServer, callView: string, definition: ViewDefinition, urlParams: URLSearchParams) => {
       current.current?.abort();
       const controller = new AbortController();
       current.current = controller;
@@ -265,16 +270,19 @@ export function Viewer() {
       if (controller.signal.aborted) return;
       setRunning(false);
       calls.current += 1;
-      setCall({ id: `viewer-${calls.current}`, args, result });
+      setCall({ id: `viewer-${calls.current}`, view: callView, args, result });
     },
     [],
   );
 
+  // the form of the URL: not when the server connects, which would erase what was typed meanwhile
   useEffect(() => {
-    if (!view) return;
-    setValues(formValues(view, params));
-    if (mcp) void run(mcp, view, params);
-  }, [mcp, view, params, run]);
+    if (view) setValues(formValues(view, params));
+  }, [view, params]);
+
+  useEffect(() => {
+    if (view && mcp) void run(mcp, name, view, params);
+  }, [mcp, name, view, params, run]);
 
   if (!view) return <p className="message-error">{t("viewer.unknown", { view: name })}</p>;
 
@@ -290,6 +298,11 @@ export function Viewer() {
       } else next.delete(field.name);
     }
     next.delete("pageCursor");
+    // the same arguments: the view refreshed (a board some minutes later)
+    if (next.toString() === params.toString()) {
+      if (mcp) void run(mcp, name, view, next);
+      return;
+    }
     window.history.pushState(null, "", pageUrl(name, next));
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };

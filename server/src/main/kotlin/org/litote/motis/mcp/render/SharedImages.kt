@@ -74,6 +74,9 @@ class SharedImages(
     private val renderDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val clock: () -> Instant = Instant::now,
 ) {
+    /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
+    val drawsImages: Boolean get() = resvg != null
+
     /** A shared view: its tool and the arguments of the URL it accepts. */
     private class View(val tool: String, val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject)
 

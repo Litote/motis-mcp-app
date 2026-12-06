@@ -64,6 +64,12 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `a server without images has the preview of the site`() {
+        val html = ViewPages("Errance", drawsImages = false).page("departures", parameters("stop" to "Lyon"), "https://example.org").text
+        assertEquals("https://example.org/social-preview.png", meta(html, "og:image"))
+    }
+
+    @Test
     fun `the offset of a time written as is in a URL is read`() {
         // the + decoded as a space
         val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00:00 01:00"), "https://example.org").text
@@ -83,7 +89,11 @@ class ViewPagesTest {
         assertTrue("<html lang=\"ja\">" in html)
         assertEquals("発車 · Kyoto", meta(html, "og:title"))
         assertTrue("&amp;lang=en&amp;" in meta(html, "og:image")!!, meta(html, "og:image"))
-        assertTrue("<html lang=\"zh-Hant\">" in pages.page("line", parameters("routeIdx" to "3", "lang" to "zh-TW"), "https://example.org").text)
+        val lang = { tag: String -> Regex("<html lang=\"([^\"]+)\">").find(pages.page("line", parameters("lang" to tag), "https://example.org").text)?.groupValues?.get(1) }
+        assertEquals("zh-Hant", lang("zh-TW"))
+        assertEquals("zh-Hans", lang("zh-Hans-HK"))
+        assertEquals("zh-Hans", lang("zh"))
+        assertEquals("nb", lang("no"))
     }
 
     @Test

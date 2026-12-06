@@ -62,7 +62,7 @@ describe("Viewer", () => {
     expect(await screen.findByText(/view of departures/)).toBeDefined();
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon", arriveBy: true, language: "en" }, expect.any(AbortSignal));
     expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
-    expect(document.title).toBe("Departures — Errance");
+    expect(document.title).toBe("Departures · Lyon — Errance");
 
     fireEvent.click(screen.getByText("Share"));
     expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/departures?stop=Lyon&arriveBy=true&lang=en`);
@@ -141,6 +141,43 @@ describe("Viewer", () => {
 
     expect(await screen.findByText("Fill in the form to show the view: its address can then be shared.")).toBeDefined();
     expect(screen.queryByText(/view of departures/)).toBeNull();
+  });
+
+  it("refreshes the view when the form is submitted unchanged", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon");
+    await screen.findByText(/view of departures/);
+
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
+    expect(window.location.search).toBe("?stop=Lyon");
+  });
+
+  it("keeps what was typed before the server connected", async () => {
+    let connect: (server: unknown) => void = () => undefined;
+    mocks.connectMcp.mockReturnValue(new Promise((resolve) => (connect = resolve)));
+    mocks.callTool.mockResolvedValue(result("journeys"));
+    open("/v/journey");
+
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "Paris" } });
+    connect({ client: {}, instructions: "", tools: TOOLS, resources: new Map() });
+    await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByLabelText<HTMLInputElement>("From").value).toBe("Paris");
+  });
+
+  it("does not show the result of another view after the back button of the browser", async () => {
+    mocks.callTool.mockImplementation((_mcp, name: string) =>
+      name === "plan_journey" ? Promise.resolve(result("journeys")) : new Promise<CallToolResult>(() => undefined),
+    );
+    open("/v/journey?from=Paris&to=Lyon");
+    expect(await screen.findByText(/view of plan_journey/)).toBeDefined();
+
+    window.history.pushState(null, "", "/v/departures?stop=Lyon");
+    fireEvent.popState(window);
+
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", expect.anything(), expect.anything()));
+    expect(screen.queryByText(/view of/)).toBeNull();
+    expect(screen.queryByText("Share")).toBeNull();
   });
 
   it("shows the error of the tool", async () => {

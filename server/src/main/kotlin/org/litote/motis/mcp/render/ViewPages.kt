@@ -35,6 +35,8 @@ const val VIEWS_PATH = "/v"
  */
 class ViewPages(
     private val site: String,
+    /** False when the server cannot draw the images (no native library of resvg): the previews are the one of the site. */
+    private val drawsImages: Boolean = true,
     private val clock: () -> Instant = Instant::now,
 ) {
     /** A view: its tool (for the web viewer), its title, what it shows (from the arguments) and its image, if any. */
@@ -74,7 +76,7 @@ class ViewPages(
         val heading = listOfNotNull(messages.t(page.titleKey), subject).joinToString(" · ")
         val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme"))
         val image =
-            page.imageArguments?.takeIf { page.hasImage(parameters) }?.let { kept ->
+            page.imageArguments?.takeIf { drawsImages && page.hasImage(parameters) }?.let { kept ->
                 val arguments = Parameters.build {
                     parameters.entries().filter { (name, _) -> name in kept }.forEach { (name, values) -> appendAll(name, values) }
                     append("layout", Layout.CARD.value)

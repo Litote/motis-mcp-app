@@ -91,8 +91,14 @@ export const VIEWS: Record<string, ViewDefinition> = {
 /** Arguments of the URL that are not arguments of the tool: the display of the page. */
 export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed"]);
 
-/** Arguments of a tool call of the model left out of its link: the position of the user is not shared. */
-export const PRIVATE_ARGUMENTS = new Set(["position"]);
+/**
+ * Arguments of a tool call of the model left out of its link: the position of the user is not shared, nor the bounds of
+ * an area, which the model may draw around it.
+ */
+export const PRIVATE_ARGUMENTS = new Set(["position", "minLat", "minLon", "maxLat", "maxLon"]);
+
+/** Most rows of an image of a board (SharedImages.MAX_FULL_ROWS of the server). */
+const MAX_IMAGE_ROWS = 30;
 
 /** A place given as `lat,lon`: the position of the user, given by the model as the place of a tool. */
 const COORDINATES = /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/;
@@ -187,6 +193,25 @@ export function query(args: Record<string, unknown>, lang?: string): URLSearchPa
   return params;
 }
 
+/** What a page shows, from its URL (the stop of a board, the places of a journey…), in its title: as the server (ViewPages.kt). */
+export function subject(view: string, params: URLSearchParams): string | undefined {
+  const text = (name: string) => params.get(name)?.trim() || undefined;
+  switch (view) {
+    case "departures":
+      return text("stop");
+    case "journey": {
+      const places = [text("from"), text("to")].filter(Boolean);
+      return places.length > 0 ? places.join(" → ") : undefined;
+    }
+    case "area":
+    case "reach":
+    case "rentals":
+      return text("place");
+    default:
+      return undefined;
+  }
+}
+
 /** Text of an argument in a URL: a list comma-separated, an object (not given by the forms) in JSON. */
 function argumentText(value: unknown): string {
   if (Array.isArray(value)) return value.join(",");
@@ -214,6 +239,8 @@ export function devLink(origin: string, view: string, args: Record<string, unkno
 export function imageUrl(origin: string, view: string, args: Record<string, unknown>, layout: "card" | "full", lang: string, extension: "png" | "txt" = "png"): string {
   const params = query(args, lang);
   params.delete("time");
+  // a longer board: its first rows
+  if (typeof args.count === "number" && args.count > MAX_IMAGE_ROWS) params.set("count", String(MAX_IMAGE_ROWS));
   if (typeof args.time === "string" && /(?:[zZ]|[+-]\d\d:\d\d)$/.test(args.time)) params.set("at", args.time);
   params.set("layout", layout);
   return `${origin}/img/${view}.${extension}?${params}`;
