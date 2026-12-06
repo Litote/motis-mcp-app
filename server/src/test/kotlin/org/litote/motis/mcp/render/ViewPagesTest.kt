@@ -64,6 +64,15 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `the image keeps the arguments whatever their case, and the description names the source of the data`() {
+        val html = pages.page("departures", parameters("Stop" to "Lyon"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.startsWith("https://example.org/img/departures.png?stop=Lyon&amp;"), meta(html, "og:image"))
+        assertTrue(meta(html, "og:description")!!.endsWith("from open data (Transitous)."))
+        val other = ViewPages("Example", source = "motis.example.org").page("journey", parameters(), "https://example.org").text
+        assertTrue(meta(other, "og:description")!!.endsWith("from open data (motis.example.org)."), meta(other, "og:description"))
+    }
+
+    @Test
     fun `a server without images has the preview of the site`() {
         val html = ViewPages("Errance", drawsImages = false).page("departures", parameters("stop" to "Lyon"), "https://example.org").text
         assertEquals("https://example.org/social-preview.png", meta(html, "og:image"))

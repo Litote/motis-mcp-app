@@ -37,8 +37,12 @@ class ViewPages(
     private val site: String,
     /** False when the server cannot draw the images (no native library of resvg): the previews are the one of the site. */
     private val drawsImages: Boolean = true,
+    /** The source of the data (Transitous, else the host of the MOTIS server), in the description of the pages. */
+    source: String? = "Transitous",
     private val clock: () -> Instant = Instant::now,
 ) {
+    private val description = DESCRIPTION + (source?.let { " ($it)" } ?: "") + "."
+
     /** A view: its tool (for the web viewer), its title, what it shows (from the arguments) and its image, if any. */
     private class PageView(
         val titleKey: String,
@@ -78,7 +82,8 @@ class ViewPages(
         val image =
             page.imageArguments?.takeIf { drawsImages && page.hasImage(parameters) }?.let { kept ->
                 val arguments = Parameters.build {
-                    parameters.entries().filter { (name, _) -> name in kept }.forEach { (name, values) -> appendAll(name, values) }
+                    // the names of the image: Ktor reads the parameters ignoring their case (Stop=Lyon), the image too
+                    kept.forEach { name -> parameters.getAll(name)?.let { appendAll(name, it) } }
                     append("layout", Layout.CARD.value)
                     append("lang", Messages.of(parameters["lang"]).language)
                     append("at", at(parameters["time"]).toString())
@@ -95,12 +100,12 @@ class ViewPages(
             |    <meta name="color-scheme" content="light dark" />
             |    <title>${escape("$heading — $site")}</title>
             |    <link rel="icon" href="/logo.svg" type="image/svg+xml" />
-            |    <meta name="description" content="${escape(DESCRIPTION)}" />
+            |    <meta name="description" content="${escape(description)}" />
             |    <link rel="canonical" href="${escape(canonical)}" />
             |    <meta property="og:type" content="website" />
             |    <meta property="og:site_name" content="${escape(site)}" />
             |    <meta property="og:title" content="${escape(heading)}" />
-            |    <meta property="og:description" content="${escape(DESCRIPTION)}" />
+            |    <meta property="og:description" content="${escape(description)}" />
             |    <meta property="og:url" content="${escape(canonical)}" />
             |    <meta property="og:image" content="${escape(image.url)}" />
             |    <meta property="og:image:width" content="${image.width}" />
@@ -142,8 +147,7 @@ class ViewPages(
 
         private const val MAX_SUBJECT = 120
 
-        const val DESCRIPTION =
-            "Public transport worldwide: journeys, departure boards, real time and maps, from open data (Transitous)."
+        private const val DESCRIPTION = "Public transport worldwide: journeys, departure boards, real time and maps, from open data"
 
         private const val DEFAULT_IMAGE_ALT = "A journey from Paris to Frankfurt: the connections, the map and the itinerary"
 

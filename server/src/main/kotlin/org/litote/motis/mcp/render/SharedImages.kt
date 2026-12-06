@@ -69,7 +69,8 @@ class SharedImages(
     private val tools: Server,
     private val resvg: Resvg?,
     private val site: String?,
-    private val source: String?,
+    /** The source of the data, in the footer of the images (and the description of the pages /v). */
+    val source: String?,
     /** Where the images are rasterized (CPU-bound): not on the threads of the HTTP engine. */
     private val renderDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val clock: () -> Instant = Instant::now,
@@ -108,9 +109,9 @@ class SharedImages(
 
     /**
      * Response to a request of an image: [body] of [contentType], cached [cacheSeconds], not cached when null (no-store:
-     * else CloudFront would keep it for the default TTL of its cache policy).
+     * else CloudFront would keep it for the default TTL of its cache policy), redirected to [location] if any.
      */
-    class Answer(val status: HttpStatusCode, val contentType: ContentType, val body: ByteArray, val cacheSeconds: Int?) {
+    class Answer(val status: HttpStatusCode, val contentType: ContentType, val body: ByteArray, val cacheSeconds: Int?, val location: String? = null) {
         val text: String get() = body.decodeToString()
 
         companion object {
@@ -143,6 +144,10 @@ class SharedImages(
         val cache = if (parameters["at"] != null) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         image.undrawableText()?.let {
+            // a link preview (og:image of the pages /v, which cannot know the names of the result): the image of the site
+            if (Layout.of(parameters["layout"]) == Layout.CARD) {
+                return Answer(HttpStatusCode.Found, ContentType.Text.Plain, "The images cannot draw \"$it\"".toByteArray(), cache, location = SITE_PREVIEW)
+            }
             return Answer.text(
                 HttpStatusCode.UnprocessableEntity,
                 "The images cannot draw \"$it\" (only Latin, Greek and Cyrillic letters): use the text alternative (.txt)",
@@ -201,6 +206,9 @@ class SharedImages(
 
         private const val ERROR_CACHE_SECONDS = 60
 
+        /** The image of the site, served with the web app: the preview of a result the images cannot draw. */
+        const val SITE_PREVIEW = "/social-preview.png"
+
         private val json = Json { ignoreUnknownKeys = true }
 
         /** Footer of the images of [config]: the name of the instance, and the source of the data. */
@@ -232,6 +240,7 @@ private suspend fun respondImage(call: ApplicationCall, images: SharedImages, he
     val file = call.parameters["file"].orEmpty()
     val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), call.request.queryParameters)
     call.response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
+    answer.location?.let { call.response.header(HttpHeaders.Location, it) }
     if (head) {
         // the headers of the GET, without its body
         call.respond(

@@ -153,6 +153,18 @@ describe("Viewer", () => {
     expect(window.location.search).toBe("?stop=Lyon");
   });
 
+  it("shows the time of the URL in the form, and keeps it with its offset when unchanged", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&time=2026-12-24T18:00:00%2B01:00");
+    await screen.findByText(/view of departures/);
+    expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24T18:00");
+
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Grenoble" } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("time")).toBe("2026-12-24T18:00:00+01:00"));
+    expect(new URLSearchParams(window.location.search).get("stop")).toBe("Grenoble");
+  });
+
   it("keeps what was typed before the server connected", async () => {
     let connect: (server: unknown) => void = () => undefined;
     mocks.connectMcp.mockReturnValue(new Promise((resolve) => (connect = resolve)));

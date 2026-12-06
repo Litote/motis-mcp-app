@@ -10,7 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
-import { VIEWS, complete, imageUrl, permalink, replacedField, subject, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, imageUrl, localDateTime, permalink, replacedField, subject, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -33,24 +33,36 @@ interface Call {
   result: CallToolResult;
 }
 
+/** Suggestions already searched, by text: each search is a tool call, counted by the rate limit of the server. */
+const suggestionCache = new Map<string, string[]>();
+
 /**
  * Places matching [text] (search_places), for the suggestions of a place field: only for a text typed in it, not for the
- * value of the URL (each search is a call to the server, counted by its rate limit).
+ * value of the URL (each search is a call to the server, counted by its rate limit, as the call of the view).
  */
 function usePlaceSuggestions(mcp: McpServer | null, text: string | null): string[] {
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
+    const key = `${language()}:${text?.trim().toLowerCase()}`;
     if (!mcp || text === null || text.trim().length < 3) {
       setNames([]);
+      return;
+    }
+    const cached = suggestionCache.get(key);
+    if (cached) {
+      setNames(cached);
       return;
     }
     let active = true;
     const timer = setTimeout(() => {
       void callTool(mcp, "search_places", { text, limit: 6, language: language() }).then((result) => {
+        if (result.isError) return;
         const matches = (result.structuredContent as { matches?: { name: string; area?: string }[] } | undefined)?.matches ?? [];
-        if (active) setNames([...new Set(matches.map((match) => match.name))]);
+        const found = [...new Set(matches.map((match) => match.name))];
+        suggestionCache.set(key, found);
+        if (active) setNames(found);
       });
-    }, 300);
+    }, 500);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -112,7 +124,12 @@ function FieldInput({
 
 /** Values of the form from the arguments of the URL. */
 function formValues(view: ViewDefinition, params: URLSearchParams): Record<string, string> {
-  return Object.fromEntries(view.fields.map((field) => [field.name, params.get(field.name) ?? ""]));
+  return Object.fromEntries(
+    view.fields.map((field) => {
+      const value = params.get(field.name) ?? "";
+      return [field.name, field.type === "datetime" ? localDateTime(value) : value];
+    }),
+  );
 }
 
 function CopyButton({ text, label }: Readonly<{ text: string; label: string }>) {
@@ -289,8 +306,11 @@ export function Viewer() {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = new URLSearchParams(params);
+    const shown = formValues(view, params);
     for (const field of view.fields) {
       const value = values[field.name]?.trim();
+      // unchanged: the value of the URL (a date-time with its offset, shown in local time)
+      if (value && value === shown[field.name] && params.get(field.name)) continue;
       if (value) {
         next.set(field.name, value);
         // the field replaces its alternatives (the stop id, the bounds of an area…), used before it by the tool

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tool } from "@modelcontextprotocol/client";
-import { VIEWS, replacedField, subject, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
+import { VIEWS, replacedField, subject, localDateTime, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
 
 const departures: Tool = {
   name: "departures",
@@ -21,6 +21,24 @@ describe("views without an assistant", () => {
   it("types the arguments of the URL by the input schema of the tool, without those of the page", () => {
     const params = new URLSearchParams("stop=Lyon%20Part-Dieu&count=3&arriveBy=true&modes=TRAM,BUS&radiusKm=0.5&lang=fr&embed=1&unknown=x&time=");
     expect(toolArguments(departures, params)).toEqual({ stop: "Lyon Part-Dieu", count: 3, arriveBy: true, modes: ["TRAM", "BUS"], radiusKm: 0.5 });
+  });
+
+  it("reads the offset of a date-time written as is in a URL", () => {
+    const time: Tool = { name: "departures", inputSchema: { type: "object", properties: { time: { type: "string" } } } };
+    expect(toolArguments(time, new URLSearchParams("time=2026-12-24T18:00:00+01:00"))).toEqual({ time: "2026-12-24T18:00:00+01:00" });
+    expect(toolArguments(time, new URLSearchParams("time=2026-12-24T18:00-05:00"))).toEqual({ time: "2026-12-24T18:00-05:00" });
+  });
+
+  it("shows a date-time of a URL in a datetime-local input", () => {
+    expect(localDateTime("2026-12-24T18:00:00+01:00")).toBe("2026-12-24T18:00");
+    expect(localDateTime("2026-12-24T18:00 01:00")).toBe("2026-12-24T18:00");
+    expect(localDateTime("2026-12-24T18:05")).toBe("2026-12-24T18:05");
+    const instant = new Date("2026-12-24T17:00:00Z");
+    expect(localDateTime("2026-12-24T17:00:00Z")).toBe(
+      `2026-12-24T${String(instant.getHours()).padStart(2, "0")}:${String(instant.getMinutes()).padStart(2, "0")}`,
+    );
+    expect(localDateTime("tomorrow")).toBe("");
+    expect(localDateTime("not a dateZ")).toBe("");
   });
 
   it("calls the tool only with its required arguments", () => {

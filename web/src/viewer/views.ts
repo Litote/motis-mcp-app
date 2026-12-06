@@ -158,8 +158,28 @@ function parseArgument(type: string | undefined, value: string): unknown {
     case "array":
       return value.split(",").map((item) => item.trim()).filter(Boolean);
     default:
-      return value.trim();
+      return withOffset(value.trim());
   }
+}
+
+/** The `+` of the offset of a date-time written as is in a URL, decoded as a space (`2026-12-24T18:00 01:00`). */
+function withOffset(value: string): string {
+  return value.replace(/(T\d\d:\d\d(?::\d\d(?:\.\d+)?)?) (\d\d:\d\d)$/, "$1+$2");
+}
+
+/**
+ * Value of a `datetime-local` input for the date-time [value] of a URL: its local time as written (the time of the place
+ * with its offset), an instant in UTC (`Z`) at the local time of the browser; empty if not a date-time.
+ */
+export function localDateTime(value: string): string {
+  const text = withOffset(value.trim());
+  const written = /^(\d{4}-\d\d-\d\dT\d\d:\d\d)(?::\d\d(?:\.\d+)?)?([+-]\d\d:\d\d)?$/.exec(text);
+  if (written) return written[1];
+  if (!/[zZ]$/.test(text)) return "";
+  const date = new Date(text);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 const finite = (number: number): number | undefined => (Number.isFinite(number) ? number : undefined);

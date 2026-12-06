@@ -29,7 +29,8 @@ seconds of the post. An invalid argument is a `400`, an unknown stop a `404`, wi
 minute. A failure of MOTIS is a `502` or a `503`, not cached: the next request may work.
 
 The embedded fonts have the Latin, Greek and Cyrillic letters only: a board with a name in other letters (Chinese,
-Japanese, Arabic…) has no image, a `422`, rather than blank names. Its text alternative works.
+Japanese, Arabic…) has no image, a `422`, rather than blank names; as a link preview (`layout=card`), a redirection
+(`302`) to the image of the site. Its text alternative works.
 
 ## Mastodon
 

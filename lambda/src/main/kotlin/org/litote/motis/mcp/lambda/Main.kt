@@ -108,7 +108,7 @@ fun createMcpLambda(): McpLambda {
     val views = loadViews(config.tiles)
     val cityStations = config.cityStationsStore()
     val images = SharedImages.of(createMotisMcpServer(gateway, config, views, cityStations), Resvg.load(), config)
-    return McpLambda(RequestGuard.fromEnv(System.getenv()), images, ViewPages(config.identity.title, images.drawsImages)) {
+    return McpLambda(RequestGuard.fromEnv(System.getenv()), images, ViewPages(config.identity.title, images.drawsImages, images.source)) {
         createMotisMcpServer(gateway, config, views, cityStations, viewDomain(config), host = mcpHost())
     }
 }

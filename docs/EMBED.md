@@ -52,9 +52,8 @@ On Mastodon (and the other sites reading [Open Graph](https://ogp.me/)), the lin
 
 - a departures board: its image (`/img/departures.png?…&layout=card`) at the time of the post, rounded to 5 minutes (or
   at the `time` of the URL, when it is an instant);
-- the other views, a board without stop or whose stop name is in a script the images cannot draw (Chinese, Arabic…),
-  a server without the native library of the images:
-  the image of the site, for now.
+- the other views, a board without stop or with a name in a script the images cannot draw (Chinese, Arabic…), a server
+  without the native library of the images: the image of the site, for now.
 
 A post with an image attached has no link preview: attach the image of the board instead (`layout=full`), with its text
 alternative as its description.
