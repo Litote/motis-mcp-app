@@ -57,6 +57,11 @@ The Lambda runs on **arm64** (Graviton, cheaper than x86_64) by default, Terrafo
 The AWS jobs (`terraform plan`, `terraform apply`, web chat upload) are skipped while the `AWS_REGION` variable is not
 set: the builds and their smoke tests still run.
 
+A Dependabot pull request cannot read the secrets, so its `terraform plan` is skipped. `terraform-validate.yml` runs
+`terraform init` without backend and `terraform validate` in `infra/` and `infra/bootstrap/` on the pull requests that
+change them or the workflows, without AWS: a bump of the providers, or of the Terraform version through a bump of
+Litote/ci, is checked before its merge.
+
 GitHub configuration:
 
 | Kind                         | Name                                            | Value                                                |
