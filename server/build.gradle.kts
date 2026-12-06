@@ -67,11 +67,16 @@ val uiDir = rootProject.layout.projectDirectory.dir("ui")
 
 // The Gradle daemon may not see the PATH of the shell (nvm...): npm is resolved from the PATH of the build invocation,
 // or given with -Pnpm=/path/to/npm.
-val buildPath: String = providers.environmentVariable("PATH").getOrElse("")
+val invocationPath: String = providers.environmentVariable("PATH").getOrElse("")
 val npm: String =
     providers.gradleProperty("npm").orNull
-        ?: buildPath.split(File.pathSeparator).map { File(it, "npm") }.firstOrNull { it.canExecute() }?.absolutePath
+        ?: invocationPath.split(File.pathSeparator).map { File(it, "npm") }.firstOrNull { it.canExecute() }?.absolutePath
         ?: "npm"
+
+// npm is a script run by `node` (#!/usr/bin/env node), installed beside it: its directory first in the PATH, for an npm
+// given with -Pnpm outside the PATH of the build (e.g. nvm, loaded only by the interactive shells)
+val buildPath: String =
+    listOfNotNull(File(npm).takeIf { it.isAbsolute }?.parent, invocationPath.ifEmpty { null }).joinToString(File.pathSeparator)
 
 val npmInstall by tasks.registering(Exec::class) {
     group = "ui"
@@ -136,8 +141,9 @@ tasks.test {
     // the tests of the rasterization run when libresvg.so is built (buildResvg), and are skipped otherwise
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     environment("MOTIS_RESVG_LIBRARY", resvgDir.file("libresvg.so").asFile.absolutePath)
-    // an input: the results of a run without the library (rasterization skipped) are not reused once it is built
-    inputs.file(resvgDir.file("libresvg.so")).optional().withPathSensitivity(PathSensitivity.NONE).withPropertyName("resvgLibrary")
+    // an input: the results of a run without the library (rasterization skipped) are not reused once it is built;
+    // files rather than file, which fails on a missing file even optional
+    inputs.files(resvgDir.file("libresvg.so")).optional().withPathSensitivity(PathSensitivity.NONE).withPropertyName("resvgLibrary")
     // when both are asked (./gradlew :server:buildResvg check): with the library just built
     mustRunAfter("buildResvg")
     // DynamoDbCityStationsStoreTest runs against DynamoDB Local when set (CI service): an input, not to reuse the results
