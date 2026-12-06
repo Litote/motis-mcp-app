@@ -30,12 +30,39 @@ OPENROUTER_API_KEY=sk-or-... npm run eval
 | `EVAL_SCENARIOS`     | all                                  | comma-separated scenario ids, e.g. `local_time,ambiguous` |
 | `EVAL_DELAY_MS`      | `0`                                  | pause between runs (free models: 20 requests/min)  |
 
-A full run is 16 scenarios × about 2 to 4 model calls per model: with a free model (50 requests per day without
+A full run is 30 scenarios × about 2 to 4 model calls per model: with a free model (50 requests per day without
 credits), run a few scenarios at a time with `EVAL_SCENARIOS`.
 
 The report is written to `web/eval/results/<date>.md` (and `.json`, git-ignored): a table scenario × model (checks
 passed, model calls, duration), then the tool calls and the answer of each failed run. Vitest also lists the failed
 checks of each scenario.
+
+## Local models
+
+To evaluate a model running on this machine (e.g. a small model meant for the browser) with an OpenAI-compatible server
+such as llama.cpp `llama-server` (`--jinja`, the tools in the chat template):
+
+```bash
+EVAL_BASE_URL=http://localhost:8080/v1 EVAL_MODELS=gemma-4-E2B-it-Q4_K_M npm run eval
+```
+
+| Variable                | Default |                                                                                       |
+|-------------------------|---------|---------------------------------------------------------------------------------------|
+| `EVAL_BASE_URL`         | —       | server answering the chat completions instead of OpenRouter: no key nor fallbacks     |
+| `EVAL_LITE`             | —       | `1`: a lighter prompt (below), the tools of the server unchanged                      |
+| `EVAL_LITE_TOOLS`       | all     | comma-separated tools given to the model                                              |
+| `EVAL_LITE_TOOL_CHARS`  | `200`   | descriptions of the tools cut to their first sentence, at most these characters       |
+| `EVAL_LITE_PARAM_CHARS` | `100`   | same for the descriptions of the parameters                                           |
+| `EVAL_LITE_DROP`        | —       | comma-separated parameters left out (the paging ones always are)                      |
+| `EVAL_LITE_REQUIRE`     | —       | comma-separated `tool.parameter` declared required, e.g. `departures.modes`           |
+| `EVAL_LITE_RESULT_CHARS`| `3000`  | tool results given back to the model cut to these characters                          |
+| `EVAL_DUMP`             | —       | prefix of files the requests are written to (`<prefix>.1.json`…), to measure the prompt |
+
+The prompt measured with the tokenizer of the model: send a dumped request with `max_tokens` 1 and read
+`usage.prompt_tokens`. The models of the browser (WebLLM) have a context of 4096 tokens: e.g. 3 tools (`plan_journey`,
+`departures`, `search_places`), descriptions of 150 and 100 characters, the rare parameters left out and results of
+1500 characters make a first request of about 1500 tokens with Gemma 4 E2B. These runs leave
+`src/model-scores.json` unchanged: its scores are those of the models of OpenRouter, from which the chat chooses.
 
 ## Scores and the recommended model
 

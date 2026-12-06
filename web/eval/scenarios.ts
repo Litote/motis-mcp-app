@@ -3,7 +3,7 @@
  * tool rendered by a view) come first, then the behaviors the server supports (local times, options, ambiguous names).
  * The checks bear on the tool calls rather than on the answer, which depends on the timetable of the day.
  */
-import { argLocalDateTime, mentionsAlerts, text, tomorrow, type Scenario } from "./checks";
+import { argLocalDateTime, handlesAmbiguity, mentionsAlerts, retriesAmbiguity, text, tomorrow, type Scenario } from "./checks";
 
 const TZ = "Europe/Paris";
 
@@ -150,7 +150,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["departures"],
       allowToolErrors: true,
-      answer: [{ label: "asks which one or names the city", check: (a) => a.includes("?") || /paris|bordeaux|marseille/i.test(a) }],
+      run: [{ label: "retries with a candidate or asks which one", check: handlesAmbiguity }],
     },
   },
   {
@@ -193,4 +193,142 @@ export const SCENARIOS: Scenario[] = [
       answer: [{ label: "in English", check: (a) => /\b(the|next|departures?|train)\b/i.test(a) && !/\bprochains?\b/i.test(a) }],
     },
   },
+  // other languages: the tool and its arguments as in French, the answer in the language of the user
+  {
+    id: "de_journey",
+    prompt: "Wie komme ich morgen um 8 Uhr von Lyon Part-Dieu nach Genf?",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "from Part-Dieu", check: mentions(["from"], "part") },
+        { tool: "plan_journey", label: "to Geneva", check: (a) => /genf|gen[eè]v/.test(text(a.to)) },
+        { tool: "plan_journey", label: "tomorrow 08:00", check: (a) => argLocalDateTime(a.time, TZ) === `${tomorrow(TZ)}T08:00` },
+      ],
+      answer: [inLanguage("German", /\b(und|nach|mit|Uhr|Abfahrt|Ankunft|Zug|umsteigen|Fahrt)\b/i)],
+    },
+  },
+  {
+    id: "de_departures",
+    prompt: "Nächste Abfahrten am Zürich HB",
+    expect: {
+      tools: ["departures"],
+      args: [{ tool: "departures", label: "Zürich", check: (a) => a.stopId !== undefined || /z[üu]e?rich|zurich/.test(text(a.stop)) }],
+      answer: [inLanguage("German", /\b(nächsten?|Abfahrten?|nach|Gleis|Zug|und|um)\b/i)],
+    },
+  },
+  {
+    id: "nl_arrive_by",
+    prompt: "Ik moet morgen om 9 uur in Amsterdam Centraal zijn, vanaf Utrecht Centraal. Wanneer moet ik vertrekken?",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "from Utrecht", check: mentions(["from"], "utrecht") },
+        { tool: "plan_journey", label: "arriveBy", check: (a) => a.arriveBy === true },
+        // Amsterdam has the time zone of Paris
+        { tool: "plan_journey", label: "tomorrow 09:00", check: (a) => argLocalDateTime(a.time, TZ) === `${tomorrow(TZ)}T09:00` },
+      ],
+      answer: [inLanguage("Dutch", /\b(vertrekken|vertrek|aankomst|trein|naar|om|uur|je|u)\b/i)],
+    },
+  },
+  {
+    id: "es_departures",
+    prompt: "¿Cuáles son las próximas salidas en Madrid Atocha?",
+    expect: {
+      tools: ["departures"],
+      args: [{ tool: "departures", label: "Atocha", check: (a) => a.stopId !== undefined || mentions(["stop"], "atocha")(a) }],
+      answer: [inLanguage("Spanish", /\b(salidas?|próxim[oa]s?|hacia|tren(es)?)\b/i)],
+    },
+  },
+  {
+    id: "it_journey",
+    prompt: "Come vado da Torino Porta Nuova a Milano Centrale domani alle 19?",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "from Turin", check: (a) => /torino|turin/.test(text(a.from)) },
+        { tool: "plan_journey", label: "to Milan", check: (a) => /milano|milan/.test(text(a.to)) },
+        { tool: "plan_journey", label: "tomorrow 19:00", check: (a) => argLocalDateTime(a.time, TZ) === `${tomorrow(TZ)}T19:00` },
+      ],
+      answer: [inLanguage("Italian", /\b(treno|treni|partenza|arrivo|alle|binario|cambio|durata)\b/i)],
+    },
+  },
+  {
+    id: "pt_departures",
+    prompt: "Quais são as próximas partidas em Lisboa Oriente?",
+    expect: {
+      tools: ["departures"],
+      args: [{ tool: "departures", label: "Oriente", check: (a) => a.stopId !== undefined || mentions(["stop"], "oriente")(a) }],
+      answer: [inLanguage("Portuguese", /\b(partidas?|próxim[oa]s?|comboios?|linha|destino)\b/i)],
+    },
+  },
+  {
+    id: "ja_journey",
+    prompt: "東京駅から新宿駅までの行き方を教えてください",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "from Tokyo", check: (a) => /東京|tokyo/.test(text(a.from)) },
+        { tool: "plan_journey", label: "to Shinjuku", check: (a) => /新宿|shinjuku/.test(text(a.to)) },
+      ],
+      // 東京駅 of Chiyoda (the station) or of Nikkō (a bus stop): the server lists both, the model retries or asks
+      allowToolErrors: true,
+      run: [{ label: "retries with a candidate or asks which one", check: handlesAmbiguity }],
+      answer: [inScript("Japanese", /[぀-ヿ]/gu)],
+    },
+  },
+  {
+    id: "ar_departures",
+    prompt: "ما هي المغادرات القادمة من محطة باريس الشمالية؟",
+    expect: {
+      tools: ["departures"],
+      args: [
+        { tool: "departures", label: "Gare du Nord", check: (a) => a.stopId !== undefined || /nord|north|الشمال/.test(text(a.stop)) },
+      ],
+      answer: [inScript("Arabic", /[؀-ۿ]/gu)],
+    },
+  },
+  {
+    // French places, English user
+    id: "en_journey_fr_places",
+    prompt: "How do I get from Bellecour to Part-Dieu in Lyon?",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "from Bellecour", check: mentions(["from"], "bellecour") },
+        { tool: "plan_journey", label: "to Part-Dieu", check: mentions(["to"], "part") },
+      ],
+      // Bellecour of Lyon or of Carpentras: the question tells, the model retries with the one of Lyon, without asking
+      allowToolErrors: true,
+      run: [{ label: "retries with the candidate of Lyon", check: retriesAmbiguity }],
+      answer: [inLanguage("English", /\b(the|take|from|to|minutes?|line|metro|tram)\b/i)],
+    },
+  },
+  {
+    // German place, French user
+    id: "fr_foreign_place",
+    prompt: "Prochains départs à München Hbf",
+    expect: {
+      tools: ["departures"],
+      args: [{ tool: "departures", label: "Munich", check: (a) => a.stopId !== undefined || /m[üu]e?nchen|munich/.test(text(a.stop)) }],
+      answer: [
+        { label: "in French", check: (a) => /\b(prochains?|départs?|vers|voie|direction)\b/i.test(a) && !/\b(the|next|departures)\b/i.test(a) },
+      ],
+    },
+  },
 ];
+
+/** French words of an answer: an answer in another language should not have them (beyond the place names). */
+const FRENCH = /\b(prochains?|départs?|vous|pour aller|voie)\b/i;
+
+/** The answer has words of [language], not French ones. */
+function inLanguage(language: string, words: RegExp): { label: string; check: (a: string) => boolean } {
+  return { label: `in ${language}`, check: (a) => words.test(a) && !FRENCH.test(a) };
+}
+
+/** The answer is written mostly in [language], of a non-Latin script: more of its characters than Latin letters. */
+function inScript(language: string, chars: RegExp): { label: string; check: (a: string) => boolean } {
+  return {
+    label: `in ${language}`,
+    check: (a) => (a.match(chars)?.length ?? 0) > (a.match(/[a-z]/giu)?.length ?? 0) / 2,
+  };
+}
