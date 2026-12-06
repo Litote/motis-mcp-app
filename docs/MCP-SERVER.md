@@ -79,8 +79,11 @@ given with the ends of the journey (`area`), and shown when the name does not te
 `plan_journey` takes the current position of the user (`position`, `lat,lon`): it favors the origins near it, and is
 the origin when `from` is missing; the destination is searched near the origin. The schemas declare `from`
 (`plan_journey`) and `stop` (`departures`) required, though `position` or `stopId` alone are still accepted: with a
-constrained decoding of the tool calls, a small model can no longer leave them out. The views call the tools themselves for
-navigation: departures of a stop clicked on the map, line details, trip of a departure, earlier/later pages.
+constrained decoding of the tool calls, a small model can no longer leave them out. A model knowing no origin then writes
+one: `from` saying the position of the user ("here", "ma position", "aquí"…) is `position`, or an error asking the user
+for the origin when there is none, rather than a place of that name searched anywhere. The views call the tools
+themselves for navigation: departures of a stop clicked on the map, line details, trip of a departure, earlier/later
+pages; they give the name of the stop with its id to `departures`.
 
 Data volume is bounded before being sent to the views: route variants are grouped by line, route shapes are clipped to
 the explored area, and the number of stops, vehicles and reachable places is capped (rental stations and vehicles:

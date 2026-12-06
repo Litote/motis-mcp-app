@@ -24,6 +24,7 @@ import org.litote.motis.mcp.dto.StopCallDto
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.hasNonLatinLetters
 import org.litote.motis.mcp.tools.feedOf
+import org.litote.motis.mcp.tools.isUnknownOrigin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -1327,6 +1328,41 @@ class MotisToolsTest {
             val invalid = client.callTool("plan_journey", mapOf("position" to "Lyon", "to" to "Grenoble"))
             assertEquals("Invalid argument: 'position' must be 'lat,lon'", invalid.text())
         }
+    }
+
+    @Test
+    fun `plan_journey asks for the origin when the model writes one without knowing it`() {
+        withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
+            for (from in listOf("here", "Ma position", "current location", "Aquí")) {
+                val result = client.callTool("plan_journey", mapOf("from" to from, "to" to "Grenoble"))
+                assertEquals(true, result.isError, from)
+                assertEquals(
+                    "Invalid argument: 'from' is unknown (no position of the user): ask the user where they leave from",
+                    result.text(),
+                    from,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `plan_journey starts from the position of the user when the model writes here`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "here", "position" to "45.7605,4.8597", "to" to "Lyon Part-Dieu"))
+
+            assertNull(result.isError, result.text())
+            assertEquals("45.7605,4.8597", motis.request("/api/v6/plan").url.parameters["fromPlace"])
+        }
+    }
+
+    @Test
+    fun `the places are not taken for an unknown origin`() {
+        assertTrue(isUnknownOrigin("Où je suis ?"))
+        assertTrue(isUnknownOrigin("my current location"))
+        assertFalse(isUnknownOrigin("Lyon Part-Dieu"))
+        assertFalse(isUnknownOrigin("45.75,4.85"))
+        assertFalse(isUnknownOrigin("Hier-Station"))
     }
 
     @Test
