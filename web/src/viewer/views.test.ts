@@ -70,6 +70,7 @@ describe("views without an assistant", () => {
   it("shares neither the position of the user nor the false arguments, except those true by default", () => {
     expect(shareableArguments({ from: "Lyon", position: "45.7,4.8", to: "Paris" })).toEqual({ from: "Lyon", to: "Paris" });
     expect(shareableArguments({ place: "45.76041, 4.85969", radiusKm: 1 })).toEqual({ radiusKm: 1 });
+    expect(shareableArguments({ from: "Paris", to: "Lyon", pageCursor: "c1" })).toEqual({ from: "Paris", to: "Lyon" });
     // bounds drawn around the user
     expect(shareableArguments({ minLat: 48.85, minLon: 2.34, maxLat: 48.86, maxLon: 2.35, withVehicles: false })).toEqual({ withVehicles: false });
     expect(query({ place: "Lyon", withVehicles: false, arriveBy: false }).toString()).toBe("place=Lyon&withVehicles=false");

@@ -150,10 +150,11 @@ class SharedImagesTest {
                     val stopTimes = request.url.encodedPath == "/api/v6/stoptimes"
                     respondJson(if (stopTimes) fixture("stoptimes").replace("\"Lyon Part Dieu\"", "\"東京駅\"") else error("unexpected ${request.url}"))
                 }
-            // a link preview: the image of the site
-            val preview = images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop"))
+            // a link preview (layout=card, as the pages /v ask it): the image of the site
+            val preview = images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop", "layout" to "card"))
             assertEquals(HttpStatusCode.Found, preview.status, preview.text)
             assertEquals(SharedImages.SITE_PREVIEW, preview.location)
+            assertEquals(HttpStatusCode.UnprocessableEntity, images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop")).status)
             val refused = images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop", "layout" to "full"))
             assertEquals(HttpStatusCode.UnprocessableEntity, refused.status, refused.text)
             assertTrue("東京駅" in refused.text, refused.text)

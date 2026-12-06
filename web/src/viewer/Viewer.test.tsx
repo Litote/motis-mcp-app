@@ -238,5 +238,8 @@ describe("parentOrigin", () => {
     expect(parentOrigin()).toBe("https://blog.example");
     Object.defineProperty(document, "referrer", { value: "not a url", configurable: true });
     expect(parentOrigin()).toBeNull();
+    // a sandboxed page: an opaque origin
+    Object.defineProperty(document, "referrer", { value: "about:blank", configurable: true });
+    expect(parentOrigin()).toBeNull();
   });
 });

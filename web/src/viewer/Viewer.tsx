@@ -210,13 +210,14 @@ function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDef
  * embedding page sends no referrer.
  */
 export function parentOrigin(): string | null {
-  const ancestor = window.location.ancestorOrigins?.[0];
-  if (ancestor) return ancestor;
+  let origin: string | undefined = window.location.ancestorOrigins?.[0];
   try {
-    return document.referrer ? new URL(document.referrer).origin : null;
+    origin ??= document.referrer ? new URL(document.referrer).origin : undefined;
   } catch {
     return null;
   }
+  // an opaque origin ("null": a sandboxed page) cannot be the target of a message
+  return origin && /^https?:\/\//.test(origin) ? origin : null;
 }
 
 /** In an iframe of another site: the height of the page sent to it (only to it), as it changes. */
@@ -226,7 +227,13 @@ function useParentResize(embedded: boolean) {
     if (!target) return;
     // the height of the content, not of the page: at least the one of the iframe
     const root = document.getElementById("root")!;
-    const send = () => window.parent.postMessage({ type: RESIZE_MESSAGE, height: Math.ceil(root.getBoundingClientRect().height) }, target);
+    const send = () => {
+      try {
+        window.parent.postMessage({ type: RESIZE_MESSAGE, height: Math.ceil(root.getBoundingClientRect().height) }, target);
+      } catch {
+        // a target the browser refuses: the iframe keeps its height
+      }
+    };
     const observer = new ResizeObserver(send);
     observer.observe(root);
     send();

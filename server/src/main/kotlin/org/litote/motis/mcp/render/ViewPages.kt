@@ -39,6 +39,8 @@ class ViewPages(
     private val drawsImages: Boolean = true,
     /** The source of the data (Transitous, else the host of the MOTIS server), in the description of the pages. */
     source: String? = "Transitous",
+    /** The public origin of the web app (MOTIS_PUBLIC_URL), else the one of each request. */
+    private val publicOrigin: String? = null,
     private val clock: () -> Instant = Instant::now,
 ) {
     private val description = DESCRIPTION + (source?.let { " ($it)" } ?: "") + "."
@@ -72,7 +74,9 @@ class ViewPages(
         )
 
     /** The page of [view] for the URL [parameters], served at [origin] (e.g. `https://errance.litote.org`). */
-    fun page(view: String, parameters: Parameters, origin: String): SharedImages.Answer {
+    fun page(view: String, parameters: Parameters, requestOrigin: String): SharedImages.Answer {
+        // the configured origin: not one a request can choose (its headers), in a page cached for everyone
+        val origin = publicOrigin ?: requestOrigin
         val page = views[view] ?: return SharedImages.Answer.text(HttpStatusCode.NotFound, "Not found")
         // the texts of the page in the language of the viewer, its image in one of the languages of the images
         val messages = Messages.page(parameters["lang"])
@@ -130,7 +134,7 @@ class ViewPages(
         time?.let {
             try {
                 // the + of an offset written as is in a URL is decoded as a space
-                Instant.parse(it.trim().replace(' ', '+'))
+                parseInstant(it)
             } catch (_: DateTimeParseException) {
                 null
             }

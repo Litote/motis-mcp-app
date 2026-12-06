@@ -35,11 +35,11 @@ The variables are read from `.env` (see `.env.sample`):
 |------------------------------------------------------------------|-----------------------------|----------------------------------------------|
 | `MOTIS_APP_CONTACT`                                              | —                           | required with Transitous (usage policy)      |
 | `MOTIS_MCP_APP_VERSION`                                          | `latest`                    | tag of the two images                        |
-| `MOTIS_BASE_URL`, `MOTIS_APP_TITLE`, `MOTIS_APP_WEBSITE_URL`, `MOTIS_LOG_LEVEL`, `MOTIS_TILE_URL`, `MOTIS_TILE_ATTRIBUTION`, `MOTIS_VECTOR_TILE_URL`, `MOTIS_VECTOR_TILE_ATTRIBUTION`, `MOTIS_RAIL_OVERLAY`, `MOTIS_VIEW_DOMAIN_<HOST>`, `MCP_ALLOWED_HOSTS`, `MOTIS_SNCF_REALTIME`, `MOTIS_SNCF_FEEDS_BUCKET`, `MOTIS_SNCF_FEED_BASE_URL`, `MOTIS_REPAIR_SHAPES`, `MOTIS_CITY_STATIONS_TABLE`, `MOTIS_REPORTS_BUCKET`, `MOTIS_RESVG_LIBRARY` | see [MCP server reference](MCP-SERVER.md#usage) | MCP server |
+| `MOTIS_BASE_URL`, `MOTIS_APP_TITLE`, `MOTIS_APP_WEBSITE_URL`, `MOTIS_LOG_LEVEL`, `MOTIS_TILE_URL`, `MOTIS_TILE_ATTRIBUTION`, `MOTIS_VECTOR_TILE_URL`, `MOTIS_VECTOR_TILE_ATTRIBUTION`, `MOTIS_RAIL_OVERLAY`, `MOTIS_VIEW_DOMAIN_<HOST>`, `MCP_ALLOWED_HOSTS`, `MOTIS_SNCF_REALTIME`, `MOTIS_SNCF_FEEDS_BUCKET`, `MOTIS_SNCF_FEED_BASE_URL`, `MOTIS_REPAIR_SHAPES`, `MOTIS_CITY_STATIONS_TABLE`, `MOTIS_REPORTS_BUCKET`, `MOTIS_RESVG_LIBRARY`, `MOTIS_PUBLIC_URL` | see [MCP server reference](MCP-SERVER.md#usage) | MCP server |
 | `MCP_URL`                                                        | `http://localhost:3001/mcp` | MCP endpoint, as seen by the browser         |
 | `APP_ORIGIN`                                                     | `http://localhost:8080`     | origin of the chat, as seen by the browser   |
 | `SANDBOX_ORIGIN`                                                 | `http://localhost:8081`     | origin of the view sandbox                   |
-| `MCP_UPSTREAM` (web image)                                       | `http://mcp:3001`           | MCP server as seen by the web container: the pages `/v` and images `/img` of the chat origin ([views without an assistant](EMBED.md)) |
+| `MCP_UPSTREAM` (web image)                                       | `http://mcp:3001`           | MCP server as seen by the web container: the pages `/v` and images `/img` of the chat origin ([views without an assistant](EMBED.md)); its host is resolved by the DNS of the container, not `/etc/hosts` (`extra_hosts`, `localhost`): use an IP address for those |
 | `MOTIS_APP_TITLE`                                                | `MOTIS explorer`            | also the name of the instance in the web chat (`APP_TITLE` of its image) |
 | `WEB_LEGAL_PAGES`                                                | `false`                     | links of the chat to `privacy.html` and `terms.html` (`LEGAL_PAGES` of its image): those of errance.litote.org, to rewrite before, like those of the MCP apps (`apps/privacy.html`, `apps/terms.html`) |
 
@@ -67,7 +67,7 @@ internet access (the map tiles stay external, see `MOTIS_TILE_URL`); otherwise T
 - **CSP of the chat**: scripts of the app only, `connect-src` limited to openrouter.ai and `MCP_URL`, frames limited to
   `SANDBOX_ORIGIN`.
 - **pages `/v` and images `/img`** ([views without an assistant](EMBED.md)): proxied to the MCP server at
-  `MCP_UPSTREAM` (resolved by the DNS of Docker), with their own CSP: embeddable by any site, no model called.
+  `MCP_UPSTREAM` (resolved by the DNS of the container), with their own CSP: embeddable by any site, no model called.
 - **CSP of the sandbox**: built per view from the `csp` query parameter by [njs](https://nginx.org/en/docs/njs/), with
   `web/sandbox-csp.cjs`, the code of the CloudFront Function and of the Vite dev server (`web/nginx/sandbox-csp.njs.js`
   is appended to it when the image is built).
@@ -107,8 +107,9 @@ front of it, with one host name per service:
 - **Distinct origins**: the chat and the sandbox need two host names (e.g. `chat.example.org`,
   `sandbox.example.org`); set `APP_ORIGIN`, `SANDBOX_ORIGIN` and `MCP_URL` to the public URLs.
 - **`MCP_ALLOWED_HOSTS`**: the host name of the MCP endpoint (DNS rebinding protection of the server).
-- **`X-Forwarded-Proto` and `X-Forwarded-Host`**: set by the reverse proxy, they give the public URL of the links of the
-  pages `/v` (their preview image on Mastodon…); without them, the links are those of the requests to nginx (`http`).
+- **`APP_ORIGIN`**: also the public URL of the links of the pages `/v` (their preview image on Mastodon…), given to the
+  MCP server as `MOTIS_PUBLIC_URL`. Without it, the server takes the `X-Forwarded-Proto` and `X-Forwarded-Host` of the
+  reverse proxy, which must then set them (and not pass those of the client).
 - **Load**: the MCP endpoint has no authentication and accepts any origin (CORS): limit the request rate in the reverse
   proxy, and configure a tile provider (`MOTIS_TILE_URL`) for a public use.
 

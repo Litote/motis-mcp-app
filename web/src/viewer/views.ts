@@ -97,6 +97,9 @@ export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed"]);
  */
 export const PRIVATE_ARGUMENTS = new Set(["position", "minLat", "minLon", "maxLat", "maxLon"]);
 
+/** Arguments of a tool call of the model valid only at its time: a page of results (pageCursor), not for a link. */
+const TRANSIENT_ARGUMENTS = new Set(["pageCursor"]);
+
 /** Most rows of an image of a board (SharedImages.MAX_FULL_ROWS of the server). */
 const MAX_IMAGE_ROWS = 30;
 
@@ -112,7 +115,9 @@ const TRUE_BY_DEFAULT = new Set(["withVehicles"]);
  */
 export function shareableArguments(args: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(args).filter(([name, value]) => !PRIVATE_ARGUMENTS.has(name) && !(typeof value === "string" && COORDINATES.test(value))),
+    Object.entries(args).filter(
+      ([name, value]) => !PRIVATE_ARGUMENTS.has(name) && !TRANSIENT_ARGUMENTS.has(name) && !(typeof value === "string" && COORDINATES.test(value)),
+    ),
   );
 }
 

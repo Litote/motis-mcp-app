@@ -47,6 +47,7 @@ import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.tools.ToolErrorRecorder
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 
 private val logger = KotlinLogging.logger {}
@@ -145,7 +146,8 @@ class SharedImages(
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         image.undrawableText()?.let {
             // a link preview (og:image of the pages /v, which cannot know the names of the result): the image of the site
-            if (Layout.of(parameters["layout"]) == Layout.CARD) {
+            // asked explicitly: the default layout keeps its error, which says to use the text alternative
+            if (parameters["layout"] == Layout.CARD.value) {
                 return Answer(HttpStatusCode.Found, ContentType.Text.Plain, "The images cannot draw \"$it\"".toByteArray(), cache, location = SITE_PREVIEW)
             }
             return Answer.text(
@@ -183,8 +185,7 @@ class SharedImages(
 
     private fun instant(value: String): Instant =
         try {
-            // the + of an offset written as is in a URL is decoded as a space
-            Instant.parse(value.trim().replace(' ', '+'))
+            parseInstant(value)
         } catch (_: DateTimeParseException) {
             throw InvalidShareRequest("'at' must be an ISO-8601 instant, e.g. 2026-12-05T14:05:00Z")
         }
@@ -225,6 +226,12 @@ class SharedImages(
             if (MotisMcpConfig.isTransitous(baseUrl)) "Transitous" else Regex("""^https?://([^/:]+)""").find(baseUrl)?.groupValues?.get(1)
     }
 }
+
+/**
+ * The instant of an ISO-8601 date-time with its offset (`Z`, `+01:00`), with or without seconds; the + of an offset
+ * written as is in a URL, decoded as a space, is read too.
+ */
+internal fun parseInstant(value: String): Instant = OffsetDateTime.parse(value.trim().replace(' ', '+')).toInstant()
 
 /** The images of [images] at `/img/<view>.<png|txt>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
 fun Application.sharedImages(images: SharedImages) {

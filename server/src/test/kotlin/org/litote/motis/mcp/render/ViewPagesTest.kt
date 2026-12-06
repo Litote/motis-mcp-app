@@ -73,6 +73,21 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `a time with its offset but without seconds is the time of the preview`() {
+        val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00+01:00"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-24T17%3A00%3A00Z"), meta(html, "og:image"))
+        assertEquals(Instant.parse("2026-12-24T18:00:00Z"), parseInstant("2026-12-24T18:00Z"))
+    }
+
+    @Test
+    fun `the links of a page are on the configured public origin, not the one of the request`() {
+        val html = ViewPages("Errance", publicOrigin = "https://errance.litote.org").page("departures", parameters("stop" to "Lyon"), "https://evil.example").text
+        assertEquals("https://errance.litote.org/v/departures?stop=Lyon", meta(html, "og:url"))
+        assertTrue(meta(html, "og:image")!!.startsWith("https://errance.litote.org/img/"))
+        assertFalse("evil.example" in html)
+    }
+
+    @Test
     fun `a server without images has the preview of the site`() {
         val html = ViewPages("Errance", drawsImages = false).page("departures", parameters("stop" to "Lyon"), "https://example.org").text
         assertEquals("https://example.org/social-preview.png", meta(html, "og:image"))
