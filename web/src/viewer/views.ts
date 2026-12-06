@@ -107,7 +107,6 @@ export const PRIVATE_ARGUMENTS = new Set(["position", "minLat", "minLon", "maxLa
 /** Arguments of a tool call of the model valid only at its time: a page of results (pageCursor), not for a link. */
 const TRANSIENT_ARGUMENTS = new Set(["pageCursor"]);
 
-
 /** A place given as `lat,lon`: the position of the user, given by the model as the place of a tool. */
 const COORDINATES = /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/;
 

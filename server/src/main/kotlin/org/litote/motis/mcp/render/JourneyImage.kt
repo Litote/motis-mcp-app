@@ -102,10 +102,10 @@ class JourneyImage(
 
     /** Time zones of the origin and of the destination: of the legs for an address or a position, which have none. */
     private val tz = originTimeZone(result)
-    private val toTz = result.to.tz ?: (result.itineraries + result.direct).firstNotNullOfOrNull { it.legs.lastOrNull()?.to?.tz }
+    private val toTz = destinationTimeZone(result)
     private val zone: ZoneId = zone(tz)
 
-    /** The day of the journey at its origin: the times of the other days are marked (+1d), as in the view. */
+    /** The day asked at the origin: the times of the other days are marked (+1d), as in the view. */
     private val day: LocalDate = at.atZone(zone).toLocalDate()
 
     /**
@@ -118,9 +118,16 @@ class JourneyImage(
     private fun times(itinerary: ItineraryDto, separator: String = DASH): String =
         "${time(itinerary.startTime, tz)}$separator${time(itinerary.endTime, toTz)}"
 
-    /** Under the title: the day of the journey, e.g. "Sat, Dec 5" ("sam. 5 déc."). */
+    /**
+     * Under the title: the day of the first itinerary, else the day asked, e.g. "Sat, Dec 5" ("sam. 5 déc."), as the
+     * subtitle of the view.
+     */
     private val heading: String
-        get() = day.format(DateTimeFormatter.ofLocalizedPattern("MMMEd").withLocale(Locale.forLanguageTag(messages.language)))
+        get() {
+            val first = (result.itineraries.firstOrNull() ?: result.direct.firstOrNull())?.startTime
+            val shown = first?.let { runCatching { Instant.parse(it).atZone(zone).toLocalDate() }.getOrNull() } ?: day
+            return shown.format(DateTimeFormatter.ofLocalizedPattern("MMMEd").withLocale(Locale.forLanguageTag(messages.language)))
+        }
 
     private val none get() = messages.t("itinerary.none")
 
@@ -144,8 +151,12 @@ class JourneyImage(
             ?.takeIf { it != 0L }
             ?.let { messages.t("departures.dayShift", "shift" to if (it > 0) "+$it" else "-${-it}") }
 
-    /** The number shown beside the line of [leg]: the one of its train, unless its line has it already ("ICE 104"). */
-    private fun trainNumber(leg: LegDto): String? = (leg.train?.number ?: leg.trainNumber)?.takeIf { leg.line?.contains(it) != true }
+    /**
+     * The number shown beside the line of [leg]: the one of its train, unless its line has it already as a word ("ICE 104",
+     * not "RE 12" for the train 1).
+     */
+    private fun trainNumber(leg: LegDto): String? =
+        (leg.train?.number ?: leg.trainNumber)?.takeIf { number -> leg.line?.split(WORD_SEPARATOR)?.contains(number) != true }
 
     private fun duration(seconds: Long): String {
         val minutes = Math.round(seconds / 60.0)
@@ -428,12 +439,18 @@ class JourneyImage(
     companion object {
         private const val DASH = " – "
 
+        private val WORD_SEPARATOR = Regex("""[\s\-_/]+""")
+
         /**
-         * Time zone of the origin of [result]: the one of its first leg for an address or a position (MOTIS gives no time
-         * zone to the places of a journey that are not stops), as the view (originTimeZone).
+         * Time zone of the origin of [result]: for an address or a position (MOTIS gives a time zone to the stops only),
+         * the first one of its legs, the walk from it having none: the one of the stop where it goes.
          */
         internal fun originTimeZone(result: JourneyResult): String? =
-            result.from.tz ?: (result.itineraries + result.direct).firstNotNullOfOrNull { it.legs.firstOrNull()?.from?.tz }
+            result.from.tz ?: (result.itineraries + result.direct).firstNotNullOfOrNull { itinerary -> itinerary.legs.firstNotNullOfOrNull { it.from.tz ?: it.to.tz } }
+
+        /** Time zone of the destination of [result]: for an address or a position, the last one of its legs. */
+        internal fun destinationTimeZone(result: JourneyResult): String? =
+            result.to.tz ?: (result.itineraries + result.direct).firstNotNullOfOrNull { itinerary -> itinerary.legs.asReversed().firstNotNullOfOrNull { it.to.tz ?: it.from.tz } }
 
         /** Size of the names of the stations on the map, and the space between two of them. */
         private const val MAP_LABEL = 15.0

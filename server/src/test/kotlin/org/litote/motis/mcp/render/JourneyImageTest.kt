@@ -144,12 +144,37 @@ class JourneyImageTest {
 
     @Test
     fun `an address or a position as origin or destination has the time zone of the legs`() {
-        // MOTIS gives no time zone to the places of a journey that are not stops
-        val journey = PARIS_FRANKFURT.copy(from = PARIS_FRANKFURT.from.copy(tz = null), to = FRANKFURT.copy(tz = null))
+        // MOTIS gives no time zone to the places of a journey that are not stops, the walk from the address included
+        val noTz = { place: PlaceDto -> if (place.name == HOME.name) place.copy(tz = null) else place }
+        val journey =
+            PARIS_FRANKFURT.copy(
+                from = PARIS_FRANKFURT.from.copy(tz = null),
+                to = FRANKFURT.copy(tz = null),
+                itineraries = PARIS_FRANKFURT.itineraries.map { itinerary -> itinerary.copy(legs = itinerary.legs.map { it.copy(from = noTz(it.from), to = noTz(it.to)) }) },
+            )
         assertEquals("Europe/Paris", JourneyImage.originTimeZone(journey))
+        // the destination without time zone: the one of the stop where the last leg ends
+        assertEquals("Europe/Berlin", JourneyImage.destinationTimeZone(journey))
         val svg = JourneyImage(journey, null, Layout.CARD, Messages.of("fr"), AT, null, null).svg().content
         assertTrue(svg.contains(">08:02 – 12:02</text>"), svg)
         assertTrue(svg.contains(">22:10 – 00:20 J+1</text>"), svg)
+    }
+
+    @Test
+    fun `the day under the title is the one of the first itinerary, the marks of the other days from the day asked`() {
+        // asked at 23:50 in Paris on Friday: the itineraries leave on Saturday
+        val image = JourneyImage(PARIS_FRANKFURT, null, Layout.CARD, Messages.of("fr"), Instant.parse("2026-12-04T22:50:00Z"), null, null)
+        val alt = image.altText()
+        assertTrue(alt.lines()[0].endsWith(" · sam. 5 déc."), alt)
+        assertTrue(alt.lines()[1].startsWith("08:02 J+1 → 12:02 J+1"), alt)
+    }
+
+    @Test
+    fun `a train number is left out only when the line has it as a word`() {
+        val leg = leg("REGIONAL_RAIL", STRASBOURG, KARLSRUHE, "2026-12-05T10:08:00Z", "2026-12-05T11:20:00Z", "RE 12", "DB Regio", "Karlsruhe Hbf", "1", 6)
+        val journey = PARIS_FRANKFURT.copy(itineraries = listOf(itinerary(leg))).withTrains()
+        val alt = JourneyImage(journey, null, Layout.CARD, Messages.of("en"), AT, null, null).altText()
+        assertTrue(alt.lines()[1].endsWith(" · RE 12 1"), alt)
     }
 
     @Test
