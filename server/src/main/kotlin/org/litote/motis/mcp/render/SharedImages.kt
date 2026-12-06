@@ -158,8 +158,12 @@ class SharedImages(
                         val paths = (d.result.meta?.get(LEG_POLYLINES_META) as? JsonObject)?.let { json.decodeFromJsonElement(LegPolylines.serializer(), it) }
                         // a local time of the URL: in the time zone of the origin, as the tool reads it
                         val asked =
-                            localTime(d.parameters)?.takeIf { d.parameters["at"] == null }?.let { time ->
-                                time.atZone(journey.from.tz?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC).toInstant()
+                            if (d.parameters["at"] != null) {
+                                null
+                            } else {
+                                localTime(d.parameters)?.let { time ->
+                                    time.atZone(JourneyImage.originTimeZone(journey)?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC).toInstant()
+                                }
                             }
                         JourneyImage(journey, paths, d.layout, d.messages, asked ?: d.at, site, source, maxRows = journeyRows(d.parameters, d.layout))
                     },
@@ -220,7 +224,7 @@ class SharedImages(
             } catch (e: InvalidShareRequest) {
                 return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
             }
-        val fixed = parameters["at"] != null || (shared.localTime && parameters["time"] != null)
+        val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
         val cache = if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         image.undrawableText()?.let {

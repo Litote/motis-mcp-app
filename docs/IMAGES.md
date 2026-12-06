@@ -39,16 +39,19 @@ view without its background).
 | Argument   | Default | Description |
 |------------|---------|-------------|
 | `from`, `to` | —     | The two places, as the arguments of the `plan_journey` tool: names, stop ids or `lat,lon`. |
+| `position` | —       | Position of the user, `lat,lon`: the origin without `from`, as in the tool. |
 | `at`       | now     | Time of the departure (of the arrival with `arriveBy`), an ISO-8601 instant. |
-| `arriveBy` | `false` | `true`: `at` is the latest arrival. |
+| `time`     | —       | Instead of `at`, a local date-time without offset (`2026-12-24T18:00`), read in the time zone of the origin as the tool does. |
+| `arriveBy` | `false` | `true`: `at` (`time`) is the latest arrival. |
 | `modes`    | —       | Allowed transit modes, comma-separated, as in the tool. |
+| `until`, `maxTransfers`, `maxWalkMinutes`, `walkingSpeed`, `wheelchair`, `transferMargin`, `bike` | — | As the arguments of the `plan_journey` tool: the itineraries of the image are those of the page. |
 | `layout`   | `card`  | `card`: 1200×630, the first 4 itineraries. `full`: 1280 wide, the itineraries and the detail of the first one. |
 | `count`    | 5       | Itineraries of a `full` image (1 to 10). |
 | `lang`     | `en`    | As for the departures. |
 
 ## Answers
 
-The answer is cached a minute (an hour with `at`): every Mastodon server fetches the preview of a link by itself, within
+The answer is cached a minute (an hour with `at`, or the local `time` of a journey): every Mastodon server fetches the preview of a link by itself, within
 seconds of the post. An invalid argument is a `400`, an unknown stop or place a `404`, with the message of the tool, cached a
 minute. A failure of MOTIS is a `502` or a `503`, not cached: the next request may work.
 

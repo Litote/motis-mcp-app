@@ -68,6 +68,9 @@ private object Detail {
     const val INFO = 18.0
     const val BADGE = 28.0
     const val TIME_COLUMN = 92.0
+
+    /** The mark of another day ("J+1"), under the time of a stop. */
+    const val SHIFT = 14.0
     const val LINE = 6.0
 }
 
@@ -97,7 +100,9 @@ class JourneyImage(
                 result.direct.mapIndexed { i, it -> it to polylines?.direct?.getOrNull(i) }
         ).take(minOf(maxRows ?: m.maxRows, m.maxRows))
 
-    private val tz = result.from.tz
+    /** Time zones of the origin and of the destination: of the legs for an address or a position, which have none. */
+    private val tz = originTimeZone(result)
+    private val toTz = result.to.tz ?: (result.itineraries + result.direct).firstNotNullOfOrNull { it.legs.lastOrNull()?.to?.tz }
     private val zone: ZoneId = zone(tz)
 
     /** The day of the journey at its origin: the times of the other days are marked (+1d), as in the view. */
@@ -111,7 +116,7 @@ class JourneyImage(
 
     /** The times of an itinerary, e.g. "08:02 – 12:02". */
     private fun times(itinerary: ItineraryDto, separator: String = DASH): String =
-        "${time(itinerary.startTime, tz)}$separator${time(itinerary.endTime, result.to.tz)}"
+        "${time(itinerary.startTime, tz)}$separator${time(itinerary.endTime, toTz)}"
 
     /** Under the title: the day of the journey, e.g. "Sat, Dec 5" ("sam. 5 déc."). */
     private val heading: String
@@ -131,13 +136,16 @@ class JourneyImage(
     private fun zone(tz: String?): ZoneId = runCatching { ZoneId.of(tz) }.getOrDefault(ZoneOffset.UTC)
 
     /** [iso] at [tz], with the mark of another day than the journey ("+1d", "J+1"). */
-    private fun time(iso: String?, tz: String?): String {
-        val shift =
-            iso?.let { runCatching { ChronoUnit.DAYS.between(day, Instant.parse(it).atZone(zone(tz)).toLocalDate()) }.getOrNull() }
-                ?.takeIf { it != 0L }
-                ?.let { messages.t("departures.dayShift", "shift" to if (it > 0) "+$it" else "-${-it}") }
-        return listOfNotNull(hhmm(iso, tz), shift).joinToString(" ")
-    }
+    private fun time(iso: String?, tz: String?): String = listOfNotNull(hhmm(iso, tz), shift(iso, tz)).joinToString(" ")
+
+    /** The mark of another day than the journey ("+1d", "J+1") of [iso] at [tz], or null on the day of the journey. */
+    private fun shift(iso: String?, tz: String?): String? =
+        iso?.let { runCatching { ChronoUnit.DAYS.between(day, Instant.parse(it).atZone(zone(tz)).toLocalDate()) }.getOrNull() }
+            ?.takeIf { it != 0L }
+            ?.let { messages.t("departures.dayShift", "shift" to if (it > 0) "+$it" else "-${-it}") }
+
+    /** The number shown beside the line of [leg]: the one of its train, unless its line has it already ("ICE 104"). */
+    private fun trainNumber(leg: LegDto): String? = (leg.train?.number ?: leg.trainNumber)?.takeIf { leg.line?.contains(it) != true }
 
     private fun duration(seconds: Long): String {
         val minutes = Math.round(seconds / 60.0)
@@ -241,7 +249,8 @@ class JourneyImage(
             val badge = LineBadge(leg.mode, leg.line ?: modeLabel(leg.mode, messages), leg.routeColor, leg.routeTextColor, leg.train, Detail.BADGE)
             val badgeCenter = y + Detail.LEG_HEIGHT * 0.36
             badge.draw(this, textX, badgeCenter)
-            val number = (leg.train?.mission ?: leg.trainNumber?.takeIf { leg.train?.logo == null && leg.line?.contains(it) != true })
+            // the number of a train with a logo is in its badge
+            val number = leg.train?.mission ?: trainNumber(leg)?.takeIf { leg.train?.logo == null }
             val numberWidth =
                 number?.let { text(textX + badge.width + 10, badgeCenter + Detail.INFO * 0.36, it, TextStyle(Detail.INFO, JourneyColors.SECONDARY, bold = true)) + 10 } ?: 0.0
             val directionX = textX + badge.width + 10 + numberWidth
@@ -268,7 +277,15 @@ class JourneyImage(
     private fun SvgBuilder.stop(left: Double, lineX: Double, textX: Double, top: Double, iso: String, place: PlaceDto, color: String) {
         val right = m.width - m.padding
         val center = top + Detail.STOP_HEIGHT / 2
-        text(left, center + Detail.TIME * 0.36, time(iso, place.tz), TextStyle(Detail.TIME, JourneyColors.TEXT, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
+        val time = hhmm(iso, place.tz)
+        val shift = shift(iso, place.tz)
+        if (shift == null) {
+            text(left, center + Detail.TIME * 0.36, time, TextStyle(Detail.TIME, JourneyColors.TEXT, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
+        } else {
+            // the mark of another day under the time: both do not fit in the column
+            text(left, center - 1, time, TextStyle(Detail.TIME, JourneyColors.TEXT, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
+            text(left, center + Detail.SHIFT + 2, shift, TextStyle(Detail.SHIFT, JourneyColors.SECONDARY, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
+        }
         circle(lineX, center, Detail.LINE * 1.3, JourneyColors.BACKGROUND, Stroke(color, Detail.LINE * 0.7))
         val track = place.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) }
         val trackWidth = track?.let { Fonts.regular.width(it, Detail.INFO) + Detail.INFO } ?: 0.0
@@ -371,7 +388,7 @@ class JourneyImage(
                 yield(leg.to.name)
                 yield(direction(leg))
                 leg.agency?.let { yield(it) }
-                leg.trainNumber?.let { yield(it) }
+                trainNumber(leg)?.let { yield(it) }
                 leg.train?.mission?.let { yield(it) }
                 // the track beside the stop (stop()), only when it is drawn
                 leg.from.track?.takeIf { it.isNotBlank() }?.let { yield(it) }
@@ -388,7 +405,7 @@ class JourneyImage(
             if (itineraries.isEmpty()) append('\n').append(none)
             val lines =
                 itineraries.map { (itinerary, _) ->
-                    val lines = itinerary.legs.filter(::transit).mapNotNull { leg -> listOfNotNull(leg.line, leg.train?.mission ?: leg.train?.number).joinToString(" ").ifEmpty { null } }
+                    val lines = itinerary.legs.filter(::transit).mapNotNull { leg -> listOfNotNull(leg.line, leg.train?.mission ?: trainNumber(leg)).joinToString(" ").ifEmpty { null } }
                     listOf(times(itinerary, ARROW), summary(itinerary))
                         .plus(lines.joinToString(", ").ifEmpty { null })
                         .filterNotNull()
@@ -408,12 +425,19 @@ class JourneyImage(
             }
         }
 
-    private companion object {
-        const val DASH = " – "
+    companion object {
+        private const val DASH = " – "
+
+        /**
+         * Time zone of the origin of [result]: the one of its first leg for an address or a position (MOTIS gives no time
+         * zone to the places of a journey that are not stops), as the view (originTimeZone).
+         */
+        internal fun originTimeZone(result: JourneyResult): String? =
+            result.from.tz ?: (result.itineraries + result.direct).firstNotNullOfOrNull { it.legs.firstOrNull()?.from?.tz }
 
         /** Size of the names of the stations on the map, and the space between two of them. */
-        const val MAP_LABEL = 15.0
-        const val MAP_LABEL_SPACING = 120.0
-        const val ARROW = " → "
+        private const val MAP_LABEL = 15.0
+        private const val MAP_LABEL_SPACING = 120.0
+        private const val ARROW = " → "
     }
 }

@@ -137,7 +137,28 @@ class JourneyImageTest {
         assertNull(image.undrawableText())
         val alt = image.altText()
         assertTrue(alt.startsWith("10 rue de Metz (Paris) → Frankfurt (Main) Hauptbahnhof · sam. 5 déc.\n08:02 → 12:02 · 4 h 00 · 0 correspondance · ICE 9553"), alt)
-        assertTrue(alt.contains("TGV INOUI 9575, RE 2 2229, ICE 104"), alt)
+        // the number of a train once, not again after a line that has it ("ICE 9553")
+        assertEquals("08:02 → 12:02 · 4 h 00 · 0 correspondance · ICE 9553", alt.lines()[1])
+        assertTrue(alt.lines().any { it.endsWith(" · TGV INOUI 9575, RE 2 2229, ICE 104") }, alt)
+    }
+
+    @Test
+    fun `an address or a position as origin or destination has the time zone of the legs`() {
+        // MOTIS gives no time zone to the places of a journey that are not stops
+        val journey = PARIS_FRANKFURT.copy(from = PARIS_FRANKFURT.from.copy(tz = null), to = FRANKFURT.copy(tz = null))
+        assertEquals("Europe/Paris", JourneyImage.originTimeZone(journey))
+        val svg = JourneyImage(journey, null, Layout.CARD, Messages.of("fr"), AT, null, null).svg().content
+        assertTrue(svg.contains(">08:02 – 12:02</text>"), svg)
+        assertTrue(svg.contains(">22:10 – 00:20 J+1</text>"), svg)
+    }
+
+    @Test
+    fun `the timeline writes the number of a train beside its line, and the mark of another day under the time`() {
+        val re = JourneyImage(PARIS_FRANKFURT.copy(itineraries = listOf(PARIS_FRANKFURT.itineraries[1])), null, Layout.FULL, Messages.of("en"), AT, null, null).svg().content
+        assertTrue(re.contains(">2229</text>"), re)
+        assertFalse(re.contains("RE 2 - 2229"), re)
+        val night = JourneyImage(PARIS_FRANKFURT.copy(itineraries = listOf(PARIS_FRANKFURT.itineraries[3])), null, Layout.FULL, Messages.of("fr"), AT, null, null).svg().content
+        assertTrue(night.contains(">00:20</text>") && night.contains(">J+1</text>"), night)
     }
 
     @Test
@@ -229,6 +250,12 @@ class JourneyImageTest {
             assertEquals("WHEELCHAIR", plan["pedestrianProfile"])
             // the local time in the time zone of the origin (Paris: +01:00 in December)
             assertEquals("2026-12-24T17:00:00Z", plan["time"])
+            // 'at' wins over 'time'; an empty 'time' is now, cached a minute
+            assertEquals(
+                HttpStatusCode.OK,
+                images.answer("journey", "txt", parameters("from" to "48.87,2.35", "to" to "50.1,8.66", "at" to "2026-12-05T07:00:00Z", "time" to "soon")).status,
+            )
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, images.answer("journey", "txt", parameters("from" to "48.87,2.35", "to" to "50.1,8.66", "time" to "")).cacheSeconds)
             // an invalid option is refused by the tool
             assertEquals(HttpStatusCode.BadRequest, images.answer("journey", "txt", parameters("from" to "48.87,2.35", "to" to "50.1,8.66", "maxTransfers" to "many")).status)
         }

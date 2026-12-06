@@ -156,9 +156,11 @@ function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDef
   const embedUrl = `${link}${link.includes("?") ? "&" : "?"}embed=1`;
   const iframe = `<iframe src="${embedUrl}" title="${t(view.title)}" width="100%" height="600" style="border:0"></iframe>`;
   const [altText, setAltText] = useState<string | null>(null);
+  // the text of the image calls the tool again: only once the panel is opened
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     setAltText(null);
-    if (!view.image) return;
+    if (!view.image || !open) return;
     let active = true;
     // the text of the image of this page, at its own origin
     const url = new URL(imageUrl(origin, name, args, "full", lang, "txt"));
@@ -170,9 +172,9 @@ function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDef
     return () => {
       active = false;
     };
-  }, [origin, name, args, lang, view.image]);
+  }, [origin, name, args, lang, view.image, open]);
   return (
-    <details className="viewer-share">
+    <details className="viewer-share" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{t("viewer.share")}</summary>
       <div className="viewer-share-row">
         <input readOnly value={link} aria-label={t("viewer.link")} onFocus={(event) => event.target.select()} />
