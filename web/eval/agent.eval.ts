@@ -21,7 +21,25 @@ import { SCENARIOS } from "./scenarios";
 import { mergeScores } from "./scores";
 
 const env = process.env;
-const key = env.OPENROUTER_API_KEY;
+/**
+ * EVAL_BASE_URL: an OpenAI-compatible server (e.g. llama-server, http://localhost:8080/v1) answering the chat completions
+ * instead of OpenRouter, for local models: no key needed, no fallback models, the OpenRouter-only fields not sent, and
+ * src/model-scores.json left unchanged.
+ * EVAL_DUMP: prefix of the files its requests are written to, numbered (to measure the prompts, in tokens, with the server).
+ */
+const baseUrl = env.EVAL_BASE_URL?.replace(/\/$/, "");
+const key = env.OPENROUTER_API_KEY ?? (baseUrl ? "local" : undefined);
+if (baseUrl) {
+  const realFetch = globalThis.fetch;
+  let requests = 0;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith("https://openrouter.ai/api/v1/chat/completions")) return realFetch(input, init);
+    const { models: _models, provider: _provider, ...body } = JSON.parse(String(init?.body ?? "{}"));
+    if (env.EVAL_DUMP) writeFileSync(`${env.EVAL_DUMP}.${++requests}.json`, JSON.stringify(body));
+    return realFetch(`${baseUrl}/chat/completions`, { ...init, body: JSON.stringify(body) });
+  });
+}
 const mcpUrl = env.EVAL_MCP_URL ?? "http://localhost:3001/mcp";
 const delayMs = Number(env.EVAL_DELAY_MS ?? 0);
 const maxCalls = Number(env.EVAL_MAX_CALLS ?? Infinity);
@@ -48,6 +66,69 @@ vi.mock("../src/openrouter", async (importOriginal) => {
       if (streamChat.calls >= streamChat.max) return Promise.reject(new Error("EVAL_MAX_CALLS reached"));
       streamChat.calls++;
       return actual.streamChat(...args);
+    },
+  };
+});
+
+/**
+ * EVAL_LITE=1: a lighter prompt for small local models: the description of each tool cut to its first sentence, those of
+ * the parameters to theirs, the paging parameters left out, and the tool results given back to the model cut to
+ * EVAL_LITE_RESULT_CHARS (default 3000) characters. The views would still get the whole results.
+ * For a smaller prompt still (the 4k context of the models in the browser): EVAL_LITE_TOOLS (comma-separated names: only
+ * these tools given to the model), EVAL_LITE_TOOL_CHARS and EVAL_LITE_PARAM_CHARS (maximum length of the descriptions of
+ * the tools and of their parameters, default 200 and 100), EVAL_LITE_DROP (comma-separated parameters left out),
+ * EVAL_LITE_REQUIRE (comma-separated tool.parameter declared required, e.g. departures.stop: with a constrained decoding
+ * of the tool calls, the model can no longer leave them out).
+ */
+vi.mock("../src/mcp", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/mcp")>();
+  if (process.env.EVAL_LITE !== "1") return actual;
+  const maxChars = Number(process.env.EVAL_LITE_RESULT_CHARS ?? 3000);
+  const toolChars = Number(process.env.EVAL_LITE_TOOL_CHARS ?? 200);
+  const paramChars = Number(process.env.EVAL_LITE_PARAM_CHARS ?? 100);
+  const onlyTools = process.env.EVAL_LITE_TOOLS?.split(",").map((t) => t.trim());
+  const required = (process.env.EVAL_LITE_REQUIRE?.split(",") ?? []).map((r) => r.trim().split("."));
+  const firstSentence = (text: string | undefined, max: number) => {
+    const flat = (text ?? "").replace(/\s+/g, " ").trim();
+    // the end of the first sentence: not the colon of "true: ..." nor the period of "e.g."
+    const end = flat.search(/(?<!\b(?:e\.g|i\.e|etc))\.(\s|$)/);
+    const sentence = end > 0 ? flat.slice(0, end + 1) : flat;
+    return sentence.length > max ? `${sentence.slice(0, max - 1)}…` : sentence;
+  };
+  const DROPPED = new Set(["pageCursor", "cursor", ...(process.env.EVAL_LITE_DROP?.split(",").map((p) => p.trim()) ?? [])]);
+  type Schema = { properties?: Record<string, { description?: string }>; required?: string[] };
+  return {
+    ...actual,
+    modelTools: (mcp: Parameters<typeof actual.modelTools>[0]) =>
+      actual
+        .modelTools(mcp)
+        .filter((tool) => !onlyTools || onlyTools.includes(tool.function.name))
+        .map((tool) => {
+          const schema = tool.function.parameters as Schema;
+          const properties = Object.fromEntries(
+            Object.entries(schema.properties ?? {})
+              .filter(([name]) => !DROPPED.has(name))
+              .map(([name, p]) => [name, { ...p, description: firstSentence(p.description, paramChars) }]),
+          );
+          return {
+            ...tool,
+            function: {
+              ...tool.function,
+              description: firstSentence(tool.function.description, toolChars),
+              parameters: {
+                ...schema,
+                properties,
+                required: [
+                  ...(schema.required ?? []),
+                  ...required.filter(([t, p]) => t === tool.function.name && p in properties).map(([, p]) => p),
+                ],
+              },
+            },
+          };
+        }),
+    resultText: (result: Parameters<typeof actual.resultText>[0]) => {
+      const text = actual.resultText(result);
+      return text.length > maxChars ? `${text.slice(0, maxChars)}\n[truncated]` : text;
     },
   };
 });
@@ -86,7 +167,7 @@ rmSync(ACCOUNT_ERROR_FILE, { force: true });
 streamChat.max = maxCalls;
 const planned = key ? await plannedRuns(key) : [];
 /** Models listed by OpenRouter: the fallbacks of each model evaluated are those the chat sends with it. */
-const listed = planned.length ? await listModels() : [];
+const listed = planned.length && !baseUrl ? await listModels() : [];
 /** The planned runs in the order of the plan (missing scenarios before expired ones), grouped while of the same model. */
 const groups: { model: string; runs: PlannedRun[] }[] = [];
 for (const p of planned) {
@@ -157,6 +238,8 @@ describe.skipIf(!key)(`agent evaluation (MCP server ${mcpUrl})`, () => {
     writeFileSync(`${name}.json`, JSON.stringify(runs.map(({ scenario, ...run }) => ({ ...run, scenario: scenario.id })), null, 2));
     writeFileSync(`${name}.md`, report(runs, mcpUrl));
     console.log(`Report: web/${name}.md (${streamChat.calls} model calls)`);
+    // the scores are those of the models of OpenRouter, from which the chat chooses: not of the local ones
+    if (baseUrl) return;
     const scores = JSON.parse(readFileSync(SCORES_FILE, "utf8"));
     writeFileSync(SCORES_FILE, `${JSON.stringify(mergeScores(scores, runs, today, SCENARIOS.map((s) => s.id)), null, 2)}\n`);
     console.log(`Scores: web/${SCORES_FILE}`);

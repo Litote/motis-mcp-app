@@ -180,3 +180,28 @@ export function mentionsAlerts(record: RunRecord): boolean {
   const alerted = record.calls.some((call) => !call.isError && call.result.includes("Service alerts:"));
   return !alerted || ALERT_WORDS.test(record.answer);
 }
+
+/** Candidates of an ambiguity error of the server (`- Saint Michel — Bordeaux (44.8,-0.5): …`): their areas, else names. */
+function ambiguityCandidates(result: string): string[] {
+  return [...result.matchAll(/^- (.+?)(?: — (.+?))? \(-?\d/gm)].map((m) => (m[2] ?? m[1]).trim());
+}
+
+/**
+ * An ambiguous place (an error of the server listing the candidates) is dealt with: the model called the tool again
+ * successfully (with a candidate the conversation tells), or asked the user (a question, or the candidates named).
+ * Passes without ambiguity.
+ */
+export function handlesAmbiguity(record: RunRecord): boolean {
+  const index = record.calls.findIndex((call) => call.isError && call.result.includes("is ambiguous, candidates:"));
+  if (index < 0) return true;
+  const { tool, result } = record.calls[index];
+  if (record.calls.slice(index + 1).some((call) => call.tool === tool && !call.isError)) return true;
+  const answer = record.answer.toLowerCase();
+  return /[?？؟]/.test(answer) || ambiguityCandidates(result).some((c) => answer.includes(c.toLowerCase()));
+}
+
+/** After an ambiguous place, the model called the tool again successfully: the conversation told which one. */
+export function retriesAmbiguity(record: RunRecord): boolean {
+  const index = record.calls.findIndex((call) => call.isError && call.result.includes("is ambiguous, candidates:"));
+  return index < 0 || record.calls.slice(index + 1).some((call) => call.tool === record.calls[index].tool && !call.isError);
+}
