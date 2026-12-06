@@ -5,6 +5,11 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -17,7 +22,9 @@ import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.StoredFeed
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.util.Collections
 import kotlin.concurrent.thread
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -73,7 +80,18 @@ class SncfFeedsTest {
 
     private val memory = InMemoryFeedStore(clock)
     private val store = CountingStore(memory)
-    private val requests = mutableListOf<String>()
+
+    /** Requests of the feeds: also those of the background downloads, on another thread. */
+    private val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    /** Background downloads of the feeds, awaited by [awaitRefreshes]. */
+    private val refreshes = CoroutineScope(SupervisorJob())
+
+    private suspend fun awaitRefreshes() = refreshes.coroutineContext.job.children.toList().joinAll()
+
+    /** A background download left by a failed test does not outlive it. */
+    @AfterTest
+    fun cancelRefreshes() = refreshes.cancel()
 
     /** Client answering the feeds of the SNCF at [base] with [feeds], by path: a 503 for the others. */
     private fun client(
@@ -244,7 +262,7 @@ class SncfFeedsTest {
         assertFailsWith<IllegalArgumentException> { SncfFeed.byId("siri") }
     }
 
-    private fun overlay(time: TestTimeSource = TestTimeSource()) = SncfRealtimeOverlay(client(), "tests", timeSource = time, store = store, clock = clock)
+    private fun overlay(time: TestTimeSource = TestTimeSource()) = SncfRealtimeOverlay(client(), "tests", timeSource = time, store = store, clock = clock, backgroundScope = refreshes)
 
     /** [feeds] written in the store [age] ago, as the refresh writes them. */
     private suspend fun stored(vararg feeds: SncfFeed, age: Duration = 1.minutes) {
@@ -318,15 +336,19 @@ class SncfFeedsTest {
             val overlay = overlay(time)
 
             overlay.patch(stopTimes)
+            awaitRefreshes()
             assertEquals(2, requests.size)
             time += 59.seconds
             overlay.patch(stopTimes)
+            awaitRefreshes()
             assertEquals(2, requests.size)
             time += 2.seconds
             overlay.patch(stopTimes)
+            awaitRefreshes()
             assertEquals(listOf(SncfFeed.TRIP_UPDATES.url()), requests.drop(2))
             time += 2.minutes
             overlay.patch(stopTimes)
+            awaitRefreshes()
             assertEquals(listOf(SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRACKS.url()), requests.drop(2).sorted())
         }
 
