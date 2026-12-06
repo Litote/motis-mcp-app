@@ -1,97 +1,32 @@
 name: Unmanaged versions
 
 # Weekly update of the versions that Dependabot does not follow (.github/scripts/update-versions.sh): the build of
-# libresvg (rustup, Rust, resvg and their checksums) in Dockerfile and native/resvg/Dockerfile, and mcp-publisher. The
-# changes are proposed in a pull request (branch unmanaged-versions), whose CI builds and tests with them.
+# libresvg (rustup, Rust, resvg and their checksums) in Dockerfile and native/resvg/Dockerfile. The changes are proposed
+# in a pull request (branch unmanaged-versions), whose CI builds and tests with them: update-versions.yml of Litote/ci
+# commits them on top of main, and closes the pull request when there is nothing left to update. On a pull request that
+# changes the script, they are only shown.
 on:
   schedule:
     - cron: '23 4 * * 1'
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/unmanaged-versions.yml'
+      - '.github/scripts/update-versions.sh'
 
-concurrency:
-  group: unmanaged-versions
-  cancel-in-progress: false
-
-permissions:
-  contents: read
-
-env:
-  BRANCH: unmanaged-versions
-  FILES: Dockerfile native/resvg/Dockerfile .github/actions/install-mcp-publisher/action.yml
+permissions: {}
 
 jobs:
-  update:
-    name: Update the unmanaged versions
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  update-versions:
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: main
-
-      # A GitHub App token rather than GITHUB_TOKEN: its pull requests and commits trigger the CI
-      - uses: Litote/ci/.github/actions/app-token@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
-        id: app-token
-        with:
-          app-id: ${{ secrets.RELEASE_PLEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
-      # Computed from main each week: the open pull request, if any, is replaced by the new state
-      - name: Update the versions
-        id: update
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          changes=$(.github/scripts/update-versions.sh)
-          if [[ -z "$changes" ]]; then
-            echo "All up to date." | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "$changes" | sed 's/^/- /' | tee -a "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/changes.md"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Branch of the pull request
-        id: branch
-        if: steps.update.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          MAIN=$(git rev-parse HEAD)
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" > /dev/null 2>&1; then
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" -f sha="$MAIN" -F force=true > /dev/null
-          else
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$MAIN" > /dev/null
-          fi
-          echo "head=$MAIN" >> "$GITHUB_OUTPUT"
-
-      - name: Commit the versions
-        if: steps.update.outputs.changed == 'true'
-        uses: Litote/ci/.github/actions/commit-via-api@d3ccb46f0b605269b754c8a8d4328ec27ba0fddc # v0.17.0
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          branch: ${{ env.BRANCH }}
-          paths: ${{ env.FILES }}
-          message: 'chore(deps): bump the versions not followed by Dependabot'
-          expected-head: ${{ steps.branch.outputs.head }}
-
-      - name: Pull request
-        if: steps.update.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          body="$(cat "$RUNNER_TEMP/changes.md")
-
-          Versions that Dependabot does not follow, updated by [unmanaged-versions.yml]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/unmanaged-versions.yml) (.github/scripts/update-versions.sh)."
-          PR=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
-          if [[ -n "$PR" ]]; then
-            gh pr edit "$PR" --body "$body"
-          else
-            gh pr create --base main --head "$BRANCH" \
-              --title 'chore(deps): bump the versions not followed by Dependabot' --body "$body"
-          fi
+    uses: Litote/ci/.github/workflows/update-versions.yml@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+    with:
+      script: .github/scripts/update-versions.sh
+      paths: Dockerfile native/resvg/Dockerfile
+      branch: unmanaged-versions
+      title: 'chore(deps): bump the versions not followed by Dependabot'
+    secrets:
+      RELEASE_PLEASE_APP_ID: ${{ secrets.RELEASE_PLEASE_APP_ID }}
+      RELEASE_PLEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
