@@ -72,21 +72,50 @@ class Messages private constructor(val language: String, private val messages: M
          * Plural category of the integer [n] in [language], the CLDR rules of the languages of the images (those of
          * Intl.PluralRules in the views): no JDK API gives them.
          */
-        internal fun pluralCategory(language: String, n: Long): String {
-            val mod10 = n % 10
-            val mod100 = n % 100
-            val few = mod10 in 2..4 && mod100 !in 12..14
-            return when (language.substringBefore('-')) {
+        internal fun pluralCategory(language: String, n: Long): String =
+            when (language.substringBefore('-')) {
                 // 0 and 1 are singular in French and in Brazilian Portuguese, not in European Portuguese
-                "fr" -> if (n == 0L || n == 1L) "one" else "other"
-                "pt" -> if (n == 1L || (language == "pt" && n == 0L)) "one" else "other"
-                "cs" -> if (n == 1L) "one" else if (n in 2..4) "few" else "other"
-                "pl" -> if (n == 1L) "one" else if (few) "few" else "many"
-                "ru", "uk" -> if (mod10 == 1L && mod100 != 11L) "one" else if (few) "few" else "many"
-                "ro" -> if (n == 1L) "one" else if (n == 0L || mod100 in 1..19) "few" else "other"
-                else -> if (n == 1L) "one" else "other"
+                "fr" -> oneOrOther(n == 0L || n == 1L)
+                "pt" -> oneOrOther(n == 1L || (language == "pt" && n == 0L))
+                "cs" -> czech(n)
+                "pl" -> polish(n)
+                "ru", "uk" -> eastSlavic(n)
+                "ro" -> romanian(n)
+                else -> oneOrOther(n == 1L)
             }
-        }
+
+        private fun oneOrOther(one: Boolean) = if (one) "one" else "other"
+
+        /** 2-4, 22-24…, not 12-14. */
+        private fun slavicFew(n: Long) = n % 10 in 2..4 && n % 100 !in 12..14
+
+        private fun czech(n: Long) =
+            when (n) {
+                1L -> "one"
+                in 2..4 -> "few"
+                else -> "other"
+            }
+
+        private fun polish(n: Long) =
+            when {
+                n == 1L -> "one"
+                slavicFew(n) -> "few"
+                else -> "many"
+            }
+
+        private fun eastSlavic(n: Long) =
+            when {
+                n % 10 == 1L && n % 100 != 11L -> "one"
+                slavicFew(n) -> "few"
+                else -> "many"
+            }
+
+        private fun romanian(n: Long) =
+            when {
+                n == 1L -> "one"
+                n == 0L || n % 100 in 1..19 -> "few"
+                else -> "other"
+            }
 
         /** Languages under another tag, as in the web app (web/src/i18n.ts): Norwegian is written in Bokmål. */
         private val ALIASES = mapOf("no" to "nb")

@@ -19,6 +19,10 @@ internal object LineColors {
     /** Blue of the SNCF departures boards, behind the logos of the brands (SNCF_BOARD_BLUE of the views). */
     const val SNCF_BLUE = "#103e7d"
 
+    /** The text colors on a badge: white on a dark color, dark on a light one. */
+    const val WHITE = "#ffffff"
+    private const val DARK = "#111111"
+
     private val HEX = Regex("[0-9a-fA-F]{6}")
     private val FILL = Regex("""fill="(#[0-9a-fA-F]{3,6})"""")
     private val WHITE_OR_BLACK = Regex("^#(f{3}|f{6}|0{3}|0{6})$", RegexOption.IGNORE_CASE)
@@ -59,9 +63,9 @@ internal object LineColors {
     /** Text color on [background]: [textColor] when it differs from it, else dark on a light color, white on a dark one. */
     fun textOn(background: String, textColor: String? = null): String {
         if (textColor != null && !textColor.equals(background, ignoreCase = true)) return textColor
-        val value = sixDigits(background) ?: return "#ffffff"
+        val value = sixDigits(background) ?: return WHITE
         val (r, g, b) = (0..2).map { value.substring(it * 2, it * 2 + 2).toInt(16) }
-        return if (0.299 * r + 0.587 * g + 0.114 * b > 160) "#111111" else "#ffffff"
+        return if (0.299 * r + 0.587 * g + 0.114 * b > 160) DARK else WHITE
     }
 
     /**
@@ -75,7 +79,7 @@ internal object LineColors {
             if (!leg.transit) return@map base
             val shaded = previous?.let { (color, wasShaded) -> color.equals(base, ignoreCase = true) && !wasShaded } ?: false
             previous = base to shaded
-            if (!shaded) base else shade(base, if (textOn(base) == "#111111") -0.3 else 0.35)
+            if (!shaded) base else shade(base, if (textOn(base) == DARK) -0.3 else 0.35)
         }
     }
 
@@ -126,7 +130,7 @@ internal class LineBadge(
             logo != null -> {
                 svg.rect(x, top, width, height, LineColors.SNCF_BLUE, radius = height * 0.18)
                 svg.image(x + padding, top + height * 0.15, logoWidth, height * 0.7, logo, left = true)
-                if (text.isNotEmpty()) svg.text(x + padding * 2 + logoWidth, center + size * 0.36, text, TextStyle(size, "#ffffff", bold = true))
+                if (text.isNotEmpty()) svg.text(x + padding * 2 + logoWidth, center + size * 0.36, text, TextStyle(size, LineColors.WHITE, bold = true))
             }
             else -> {
                 val color = LineColors.mode(mode, routeColor)
