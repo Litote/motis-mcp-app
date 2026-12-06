@@ -14,6 +14,18 @@ class Messages private constructor(val language: String, private val messages: M
     fun t(key: String, vararg params: Pair<String, Any>): String =
         params.fold(messages[key] ?: fallback[key] ?: key) { text, (name, value) -> text.replace("{$name}", value.toString()) }
 
+    /** The text of [key], or null when no language has it. */
+    fun optional(key: String): String? = messages[key] ?: fallback[key]
+
+    /**
+     * The text of [key] in the plural form of [count] (`key_one`, `key_few`, `key_many`, `key_other`, as the i18next
+     * JSON of the views, chosen there by Intl.PluralRules), its `{count}` and other placeholders replaced.
+     */
+    fun plural(key: String, count: Long, vararg params: Pair<String, Any>): String {
+        val form = sequenceOf(pluralCategory(language, count), "other").map { "${key}_$it" }.firstOrNull { it in messages || it in fallback }
+        return t(form ?: key, "count" to count, *params)
+    }
+
     companion object {
         /**
          * Languages of the images: those of the views written in the scripts of the embedded font (Latin, Greek,
@@ -55,6 +67,26 @@ class Messages private constructor(val language: String, private val messages: M
                 }
                 .filterNotNull()
                 .firstOrNull()
+
+        /**
+         * Plural category of the integer [n] in [language], the CLDR rules of the languages of the images (those of
+         * Intl.PluralRules in the views): no JDK API gives them.
+         */
+        internal fun pluralCategory(language: String, n: Long): String {
+            val mod10 = n % 10
+            val mod100 = n % 100
+            val few = mod10 in 2..4 && mod100 !in 12..14
+            return when (language.substringBefore('-')) {
+                // 0 and 1 are singular in French and in Brazilian Portuguese, not in European Portuguese
+                "fr" -> if (n == 0L || n == 1L) "one" else "other"
+                "pt" -> if (n == 1L || (language == "pt" && n == 0L)) "one" else "other"
+                "cs" -> if (n == 1L) "one" else if (n in 2..4) "few" else "other"
+                "pl" -> if (n == 1L) "one" else if (few) "few" else "many"
+                "ru", "uk" -> if (mod10 == 1L && mod100 != 11L) "one" else if (few) "few" else "many"
+                "ro" -> if (n == 1L) "one" else if (n == 0L || mod100 in 2..19) "few" else "other"
+                else -> if (n == 1L) "one" else "other"
+            }
+        }
 
         /** Languages under another tag, as in the web app (web/src/i18n.ts): Norwegian is written in Bokmål. */
         private val ALIASES = mapOf("no" to "nb")

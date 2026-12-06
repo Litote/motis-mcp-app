@@ -102,9 +102,19 @@ class ViewPagesTest {
 
     @Test
     fun `the views without image have the preview of the site`() {
-        val html = pages.page("journey", parameters("from" to "Paris", "to" to "Lyon"), "https://example.org").text
-        assertEquals("Journey · Paris → Lyon", meta(html, "og:title"))
+        val html = pages.page("area", parameters("place" to "Paris"), "https://example.org").text
+        assertEquals("Map of an area · Paris", meta(html, "og:title"))
         assertEquals("https://example.org/social-preview.png", meta(html, "og:image"))
+    }
+
+    @Test
+    fun `a journey between two places has the image of its itineraries`() {
+        val html = pages.page("journey", parameters("from" to "Paris", "to" to "Lyon", "maxTransfers" to "1"), "https://example.org").text
+        assertEquals("Journey · Paris → Lyon", meta(html, "og:title"))
+        assertEquals("https://example.org/img/journey.png?from=Paris&amp;to=Lyon&amp;layout=card&amp;lang=en&amp;at=2026-12-05T13%3A05%3A00Z", meta(html, "og:image"))
+        // without one of its places, or with a name the fonts of the images cannot draw: the preview of the site
+        assertEquals("https://example.org/social-preview.png", meta(pages.page("journey", parameters("to" to "Lyon"), "https://example.org").text, "og:image"))
+        assertEquals("https://example.org/social-preview.png", meta(pages.page("journey", parameters("from" to "東京", "to" to "京都"), "https://example.org").text, "og:image"))
     }
 
     @Test

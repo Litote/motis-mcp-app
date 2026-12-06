@@ -45,6 +45,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
+import org.litote.motis.mcp.dto.JourneyResult
+import org.litote.motis.mcp.dto.LEG_POLYLINES_META
+import org.litote.motis.mcp.dto.LegPolylines
 import org.litote.motis.mcp.tools.ToolErrorRecorder
 import org.litote.motis.mcp.tools.ToolOutput
 import java.time.Instant
@@ -80,11 +83,27 @@ class SharedImages(
     /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
     val drawsImages: Boolean get() = resvg != null
 
+    /** What an image is drawn from: the result of the tool, the URL and how the image is asked. */
+    private class Drawing(val result: CallToolResult, val parameters: Parameters, val layout: Layout, val messages: Messages, val at: Instant)
+
     /**
-     * A shared view: its tool, the arguments of the URL it accepts, and the rows of its image ([rows], the count asked
-     * by the URL, the tool asked for more of them).
+     * A shared view: its tool, the arguments of the URL it accepts (to call the tool), and its image drawn from the result
+     * of the tool.
      */
-    private class View(val tool: String, val rows: (Parameters, Layout) -> Int, val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject)
+    private class View(
+        val tool: String,
+        val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject,
+        val image: (Drawing) -> SharedImage,
+    )
+
+    /** The itineraries drawn: the count of the URL, the rows of a card at most. */
+    private fun journeyRows(parameters: Parameters, layout: Layout): Int {
+        val count = parameters["count"]?.let { it.toIntOrNull()?.takeIf { count -> count in 1..MAX_JOURNEY_ROWS } ?: throw InvalidShareRequest("invalid count") }
+        return minOf(count ?: DEFAULT_JOURNEY_ROWS, if (layout == Layout.CARD) CARD_JOURNEY_ROWS else MAX_JOURNEY_ROWS)
+    }
+
+    /** A text argument of the URL, trimmed and cut, or null when empty. */
+    private fun Parameters.text(name: String): String? = this[name]?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_TEXT)
 
     /** The departures drawn: the count of the URL, the rows of a card at most. */
     private fun departuresRows(parameters: Parameters, layout: Layout): Int {
@@ -96,27 +115,59 @@ class SharedImages(
     private val views: Map<String, View> =
         mapOf(
             "departures" to
-                View("departures", ::departuresRows) { parameters, layout, messages, at ->
-                    val stop = parameters["stop"]?.trim()?.takeIf { it.isNotEmpty() }
-                    val stopId = parameters["stopId"]?.trim()?.takeIf { it.isNotEmpty() }
-                    if (stop == null && stopId == null) throw InvalidShareRequest("'stop' or 'stopId' is required")
-                    JsonObject(
-                        buildMap {
-                            stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
-                            stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
-                            at?.let { put("time", JsonPrimitive(it.toString())) }
-                            // more departures than drawn: the SNCF board of a French station draws only its trains, its
-                            // buses and metros (most of the departures of a big station) left out
-                            put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
-                            parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
-                            parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }
-                            parameters["via"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("via", JsonPrimitive(it.take(MAX_TEXT))) }
-                            parameters["lines"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("lines", JsonPrimitive(it.take(MAX_TEXT))) }
-                            parameters["modes"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("modes", JsonPrimitive(it.take(MAX_TEXT))) }
-                            put("language", JsonPrimitive(messages.language))
-                        },
-                    )
-                },
+                View(
+                    "departures",
+                    image = { d ->
+                        val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(d.result) ?: JsonObject(emptyMap()))
+                        DeparturesImage(departures, d.layout, d.messages, d.at, site, source, maxRows = departuresRows(d.parameters, d.layout))
+                    },
+                    arguments = { parameters, layout, messages, at ->
+                        val stop = parameters["stop"]?.trim()?.takeIf { it.isNotEmpty() }
+                        val stopId = parameters["stopId"]?.trim()?.takeIf { it.isNotEmpty() }
+                        if (stop == null && stopId == null) throw InvalidShareRequest("'stop' or 'stopId' is required")
+                        JsonObject(
+                            buildMap {
+                                stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
+                                stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
+                                at?.let { put("time", JsonPrimitive(it.toString())) }
+                                // more departures than drawn: the SNCF board of a French station draws only its trains, its
+                                // buses and metros (most of the departures of a big station) left out
+                                put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
+                                parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
+                                parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }
+                                parameters["via"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("via", JsonPrimitive(it.take(MAX_TEXT))) }
+                                parameters["lines"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("lines", JsonPrimitive(it.take(MAX_TEXT))) }
+                                parameters["modes"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("modes", JsonPrimitive(it.take(MAX_TEXT))) }
+                                put("language", JsonPrimitive(messages.language))
+                            },
+                        )
+                    },
+                ),
+            "journey" to
+                View(
+                    "plan_journey",
+                    image = { d ->
+                        val journey = json.decodeFromJsonElement(JourneyResult.serializer(), ToolOutput.viewData(d.result) ?: JsonObject(emptyMap()))
+                        // the paths of the legs, for the views only: in the _meta of the result
+                        val paths = (d.result.meta?.get(LEG_POLYLINES_META) as? JsonObject)?.let { json.decodeFromJsonElement(LegPolylines.serializer(), it) }
+                        JourneyImage(journey, paths, d.layout, d.messages, d.at, site, source, maxRows = journeyRows(d.parameters, d.layout))
+                    },
+                    arguments = { parameters, layout, messages, at ->
+                        val to = parameters.text("to") ?: throw InvalidShareRequest("'from' and 'to' are required")
+                        val from = parameters.text("from") ?: throw InvalidShareRequest("'from' and 'to' are required")
+                        JsonObject(
+                            buildMap {
+                                put("from", JsonPrimitive(from))
+                                put("to", JsonPrimitive(to))
+                                at?.let { put("time", JsonPrimitive(it.toString())) }
+                                put("count", JsonPrimitive(journeyRows(parameters, layout)))
+                                parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
+                                parameters.text("modes")?.let { put("modes", JsonPrimitive(it)) }
+                                put("language", JsonPrimitive(messages.language))
+                            },
+                        )
+                    },
+                ),
         )
 
     /**
@@ -148,8 +199,7 @@ class SharedImages(
                 val error = ToolErrorRecorder()
                 val result = withContext(error) { callTool(shared.tool, shared.arguments(parameters, layout, messages, at)) }
                 if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
-                val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
-                DeparturesImage(departures, layout, messages, at ?: clock(), site, source, maxRows = shared.rows(parameters, layout))
+                shared.image(Drawing(result, parameters, layout, messages, at ?: clock()))
             } catch (e: InvalidShareRequest) {
                 return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
             }
@@ -206,6 +256,11 @@ class SharedImages(
         const val CARD_ROWS = 5
         const val DEFAULT_FULL_ROWS = 10
         const val MAX_FULL_ROWS = 30
+
+        /** Itineraries of a link preview, of a full image by default, and at most. */
+        const val CARD_JOURNEY_ROWS = 4
+        const val DEFAULT_JOURNEY_ROWS = 5
+        const val MAX_JOURNEY_ROWS = 10
 
         /** Departures asked to the tool for each row of an image: 90 at most ([MAX_FULL_ROWS]), the tool accepts 100. */
         private const val DEPARTURES_FETCHED_PER_ROW = 3

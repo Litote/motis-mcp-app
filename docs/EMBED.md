@@ -45,18 +45,18 @@ not shared.
 
 ## Share
 
-The **Share** panel of a page gives its link, the code to embed it and, for a departures board, its images and their
-text alternative.
+The **Share** panel of a page gives its link, the code to embed it and, for a departures board or a journey, its images
+and their text alternative.
 
 On Mastodon (and the other sites reading [Open Graph](https://ogp.me/)), the link of a page shows a preview:
 
-- a departures board: its image (`/img/departures.png?…&layout=card`) at the time of the post, rounded to 5 minutes (or
-  at the `time` of the URL, when it is an instant);
-- the other views, a board without stop or with a name in a script the images cannot draw (Chinese, Arabic…), a server
-  without the native library of the images: the image of the site, for now.
+- a departures board, a journey: its image (`/img/departures.png?…&layout=card`, `/img/journey.png?…`) at the time of
+  the post, rounded to 5 minutes (or at the `time` of the URL, when it is an instant);
+- the other views, a board without stop, a journey without its two places, a name in a script the images cannot draw
+  (Chinese, Arabic…), a server without the native library of the images: the image of the site, for now.
 
-A post with an image attached has no link preview: attach the image of the board instead (`layout=full`), with its text
-alternative as its description.
+A post with an image attached has no link preview: attach the image of the board or journey instead (`layout=full`),
+with its text alternative as its description.
 
 ## Embed in a site
 

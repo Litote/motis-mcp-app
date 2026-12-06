@@ -55,8 +55,20 @@ class SvgBuilder internal constructor() {
         return font.width(shown, style.size)
     }
 
-    fun circle(cx: Double, cy: Double, r: Double, fill: String) {
-        body.append("""<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="${attr(fill)}"/>""")
+    fun circle(cx: Double, cy: Double, r: Double, fill: String, stroke: Stroke? = null) {
+        body.append("""<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r)}" fill="${attr(fill)}"""")
+        stroke?.let { body.append(""" stroke="${attr(it.color)}" stroke-width="${n(it.width)}"""") }
+        body.append("/>")
+    }
+
+    /** A line through [points] (x, y), round at its ends and corners, dashed every [dash] pixels when given. */
+    fun polyline(points: List<Pair<Double, Double>>, color: String, width: Double, dash: Double? = null) {
+        if (points.size < 2) return
+        body.append("""<polyline points="""")
+        points.forEachIndexed { i, (x, y) -> body.append(if (i > 0) " " else "").append(n(x)).append(',').append(n(y)) }
+        body.append("""" fill="none" stroke="${attr(color)}" stroke-width="${n(width)}" stroke-linecap="round" stroke-linejoin="round"""")
+        dash?.let { body.append(""" stroke-dasharray="${n(it)} ${n(it * 1.6)}"""") }
+        body.append("/>")
     }
 
     /**

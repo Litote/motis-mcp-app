@@ -25,8 +25,9 @@ export interface ViewDefinition {
   tool: string;
   title: MessageKey;
   fields: Field[];
-  /** The server makes an image of its result (/img/<view>.png). */
+  /** The server makes an image of its result (/img/<view>.png), of [maxImageRows] rows at most (its count). */
   image?: boolean;
+  maxImageRows?: number;
   /** Shown in the navigation: the other views are opened from a link (a trip of a board, a line of a map). */
   listed: boolean;
 }
@@ -48,6 +49,7 @@ export const VIEWS: Record<string, ViewDefinition> = {
     title: "viewer.view.departures",
     fields: [{ name: "stop", type: "place", label: "viewer.field.stop", required: true, alternatives: [["stopId"]] }, TIME, { name: "arriveBy", type: "checkbox", label: "viewer.field.arrivals" }],
     image: true,
+    maxImageRows: 30,
     listed: true,
   },
   journey: {
@@ -60,6 +62,8 @@ export const VIEWS: Record<string, ViewDefinition> = {
       TIME,
       { name: "arriveBy", type: "checkbox", label: "viewer.field.arriveBy" },
     ],
+    image: true,
+    maxImageRows: 10,
     listed: true,
   },
   area: {
@@ -100,8 +104,6 @@ export const PRIVATE_ARGUMENTS = new Set(["position", "minLat", "minLon", "maxLa
 /** Arguments of a tool call of the model valid only at its time: a page of results (pageCursor), not for a link. */
 const TRANSIENT_ARGUMENTS = new Set(["pageCursor"]);
 
-/** Most rows of an image of a board (SharedImages.MAX_FULL_ROWS of the server). */
-const MAX_IMAGE_ROWS = 30;
 
 /** A place given as `lat,lon`: the position of the user, given by the model as the place of a tool. */
 const COORDINATES = /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/;
@@ -264,8 +266,9 @@ export function devLink(origin: string, view: string, args: Record<string, unkno
 export function imageUrl(origin: string, view: string, args: Record<string, unknown>, layout: "card" | "full", lang: string, extension: "png" | "txt" = "png"): string {
   const params = query(args, lang);
   params.delete("time");
-  // a longer board: its first rows
-  if (typeof args.count === "number" && args.count > MAX_IMAGE_ROWS) params.set("count", String(MAX_IMAGE_ROWS));
+  // a longer result: its first rows (SharedImages.MAX_FULL_ROWS, MAX_JOURNEY_ROWS of the server)
+  const maxRows = VIEWS[view]?.maxImageRows;
+  if (maxRows && typeof args.count === "number" && args.count > maxRows) params.set("count", String(maxRows));
   if (typeof args.time === "string" && /(?:[zZ]|[+-]\d\d:\d\d)$/.test(args.time)) params.set("at", args.time);
   params.set("layout", layout);
   return `${origin}/img/${view}.${extension}?${params}`;

@@ -102,6 +102,8 @@ describe("views without an assistant", () => {
     expect(devLink("http://localhost:5173", "departures", { stop: "Lyon" }, "fr")).toBe("http://localhost:5173/viewer.html?view=departures&stop=Lyon&lang=fr");
     // a longer board: the first rows the images can draw
     expect(imageUrl("https://e.org", "departures", { stop: "X", count: 50 }, "full", "en")).toBe("https://e.org/img/departures.png?stop=X&count=30&lang=en&layout=full");
+    // the itineraries of a journey: 10 at most
+    expect(imageUrl("https://e.org", "journey", { from: "A", to: "B", count: 20 }, "full", "en")).toBe("https://e.org/img/journey.png?from=A&to=B&count=10&lang=en&layout=full");
     // a local time is not an instant: the image of now
     expect(imageUrl("https://e.org", "departures", { stop: "X", time: "2026-12-24T18:00" }, "full", "en", "txt")).toBe(
       "https://e.org/img/departures.txt?stop=X&lang=en&layout=full",

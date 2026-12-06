@@ -66,7 +66,14 @@ class ViewPages(
                     hasImage = { p -> !p["stopId"].isNullOrBlank() || p["stop"]?.takeIf { it.isNotBlank() }?.let(DeparturesImage::drawable) == true },
                 ),
             "trip" to PageView("viewer.view.trip", { null }),
-            "journey" to PageView("viewer.view.journey", { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") }),
+            "journey" to
+                PageView(
+                    "viewer.view.journey",
+                    { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") },
+                    imageArguments = setOf("from", "to", "arriveBy", "modes"),
+                    // both places, whose names the fonts of the images can draw
+                    hasImage = { p -> listOf("from", "to").all { p[it]?.takeIf(String::isNotBlank)?.let(DeparturesImage::drawable) == true } },
+                ),
             "area" to PageView("viewer.view.area", { it["place"] }),
             "line" to PageView("viewer.view.line", { null }),
             "reach" to PageView("viewer.view.reach", { it["place"] }),
