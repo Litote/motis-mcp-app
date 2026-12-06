@@ -77,7 +77,8 @@ private val FULL_METRICS =
  * station ([SncfBoard]), else in the generic style of the views.
  *
  * [at] is the time of the data, written on the image: a link preview stays for days on the Mastodon servers.
- * [site] (e.g. `errance.litote.org`) and [source] (e.g. `Transitous`) are written in the footer.
+ * [site] (e.g. `errance.litote.org`) and [source] (e.g. `Transitous`) are written in the footer. [maxRows]: the rows
+ * drawn at most, fewer than the departures of the [result] when it has more for the SNCF board (only its trains drawn).
  */
 class DeparturesImage(
     internal val result: DeparturesResult,
@@ -86,15 +87,17 @@ class DeparturesImage(
     private val at: Instant,
     internal val site: String?,
     internal val source: String?,
+    maxRows: Int? = null,
 ) {
     private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
+    private val maxRows = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
     private val tz = result.stop.tz
 
     /** The board of the SNCF stations, for a French railway station (chosen by the server: DeparturesResult.board). */
     private val sncf = result.board == "sncf" && result.stopTimes.any(SncfBoard::onBoard)
 
     /** The rows drawn: only the trains on the SNCF board, as in the view. */
-    internal val rows = if (sncf) SncfBoard.rows(result, layout) else result.stopTimes.take(metrics.maxRows)
+    internal val rows = if (sncf) SncfBoard.rows(result).take(this.maxRows) else result.stopTimes.take(this.maxRows)
 
     /** Width of the badges column: the widest badge of the rows, so that their destinations are aligned. */
     private val badgeColumn: Double = rows.maxOfOrNull { badgeWidth(badgeText(it)) } ?: 0.0

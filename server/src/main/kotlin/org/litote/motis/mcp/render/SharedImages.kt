@@ -46,6 +46,7 @@ import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.tools.ToolErrorRecorder
+import org.litote.motis.mcp.tools.ToolOutput
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -79,24 +80,34 @@ class SharedImages(
     /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
     val drawsImages: Boolean get() = resvg != null
 
-    /** A shared view: its tool and the arguments of the URL it accepts. */
-    private class View(val tool: String, val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject)
+    /**
+     * A shared view: its tool, the arguments of the URL it accepts, and the rows of its image ([rows], the count asked
+     * by the URL, the tool asked for more of them).
+     */
+    private class View(val tool: String, val rows: (Parameters, Layout) -> Int, val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject)
+
+    /** The departures drawn: the count of the URL, the rows of a card at most. */
+    private fun departuresRows(parameters: Parameters, layout: Layout): Int {
+        val maxCount = if (layout == Layout.CARD) CARD_ROWS else MAX_FULL_ROWS
+        val count = parameters["count"]?.let { it.toIntOrNull()?.takeIf { count -> count in 1..MAX_FULL_ROWS } ?: throw InvalidShareRequest("invalid count") }
+        return minOf(count ?: DEFAULT_FULL_ROWS, maxCount)
+    }
 
     private val views: Map<String, View> =
         mapOf(
             "departures" to
-                View("departures") { parameters, layout, messages, at ->
+                View("departures", ::departuresRows) { parameters, layout, messages, at ->
                     val stop = parameters["stop"]?.trim()?.takeIf { it.isNotEmpty() }
                     val stopId = parameters["stopId"]?.trim()?.takeIf { it.isNotEmpty() }
                     if (stop == null && stopId == null) throw InvalidShareRequest("'stop' or 'stopId' is required")
-                    val maxCount = if (layout == Layout.CARD) CARD_ROWS else MAX_FULL_ROWS
-                    val count = parameters["count"]?.let { it.toIntOrNull()?.takeIf { count -> count in 1..MAX_FULL_ROWS } ?: throw InvalidShareRequest("invalid count") }
                     JsonObject(
                         buildMap {
                             stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
                             stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
                             at?.let { put("time", JsonPrimitive(it.toString())) }
-                            put("count", JsonPrimitive(minOf(count ?: DEFAULT_FULL_ROWS, maxCount)))
+                            // more departures than drawn: the SNCF board of a French station draws only its trains, its
+                            // buses and metros (most of the departures of a big station) left out
+                            put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
                             parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
                             parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }
                             parameters["via"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("via", JsonPrimitive(it.take(MAX_TEXT))) }
@@ -137,8 +148,8 @@ class SharedImages(
                 val error = ToolErrorRecorder()
                 val result = withContext(error) { callTool(shared.tool, shared.arguments(parameters, layout, messages, at)) }
                 if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
-                val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), result.structuredContent ?: JsonObject(emptyMap()))
-                DeparturesImage(departures, layout, messages, at ?: clock(), site, source)
+                val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
+                DeparturesImage(departures, layout, messages, at ?: clock(), site, source, maxRows = shared.rows(parameters, layout))
             } catch (e: InvalidShareRequest) {
                 return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
             }
@@ -195,6 +206,9 @@ class SharedImages(
         const val CARD_ROWS = 5
         const val DEFAULT_FULL_ROWS = 10
         const val MAX_FULL_ROWS = 30
+
+        /** Departures asked to the tool for each row of an image: 90 at most ([MAX_FULL_ROWS]), the tool accepts 100. */
+        private const val DEPARTURES_FETCHED_PER_ROW = 3
 
         /** Longest text argument (a stop name). */
         private const val MAX_TEXT = 200

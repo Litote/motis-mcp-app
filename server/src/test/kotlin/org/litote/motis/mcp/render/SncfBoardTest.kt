@@ -99,6 +99,16 @@ class SncfBoardTest {
     }
 
     @Test
+    fun `the rows of a board are those asked, the title down its side never cut by its footer`() {
+        val image = DeparturesImage(GARE_DE_LYON, Layout.FULL, Messages.of("fr"), AT, null, null, maxRows = 1)
+        assertEquals(listOf("A"), image.rows.map { it.line })
+        val svg = image.svg().content
+        val height = Regex("""<svg[^>]* height="(\d+)"""").find(svg)!!.groupValues[1].toDouble()
+        // header 120, title 64 px from 125, footer 56
+        assertTrue(height >= 125 + Fonts.bold.width("Départs", 64.0) + 56, "height $height")
+    }
+
+    @Test
     fun `resvg draws the pictograms of the SNCF board`() {
         val resvg = resvg
         assumeTrue(resvg != null, "libresvg.so not built (./gradlew :server:buildResvg)")

@@ -59,6 +59,8 @@ private val TER_LINE_CODE = Regex("^[A-Z]{1,2}\\d{1,3}$")
 private val REGIONAL_MODES = setOf("REGIONAL_FAST_RAIL", "REGIONAL_RAIL")
 private val LINE_AND_NUMBER = Regex("""^(.*\S)\s+(\d+)$""")
 private val MISSION_CODE = Regex("""^\p{L}{4}$""")
+private val TER_AGENCY = Regex("""^TER\b""", RegexOption.IGNORE_CASE)
+private val SNCF_AGENCY = Regex("""^SNCF\b""", RegexOption.IGNORE_CASE)
 
 /**
  * A TER train: a line code of the SNCF ([TER_LINE_CODE]), or any regional train of a TER agency ("TER BreizhGo"), whose
@@ -66,15 +68,16 @@ private val MISSION_CODE = Regex("""^\p{L}{4}$""")
  */
 private fun isTerLine(mode: String, line: String, agency: String?): Boolean =
     mode in REGIONAL_MODES &&
-        (Regex("^TER\\b", RegexOption.IGNORE_CASE).containsMatchIn(agency.orEmpty()) ||
-            (Regex("^SNCF\\b", RegexOption.IGNORE_CASE).containsMatchIn(agency.orEmpty()) && TER_LINE_CODE.matches(line)))
+        (TER_AGENCY.containsMatchIn(agency.orEmpty()) || (SNCF_AGENCY.containsMatchIn(agency.orEmpty()) && TER_LINE_CODE.matches(line)))
 
 /** Digits at the end of [value], if any ("2229" of "RE_2 - 2229", "546" of "ICE 546"). */
 private fun trailingDigits(value: String?): String? = value?.trimEnd()?.takeLastWhile(Char::isDigit)?.ifEmpty { null }
 
 /**
  * Brand, logo and number of a train, from its line name ("TGV INOUI 6633" or "TER" with number 891001); null for the
- * other modes. The number of some feeds has the category or the line ("ICE 546", "RE_2 - 2229"): its digits.
+ * other modes. The number of some feeds has the category or the line ("ICE 546", "RE_2 - 2229"): its digits. Without
+ * its [agency] (null: the lines of an area), no logo of a brand that needs it ([Brand.lineAgency]): an IC may be the
+ * Intercity of another country.
  */
 private fun trainBrand(mode: String, line: String?, agency: String?, trainNumber: String?): TrainDto? {
     if (mode !in RAIL_MODE_LABELS || line.isNullOrBlank()) return null
@@ -84,7 +87,7 @@ private fun trainBrand(mode: String, line: String?, agency: String?, trainNumber
     val brand = if (isTerLine(mode, lineBrand, agency)) "TER" else lineBrand
     val logo =
         BRANDS.firstOrNull { b ->
-            (b.line?.containsMatchIn(brand) == true && (b.lineAgency == null || b.lineAgency.containsMatchIn(agency.orEmpty()))) ||
+            (b.line?.containsMatchIn(brand) == true && (b.lineAgency == null || (agency != null && b.lineAgency.containsMatchIn(agency)))) ||
                 (!agency.isNullOrEmpty() && b.agency?.containsMatchIn(agency) == true)
         }?.logo
     return TrainDto(brand = brand, number = number ?: match?.groupValues?.get(2), logo = logo)
@@ -157,7 +160,8 @@ fun ItineraryDto.withTrains(): ItineraryDto =
     copy(
         legs =
             legs.map { leg ->
-                leg.copy(train = trainOf(leg.mode, leg.line, leg.agency, leg.trainNumber, leg.headsign, leg.terminus ?: leg.to.name))
+                // a leg without agency in the feed: an agency known to be empty, as on a departures board
+                leg.copy(train = trainOf(leg.mode, leg.line, leg.agency.orEmpty(), leg.trainNumber, leg.headsign, leg.terminus ?: leg.to.name))
             },
     )
 
@@ -165,5 +169,8 @@ fun JourneyResult.withTrains(): JourneyResult = copy(itineraries = itineraries.m
 
 fun TripResult.withTrains(): TripResult = copy(itinerary = itinerary.withTrains())
 
-/** The brands and pictograms of the lines of an area, named by their names. */
+/**
+ * The brands of the lines of an area, named by their names: without their agency (not given by MOTIS), neither the
+ * brands that need it nor the pictograms of the Île-de-France lines.
+ */
 fun AreaResult.withTrains(): AreaResult = copy(routes = routes.map { it.copy(train = trainOf(it.mode, it.names.joinToString(" / "), null, null)) })

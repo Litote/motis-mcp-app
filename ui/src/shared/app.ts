@@ -38,14 +38,30 @@ function putPolylines(itinerary: Legs | undefined, polylines: unknown[] | undefi
 }
 
 /**
+ * [value] with the [patch] of `_meta.viewPatch` put back (see server/.../ToolSupport.kt ToolOutput.split): the same
+ * shape, with only the fields for the view (the trains, the board), null in an array for an element without them.
+ */
+export function mergePatch(value: unknown, patch: unknown): unknown {
+  if (patch == null) return value;
+  if (Array.isArray(value) && Array.isArray(patch)) return value.map((item, i) => mergePatch(item, patch[i]));
+  if (value && patch && typeof value === "object" && typeof patch === "object" && !Array.isArray(value) && !Array.isArray(patch)) {
+    const merged: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+    for (const [key, item] of Object.entries(patch)) merged[key] = mergePatch(merged[key], item);
+    return merged;
+  }
+  return patch;
+}
+
+/**
  * Structured content of [result] with the data for the view only put back from its `_meta` (see server/.../ToolSupport.kt
  * ToolOutput): the top-level fields of `_meta.view` (e.g. the stops with their coordinates, in place of those without
- * given to the model), and the paths of the legs.
+ * given to the model), the fields of `_meta.viewPatch` at any depth (the trains, the board), and the paths of the legs.
  */
 export function structuredData(result: ToolResultLike): Record<string, unknown> | undefined {
   const content = result.structuredContent;
   const view = result._meta?.view as Record<string, unknown> | undefined;
-  const data = content && view ? { ...content, ...view } : content;
+  const withView = content && view ? { ...content, ...view } : content;
+  const data = withView && mergePatch(withView, result._meta?.viewPatch) as Record<string, unknown>;
   const polylines = result._meta?.legPolylines as LegPolylines | undefined;
   if (!data || !polylines) return data;
   const merged: Record<string, unknown> = { ...data };

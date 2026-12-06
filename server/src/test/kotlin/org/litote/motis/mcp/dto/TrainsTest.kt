@@ -22,6 +22,8 @@ class TrainsTest {
         assertEquals("intercites", trainOf("LONG_DISTANCE", "IC 4202", "", null)?.logo)
         // the Intercity of other countries
         assertNull(trainOf("LONG_DISTANCE", "IC 2084", "DB Fernverkehr AG", null)?.logo)
+        // the line of an area, without its agency: an Intercity of any country
+        assertNull(trainOf("LONG_DISTANCE", "IC", null, null)?.logo)
         assertEquals(TrainDto("TER", "891001"), trainOf("REGIONAL_RAIL", "TER", "SNCF VOYAGEURS", "891001"))
         // line codes of the SNCF regional trains
         assertEquals(TrainDto("TER", "847459"), trainOf("REGIONAL_RAIL", "C17", "SNCF VOYAGEURS", "847459"))

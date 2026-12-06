@@ -49,7 +49,6 @@ private class SncfMetrics(
     val subtitle: Double,
     val footerHeight: Double,
     val footer: Double,
-    val maxRows: Int,
 ) {
     val padding = unit * 0.6
     val verticalPadding = unit * 0.45
@@ -69,8 +68,8 @@ private class SncfMetrics(
     val watermarkColumn = unit * 0.3 + watermark * 0.8
 }
 
-private val CARD = SncfMetrics(width = 1200, unit = 26.0, headerHeight = 104.0, title = 38.0, subtitle = 22.0, footerHeight = 48.0, footer = 20.0, maxRows = 5)
-private val FULL = SncfMetrics(width = 1280, unit = 20.0, headerHeight = 120.0, title = 36.0, subtitle = 22.0, footerHeight = 56.0, footer = 20.0, maxRows = 100)
+private val CARD = SncfMetrics(width = 1200, unit = 26.0, headerHeight = 104.0, title = 38.0, subtitle = 22.0, footerHeight = 48.0, footer = 20.0)
+private val FULL = SncfMetrics(width = 1280, unit = 20.0, headerHeight = 120.0, title = 36.0, subtitle = 22.0, footerHeight = 56.0, footer = 20.0)
 
 /**
  * Board of a French railway station in an image, like the boards of the SNCF stations (ui/src/boards/sncf.ts): the
@@ -86,7 +85,10 @@ internal class SncfBoard(private val image: DeparturesImage) {
 
     fun svg(): Svg {
         val rows = image.rows
-        val listHeight = m.rowHeight * maxOf(rows.size, 1)
+        val mark = image.title
+        // the list as long as the title written down its side at least: cut by the footer with few rows otherwise
+        val markLength = WATERMARK_OFFSET * m.unit + Fonts.bold.width(mark, m.watermark) + m.unit * 0.25
+        val listHeight = maxOf(m.rowHeight * maxOf(rows.size, 1), markLength)
         val height = if (image.layout == Layout.CARD) 630 else (m.headerHeight + listHeight + m.footerHeight).toInt()
         return Svg.build(m.width, height, colors.bright) {
             header()
@@ -95,8 +97,7 @@ internal class SncfBoard(private val image: DeparturesImage) {
                 val fill = if (st.cancelled) CANCELLED_ROW else if (index % 2 == 1) colors.dark else null
                 fill?.let { rect(0.0, top(index), m.width.toDouble(), m.rowHeight, it) }
             }
-            val mark = image.title
-            verticalText(m.width - m.watermarkColumn, m.headerHeight + m.unit * 0.25, mark, TextStyle(m.watermark, colors.mark, bold = true))
+            verticalText(m.width - m.watermarkColumn, m.headerHeight + m.unit * WATERMARK_OFFSET, mark, TextStyle(m.watermark, colors.mark, bold = true))
             if (rows.isEmpty()) {
                 text(m.padding, m.headerHeight + m.rowHeight / 2 + m.time * 0.36, image.none, TextStyle(m.time, colors.via))
             }
@@ -185,7 +186,7 @@ internal class SncfBoard(private val image: DeparturesImage) {
     private fun SvgBuilder.repere(x: Double, center: Double, st: StopTimeDto) {
         val train = st.train?.takeIf { it.brand != null || it.mission != null }
         val number = train?.mission ?: train?.number
-        val category = train?.brand?.takeIf { st.train?.pictogram == null && it != number }.orEmpty()
+        val category = train?.takeIf { it.pictogram == null }?.brand?.takeIf { it != number }.orEmpty()
         val delay = image.delay(st)
         val state =
             when {
@@ -235,14 +236,16 @@ internal class SncfBoard(private val image: DeparturesImage) {
     }
 
     companion object {
+        /** Space above the title written down the side of the board, in units of [SncfMetrics.unit]. */
+        private const val WATERMARK_OFFSET = 0.25
+
         /** The departures on the board: the trains, and the trams of Île-de-France (their pictogram), as in the view. */
         fun onBoard(st: StopTimeDto): Boolean = st.mode in RAIL_MODE_LABELS || st.train?.pictogram != null
 
         /** The rows of the board, by scheduled time: a late train keeps its place, as at the stations. */
-        fun rows(result: DeparturesResult, layout: Layout): List<StopTimeDto> =
+        fun rows(result: DeparturesResult): List<StopTimeDto> =
             result.stopTimes
                 .filter(::onBoard)
                 .sortedBy { st -> (st.scheduledTime ?: st.time)?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.MAX }
-                .take(if (layout == Layout.CARD) CARD.maxRows else FULL.maxRows)
     }
 }

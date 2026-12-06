@@ -28,7 +28,7 @@ function brandOf(mode: string, line?: string | null, agency?: string | null, tra
   const ter = REGIONAL_MODES.has(mode) && (/^TER\b/i.test(agency ?? "") || (/^SNCF\b/i.test(agency ?? "") && TER_LINE_CODE.test(lineBrand)));
   const brand = ter ? "TER" : lineBrand;
   const logo = BRANDS.find(
-    (b) => (b.line?.test(brand) && (!b.lineAgency || b.lineAgency.test(agency ?? ""))) || (!!agency && b.agency?.test(agency)),
+    (b) => (b.line?.test(brand) && (!b.lineAgency || (agency != null && b.lineAgency.test(agency)))) || (!!agency && b.agency?.test(agency)),
   )?.logo;
   return clean({ brand, number: number ?? match?.[2], logo });
 }
@@ -78,7 +78,7 @@ export function boardOf(data: DeparturesResult): string | undefined {
 function itinerary(it: ItineraryDto): ItineraryDto {
   return {
     ...it,
-    legs: it.legs.map((leg) => ("train" in leg ? leg : { ...leg, train: trainOf(leg.mode, leg.line, leg.agency, leg.trainNumber, leg.headsign, leg.terminus ?? leg.to.name) })),
+    legs: it.legs.map((leg) => ("train" in leg ? leg : { ...leg, train: trainOf(leg.mode, leg.line, leg.agency ?? "", leg.trainNumber, leg.headsign, leg.terminus ?? leg.to.name) })),
   };
 }
 
