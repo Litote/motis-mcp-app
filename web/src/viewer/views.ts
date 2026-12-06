@@ -125,23 +125,29 @@ export function toolArguments(tool: Tool, params: URLSearchParams): Record<strin
   for (const [name, value] of params) {
     const property = properties[name];
     if (!property || PAGE_PARAMETERS.has(name) || value.trim() === "") continue;
-    const type = Array.isArray(property.type) ? property.type[0] : property.type;
-    if (type === "integer") {
-      const number = Number.parseInt(value, 10);
-      if (Number.isFinite(number)) args[name] = number;
-    } else if (type === "number") {
-      const number = Number.parseFloat(value);
-      if (Number.isFinite(number)) args[name] = number;
-    } else if (type === "boolean") {
-      args[name] = value === "true" || value === "1";
-    } else if (type === "array") {
-      args[name] = value.split(",").map((item) => item.trim()).filter(Boolean);
-    } else {
-      args[name] = value.trim();
-    }
+    const argument = parseArgument(Array.isArray(property.type) ? property.type[0] : property.type, value);
+    if (argument !== undefined) args[name] = argument;
   }
   return args;
 }
+
+/** The value of an argument of the JSON schema type [type] from its text [value] in a URL; undefined if not a number. */
+function parseArgument(type: string | undefined, value: string): unknown {
+  switch (type) {
+    case "integer":
+      return finite(Number.parseInt(value, 10));
+    case "number":
+      return finite(Number.parseFloat(value));
+    case "boolean":
+      return value === "true" || value === "1";
+    case "array":
+      return value.split(",").map((item) => item.trim()).filter(Boolean);
+    default:
+      return value.trim();
+  }
+}
+
+const finite = (number: number): number | undefined => (Number.isFinite(number) ? number : undefined);
 
 /** True when [args] has the required arguments of [view] (or one of their alternatives): the tool can be called. */
 export function complete(view: ViewDefinition, tool: Tool, args: Record<string, unknown>): boolean {
@@ -161,16 +167,27 @@ export function query(args: Record<string, unknown>, lang?: string): URLSearchPa
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(args)) {
     if (value === undefined || value === null || value === "" || (value === false && !TRUE_BY_DEFAULT.has(name))) continue;
-    params.set(name, Array.isArray(value) ? value.join(",") : String(value));
+    params.set(name, argumentText(value));
   }
   if (lang) params.set("lang", lang);
   return params;
 }
 
+/** Text of an argument in a URL: a list comma-separated, an object (not given by the forms) in JSON. */
+function argumentText(value: unknown): string {
+  if (Array.isArray(value)) return value.join(",");
+  return typeof value === "object" ? JSON.stringify(value) : String(value as string | number | boolean);
+}
+
+/** [path] with the query [search], if any. */
+export function withQuery(path: string, search: URLSearchParams | string): string {
+  const text = search.toString();
+  return text ? `${path}?${text}` : path;
+}
+
 /** Permalink of [view] with [args]: `<origin>/v/<view>?<args>`. */
 export function permalink(origin: string, view: string, args: Record<string, unknown>, lang?: string): string {
-  const search = query(args, lang).toString();
-  return `${origin}/v/${view}${search ? `?${search}` : ""}`;
+  return withQuery(`${origin}/v/${view}`, query(args, lang));
 }
 
 /** Link of [view] on the dev server (Vite), which has no pages /v: `<origin>/viewer.html?view=<view>&<args>`. */
@@ -183,7 +200,7 @@ export function devLink(origin: string, view: string, args: Record<string, unkno
 export function imageUrl(origin: string, view: string, args: Record<string, unknown>, layout: "card" | "full", lang: string, extension: "png" | "txt" = "png"): string {
   const params = query(args, lang);
   params.delete("time");
-  if (typeof args.time === "string" && /[zZ]|[+-]\d\d:\d\d$/.test(args.time)) params.set("at", args.time);
+  if (typeof args.time === "string" && /(?:[zZ]|[+-]\d\d:\d\d)$/.test(args.time)) params.set("at", args.time);
   params.set("layout", layout);
   return `${origin}/img/${view}.${extension}?${params}`;
 }

@@ -10,7 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
-import { VIEWS, complete, imageUrl, permalink, toolArguments, viewName, type Field, type ViewDefinition } from "./views";
+import { VIEWS, complete, imageUrl, permalink, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -19,10 +19,7 @@ export const RESIZE_MESSAGE = "errance:resize";
 
 /** URL of the page of [view] with [params]: `/v/<view>`, or viewer.html?view= on the dev server. */
 function pageUrl(view: string, params: URLSearchParams): string {
-  if (window.location.pathname.startsWith("/v/")) {
-    const search = params.toString();
-    return `/v/${view}${search ? `?${search}` : ""}`;
-  }
+  if (window.location.pathname.startsWith("/v/")) return withQuery(`/v/${view}`, params);
   const dev = new URLSearchParams(params);
   dev.set("view", view);
   return `${window.location.pathname}?${dev}`;
@@ -60,6 +57,9 @@ function usePlaceSuggestions(mcp: McpServer | null, text: string | null): string
   return names;
 }
 
+/** Type of the input of a field (a checkbox has its own input). */
+const INPUT_TYPES: Record<Exclude<FieldType, "checkbox">, string> = { place: "text", number: "number", datetime: "datetime-local" };
+
 function FieldInput({
   field,
   value,
@@ -83,7 +83,7 @@ function FieldInput({
       <input
         id={id}
         name={field.name}
-        type={field.type === "number" ? "number" : field.type === "datetime" ? "datetime-local" : "text"}
+        type={INPUT_TYPES[field.type]}
         required={field.required}
         min={field.min}
         max={field.max}
@@ -140,7 +140,10 @@ function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDef
     setAltText(null);
     if (!view.image) return;
     let active = true;
-    fetch(imageUrl(origin, name, args, "full", lang, "txt"))
+    // the text of the image of this page, at its own origin
+    const url = new URL(imageUrl(origin, name, args, "full", lang, "txt"));
+    if (url.origin !== window.location.origin) return;
+    fetch(url)
       .then((response) => (response.ok ? response.text() : null))
       .then((text) => active && setAltText(text))
       .catch(() => undefined);
@@ -182,13 +185,28 @@ function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDef
   );
 }
 
-/** In an iframe of another site: the height of the page sent to it, as it changes. */
+/**
+ * Origin of the page embedding this one: given by the browser (ancestorOrigins), else by the referrer; null when the
+ * embedding page sends no referrer.
+ */
+export function parentOrigin(): string | null {
+  const ancestor = window.location.ancestorOrigins?.[0];
+  if (ancestor) return ancestor;
+  try {
+    return document.referrer ? new URL(document.referrer).origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** In an iframe of another site: the height of the page sent to it (only to it), as it changes. */
 function useParentResize(embedded: boolean) {
   useEffect(() => {
-    if (!embedded || window.parent === window) return;
+    const target = embedded && window.parent !== window ? parentOrigin() : null;
+    if (!target) return;
     // the height of the content, not of the page: at least the one of the iframe
     const root = document.getElementById("root")!;
-    const send = () => window.parent.postMessage({ type: RESIZE_MESSAGE, height: Math.ceil(root.getBoundingClientRect().height) }, "*");
+    const send = () => window.parent.postMessage({ type: RESIZE_MESSAGE, height: Math.ceil(root.getBoundingClientRect().height) }, target);
     const observer = new ResizeObserver(send);
     observer.observe(root);
     send();

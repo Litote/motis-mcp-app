@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CallToolResult, Tool } from "@modelcontextprotocol/client";
+
+const mocks = vi.hoisted(() => ({ connectMcp: vi.fn(), callTool: vi.fn(), loadConfig: vi.fn() }));
+
+vi.mock("../mcp", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../mcp")>()),
+  connectMcp: mocks.connectMcp,
+  callTool: mocks.callTool,
+}));
+vi.mock("../config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config")>()),
+  loadConfig: mocks.loadConfig,
+}));
+vi.mock("../McpAppView", () => ({
+  McpAppView: ({ toolName, args }: { toolName: string; args: Record<string, unknown> }) => (
+    <p>
+      view of {toolName} {JSON.stringify(args)}
+    </p>
+  ),
+}));
+
+const { Viewer, parentOrigin } = await import("./Viewer");
+
+const tool = (name: string, properties: Tool["inputSchema"]["properties"], required?: string[]): Tool => ({
+  name,
+  inputSchema: { type: "object", properties, required },
+});
+
+const TOOLS = new Map<string, Tool>([
+  ["departures", tool("departures", { stop: { type: "string" }, stopId: { type: "string" }, time: { type: "string" }, arriveBy: { type: "boolean" }, language: { type: "string" } })],
+  ["plan_journey", tool("plan_journey", { from: { type: "string" }, to: { type: "string" }, time: { type: "string" }, position: { type: "string" } }, ["to"])],
+  ["search_places", tool("search_places", { text: { type: "string" } })],
+]);
+
+const result = (text: string): CallToolResult => ({ content: [{ type: "text", text }], structuredContent: {} });
+
+function open(url: string) {
+  window.history.replaceState(null, "", url);
+  return render(<Viewer />);
+}
+
+beforeEach(() => {
+  mocks.loadConfig.mockResolvedValue({ title: "Errance" });
+  mocks.connectMcp.mockResolvedValue({ client: {}, instructions: "", tools: TOOLS, resources: new Map() });
+  globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve("Departures from Lyon") }) as typeof fetch;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
+
+describe("Viewer", () => {
+  it("calls the tool with the arguments of the URL and shows its view, with what to share it", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&arriveBy=true");
+
+    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon", arriveBy: true, language: "en" }, expect.any(AbortSignal));
+    expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
+    expect(document.title).toBe("Departures — Errance");
+
+    fireEvent.click(screen.getByText("Share"));
+    expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/departures?stop=Lyon&arriveBy=true&lang=en`);
+    expect(await screen.findByText("Departures from Lyon")).toBeDefined();
+    expect(vi.mocked(fetch).mock.calls[0][0].toString()).toBe(
+      `${window.location.origin}/img/departures.txt?stop=Lyon&arriveBy=true&lang=en&layout=full`,
+    );
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Embed code").value).toContain("embed=1");
+    // no suggestion for the place of the URL: only for a typed one
+    expect(mocks.callTool).not.toHaveBeenCalledWith(expect.anything(), "search_places", expect.anything());
+  });
+
+  it("calls the tool with the stop id instead of the stop name", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stopId=s1");
+    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stopId: "s1", language: "en" }, expect.any(AbortSignal));
+  });
+
+  it("shows the form only without the required arguments, then calls the tool with those submitted", async () => {
+    mocks.callTool.mockResolvedValue(result("journeys"));
+    open("/v/journey?from=Paris");
+
+    expect(await screen.findByText("Fill in the form to show the view: its address can then be shared.")).toBeDefined();
+    await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
+    expect(mocks.callTool).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "Lyon" } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+
+    expect(await screen.findByText(/view of plan_journey/)).toBeDefined();
+    expect(window.location.pathname + window.location.search).toBe("/v/journey?from=Paris&to=Lyon");
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "plan_journey", { from: "Paris", to: "Lyon" }, expect.any(AbortSignal));
+  });
+
+  it("replaces the alternatives of a field by its submitted value", async () => {
+    mocks.callTool.mockResolvedValue(result("departures"));
+    open("/v/departures?stopId=s1");
+    await screen.findByText(/view of departures/);
+
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Lyon" } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+
+    await waitFor(() => expect(window.location.search).toBe("?stop=Lyon"));
+  });
+
+  it("suggests the places matching a typed text", async () => {
+    mocks.callTool.mockImplementation((_mcp, name: string) =>
+      Promise.resolve(name === "search_places" ? { content: [], structuredContent: { matches: [{ name: "Lyon Part-Dieu" }, { name: "Lyon Perrache" }] } } : result("x")),
+    );
+    const { container } = open("/v/departures");
+    await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Lyo" } });
+    await waitFor(() => expect(container.querySelectorAll("datalist option")).toHaveLength(2), { timeout: 2000 });
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "search_places", { text: "Lyo", limit: 6, language: "en" });
+
+    // too short: no suggestion
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Ly" } });
+    await waitFor(() => expect(container.querySelectorAll("datalist option")).toHaveLength(0));
+  });
+
+  it("does not show the result of a call replaced by the opening of another view", async () => {
+    let finish: (value: CallToolResult) => void = () => undefined;
+    mocks.callTool.mockImplementationOnce(() => new Promise<CallToolResult>((resolve) => (finish = resolve)));
+    open("/v/departures?stop=Lyon");
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(1));
+    const signal = mocks.callTool.mock.calls[0][3] as AbortSignal;
+
+    fireEvent.click(screen.getByRole("button", { name: "Journey" }));
+    expect(window.location.pathname).toBe("/v/journey");
+    expect(signal.aborted).toBe(true);
+    finish(result("late departures"));
+
+    expect(await screen.findByText("Fill in the form to show the view: its address can then be shared.")).toBeDefined();
+    expect(screen.queryByText(/view of departures/)).toBeNull();
+  });
+
+  it("shows the error of the tool", async () => {
+    mocks.callTool.mockResolvedValue({ content: [{ type: "text", text: "Unknown stop" }], isError: true });
+    open("/v/departures?stop=Nowhere");
+    expect(await screen.findByText("Unknown stop")).toBeDefined();
+    expect(screen.queryByText("Share")).toBeNull();
+  });
+
+  it("says when the server is unavailable", async () => {
+    mocks.connectMcp.mockRejectedValue(new Error("HTTP 502"));
+    open("/v/departures?stop=Lyon");
+    expect(await screen.findByText("Server unavailable: HTTP 502")).toBeDefined();
+  });
+
+  it("says when the view is unknown", () => {
+    open("/v/unknown");
+    expect(screen.getByText("Unknown view: unknown")).toBeDefined();
+  });
+
+  it("shows the view only when embedded, with a link to its full page", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&embed=1&lang=en");
+
+    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    expect(screen.queryByText("Show")).toBeNull();
+    expect(screen.getByRole("link", { name: "Errance ↗" }).getAttribute("href")).toBe("/v/departures?stop=Lyon&lang=en");
+  });
+
+  it("opens a view of the dev server from viewer.html", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/viewer.html?view=departures&stop=Lyon&embed=1");
+    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    expect(screen.getByRole("link", { name: "Errance ↗" }).getAttribute("href")).toBe("/viewer.html?view=departures&stop=Lyon");
+  });
+});
+
+describe("parentOrigin", () => {
+  afterEach(() => {
+    Object.defineProperty(document, "referrer", { value: "", configurable: true });
+  });
+
+  it("is the origin of the referrer, without one null", () => {
+    expect(parentOrigin()).toBeNull();
+    Object.defineProperty(document, "referrer", { value: "https://blog.example/post?id=1", configurable: true });
+    expect(parentOrigin()).toBe("https://blog.example");
+    Object.defineProperty(document, "referrer", { value: "not a url", configurable: true });
+    expect(parentOrigin()).toBeNull();
+  });
+});

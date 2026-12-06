@@ -87,6 +87,9 @@ changes. To follow it:
 </script>
 ```
 
+The message is sent to the origin of the embedding page only, known from the browser, or else from the referrer: with
+`referrerpolicy="no-referrer"` on the iframe, it is not sent in Firefox.
+
 Without it, the iframe keeps its height and the view scrolls inside it.
 
 ### Content Security Policy

@@ -14,6 +14,7 @@ import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.render.ViewPages
 import org.litote.motis.mcp.viewDomain
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,6 +88,27 @@ class McpLambdaTest {
         assertTrue(head.body.isNullOrEmpty(), head.body)
         val cacheControl = { response: FunctionUrlResponse -> response.headers.entries.single { it.key.equals("cache-control", true) }.value }
         assertEquals(cacheControl(get), cacheControl(head))
+    }
+
+    @Test
+    fun `the pages of the views have the public origin of the request in their links, cached a minute`() {
+        val lambda = McpLambda(null, null, ViewPages("Errance")) { error("no MCP call for a page") }
+        val page = { path: String, headers: Map<String, String> ->
+            val event =
+                FunctionUrlEvent(
+                    requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http("GET", path)),
+                    rawQueryString = "from=Paris&to=Lyon",
+                    headers = mapOf("host" to "abc.lambda-url.eu-west-3.on.aws") + headers,
+                )
+            lambdaJson.decodeFromString<FunctionUrlResponse>(lambda.handle(lambdaJson.encodeToString(event)))
+        }
+        val response = page("/v/journey", mapOf("x-forwarded-host" to "errance.example.org"))
+        assertEquals(200, response.statusCode, response.body)
+        assertTrue(""""https://errance.example.org/v/journey?from=Paris&amp;to=Lyon"""" in response.body!!, response.body)
+        assertEquals("public, max-age=${ViewPages.PAGE_CACHE_SECONDS}", response.headers.entries.single { it.key.equals("cache-control", true) }.value)
+        // without a proxy: the host of the request, in https
+        assertTrue("https://abc.lambda-url.eu-west-3.on.aws/v/journey" in page("/v/journey", emptyMap()).body!!)
+        assertEquals(404, page("/v/unknown", emptyMap()).statusCode)
     }
 
     @Test
