@@ -102,6 +102,8 @@ describe("Viewer", () => {
     mocks.callTool.mockResolvedValue(result("departures"));
     open("/v/departures?stopId=s1");
     await screen.findByText(/view of departures/);
+    // the stop id stands for the stop: its field can stay empty
+    expect(screen.getByLabelText<HTMLInputElement>("Stop or station").required).toBe(false);
 
     fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Lyon" } });
     fireEvent.submit(screen.getByText("Show").closest("form")!);

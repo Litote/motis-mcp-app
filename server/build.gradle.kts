@@ -106,7 +106,12 @@ tasks.processResources {
         into("render/locales")
     }
     // the titles of the pages of the views without an assistant (render/ViewPages.kt): those of the web viewer
-    from(rootProject.file("web/src/locales")) {
+    val viewerLocales = rootProject.file("web/src/locales")
+    doFirst {
+        // a missing directory is skipped by from(): pages titled with their keys (a Docker build context without it)
+        check(viewerLocales.resolve("en.json").isFile) { "Missing $viewerLocales: texts of the pages /v" }
+    }
+    from(viewerLocales) {
         include("*.json")
         into("render/viewer")
     }

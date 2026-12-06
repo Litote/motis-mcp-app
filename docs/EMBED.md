@@ -40,7 +40,7 @@ Without its required arguments (`stop` or `stopId`, `from` and `to`, `place` or 
 only its form.
 
 From the web chat, the link **Open on its own / share** under each view opens its page, with the arguments of the tool
-call of the model but the position of the user (`position`), not shared.
+call of the model but the position of the user (`position`, and any place given as `lat,lon`), not shared.
 
 ## Share
 
@@ -51,7 +51,8 @@ On Mastodon (and the other sites reading [Open Graph](https://ogp.me/)), the lin
 
 - a departures board: its image (`/img/departures.png?…&layout=card`) at the time of the post, rounded to 5 minutes (or
   at the `time` of the URL, when it is an instant);
-- the other views: the image of the site, for now.
+- the other views, a board without stop or whose stop name is in a script the images cannot draw (Chinese, Arabic…):
+  the image of the site, for now.
 
 A post with an image attached has no link preview: attach the image of the board instead (`layout=full`), with its text
 alternative as its description.

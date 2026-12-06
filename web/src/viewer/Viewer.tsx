@@ -10,7 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
-import { VIEWS, complete, imageUrl, permalink, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, imageUrl, permalink, replacedField, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -65,7 +65,8 @@ function FieldInput({
   value,
   onChange,
   mcp,
-}: Readonly<{ field: Field; value: string; onChange(value: string): void; mcp: McpServer | null }>) {
+  replaced,
+}: Readonly<{ field: Field; value: string; onChange(value: string): void; mcp: McpServer | null; replaced: boolean }>) {
   const [typed, setTyped] = useState<string | null>(null);
   const suggestions = usePlaceSuggestions(field.type === "place" ? mcp : null, typed);
   const id = `field-${field.name}`;
@@ -84,7 +85,7 @@ function FieldInput({
         id={id}
         name={field.name}
         type={INPUT_TYPES[field.type]}
-        required={field.required}
+        required={field.required && !replaced}
         min={field.min}
         max={field.max}
         step={field.step}
@@ -355,6 +356,8 @@ export function Viewer() {
               key={field.name}
               field={field}
               mcp={mcp}
+              // given by an alternative of the URL (a stop id, the bounds of an area…): can stay empty
+              replaced={replacedField(field, params)}
               value={values[field.name] ?? ""}
               onChange={(value) => setValues((previous) => ({ ...previous, [field.name]: value }))}
             />

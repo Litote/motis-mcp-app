@@ -94,12 +94,20 @@ export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed"]);
 /** Arguments of a tool call of the model left out of its link: the position of the user is not shared. */
 export const PRIVATE_ARGUMENTS = new Set(["position"]);
 
+/** A place given as `lat,lon`: the position of the user, given by the model as the place of a tool. */
+const COORDINATES = /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/;
+
 /** Boolean arguments true by default: their `false` is kept in a link. */
 const TRUE_BY_DEFAULT = new Set(["withVehicles"]);
 
-/** The arguments of a tool call of the model that can be shared in a link (see [PRIVATE_ARGUMENTS]). */
+/**
+ * The arguments of a tool call of the model that can be shared in a link: without the position of the user, in
+ * `position` ([PRIVATE_ARGUMENTS]) or as the `lat,lon` of a place.
+ */
 export function shareableArguments(args: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(args).filter(([name]) => !PRIVATE_ARGUMENTS.has(name)));
+  return Object.fromEntries(
+    Object.entries(args).filter(([name, value]) => !PRIVATE_ARGUMENTS.has(name) && !(typeof value === "string" && COORDINATES.test(value))),
+  );
 }
 
 /** The view of the tool [toolName], if it has a page. */
@@ -139,7 +147,8 @@ function parseArgument(type: string | undefined, value: string): unknown {
     case "number":
       return finite(Number.parseFloat(value));
     case "boolean":
-      return value === "true" || value === "1";
+      // as the images (/img) and the checkboxes of the form
+      return value === "true";
     case "array":
       return value.split(",").map((item) => item.trim()).filter(Boolean);
     default:
@@ -148,6 +157,11 @@ function parseArgument(type: string | undefined, value: string): unknown {
 }
 
 const finite = (number: number): number | undefined => (Number.isFinite(number) ? number : undefined);
+
+/** True when one of the alternatives of [field] is given by [params] (e.g. the stop id of a stop): the field can stay empty. */
+export function replacedField(field: Field, params: URLSearchParams): boolean {
+  return (field.alternatives ?? []).some((group) => group.every((name) => params.get(name)?.trim()));
+}
 
 /** True when [args] has the required arguments of [view] (or one of their alternatives): the tool can be called. */
 export function complete(view: ViewDefinition, tool: Tool, args: Record<string, unknown>): boolean {

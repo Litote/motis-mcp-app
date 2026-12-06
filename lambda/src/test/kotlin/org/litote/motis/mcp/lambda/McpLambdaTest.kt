@@ -96,7 +96,7 @@ class McpLambdaTest {
         val page = { path: String, headers: Map<String, String> ->
             val event =
                 FunctionUrlEvent(
-                    requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http("GET", path)),
+                    requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http(headers["method"] ?: "GET", path)),
                     rawQueryString = "from=Paris&to=Lyon",
                     headers = mapOf("host" to "abc.lambda-url.eu-west-3.on.aws") + headers,
                 )
@@ -109,6 +109,10 @@ class McpLambdaTest {
         // without a proxy: the host of the request, in https
         assertTrue("https://abc.lambda-url.eu-west-3.on.aws/v/journey" in page("/v/journey", emptyMap()).body!!)
         assertEquals(404, page("/v/unknown", emptyMap()).statusCode)
+        // HEAD: the headers of the GET, without its body
+        val head = page("/v/journey", mapOf("method" to "HEAD"))
+        assertEquals(200, head.statusCode)
+        assertTrue(head.body.isNullOrEmpty(), head.body)
     }
 
     @Test

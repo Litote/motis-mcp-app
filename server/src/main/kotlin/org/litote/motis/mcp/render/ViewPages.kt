@@ -9,7 +9,12 @@ import io.ktor.server.application.Application
 import io.ktor.server.request.host
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytes
+import io.ktor.server.application.ApplicationCall
+import io.ktor.http.content.OutgoingContent
+import io.ktor.server.response.respond
 import io.ktor.server.routing.get
+import io.ktor.server.routing.head
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -38,6 +43,8 @@ class ViewPages(
         val subject: (Parameters) -> String?,
         /** Arguments of the URL kept in the URL of its image, if it has one. */
         val imageArguments: Set<String>? = null,
+        /** True when the URL has what its image needs, which can be drawn. */
+        val hasImage: (Parameters) -> Boolean = { false },
     )
 
     private val views: Map<String, PageView> =
@@ -47,6 +54,8 @@ class ViewPages(
                     "viewer.view.departures",
                     { it["stop"] },
                     imageArguments = setOf("stop", "stopId", "arriveBy", "station", "lines", "modes", "via"),
+                    // a stop, whose name the fonts of the images can draw (else the image is refused)
+                    hasImage = { p -> !p["stopId"].isNullOrBlank() || p["stop"]?.takeIf { it.isNotBlank() }?.let(DeparturesImage::drawable) == true },
                 ),
             "trip" to PageView("viewer.view.trip", { null }),
             "journey" to PageView("viewer.view.journey", { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") }),
@@ -65,7 +74,7 @@ class ViewPages(
         val heading = listOfNotNull(messages.t(page.titleKey), subject).joinToString(" · ")
         val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme"))
         val image =
-            page.imageArguments?.let { kept ->
+            page.imageArguments?.takeIf { page.hasImage(parameters) }?.let { kept ->
                 val arguments = Parameters.build {
                     parameters.entries().filter { (name, _) -> name in kept }.forEach { (name, values) -> appendAll(name, values) }
                     append("layout", Layout.CARD.value)
@@ -113,7 +122,8 @@ class ViewPages(
     private fun at(time: String?): Instant =
         time?.let {
             try {
-                Instant.parse(it)
+                // the + of an offset written as is in a URL is decoded as a space
+                Instant.parse(it.trim().replace(' ', '+'))
             } catch (_: DateTimeParseException) {
                 null
             }
@@ -152,19 +162,35 @@ internal fun publicOrigin(host: String, forwardedHost: String?, forwardedProto: 
     return "$proto://$shown"
 }
 
-/** The pages of [pages] at `/v/<view>`. */
+/** The pages of [pages] at `/v/<view>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
 fun Application.viewPages(pages: ViewPages) {
     routing {
-        get("$VIEWS_PATH/{view}") {
-            val origin =
-                publicOrigin(
-                    call.request.headers[HttpHeaders.Host] ?: call.request.host(),
-                    call.request.headers["X-Forwarded-Host"],
-                    call.request.headers["X-Forwarded-Proto"],
-                )
-            val answer = pages.page(call.parameters["view"].orEmpty(), call.request.queryParameters, origin)
-            answer.cacheSeconds?.let { call.response.header(HttpHeaders.CacheControl, "public, max-age=$it") }
-            call.respondBytes(answer.body, answer.contentType, answer.status)
+        route("$VIEWS_PATH/{view}") {
+            get { respondPage(call, pages, head = false) }
+            head { respondPage(call, pages, head = true) }
         }
+    }
+}
+
+private suspend fun respondPage(call: ApplicationCall, pages: ViewPages, head: Boolean) {
+    val origin =
+        publicOrigin(
+            call.request.headers[HttpHeaders.Host] ?: call.request.host(),
+            call.request.headers["X-Forwarded-Host"],
+            call.request.headers["X-Forwarded-Proto"],
+        )
+    val answer = pages.page(call.parameters["view"].orEmpty(), call.request.queryParameters, origin)
+    answer.cacheSeconds?.let { call.response.header(HttpHeaders.CacheControl, "public, max-age=$it") }
+    if (head) {
+        // the headers of the GET, without its body
+        call.respond(
+            object : OutgoingContent.NoContent() {
+                override val status = answer.status
+                override val contentType = answer.contentType
+                override val contentLength = answer.body.size.toLong()
+            },
+        )
+    } else {
+        call.respondBytes(answer.body, answer.contentType, answer.status)
     }
 }

@@ -2,8 +2,8 @@
 #   - app (8080):     the chat (index.html), with a strict CSP (the OpenRouter key of the user lives in this origin)
 #   - sandbox (8081): sandbox.html, the outer frame of the MCP App views, on another origin so that a view cannot reach
 #                     the app; its CSP is built per view by njs (web/sandbox-csp.cjs)
-# Rendered by envsubst when the container starts: ${MCP_URL}, ${APP_ORIGIN}, ${SANDBOX_ORIGIN}, ${MCP_UPSTREAM}
-# (web/Dockerfile).
+# Rendered by envsubst when the container starts: ${MCP_URL}, ${APP_ORIGIN}, ${SANDBOX_ORIGIN}, ${MCP_UPSTREAM},
+# ${NGINX_LOCAL_RESOLVERS} (web/Dockerfile).
 
 js_path   /etc/nginx/njs/;
 js_import csp from sandbox-csp.js;
@@ -26,8 +26,9 @@ map $http_x_forwarded_host $public_host {
 server {
     listen 8080;
     root   /usr/share/nginx/html;
-    # Docker DNS: the host of MCP_UPSTREAM (the mcp service of compose.yaml)
-    resolver 127.0.0.11 valid=30s ipv6=off;
+    # DNS of the container (/etc/resolv.conf, read by the entrypoint of the nginx image): the host of MCP_UPSTREAM (the
+    # mcp service of compose.yaml)
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=30s ipv6=off;
 
     # Scripts of the app only; models and MCP called from the browser; views only in the sandbox frames
     add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://openrouter.ai ${MCP_URL}; frame-src ${SANDBOX_ORIGIN}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" always;
@@ -66,8 +67,8 @@ server {
 
     location /img/ {
         set              $mcp_upstream ${MCP_UPSTREAM};
+        # readable by any site: CORS answered by the MCP server
         proxy_pass       $mcp_upstream;
-        add_header Access-Control-Allow-Origin * always;
     }
 
     location = /config.json {

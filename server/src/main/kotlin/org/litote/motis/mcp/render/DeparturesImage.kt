@@ -214,11 +214,7 @@ class DeparturesImage(
             }
             site?.let { yield(it) }
             source?.let { yield(it) }
-        }.firstOrNull { text ->
-            // without the characters the SVG drops (control characters of a bad feed)
-            val drawn = SvgBuilder.drawable(text)
-            !Fonts.regular.covers(drawn) || !Fonts.bold.covers(drawn)
-        }
+        }.firstOrNull { !drawable(it) }
 
     /** Text alternative of the image: the same rows, one a line. */
     fun altText(): String =
@@ -269,5 +265,11 @@ class DeparturesImage(
         const val MAX_ALT_TEXT = 1400
 
         private val HEX = Regex("[0-9a-fA-F]{6}")
+
+        /** True when the fonts of the images can draw [text], without the characters the SVG drops (control characters of a bad feed). */
+        fun drawable(text: String): Boolean {
+            val drawn = SvgBuilder.drawable(text)
+            return Fonts.regular.covers(drawn) && Fonts.bold.covers(drawn)
+        }
     }
 }

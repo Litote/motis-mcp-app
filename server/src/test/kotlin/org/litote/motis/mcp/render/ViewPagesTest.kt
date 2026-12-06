@@ -55,6 +55,22 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `a board without stop, or whose stop the images cannot draw, has the preview of the site`() {
+        assertEquals("https://example.org/social-preview.png", meta(pages.page("departures", parameters(), "https://example.org").text, "og:image"))
+        assertEquals(
+            "https://example.org/social-preview.png",
+            meta(pages.page("departures", parameters("stop" to "東京"), "https://example.org").text, "og:image"),
+        )
+    }
+
+    @Test
+    fun `the offset of a time written as is in a URL is read`() {
+        // the + decoded as a space
+        val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00:00 01:00"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-24T17%3A00%3A00Z"), meta(html, "og:image"))
+    }
+
+    @Test
     fun `the views without image have the preview of the site`() {
         val html = pages.page("journey", parameters("from" to "Paris", "to" to "Lyon"), "https://example.org").text
         assertEquals("Journey · Paris → Lyon", meta(html, "og:title"))
@@ -63,9 +79,9 @@ class ViewPagesTest {
 
     @Test
     fun `the page is in the language of the viewer, its image in English when the font has not the script of the language`() {
-        val html = pages.page("departures", parameters("stop" to "東京", "lang" to "ja"), "https://example.org").text
+        val html = pages.page("departures", parameters("stop" to "Kyoto", "lang" to "ja"), "https://example.org").text
         assertTrue("<html lang=\"ja\">" in html)
-        assertEquals("発車 · 東京", meta(html, "og:title"))
+        assertEquals("発車 · Kyoto", meta(html, "og:title"))
         assertTrue("&amp;lang=en&amp;" in meta(html, "og:image")!!, meta(html, "og:image"))
         assertTrue("<html lang=\"zh-Hant\">" in pages.page("line", parameters("routeIdx" to "3", "lang" to "zh-TW"), "https://example.org").text)
     }

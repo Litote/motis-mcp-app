@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tool } from "@modelcontextprotocol/client";
-import { VIEWS, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
+import { VIEWS, replacedField, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
 
 const departures: Tool = {
   name: "departures",
@@ -42,8 +42,16 @@ describe("views without an assistant", () => {
     expect(complete(VIEWS.journey, journey, { position: "45.7,4.8", to: "Lyon" })).toBe(true);
   });
 
+  it("lets a required field empty when one of its alternatives is in the URL", () => {
+    const [stop] = VIEWS.departures.fields;
+    expect(replacedField(stop, new URLSearchParams("stopId=s1"))).toBe(true);
+    expect(replacedField(stop, new URLSearchParams("stopId="))).toBe(false);
+    expect(replacedField(VIEWS.area.fields[0], new URLSearchParams("minLat=1&minLon=2&maxLat=3"))).toBe(false);
+  });
+
   it("shares neither the position of the user nor the false arguments, except those true by default", () => {
     expect(shareableArguments({ from: "Lyon", position: "45.7,4.8", to: "Paris" })).toEqual({ from: "Lyon", to: "Paris" });
+    expect(shareableArguments({ place: "45.76041, 4.85969", radiusKm: 1 })).toEqual({ radiusKm: 1 });
     expect(query({ place: "Lyon", withVehicles: false, arriveBy: false }).toString()).toBe("place=Lyon&withVehicles=false");
   });
 

@@ -30,7 +30,9 @@ ENV MCP_URL=http://localhost:3001/mcp \
     APP_TITLE="MOTIS explorer" \
     LEGAL_PAGES=false \
     # MCP server as seen by this container, for the pages /v and the images /img (no trailing slash)
-    MCP_UPSTREAM=http://mcp:3001
+    MCP_UPSTREAM=http://mcp:3001 \
+    # the DNS servers of the container in NGINX_LOCAL_RESOLVERS, for the resolver of the template
+    NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 RUN rm /etc/nginx/conf.d/default.conf /usr/share/nginx/html/*
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/templates /etc/nginx/templates
