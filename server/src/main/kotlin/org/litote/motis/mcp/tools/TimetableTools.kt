@@ -313,8 +313,10 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
         output = OutputSchema(DeparturesResult.serializer()),
         view = views[UiView.DEPARTURES],
         schema = {
-            string("stopId", "Exact stop id.")
-            string("stop", "Stop name, resolved by geocoding (used when stopId is missing).")
+            string("stopId", "Exact stop id, when known (e.g. from a previous result): used rather than 'stop'.")
+            // required, though 'stopId' alone is still accepted: with a constrained decoding of the tool calls, a small
+            // model can no longer leave the stop out
+            string("stop", "Stop name, resolved by geocoding (with stopId: its name, used if the id is unknown).", required = true)
             string("time", "Start date-time, ISO-8601: with offset, or in the local time of the stop. Default: now.")
             boolean("arriveBy", "true: arrivals instead of departures.")
             integer("count", "Number of departures (default 20).", minimum = 1, maximum = 100)

@@ -48,12 +48,13 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
         output = OutputSchema(JourneyResult.serializer()),
         view = views[UiView.ITINERARY],
         schema = {
-            string("from", "Origin: place name, stop id or 'lat,lon'. Default: 'position'.")
+            // required, though 'position' alone is still accepted: with a constrained decoding of the tool calls, a small
+            // model can no longer leave the origin out
+            string("from", "Origin: place name, stop id or 'lat,lon' (the position of the user when they gave no origin).", required = true)
             string("to", "Destination: place name, stop id or 'lat,lon'. Names are searched near the origin.", required = true)
             string(
                 "position",
-                "Position of the user, 'lat,lon', only when the user gave or shared it: origin when 'from' is missing, " +
-                    "else favors the places near it.",
+                "Position of the user, 'lat,lon', only when the user gave or shared it: favors the places near it.",
             )
             string("time", "Departure (or arrival with arriveBy) date-time, ISO-8601: with offset, or in the local time of the origin. Default: now.")
             string(

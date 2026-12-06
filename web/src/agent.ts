@@ -63,8 +63,8 @@ export function systemPrompt(
   if (position) {
     parts.push(
       `Current position of the user: ${formatPosition(position)} (accuracy ${Math.round(position.accuracy)} m). ` +
-        "When the user gives no origin or says 'here', 'near me': pass it as 'position' to plan_journey (without " +
-        "'from'), or as 'lat,lon' place of the other tools.",
+        "When the user gives no origin or says 'here', 'near me': pass it as 'from' of plan_journey, or as 'lat,lon' " +
+        "place of the other tools. Pass it as 'position' of plan_journey in any case: the places are searched near it.",
     );
   }
   if (viewContexts.size) parts.push("Context from the views the user interacted with:\n" + [...viewContexts.values()].join("\n"));

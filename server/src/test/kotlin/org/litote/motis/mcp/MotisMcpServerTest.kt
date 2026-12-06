@@ -100,6 +100,15 @@ class MotisMcpServerTest {
     }
 
     @Test
+    fun `the stop of departures and the origin of plan_journey are required, for a constrained decoding`() {
+        withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
+            val tools = client.listTools().tools.associateBy { it.name }
+            assertEquals(listOf("stop"), tools.getValue("departures").inputSchema.required)
+            assertEquals(listOf("from", "to"), tools.getValue("plan_journey").inputSchema.required)
+        }
+    }
+
+    @Test
     fun `views are html resources with the tiles CSP and configuration`() {
         withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
             val resource = client.listResources().resources.single { it.uri == TEST_APP_VIEWS[UiView.EXPLORER].uri }
