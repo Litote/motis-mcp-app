@@ -142,7 +142,7 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
     const whole = await callTool<DeparturesResult>(
       app,
       "departures",
-      { ...rest, stopId: board.stop.stopId, station: true, count: 1 },
+      { stop: board.stop.name, ...rest, stopId: board.stop.stopId, station: true, count: 1 },
       { quiet: true },
     );
     if (rendering !== lastRender || !whole.stationLines) return;
@@ -177,6 +177,7 @@ async function loadOpposite(pageCursor?: string): Promise<void> {
     const data = await callTool<DeparturesResult>(app, "departures", {
       ...boardArgs,
       stopId: boardArgs.stopId ?? board.stop.stopId,
+      stop: boardArgs.stop ?? board.stop.name,
       arriveBy: !board.arriveBy,
       // the station chosen is a destination of the departures, not where the arrivals come from
       via: undefined,
@@ -618,7 +619,9 @@ const cacheKey = (args: Args) =>
  */
 async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
-  boardArgs = { ...boardArgs, ...rest, stopId: boardArgs.stopId ?? (current?.kind === "departures" ? current.stop.stopId : undefined) };
+  const stop = current?.kind === "departures" ? current.stop : undefined;
+  // 'stop' is required by the schema of departures: a host may check the arguments of the calls of the views
+  boardArgs = { ...boardArgs, ...rest, stopId: boardArgs.stopId ?? stop?.stopId, stop: boardArgs.stop ?? stop?.name };
   const request = ++lastReload;
   const args = { ...boardArgs, pageCursor };
   const key = cacheKey(args);

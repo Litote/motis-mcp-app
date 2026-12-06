@@ -184,7 +184,7 @@ async function openStop(marker: L.CircleMarker, stop: PlaceDto): Promise<void> {
   const header = `<strong>${esc(stop.name)}</strong>`;
   marker.bindPopup(`${header}<div class="muted">${t("explorer.loadingDepartures")}</div>`, { maxWidth: 320 }).openPopup();
   try {
-    const result = await callTool<DeparturesResult>(app, "departures", { stopId: stop.stopId, count: 8 });
+    const result = await callTool<DeparturesResult>(app, "departures", { stopId: stop.stopId, stop: stop.name, count: 8 });
     const rows = result.stopTimes
       .map(
         (st) =>

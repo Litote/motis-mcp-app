@@ -74,6 +74,7 @@ describe("departures view", () => {
     expect(app.callServerTool).toHaveBeenCalledWith({
       name: "departures",
       arguments: {
+        stop: "Lyon Part Dieu",
         stopId: "IDFM:73626",
         station: true,
         modes: ["HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN"],
@@ -93,7 +94,7 @@ describe("departures view", () => {
     expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "departures",
-      arguments: { stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"] },
+      arguments: { stop: "Lyon Part Dieu", stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"] },
     });
     await flush();
     expect(rows()).toHaveLength(1);
@@ -104,7 +105,7 @@ describe("departures view", () => {
     $<HTMLButtonElement>("button[data-action=next]").click();
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "departures",
-      arguments: { stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"], pageCursor: bus.nextPageCursor },
+      arguments: { stop: "Lyon Part Dieu", stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"], pageCursor: bus.nextPageCursor },
     });
     await flush();
   });
@@ -550,7 +551,7 @@ describe("departures view", () => {
     const modes = ["HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN"];
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "departures",
-      arguments: { stopId: "S1", count: 3, modes, pageCursor: "LATER|1791864300" },
+      arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, modes, pageCursor: "LATER|1791864300" },
     });
     expect(document.querySelector("h3")).toBeNull();
 
@@ -577,13 +578,13 @@ describe("departures view", () => {
     app.answer({ ...board(), previousPageCursor: undefined, nextPageCursor: undefined });
     $("button[data-action=next]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, pageCursor: "LATER|1791864300" } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, pageCursor: "LATER|1791864300" } });
     expect($<HTMLButtonElement>("button[data-action=next]").disabled).toBe(true);
 
     app.answer({ ...board(), arriveBy: true, stopTimes: [] });
     $("button[data-action=arrivals]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, arriveBy: true } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, arriveBy: true } });
     expect($("#subtitle").textContent).toBe("Arrivals");
     expect($("#content").textContent).toContain("No arrival in this period.");
 
@@ -668,7 +669,7 @@ describe("departures view", () => {
       through.stopTimes = [through.stopTimes[1]];
       app.answer(through);
       await choose("Bruxelles Midi");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, via: "Bruxelles Midi" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, via: "Bruxelles Midi" } });
       expect(rows()).toHaveLength(1);
       // the stations of the other departures are still there to choose
       expect(options()).toHaveLength(4);
@@ -680,7 +681,7 @@ describe("departures view", () => {
       await flush();
       expect(app.callServerTool).toHaveBeenLastCalledWith({
         name: "departures",
-        arguments: { stopId: "S1", count: 3, via: "Bruxelles Midi", pageCursor: "LATER|1791864300" },
+        arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, via: "Bruxelles Midi", pageCursor: "LATER|1791864300" },
       });
 
       app.answer({ ...through, stopTimes: [] });
@@ -689,7 +690,7 @@ describe("departures view", () => {
 
       app.answer(board());
       await choose("");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3 } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3 } });
       expect(rows()).toHaveLength(3);
     });
 
@@ -705,7 +706,7 @@ describe("departures view", () => {
       app.answer(arrivals);
       $("button[data-action=arrivals]").click();
       await flush();
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
       expect(options()).toEqual(["All origins", "Marseille Saint-Charles"]);
       expect(destination().value).toBe("");
     });
@@ -796,7 +797,7 @@ describe("departures view", () => {
     // one refresh at a time
     $("#refresh").click();
     expect(app.callServerTool).toHaveBeenCalledTimes(3);
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", count: 3, arriveBy: true } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, arriveBy: true } });
 
     answer({ content: [], structuredContent: { ...board(), arriveBy: true, stopTimes: [] } });
     await flush();
@@ -1063,7 +1064,7 @@ describe("departures view", () => {
 
       await fullscreen(app, "fullscreen");
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
       expect(columns().map((c) => text(c.querySelector(".board-head")!))).toEqual(["Departures", "Arrivals"]);
       expect($("#subtitle").textContent).toMatch(/^Departures · Arrivals · /);
       expect(document.querySelector("button[data-action=arrivals]")).toBeNull();
@@ -1073,8 +1074,8 @@ describe("departures view", () => {
       app.answer(arrivals, board());
       $("button[data-action=next]").click();
       await flush();
-      expect(app.callServerTool).toHaveBeenCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true, pageCursor: "LATER|arrivals" } });
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", pageCursor: "LATER|1791864300" } });
+      expect(app.callServerTool).toHaveBeenCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true, pageCursor: "LATER|arrivals" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", pageCursor: "LATER|1791864300" } });
 
       await fullscreen(app, "inline");
       expect(columns()).toHaveLength(0);
@@ -1088,7 +1089,7 @@ describe("departures view", () => {
       await flush();
       app.answer(board());
       await fullscreen(app, "fullscreen");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: false } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: false } });
       const destination = $<HTMLSelectElement>("select[data-action=via]");
       expect(destination.options[0].textContent).toBe("All destinations");
 
@@ -1099,7 +1100,7 @@ describe("departures view", () => {
       destination.dispatchEvent(new Event("change"));
       await flush();
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: false, via: "Bruxelles Midi" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: false, via: "Bruxelles Midi" } });
       expect(columns().map((c) => text(c.querySelector(".board-head")!))).toEqual(["Departures", "Arrivals"]);
       expect(columns().map((c) => c.querySelectorAll("[data-index]").length)).toEqual([1, 3]);
     });
@@ -1113,7 +1114,7 @@ describe("departures view", () => {
       // the arrivals of all the origins beside the departures
       app.answer(board(), { ...board(), arriveBy: true });
       await fullscreen(app, "fullscreen");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "S1", arriveBy: true } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
       expect(columns().map((c) => c.querySelectorAll("[data-index]").length)).toEqual([3, 3]);
 
       await fullscreen(app, "inline");
@@ -1204,8 +1205,8 @@ describe("departures view", () => {
       await flush();
 
       expect(app.callServerTool.mock.calls.map(([call]) => call)).toEqual([
-        { name: "departures", arguments: { stopId: "S1" } },
-        { name: "departures", arguments: { stopId: "S1", arriveBy: true } },
+        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1" } },
+        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } },
         { name: "trip_details", arguments: { tripId: board().stopTimes[0].tripId } },
       ]);
       expect(columns()).toHaveLength(2);
