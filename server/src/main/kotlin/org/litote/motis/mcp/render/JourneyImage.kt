@@ -372,6 +372,10 @@ class JourneyImage(
                 yield(direction(leg))
                 leg.agency?.let { yield(it) }
                 leg.trainNumber?.let { yield(it) }
+                leg.train?.mission?.let { yield(it) }
+                // the track beside the stop (stop()), only when it is drawn
+                leg.from.track?.takeIf { it.isNotBlank() }?.let { yield(it) }
+                leg.to.track?.takeIf { it.isNotBlank() }?.let { yield(it) }
             }
             site?.let { yield(it) }
             source?.let { yield(it) }
@@ -393,7 +397,7 @@ class JourneyImage(
                     detail?.first?.legs.orEmpty().filter(::transit).map { leg ->
                         listOfNotNull(
                             "${time(leg.startTime, leg.from.tz)} ${leg.from.name}",
-                            leg.from.track?.let { messages.t("track", "track" to it) },
+                            leg.from.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) },
                             leg.line,
                             "${time(leg.endTime, leg.to.tz)} ${leg.to.name}",
                         ).joinToString(" · ")

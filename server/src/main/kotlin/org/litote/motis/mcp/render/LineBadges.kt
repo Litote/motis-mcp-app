@@ -39,10 +39,16 @@ internal object LineColors {
 
     fun line(mode: String, routeColor: String?, train: TrainDto?): String = sncf(train) ?: mode(mode, routeColor)
 
+    /** The 6 hex digits of a color, without its #: a 3-digit one (#fc0) expanded, as in the views (format.ts). */
+    private fun sixDigits(hex: String): String? {
+        val value = hex.removePrefix("#")
+        val six = if (value.length == 3) value.map { "$it$it" }.joinToString("") else value
+        return six.takeIf { HEX.matches(it) }
+    }
+
     /** [hex] mixed with white (positive [amount]) or black (negative), [amount] in -1..1. */
     fun shade(hex: String, amount: Double): String {
-        val value = hex.removePrefix("#")
-        if (!HEX.matches(value)) return hex
+        val value = sixDigits(hex) ?: return hex
         val target = if (amount > 0) 255 else 0
         return "#" + (0..2).joinToString("") { i ->
             val c = value.substring(i * 2, i * 2 + 2).toInt(16)
@@ -53,8 +59,7 @@ internal object LineColors {
     /** Text color on [background]: [textColor] when it differs from it, else dark on a light color, white on a dark one. */
     fun textOn(background: String, textColor: String? = null): String {
         if (textColor != null && !textColor.equals(background, ignoreCase = true)) return textColor
-        val value = background.removePrefix("#")
-        if (!HEX.matches(value)) return "#ffffff"
+        val value = sixDigits(background) ?: return "#ffffff"
         val (r, g, b) = (0..2).map { value.substring(it * 2, it * 2 + 2).toInt(16) }
         return if (0.299 * r + 0.587 * g + 0.114 * b > 160) "#111111" else "#ffffff"
     }

@@ -51,7 +51,10 @@ import org.litote.motis.mcp.dto.LegPolylines
 import org.litote.motis.mcp.tools.ToolErrorRecorder
 import org.litote.motis.mcp.tools.ToolOutput
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 
 private val logger = KotlinLogging.logger {}
@@ -94,6 +97,8 @@ class SharedImages(
         val tool: String,
         val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject,
         val image: (Drawing) -> SharedImage,
+        /** True when a local `time` of the URL (without offset) fixes the time of the image, as `at` does. */
+        val localTime: Boolean = false,
     )
 
     /** The itineraries drawn: the count of the URL, the rows of a card at most. */
@@ -146,23 +151,35 @@ class SharedImages(
             "journey" to
                 View(
                     "plan_journey",
+                    localTime = true,
                     image = { d ->
                         val journey = json.decodeFromJsonElement(JourneyResult.serializer(), ToolOutput.viewData(d.result) ?: JsonObject(emptyMap()))
                         // the paths of the legs, for the views only: in the _meta of the result
                         val paths = (d.result.meta?.get(LEG_POLYLINES_META) as? JsonObject)?.let { json.decodeFromJsonElement(LegPolylines.serializer(), it) }
-                        JourneyImage(journey, paths, d.layout, d.messages, d.at, site, source, maxRows = journeyRows(d.parameters, d.layout))
+                        // a local time of the URL: in the time zone of the origin, as the tool reads it
+                        val asked =
+                            localTime(d.parameters)?.takeIf { d.parameters["at"] == null }?.let { time ->
+                                time.atZone(journey.from.tz?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC).toInstant()
+                            }
+                        JourneyImage(journey, paths, d.layout, d.messages, asked ?: d.at, site, source, maxRows = journeyRows(d.parameters, d.layout))
                     },
                     arguments = { parameters, layout, messages, at ->
-                        val to = parameters.text("to") ?: throw InvalidShareRequest("'from' and 'to' are required")
-                        val from = parameters.text("from") ?: throw InvalidShareRequest("'from' and 'to' are required")
+                        val to = parameters.text("to") ?: throw InvalidShareRequest("'to' is required")
+                        val from = parameters.text("from")
+                        // the position of the user: the origin without 'from', as for the tool
+                        val position = parameters.text("position")
+                        if (from == null && position == null) throw InvalidShareRequest("'from' or 'position' is required")
                         JsonObject(
                             buildMap {
-                                put("from", JsonPrimitive(from))
+                                from?.let { put("from", JsonPrimitive(it)) }
+                                position?.let { put("position", JsonPrimitive(it)) }
                                 put("to", JsonPrimitive(to))
-                                at?.let { put("time", JsonPrimitive(it.toString())) }
+                                (at?.toString() ?: localTime(parameters)?.toString())?.let { put("time", JsonPrimitive(it)) }
                                 put("count", JsonPrimitive(journeyRows(parameters, layout)))
                                 parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
                                 parameters.text("modes")?.let { put("modes", JsonPrimitive(it)) }
+                                // the options of the itineraries, as given: checked by the tool (an invalid one is a 400)
+                                JOURNEY_OPTIONS.forEach { name -> parameters.text(name)?.let { put(name, JsonPrimitive(it)) } }
                                 put("language", JsonPrimitive(messages.language))
                             },
                         )
@@ -203,7 +220,8 @@ class SharedImages(
             } catch (e: InvalidShareRequest) {
                 return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
             }
-        val cache = if (parameters["at"] != null) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
+        val fixed = parameters["at"] != null || (shared.localTime && parameters["time"] != null)
+        val cache = if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         image.undrawableText()?.let {
             // a link preview (og:image of the pages /v, which cannot know the names of the result): the image of the site
@@ -244,6 +262,19 @@ class SharedImages(
         return tool.handler(DetachedConnection, CallToolRequest(CallToolRequestParams(name = name, arguments = arguments)))
     }
 
+    /**
+     * The local date-time of the `time` of the URL (without offset, e.g. 2026-12-24T18:00), read by the tool in the time
+     * zone of the origin; null without `time`. A `time` with an offset is given as `at`.
+     */
+    private fun localTime(parameters: Parameters): LocalDateTime? =
+        parameters.text("time")?.let {
+            try {
+                LocalDateTime.parse(it.replace(' ', 'T'))
+            } catch (_: DateTimeParseException) {
+                throw InvalidShareRequest("'time' must be a local ISO-8601 date-time, e.g. 2026-12-24T18:00 (else give 'at')")
+            }
+        }
+
     private fun instant(value: String): Instant =
         try {
             parseInstant(value)
@@ -264,6 +295,9 @@ class SharedImages(
 
         /** Departures asked to the tool for each row of an image: 90 at most ([MAX_FULL_ROWS]), the tool accepts 100. */
         private const val DEPARTURES_FETCHED_PER_ROW = 3
+
+        /** Options of plan_journey kept in the image of a journey, as they change its itineraries. */
+        val JOURNEY_OPTIONS = listOf("until", "maxTransfers", "maxWalkMinutes", "walkingSpeed", "wheelchair", "transferMargin", "bike")
 
         /** Longest text argument (a stop name). */
         private const val MAX_TEXT = 200

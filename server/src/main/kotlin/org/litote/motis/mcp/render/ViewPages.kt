@@ -17,6 +17,7 @@ import io.ktor.server.routing.head
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
@@ -53,6 +54,8 @@ class ViewPages(
         val imageArguments: Set<String>? = null,
         /** True when the URL has what its image needs, which can be drawn. */
         val hasImage: (Parameters) -> Boolean = { false },
+        /** True when its image reads a local `time` (without offset) in the time zone of the place, as the tool. */
+        val localTime: Boolean = false,
     )
 
     private val views: Map<String, PageView> =
@@ -70,9 +73,13 @@ class ViewPages(
                 PageView(
                     "viewer.view.journey",
                     { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") },
-                    imageArguments = setOf("from", "to", "arriveBy", "modes"),
-                    // both places, whose names the fonts of the images can draw
-                    hasImage = { p -> listOf("from", "to").all { p[it]?.takeIf(String::isNotBlank)?.let(DeparturesImage::drawable) == true } },
+                    imageArguments = setOf("from", "position", "to", "arriveBy", "modes") + SharedImages.JOURNEY_OPTIONS,
+                    // both places (the position of the user without 'from'), whose names the fonts of the images can draw
+                    hasImage = { p ->
+                        val drawable = { name: String -> p[name]?.takeIf(String::isNotBlank)?.let(DeparturesImage::drawable) == true }
+                        drawable("to") && (drawable("from") || (p["from"].isNullOrBlank() && !p["position"].isNullOrBlank()))
+                    },
+                    localTime = true,
                 ),
             "area" to PageView("viewer.view.area", { it["place"] }),
             "line" to PageView("viewer.view.line", { null }),
@@ -97,7 +104,10 @@ class ViewPages(
                     kept.forEach { name -> parameters.getAll(name)?.let { appendAll(name, it) } }
                     append("layout", Layout.CARD.value)
                     append("lang", Messages.of(parameters["lang"]).language)
-                    append("at", at(parameters["time"]).toString())
+                    val time = parameters["time"]?.trim()?.takeIf { it.isNotEmpty() }
+                    val instant = time?.let(::instantOrNull)
+                    // a local time: the one of the shared journey, read by the image in the time zone of its origin
+                    if (instant == null && time != null && page.localTime && isLocalTime(time)) append("time", time) else append("at", (instant ?: now()).toString())
                 }
                 Preview("$origin$IMAGES_PATH/$view.png?${arguments.formUrlEncode()}", 1200, 630, heading)
             } ?: Preview("$origin/social-preview.png", 1280, 640, DEFAULT_IMAGE_ALT)
@@ -136,16 +146,24 @@ class ViewPages(
 
     private class Preview(val url: String, val width: Int, val height: Int, val alt: String)
 
-    /** Time of the preview of a board: the `time` of the URL when it is an instant, else now rounded down to 5 minutes. */
-    private fun at(time: String?): Instant =
-        time?.let {
-            try {
-                // the + of an offset written as is in a URL is decoded as a space
-                parseInstant(it)
-            } catch (_: DateTimeParseException) {
-                null
-            }
-        } ?: clock().truncatedTo(ChronoUnit.MINUTES).let { it.minusSeconds(it.epochSecond / 60 % 5 * 60) }
+    /** The `time` of the URL when it is an instant (the + of an offset written as is in a URL is decoded as a space). */
+    private fun instantOrNull(time: String): Instant? =
+        try {
+            parseInstant(time)
+        } catch (_: DateTimeParseException) {
+            null
+        }
+
+    private fun isLocalTime(time: String): Boolean =
+        try {
+            LocalDateTime.parse(time.replace(' ', 'T'))
+            true
+        } catch (_: DateTimeParseException) {
+            false
+        }
+
+    /** Time of the preview without time: now, rounded down to 5 minutes. */
+    private fun now(): Instant = clock().truncatedTo(ChronoUnit.MINUTES).let { it.minusSeconds(it.epochSecond / 60 % 5 * 60) }
 
     private fun query(parameters: Parameters, exclude: Set<String>): String {
         val kept = Parameters.build { parameters.entries().filter { (name, _) -> name !in exclude }.forEach { (name, values) -> appendAll(name, values) } }

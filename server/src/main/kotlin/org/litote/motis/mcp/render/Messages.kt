@@ -83,7 +83,7 @@ class Messages private constructor(val language: String, private val messages: M
                 "cs" -> if (n == 1L) "one" else if (n in 2..4) "few" else "other"
                 "pl" -> if (n == 1L) "one" else if (few) "few" else "many"
                 "ru", "uk" -> if (mod10 == 1L && mod100 != 11L) "one" else if (few) "few" else "many"
-                "ro" -> if (n == 1L) "one" else if (n == 0L || mod100 in 2..19) "few" else "other"
+                "ro" -> if (n == 1L) "one" else if (n == 0L || mod100 in 1..19) "few" else "other"
                 else -> if (n == 1L) "one" else "other"
             }
         }

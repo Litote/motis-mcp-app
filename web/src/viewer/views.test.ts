@@ -104,6 +104,10 @@ describe("views without an assistant", () => {
     expect(imageUrl("https://e.org", "departures", { stop: "X", count: 50 }, "full", "en")).toBe("https://e.org/img/departures.png?stop=X&count=30&lang=en&layout=full");
     // the itineraries of a journey: 10 at most
     expect(imageUrl("https://e.org", "journey", { from: "A", to: "B", count: 20 }, "full", "en")).toBe("https://e.org/img/journey.png?from=A&to=B&count=10&lang=en&layout=full");
+    // the local time of a journey: read by its image in the time zone of its origin
+    expect(imageUrl("https://e.org", "journey", { position: "48.87,2.35", to: "B", time: "2026-12-24T18:00", wheelchair: true }, "card", "en")).toBe(
+      "https://e.org/img/journey.png?position=48.87%2C2.35&to=B&time=2026-12-24T18%3A00&wheelchair=true&lang=en&layout=card",
+    );
     // a local time is not an instant: the image of now
     expect(imageUrl("https://e.org", "departures", { stop: "X", time: "2026-12-24T18:00" }, "full", "en", "txt")).toBe(
       "https://e.org/img/departures.txt?stop=X&lang=en&layout=full",

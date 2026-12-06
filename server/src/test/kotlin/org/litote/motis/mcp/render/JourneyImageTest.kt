@@ -114,6 +114,8 @@ class JourneyImageTest {
         assertEquals(listOf("one", "few", "many", "many", "few"), listOf(1L, 2L, 5L, 12L, 22L).map { Messages.pluralCategory("pl", it) })
         assertEquals(listOf("one", "few", "many", "one", "many"), listOf(1L, 3L, 5L, 21L, 11L).map { Messages.pluralCategory("ru", it) })
         assertEquals(listOf("other", "one"), listOf(0L, 1L).map { Messages.pluralCategory("pt-PT", it) })
+        // as Intl.PluralRules (CLDR): 101 is "few" in Romanian
+        assertEquals(listOf("few", "one", "few", "other", "few", "other"), listOf(0L, 1L, 19L, 20L, 101L, 120L).map { Messages.pluralCategory("ro", it) })
         assertEquals("2 correspondances", Messages.of("fr").plural("transfers", 2))
         assertEquals("0 correspondance", Messages.of("fr").plural("transfers", 0))
         assertEquals("5 пересадок", Messages.of("ru").plural("transfers", 5))
@@ -156,6 +158,31 @@ class JourneyImageTest {
     }
 
     @Test
+    fun `a track the fonts cannot draw refuses the full image, a blank one is left out`() {
+        fun withTrack(track: String) =
+            PARIS_FRANKFURT.copy(
+                itineraries =
+                    listOf(
+                        itinerary(
+                            leg("HIGHSPEED_RAIL", PARIS_EST.copy(track = track), FRANKFURT, "2026-12-05T07:10:00Z", "2026-12-05T11:02:00Z", "ICE 9553", "DB Fernverkehr AG", "Frankfurt (Main) Hauptbahnhof", "9553", 3, "EC0016"),
+                        ),
+                    ),
+            )
+        assertEquals("1番線", JourneyImage(withTrack("1番線"), null, Layout.FULL, Messages.of("en"), AT, null, null).undrawableText())
+        // the card has no timeline: its tracks are not drawn
+        assertNull(JourneyImage(withTrack("1番線"), null, Layout.CARD, Messages.of("en"), AT, null, null).undrawableText())
+        val blank = JourneyImage(withTrack(" "), null, Layout.FULL, Messages.of("en"), AT, null, null)
+        assertNull(blank.undrawableText())
+        assertTrue(blank.altText().contains("\n08:10 Paris Est · ICE 9553 · 12:02"), blank.altText())
+    }
+
+    @Test
+    fun `a color of 3 digits is shaded and read as the views do`() {
+        assertEquals(LineColors.shade("#ffcc00", -0.5), LineColors.shade("#fc0", -0.5))
+        assertEquals("#111111", LineColors.textOn("#fc0"))
+    }
+
+    @Test
     fun `a journey without itinerary says so`() {
         val none = PARIS_FRANKFURT.copy(itineraries = emptyList())
         val image = JourneyImage(none, null, Layout.FULL, Messages.of("en"), AT, null, null)
@@ -176,7 +203,34 @@ class JourneyImageTest {
             val plan = motis.requests.first { it.url.encodedPath == "/api/v6/plan" }.url.parameters
             assertEquals("2026-12-05T07:00:00Z", plan["time"])
             assertEquals(HttpStatusCode.BadRequest, images.answer("journey", "txt", parameters("from" to "Paris")).status)
+            assertEquals(HttpStatusCode.BadRequest, images.answer("journey", "txt", parameters("to" to "Lyon")).status)
             assertEquals(HttpStatusCode.BadRequest, images.answer("journey", "txt", parameters("from" to "Paris", "to" to "Lyon", "count" to "11")).status)
+        }
+
+    @Test
+    fun `the image of a journey keeps the options of the itineraries, the position as origin and a local time`() =
+        runBlocking {
+            val motis = transitous()
+            val config = MotisMcpConfig(contact = "https://example.org/tests")
+            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEWS, InMemoryCityStationsStore())
+            val images = SharedImages(server, null, "Errance", "Transitous") { AT }
+            val answer =
+                images.answer(
+                    "journey",
+                    "txt",
+                    parameters("position" to "48.87,2.35", "to" to "50.1,8.66", "time" to "2026-12-24T18:00", "maxTransfers" to "0", "wheelchair" to "true"),
+                )
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+            // a local time fixes the image, as 'at'
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, answer.cacheSeconds)
+            val plan = motis.requests.first { it.url.encodedPath == "/api/v6/plan" }.url.parameters
+            assertTrue(plan["fromPlace"].orEmpty().startsWith("48.87,2.35"), plan["fromPlace"])
+            assertEquals("0", plan["maxTransfers"])
+            assertEquals("WHEELCHAIR", plan["pedestrianProfile"])
+            // the local time in the time zone of the origin (Paris: +01:00 in December)
+            assertEquals("2026-12-24T17:00:00Z", plan["time"])
+            // an invalid option is refused by the tool
+            assertEquals(HttpStatusCode.BadRequest, images.answer("journey", "txt", parameters("from" to "48.87,2.35", "to" to "50.1,8.66", "maxTransfers" to "many")).status)
         }
 
     @Test
