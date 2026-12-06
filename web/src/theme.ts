@@ -69,6 +69,16 @@ export function chooseTheme(choice: ThemeChoice): void {
   notify();
 }
 
+/**
+ * Shows the page in the theme [choice] without remembering it: the theme given by the URL of a page (an embedded view),
+ * which must not change the one of the chat.
+ */
+export function showTheme(choice: Theme): void {
+  chosen = choice;
+  applyTheme();
+  notify();
+}
+
 /** Next choice of the theme button: system, light, dark, then system again. */
 export function nextTheme(choice: ThemeChoice): ThemeChoice {
   if (!choice) return "light";

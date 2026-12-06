@@ -1,0 +1,113 @@
+# Views without an assistant
+
+The views of the tools (departure boards, journeys, maps…) can be opened without an assistant, from a URL: the page
+calls the tool with the arguments of the URL and shows its view, as the chat does after a tool call of the model. A form
+changes the arguments, and the URL of the page is its permalink. No model is called, no account is needed.
+
+```
+https://errance.litote.org/v/departures?stop=Lyon%20Part-Dieu
+https://errance.litote.org/v/journey?from=Lyon%20Part-Dieu&to=Grenoble
+```
+
+The same page can be embedded in another site with an iframe, and shared on social networks: its link preview is an
+image of the result (see [Images of the results](IMAGES.md)).
+
+## Views
+
+| View         | Tool            | Arguments |
+|--------------|-----------------|-----------|
+| `departures` | `departures`    | `stop` (or `stopId`), `time`, `arriveBy`, `count`, `modes`, `station`, `lines`, `via` |
+| `journey`    | `plan_journey`  | `from` (or `position`, `lat,lon`), `to`, `time`, `arriveBy`, `modes`, `maxTransfers`, `wheelchair`, `count`… |
+| `area`       | `explore_area`  | `place`, `radiusKm` (or `minLat`, `minLon`, `maxLat`, `maxLon`), `modes` |
+| `reach`      | `reachability`  | `place`, `maxTravelTimeMinutes`, `time`, `arriveBy`, `maxTransfers`, `modes` |
+| `rentals`    | `rentals`       | `place`, `radiusKm` (or `minLat`, `minLon`, `maxLat`, `maxLon`), `providers`, `withVehicles` |
+| `trip`       | `trip_details`  | `tripId` (given by a departure or a journey) |
+| `line`       | `route_details` | `routeIdx` (given by an area) |
+
+The arguments are those of the tool (see the [MCP server reference](MCP-SERVER.md)): booleans as `true`, lists
+comma-separated (`modes=TRAM,BUS`), dates in ISO-8601, with an offset or in the local time of the place
+(`time=2026-12-24T18:00`). An argument the tool does not know is ignored.
+
+The page itself takes:
+
+| Parameter | Default                    | Description |
+|-----------|----------------------------|-------------|
+| `lang`    | the language of the browser | Language of the texts and of the names of the places (`fr`, `de`, `ja`…). Not remembered. |
+| `theme`   | the theme of the browser    | `light` or `dark`. Not remembered. |
+| `embed`   | —                           | `1`: the view only, without the header and the form, for an iframe. |
+
+Without its required arguments (`stop` or `stopId`, `from` and `to`, `place` or the bounds of an area…), the page shows
+only its form.
+
+From the web chat, the link **Open on its own / share** under each view opens its page, with the arguments of the tool
+call of the model but the position of the user (`position`, any place given as `lat,lon` and the bounds of an area),
+not shared.
+
+## Share
+
+The **Share** panel of a page gives its link, the code to embed it and, for a departures board, its images and their
+text alternative.
+
+On Mastodon (and the other sites reading [Open Graph](https://ogp.me/)), the link of a page shows a preview:
+
+- a departures board: its image (`/img/departures.png?…&layout=card`) at the time of the post, rounded to 5 minutes (or
+  at the `time` of the URL, when it is an instant);
+- the other views, a board without stop or with a name in a script the images cannot draw (Chinese, Arabic…), a server
+  without the native library of the images: the image of the site, for now.
+
+A post with an image attached has no link preview: attach the image of the board instead (`layout=full`), with its text
+alternative as its description.
+
+## Embed in a site
+
+```html
+<iframe
+  src="https://errance.litote.org/v/departures?stop=Lyon%20Part-Dieu&embed=1&lang=fr"
+  title="Departures from Lyon Part-Dieu"
+  width="100%" height="600" style="border: 0"
+  loading="lazy"></iframe>
+```
+
+The embedded page shows the view and a link to its full page. The view itself runs in a sandboxed frame of another
+origin, as in the chat: it cannot reach the embedding site, which cannot reach it either.
+
+### Height
+
+The height of a view depends on its result (a board of 20 departures is longer than one of 5). The embedded page sends
+its height to the embedding page as a message, `{ type: "errance:resize", height }` (in CSS pixels), each time it
+changes. To follow it:
+
+```html
+<iframe id="departures" src="https://errance.litote.org/v/departures?stop=Lyon%20Part-Dieu&embed=1"
+  title="Departures" width="100%" height="600" style="border: 0"></iframe>
+<script>
+  window.addEventListener("message", (event) => {
+    if (event.origin !== "https://errance.litote.org" || event.data?.type !== "errance:resize") return;
+    const frame = document.getElementById("departures");
+    if (event.source === frame.contentWindow) frame.height = String(event.data.height);
+  });
+</script>
+```
+
+The message is sent to the origin of the embedding page only, known from the browser, or else from the referrer: with
+`referrerpolicy="no-referrer"` on the iframe, it is not sent in Firefox.
+
+Without it, the iframe keeps its height and the view scrolls inside it.
+
+### Content Security Policy
+
+A site with a Content Security Policy allows the frame with `frame-src https://errance.litote.org`. The pages `/v` can
+be embedded by any site (`frame-ancestors *`); the chat itself cannot be embedded.
+
+## How it works
+
+The page `/v/<view>` is written by the MCP server (`server/…/render/ViewPages.kt`): its title and its link preview
+(`og:*` tags) come from the arguments of the URL, without calling the tool, and its script is the viewer of the web app
+(`web/src/viewer/`, built at the stable path `/viewer/viewer.js`). The viewer connects to the MCP endpoint, calls the
+tool, and shows its view in the sandbox of the chat (`McpAppView`).
+
+| Deployment                     | Pages `/v` and images `/img`                                                       |
+|--------------------------------|------------------------------------------------------------------------------------|
+| AWS ([infra/](../infra/))      | CloudFront to the Lambda, cached a minute by query string (`infra/web.tf`)          |
+| Docker ([self-hosting](SELF-HOSTING.md)) | nginx of the web image to the MCP server (`MCP_UPSTREAM`), with the `X-Forwarded-Host` and `X-Forwarded-Proto` of a reverse proxy in front of it |
+| Development                    | `npm run dev` in `web/`, then http://localhost:5173/viewer.html?view=departures&stop=… (the link of the chat opens it) |

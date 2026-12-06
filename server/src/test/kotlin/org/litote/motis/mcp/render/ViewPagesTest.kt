@@ -1,0 +1,149 @@
+package org.litote.motis.mcp.render
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.parametersOf
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ViewPagesTest {
+    private val pages = ViewPages("Errance") { Instant.parse("2026-12-05T13:07:42Z") }
+
+    private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { (name, value) -> name to listOf(value) })
+
+    private fun meta(html: String, property: String): String? =
+        Regex("""<meta (?:property|name)="${Regex.escape(property)}" content="([^"]*)" />""").find(html)?.groupValues?.get(1)
+
+    @Test
+    fun `the page of a departures board has the image of the board as link preview, at a time rounded to 5 minutes`() {
+        val answer = pages.page("departures", parameters("stop" to "Lyon Part-Dieu", "lang" to "fr", "embed" to "1", "count" to "3"), "https://errance.litote.org")
+        assertEquals(HttpStatusCode.OK, answer.status)
+        assertEquals(ViewPages.PAGE_CACHE_SECONDS, answer.cacheSeconds)
+        val html = answer.text
+        assertTrue("<html lang=\"fr\">" in html)
+        assertTrue("<title>Départs · Lyon Part-Dieu — Errance</title>" in html, html)
+        assertEquals("Départs · Lyon Part-Dieu", meta(html, "og:title"))
+        assertEquals(
+            "https://errance.litote.org/img/departures.png?stop=Lyon+Part-Dieu&amp;layout=card&amp;lang=fr&amp;at=2026-12-05T13%3A05%3A00Z",
+            meta(html, "og:image"),
+        )
+        assertEquals("1200", meta(html, "og:image:width"))
+        assertEquals("Départs · Lyon Part-Dieu", meta(html, "og:image:alt"))
+        // the permalink of the page, without the arguments of its display
+        assertEquals("https://errance.litote.org/v/departures?stop=Lyon+Part-Dieu&amp;lang=fr&amp;count=3", meta(html, "og:url"))
+        assertEquals("summary_large_image", meta(html, "twitter:card"))
+        assertTrue("""<script type="module" src="/viewer/viewer.js"></script>""" in html)
+    }
+
+    @Test
+    fun `the preview of a board of a given time is the image of that time`() {
+        val html = pages.page("departures", parameters("stopId" to "stop", "time" to "2026-12-24T18:00:00Z"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-24T18%3A00%3A00Z"), meta(html, "og:image"))
+        assertTrue("<html lang=\"en\">" in html)
+        assertTrue("<title>Departures — Errance</title>" in html, "no stop name for a stop id")
+    }
+
+    @Test
+    fun `the preview of a board at a local time is the one of now, and a page without argument has no query`() {
+        val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-05T13%3A05%3A00Z"), meta(html, "og:image"))
+        val empty = pages.page("rentals", parameters(), "https://example.org").text
+        assertEquals("https://example.org/v/rentals", meta(empty, "og:url"))
+        assertTrue("<title>Shared mobility — Errance</title>" in empty, empty)
+    }
+
+    @Test
+    fun `a board without stop, or whose stop the images cannot draw, has the preview of the site`() {
+        assertEquals("https://example.org/social-preview.png", meta(pages.page("departures", parameters(), "https://example.org").text, "og:image"))
+        assertEquals(
+            "https://example.org/social-preview.png",
+            meta(pages.page("departures", parameters("stop" to "東京"), "https://example.org").text, "og:image"),
+        )
+    }
+
+    @Test
+    fun `the image keeps the arguments whatever their case, and the description names the source of the data`() {
+        val html = pages.page("departures", parameters("Stop" to "Lyon"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.startsWith("https://example.org/img/departures.png?stop=Lyon&amp;"), meta(html, "og:image"))
+        assertTrue(meta(html, "og:description")!!.endsWith("from open data (Transitous)."))
+        val other = ViewPages("Example", source = "motis.example.org").page("journey", parameters(), "https://example.org").text
+        assertTrue(meta(other, "og:description")!!.endsWith("from open data (motis.example.org)."), meta(other, "og:description"))
+    }
+
+    @Test
+    fun `a time with its offset but without seconds is the time of the preview`() {
+        val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00+01:00"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-24T17%3A00%3A00Z"), meta(html, "og:image"))
+        assertEquals(Instant.parse("2026-12-24T18:00:00Z"), parseInstant("2026-12-24T18:00Z"))
+    }
+
+    @Test
+    fun `the links of a page are on the configured public origin, not the one of the request`() {
+        val html = ViewPages("Errance", publicOrigin = "https://errance.litote.org").page("departures", parameters("stop" to "Lyon"), "https://evil.example").text
+        assertEquals("https://errance.litote.org/v/departures?stop=Lyon", meta(html, "og:url"))
+        assertTrue(meta(html, "og:image")!!.startsWith("https://errance.litote.org/img/"))
+        assertFalse("evil.example" in html)
+    }
+
+    @Test
+    fun `a server without images has the preview of the site`() {
+        val html = ViewPages("Errance", drawsImages = false).page("departures", parameters("stop" to "Lyon"), "https://example.org").text
+        assertEquals("https://example.org/social-preview.png", meta(html, "og:image"))
+    }
+
+    @Test
+    fun `the offset of a time written as is in a URL is read`() {
+        // the + decoded as a space
+        val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00:00 01:00"), "https://example.org").text
+        assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-24T17%3A00%3A00Z"), meta(html, "og:image"))
+    }
+
+    @Test
+    fun `the views without image have the preview of the site`() {
+        val html = pages.page("journey", parameters("from" to "Paris", "to" to "Lyon"), "https://example.org").text
+        assertEquals("Journey · Paris → Lyon", meta(html, "og:title"))
+        assertEquals("https://example.org/social-preview.png", meta(html, "og:image"))
+    }
+
+    @Test
+    fun `the page is in the language of the viewer, its image in English when the font has not the script of the language`() {
+        val html = pages.page("departures", parameters("stop" to "Kyoto", "lang" to "ja"), "https://example.org").text
+        assertTrue("<html lang=\"ja\">" in html)
+        assertEquals("発車 · Kyoto", meta(html, "og:title"))
+        assertTrue("&amp;lang=en&amp;" in meta(html, "og:image")!!, meta(html, "og:image"))
+        val lang = { tag: String -> Regex("<html lang=\"([^\"]+)\">").find(pages.page("line", parameters("lang" to tag), "https://example.org").text)?.groupValues?.get(1) }
+        assertEquals("zh-Hant", lang("zh-TW"))
+        assertEquals("zh-Hans", lang("zh-Hans-HK"))
+        assertEquals("zh-Hans", lang("zh"))
+        assertEquals("nb", lang("no"))
+    }
+
+    @Test
+    fun `the views opened from a link have their own title`() {
+        assertTrue("<title>Trip — Errance</title>" in pages.page("trip", parameters("tripId" to "x"), "https://example.org").text)
+        assertTrue("<title>Line — Errance</title>" in pages.page("line", parameters("routeIdx" to "3"), "https://example.org").text)
+    }
+
+    @Test
+    fun `the texts of the URL are escaped`() {
+        val html = pages.page("departures", parameters("stop" to "<script>\"&"), "https://example.org").text
+        assertFalse("<script>\"" in html)
+        assertTrue("&lt;script&gt;&quot;&amp;" in html)
+    }
+
+    @Test
+    fun `an unknown view is not found`() {
+        assertEquals(HttpStatusCode.NotFound, pages.page("unknown", parameters(), "https://example.org").status)
+    }
+
+    @Test
+    fun `the public origin comes from the proxy headers, else from the host`() {
+        assertEquals("https://errance.litote.org", publicOrigin("abc.lambda-url.eu-west-3.on.aws", "errance.litote.org", null))
+        assertEquals("http://localhost:3001", publicOrigin("localhost:3001", null, null))
+        assertEquals("https://example.org", publicOrigin("example.org", null, null))
+        assertEquals("http://example.org", publicOrigin("example.org", null, "http"))
+        assertEquals("https://a.example", publicOrigin("x", "a.example, b.example", "https, http"))
+    }
+}

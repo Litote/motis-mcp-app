@@ -12,6 +12,7 @@ import type {
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { callTool, connectMcp, modelTools, resultText } from "./mcp";
 import { t } from "./i18n";
+import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
 import { streamChat, type ChatDelta, type ChatMessage, type ChatToolCall } from "./openrouter";
 
@@ -36,13 +37,7 @@ export interface AgentSettings {
   onRunEnd?(): void;
 }
 
-/** Context sent by the views (ui/update-model-context), added to the system prompt. */
-const viewContexts = new Map<string, string>();
-
-export function setViewContext(toolCallId: string, text: string | null): void {
-  if (text) viewContexts.set(toolCallId, text);
-  else viewContexts.delete(toolCallId);
-}
+export { setViewContext } from "./viewContext";
 
 export function systemPrompt(
   instructions: string,
@@ -67,7 +62,8 @@ export function systemPrompt(
         "'from'), or as 'lat,lon' place of the other tools.",
     );
   }
-  if (viewContexts.size) parts.push("Context from the views the user interacted with:\n" + [...viewContexts.values()].join("\n"));
+  const viewContexts = viewContextTexts();
+  if (viewContexts.length) parts.push("Context from the views the user interacted with:\n" + viewContexts.join("\n"));
   return parts.join("\n\n");
 }
 

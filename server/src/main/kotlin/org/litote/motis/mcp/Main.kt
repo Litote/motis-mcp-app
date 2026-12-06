@@ -23,7 +23,9 @@ import kotlinx.io.buffered
 import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.render.ViewPages
 import org.litote.motis.mcp.render.sharedImages
+import org.litote.motis.mcp.render.viewPages
 import kotlin.system.exitProcess
 
 // lazy: the logging library must be configured before its first use (see main)
@@ -35,7 +37,8 @@ Usage: motis-mcp-app [--stdio | --http [--port <port>] [--host <host>]]
 
   --stdio          MCP over stdin/stdout (default)
   --http           MCP over Streamable HTTP, endpoint /mcp (and /mcp/chatgpt, /mcp/claude), and the images of the
-                   results at /img (e.g. /img/departures.png?stop=Lyon+Part-Dieu)
+                   results at /img (e.g. /img/departures.png?stop=Lyon+Part-Dieu), and the pages of the views without an
+                   assistant at /v, served with the web app (its script /viewer/viewer.js: see docs/EMBED.md)
   --port <port>    HTTP port (default 3001)
   --host <host>    HTTP bind address (default 127.0.0.1)
 
@@ -58,6 +61,8 @@ Environment:
                        without it, no image
   MOTIS_REPORTS_BUCKET S3 bucket of the problems reported from the views and the web chat (default: none, in the logs);
                        requires AWS_REGION
+  MOTIS_PUBLIC_URL     public origin of the web app, in the links of the pages /v (default: the host of the request, or
+                       the X-Forwarded-Host of a proxy)
 """
 
 /** Options of the command line. */
@@ -142,7 +147,9 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
             mcpStatelessStreamableHttp(path = MCP_ROUTE, allowedHosts = config.allowedHosts?.plus(listOf("localhost", "127.0.0.1"))) {
                 create(viewDomain(config), mcpHost())
             }
-            sharedImages(SharedImages.of(create(null, null), Resvg.load(), config))
+            val images = SharedImages.of(create(null, null), Resvg.load(), config)
+            sharedImages(images)
+            viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl))
         }.start(wait = true)
     } else {
         runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }

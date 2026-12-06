@@ -18,6 +18,8 @@ locals {
     # name of the instance shown by the MCP clients, e.g. Errance; its website: the web chat on the custom domain
     var.app_title != "" ? { MOTIS_APP_TITLE = var.app_title } : {},
     var.domain_name != "" ? { MOTIS_APP_WEBSITE_URL = "https://${var.domain_name}" } : {},
+    # the links of the pages /v on the custom domain, whatever the host of the request (*.cloudfront.net) and the cache
+    var.domain_name != "" ? { MOTIS_PUBLIC_URL = "https://${var.domain_name}" } : {},
     { for host, domain in local.view_domains : "MOTIS_VIEW_DOMAIN_${upper(host)}" => domain if domain != "" },
   )
 }

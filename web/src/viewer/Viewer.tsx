@@ -1,0 +1,419 @@
+/**
+ * Page of a view without an assistant (`/v/<view>?<arguments>`): a form of the arguments of its tool, the view of its
+ * result, and what to share it (its link, its images, the code to embed it). With `embed=1`, the view only, for an
+ * iframe of another site: its height is sent to the parent page (`errance:resize`).
+ */
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+import type { CallToolResult } from "@modelcontextprotocol/client";
+import { DEFAULT_TITLE, loadConfig } from "../config";
+import { language, t, useLanguage } from "../i18n";
+import { LanguagePicker } from "../LanguagePicker";
+import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
+import { ThemeButton } from "../ThemeButton";
+import { VIEWS, complete, imageUrl, localDateTime, permalink, replacedField, subject, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
+
+const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
+
+/** Message sent to the parent page of an embedded view when its height changes. */
+export const RESIZE_MESSAGE = "errance:resize";
+
+/** URL of the page of [view] with [params]: `/v/<view>`, or viewer.html?view= on the dev server. */
+function pageUrl(view: string, params: URLSearchParams): string {
+  if (window.location.pathname.startsWith("/v/")) return withQuery(`/v/${view}`, params);
+  const dev = new URLSearchParams(params);
+  dev.set("view", view);
+  return `${window.location.pathname}?${dev}`;
+}
+
+interface Call {
+  id: string;
+  /** The view of the call: a call of another view (before the back button of the browser) is not shown. */
+  view: string;
+  args: Record<string, unknown>;
+  result: CallToolResult;
+}
+
+/** Suggestions already searched, by text: each search is a tool call, counted by the rate limit of the server. */
+const suggestionCache = new Map<string, string[]>();
+
+/**
+ * Places matching [text] (search_places), for the suggestions of a place field: only for a text typed in it, not for the
+ * value of the URL (each search is a call to the server, counted by its rate limit, as the call of the view).
+ */
+function usePlaceSuggestions(mcp: McpServer | null, text: string | null): string[] {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    const key = `${language()}:${text?.trim().toLowerCase()}`;
+    if (!mcp || text === null || text.trim().length < 3) {
+      setNames([]);
+      return;
+    }
+    const cached = suggestionCache.get(key);
+    if (cached) {
+      setNames(cached);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      void callTool(mcp, "search_places", { text, limit: 6, language: language() }).then((result) => {
+        if (result.isError) return;
+        const matches = (result.structuredContent as { matches?: { name: string; area?: string }[] } | undefined)?.matches ?? [];
+        const found = [...new Set(matches.map((match) => match.name))];
+        suggestionCache.set(key, found);
+        if (active) setNames(found);
+      });
+    }, 500);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [mcp, text]);
+  return names;
+}
+
+/** Type of the input of a field (a checkbox has its own input). */
+const INPUT_TYPES: Record<Exclude<FieldType, "checkbox">, string> = { place: "text", number: "number", datetime: "datetime-local" };
+
+function FieldInput({
+  field,
+  value,
+  onChange,
+  mcp,
+  replaced,
+}: Readonly<{ field: Field; value: string; onChange(value: string): void; mcp: McpServer | null; replaced: boolean }>) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const suggestions = usePlaceSuggestions(field.type === "place" ? mcp : null, typed);
+  const id = `field-${field.name}`;
+  if (field.type === "checkbox") {
+    return (
+      <label className="viewer-check">
+        <input type="checkbox" checked={value === "true"} onChange={(event) => onChange(event.target.checked ? "true" : "")} />
+        {t(field.label)}
+      </label>
+    );
+  }
+  return (
+    <label className="viewer-field" htmlFor={id}>
+      <span>{t(field.label)}</span>
+      <input
+        id={id}
+        name={field.name}
+        type={INPUT_TYPES[field.type]}
+        required={field.required && !replaced}
+        min={field.min}
+        max={field.max}
+        step={field.step}
+        value={value}
+        list={field.type === "place" ? `${id}-list` : undefined}
+        autoComplete="off"
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(event.target.value);
+        }}
+      />
+      {field.type === "place" && (
+        <datalist id={`${id}-list`}>
+          {suggestions.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      )}
+    </label>
+  );
+}
+
+/** Values of the form from the arguments of the URL. */
+function formValues(view: ViewDefinition, params: URLSearchParams): Record<string, string> {
+  return Object.fromEntries(
+    view.fields.map((field) => {
+      const value = params.get(field.name) ?? "";
+      return [field.name, field.type === "datetime" ? localDateTime(value) : value];
+    }),
+  );
+}
+
+function CopyButton({ text, label }: Readonly<{ text: string; label: string }>) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void navigator.clipboard?.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+      }
+    >
+      {copied ? t("viewer.copied") : label}
+    </button>
+  );
+}
+
+function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDefinition; args: Record<string, unknown> }>) {
+  const origin = window.location.origin;
+  const lang = language();
+  const link = permalink(origin, name, args, lang);
+  const embedUrl = `${link}${link.includes("?") ? "&" : "?"}embed=1`;
+  const iframe = `<iframe src="${embedUrl}" title="${t(view.title)}" width="100%" height="600" style="border:0"></iframe>`;
+  const [altText, setAltText] = useState<string | null>(null);
+  useEffect(() => {
+    setAltText(null);
+    if (!view.image) return;
+    let active = true;
+    // the text of the image of this page, at its own origin
+    const url = new URL(imageUrl(origin, name, args, "full", lang, "txt"));
+    if (url.origin !== window.location.origin) return;
+    fetch(url)
+      .then((response) => (response.ok ? response.text() : null))
+      .then((text) => active && setAltText(text))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [origin, name, args, lang, view.image]);
+  return (
+    <details className="viewer-share">
+      <summary>{t("viewer.share")}</summary>
+      <div className="viewer-share-row">
+        <input readOnly value={link} aria-label={t("viewer.link")} onFocus={(event) => event.target.select()} />
+        <CopyButton text={link} label={t("viewer.copyLink")} />
+      </div>
+      {view.image && (
+        <>
+          <p className="viewer-share-images">
+            <a href={imageUrl(origin, name, args, "card", lang)} target="_blank" rel="noreferrer">
+              {t("viewer.imageCard")}
+            </a>
+            {" · "}
+            <a href={imageUrl(origin, name, args, "full", lang)} target="_blank" rel="noreferrer">
+              {t("viewer.imageFull")}
+            </a>
+          </p>
+          {altText && (
+            <div className="viewer-share-row">
+              <textarea readOnly rows={4} value={altText} aria-label={t("viewer.altText")} />
+              <CopyButton text={altText} label={t("viewer.copyAltText")} />
+            </div>
+          )}
+        </>
+      )}
+      <div className="viewer-share-row">
+        <textarea readOnly rows={3} value={iframe} aria-label={t("viewer.embed")} />
+        <CopyButton text={iframe} label={t("viewer.copyEmbed")} />
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Origin of the page embedding this one: given by the browser (ancestorOrigins), else by the referrer; null when the
+ * embedding page sends no referrer.
+ */
+export function parentOrigin(): string | null {
+  let origin: string | undefined = window.location.ancestorOrigins?.[0];
+  try {
+    origin ??= document.referrer ? new URL(document.referrer).origin : undefined;
+  } catch {
+    return null;
+  }
+  // an opaque origin ("null": a sandboxed page) cannot be the target of a message
+  return origin && /^https?:\/\//.test(origin) ? origin : null;
+}
+
+/** In an iframe of another site: the height of the page sent to it (only to it), as it changes. */
+function useParentResize(embedded: boolean) {
+  useEffect(() => {
+    const target = embedded && window.parent !== window ? parentOrigin() : null;
+    if (!target) return;
+    // the height of the content, not of the page: at least the one of the iframe
+    const root = document.getElementById("root")!;
+    const send = () => {
+      try {
+        window.parent.postMessage({ type: RESIZE_MESSAGE, height: Math.ceil(root.getBoundingClientRect().height) }, target);
+      } catch {
+        // a target the browser refuses: the iframe keeps its height
+      }
+    };
+    const observer = new ResizeObserver(send);
+    observer.observe(root);
+    send();
+    return () => observer.disconnect();
+  }, [embedded]);
+}
+
+export function Viewer() {
+  const shownLanguage = useLanguage();
+  const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
+  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const name = viewName(location) ?? "departures";
+  const view = VIEWS[name];
+  const embedded = params.get("embed") === "1";
+  const [title, setTitle] = useState(DEFAULT_TITLE);
+  const [mcp, setMcp] = useState<McpServer | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<string, string>>(() => (view ? formValues(view, params) : {}));
+  const [lastCall, setLastCall] = useState<Call | null>(null);
+  const call = lastCall?.view === name ? lastCall : null;
+  const [running, setRunning] = useState(false);
+  // the call in progress: aborted by the next one, so that its result is not shown in another view
+  const current = useRef<AbortController | null>(null);
+  const calls = useRef(0);
+  useParentResize(embedded);
+
+  useEffect(() => {
+    loadConfig().then((config) => setTitle(config.title?.trim() || DEFAULT_TITLE), () => {});
+    connectMcp().then(setMcp, (e: unknown) => setError(t("viewer.unavailable", { error: e instanceof Error ? e.message : String(e) })));
+    const onPop = () => setLocation({ pathname: window.location.pathname, search: window.location.search });
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // as the title written by the server, in the language shown
+  const heading = view ? [t(view.title), subject(name, params)].filter(Boolean).join(" · ") : "";
+  useEffect(() => {
+    if (heading) document.title = `${heading} — ${title}`;
+  }, [heading, title, shownLanguage]);
+
+  // the tool called with the arguments of the URL, at the opening of the page and when they change
+  const run = useCallback(
+    async (server: McpServer, callView: string, definition: ViewDefinition, urlParams: URLSearchParams) => {
+      current.current?.abort();
+      const controller = new AbortController();
+      current.current = controller;
+      const tool = server.tools.get(definition.tool);
+      const args = tool ? toolArguments(tool, urlParams) : {};
+      if (!tool || !complete(definition, tool, args)) {
+        setRunning(false);
+        setLastCall(null);
+        return;
+      }
+      const withLanguage = "language" in (tool.inputSchema.properties ?? {}) && args.language === undefined ? { ...args, language: language() } : args;
+      setRunning(true);
+      setError(null);
+      const result = await callTool(server, definition.tool, withLanguage, controller.signal);
+      if (controller.signal.aborted) return;
+      setRunning(false);
+      calls.current += 1;
+      setLastCall({ id: `viewer-${calls.current}`, view: callView, args, result });
+    },
+    [],
+  );
+
+  // the form of the URL: not when the server connects, which would erase what was typed meanwhile
+  useEffect(() => {
+    if (view) setValues(formValues(view, params));
+  }, [view, params]);
+
+  useEffect(() => {
+    if (view && mcp) void run(mcp, name, view, params);
+  }, [mcp, name, view, params, run]);
+
+  if (!view) return <p className="message-error">{t("viewer.unknown", { view: name })}</p>;
+
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const next = new URLSearchParams(params);
+    const shown = formValues(view, params);
+    for (const field of view.fields) {
+      const value = values[field.name]?.trim();
+      // unchanged: the value of the URL (a date-time with its offset, shown in local time)
+      if (value && value === shown[field.name] && params.get(field.name)) continue;
+      if (value) {
+        next.set(field.name, value);
+        // the field replaces its alternatives (the stop id, the bounds of an area…), used before it by the tool
+        field.alternatives?.flat().forEach((name) => next.delete(name));
+      } else next.delete(field.name);
+    }
+    next.delete("pageCursor");
+    // the same arguments: the view refreshed (a board some minutes later)
+    if (next.toString() === params.toString()) {
+      if (mcp) void run(mcp, name, view, next);
+      return;
+    }
+    window.history.pushState(null, "", pageUrl(name, next));
+    setLocation({ pathname: window.location.pathname, search: window.location.search });
+  };
+
+  const navigate = (target: string) => {
+    window.history.pushState(null, "", pageUrl(target, new URLSearchParams(params.get("lang") ? { lang: params.get("lang")! } : {})));
+    setLastCall(null);
+    setLocation({ pathname: window.location.pathname, search: window.location.search });
+  };
+
+  const viewPart = (
+    <>
+      {error && <p className="message-error">{error}</p>}
+      {running && !call && <div className="view view-loading" />}
+      {call?.result.isError && <div className="tool-error">{resultText(call.result)}</div>}
+      {call && !call.result.isError && (
+        <Suspense fallback={<div className="view view-loading" />}>
+          <McpAppView key={call.id} toolCallId={call.id} toolName={view.tool} args={call.args} result={call.result} onMessage={() => undefined} />
+        </Suspense>
+      )}
+    </>
+  );
+
+  if (embedded) {
+    // the page of the same URL, without embed
+    const fullParams = new URLSearchParams(params);
+    fullParams.delete("embed");
+    const full = pageUrl(name, fullParams);
+    return (
+      <div className="viewer viewer-embedded">
+        {viewPart}
+        <p className="viewer-credit">
+          <a href={full} target="_blank" rel="noreferrer">
+            {title} ↗
+          </a>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="viewer">
+      <header className="viewer-header">
+        <a className="viewer-home" href="/">
+          <img src="/logo.svg" alt="" width={28} height={28} />
+          <span>{title}</span>
+        </a>
+        <nav className="viewer-nav" aria-label={t("viewer.views")}>
+          {Object.entries(VIEWS)
+            .filter(([key, definition]) => definition.listed || key === name)
+            .map(([key, definition]) => (
+              <button key={key} type="button" className={key === name ? "active" : ""} aria-current={key === name ? "page" : undefined} onClick={() => navigate(key)}>
+                {t(definition.title)}
+              </button>
+            ))}
+        </nav>
+        <ThemeButton />
+        <LanguagePicker />
+      </header>
+      {view.fields.length > 0 && (
+        <form className="viewer-form" onSubmit={submit}>
+          {view.fields.map((field) => (
+            <FieldInput
+              key={field.name}
+              field={field}
+              mcp={mcp}
+              // given by an alternative of the URL (a stop id, the bounds of an area…): can stay empty
+              replaced={replacedField(field, params)}
+              value={values[field.name] ?? ""}
+              onChange={(value) => setValues((previous) => ({ ...previous, [field.name]: value }))}
+            />
+          ))}
+          <button type="submit" className="primary" disabled={!mcp || running}>
+            {running ? t("viewer.running") : t("viewer.show")}
+          </button>
+        </form>
+      )}
+      {!call && !running && !error && view.fields.length > 0 && <p className="viewer-hint">{t("viewer.hint")}</p>}
+      {call && !call.result.isError && <SharePanel name={name} view={view} args={call.args} />}
+      {viewPart}
+      <p className="viewer-assistant">
+        <a href="/">{t("viewer.assistant", { title })}</a>
+      </p>
+    </div>
+  );
+}
+

@@ -12,5 +12,7 @@ web/
 # the logo, embedded in the server (serverInfo.icons)
 !web/public/logo.svg
 !web/public/logo-128.png
+# the titles of the pages /v (render/ViewPages.kt)
+!web/src/locales/
 lambda/src/
 *.md

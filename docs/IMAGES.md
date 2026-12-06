@@ -29,14 +29,16 @@ seconds of the post. An invalid argument is a `400`, an unknown stop a `404`, wi
 minute. A failure of MOTIS is a `502` or a `503`, not cached: the next request may work.
 
 The embedded fonts have the Latin, Greek and Cyrillic letters only: a board with a name in other letters (Chinese,
-Japanese, Arabic…) has no image, a `422`, rather than blank names. Its text alternative works.
+Japanese, Arabic…) has no image, a `422`, rather than blank names; as a link preview (asked with `layout=card`, as the pages `/v` do), a redirection
+(`302`) to the image of the site. Its text alternative works.
 
 ## Mastodon
 
 - **Attached to a post**: download the image with `layout=full`, attach it, and paste its text alternative as the
   description of the image. Mastodon takes up to 4 images by post, of at most 16 MB and 3840×2160 pixels.
 - **Link preview**: Mastodon shows the `og:image` of the first link of a post, shrunk to about 640×360: the `card`
-  layout is made for it. A post with an image attached has no link preview.
+  layout is made for it, and is the preview of the page of a board (`/v/departures?stop=…`, see
+  [Views without an assistant](EMBED.md)). A post with an image attached has no link preview.
 
 The preview stays on each Mastodon server for about two weeks: the time of the data is written on the image.
 

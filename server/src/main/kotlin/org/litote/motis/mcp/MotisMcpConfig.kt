@@ -112,6 +112,9 @@ internal const val MAX_REQUESTS_PER_HOST = 16
  *
  * [reportsBucket] is the S3 bucket of the problems reported from the views and the web chat (in [awsRegion]), null to
  * write them in the logs, see [ProblemReports].
+ *
+ * [publicUrl] is the public origin of the web app (e.g. `https://errance.litote.org`), in the links of the pages of the
+ * views (/v); null to take it from the request (its host, or the X-Forwarded-Host of a proxy).
  */
 data class MotisMcpConfig(
     val contact: String?,
@@ -130,6 +133,7 @@ data class MotisMcpConfig(
     val sncfFeedBaseUrl: String = SNCF_FEED_BASE_URL,
     val s3Endpoint: String? = null,
     val reportsBucket: String? = null,
+    val publicUrl: String? = null,
 ) {
     init {
         require(contact != null || !isTransitous(baseUrl)) {
@@ -280,6 +284,7 @@ data class MotisMcpConfig(
                 sncfFeedBaseUrl = env["MOTIS_SNCF_FEED_BASE_URL"]?.takeIf { it.isNotBlank() } ?: SNCF_FEED_BASE_URL,
                 s3Endpoint = env["AWS_ENDPOINT_URL_S3"]?.takeIf { it.isNotBlank() },
                 reportsBucket = env["MOTIS_REPORTS_BUCKET"]?.takeIf { it.isNotBlank() },
+                publicUrl = env["MOTIS_PUBLIC_URL"]?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() },
             )
 
         private fun Map<String, String>.boolean(name: String): Boolean? =

@@ -79,13 +79,17 @@ function socialMeta(): Plugin {
 
 export default defineConfig({
   plugins: [react(), sandboxCsp(), socialMeta()],
-  server: { host: "127.0.0.1", port: 5173, strictPort: true },
+  // the images of the views (share panel of viewer.html) from the local MCP server
+  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/img": "http://localhost:3001" } },
   // same origins as the dev server: the built public/config.json applies
-  preview: { host: "127.0.0.1", port: 5173, strictPort: true },
+  // and the pages /v of the views (their script, /viewer/viewer.js, is in the build)
+  preview: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/img": "http://localhost:3001", "/v/": "http://localhost:3001" } },
   build: {
     rolldownOptions: {
-      input: { index: "index.html", sandbox: "sandbox.html" },
+      // viewer: the views without an assistant, loaded by the pages /v of the server at a stable path (its CSS inlined)
+      input: { index: "index.html", sandbox: "sandbox.html", viewer: "src/viewer/main.tsx" },
       output: {
+        entryFileNames: (chunk) => (chunk.name === "viewer" ? "viewer/viewer.js" : "assets/[name]-[hash].js"),
         // libraries in their own chunks: cached across deployments of the app code
         codeSplitting: {
           // a group must not pull the modules it depends on (Vite preload helper…), they stay in the shared chunks

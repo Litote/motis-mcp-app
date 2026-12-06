@@ -43,7 +43,7 @@ vi.mock("@modelcontextprotocol/ext-apps/app-bridge", () => ({
   buildAllowAttribute: (permissions?: { geolocation?: object }) => (permissions?.geolocation ? "geolocation" : ""),
 }));
 vi.mock("./mcp", () => ({ IMPLEMENTATION: { name: "test", version: "1" }, connectMcp: mocks.connectMcp, toolView: mocks.toolView }));
-vi.mock("./agent", () => ({ setViewContext: mocks.setViewContext }));
+vi.mock("./viewContext", () => ({ setViewContext: mocks.setViewContext }));
 vi.mock("./config", () => ({ loadConfig: async () => ({ sandboxUrl: "https://sandbox.example/sandbox.html" }) }));
 
 const { McpAppView } = await import("./McpAppView");

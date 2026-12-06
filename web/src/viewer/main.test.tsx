@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ render: vi.fn(), showLanguage: vi.fn(), loadLanguage: vi.fn(), showTheme: vi.fn() }));
+
+vi.mock("react-dom/client", () => ({ createRoot: () => ({ render: mocks.render }) }));
+vi.mock("../i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../i18n")>()),
+  showLanguage: mocks.showLanguage,
+  loadLanguage: mocks.loadLanguage,
+}));
+vi.mock("../theme", async (importOriginal) => ({ ...(await importOriginal<typeof import("../theme")>()), showTheme: mocks.showTheme }));
+vi.mock("./Viewer", () => ({ Viewer: () => null }));
+
+async function start(url: string) {
+  vi.resetModules();
+  document.body.innerHTML = '<div id="root"></div>';
+  window.history.replaceState(null, "", url);
+  await import("./main");
+}
+
+afterEach(() => {
+  vi.clearAllMocks();
+  document.head.querySelectorAll("style").forEach((style) => style.remove());
+});
+
+describe("viewer entry", () => {
+  it("shows the page in the theme and the language of its URL, with the styles inlined", async () => {
+    mocks.showLanguage.mockResolvedValue(true);
+    await start("/v/departures?stop=Lyon&theme=dark&lang=fr");
+
+    expect(mocks.showTheme).toHaveBeenCalledWith("dark");
+    expect(mocks.showLanguage).toHaveBeenCalledWith("fr");
+    expect(mocks.loadLanguage).not.toHaveBeenCalled();
+    expect(document.head.querySelectorAll("style")).toHaveLength(1);
+    expect(mocks.render).toHaveBeenCalledOnce();
+  });
+
+  it("shows the page in the language of the browser when the one of the URL is not translated", async () => {
+    mocks.showLanguage.mockResolvedValue(false);
+    await start("/v/departures?lang=xx&theme=blue");
+
+    expect(mocks.showTheme).not.toHaveBeenCalled();
+    expect(mocks.loadLanguage).toHaveBeenCalledOnce();
+  });
+});

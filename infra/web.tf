@@ -28,6 +28,20 @@ locals {
     "base-uri 'none'",
     "frame-ancestors 'none'",
   ])
+
+  # Pages of the views without an assistant (/v/<view>, server/…/render/ViewPages.kt): embeddable by any site, no model
+  # called from them (the chat stays not embeddable)
+  views_csp = join("; ", [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "frame-src ${local.sandbox_origin}",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors *",
+  ])
 }
 
 # ─── Bucket ───────────────────────────────────────────────────────────────────
@@ -167,6 +181,45 @@ resource "aws_cloudfront_response_headers_policy" "app" {
   }
 }
 
+resource "aws_cloudfront_response_headers_policy" "views" {
+  name = "${var.name}-views"
+
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = local.views_csp
+      override                = true
+    }
+    content_type_options {
+      override = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = false
+      override                   = true
+    }
+  }
+}
+
+# The public host of a page /v/<view> given to the Lambda (its links and link preview are absolute), whose origin request
+# is sent to the host of the function URL
+resource "aws_cloudfront_function" "forwarded_host" {
+  name    = "${var.name}-forwarded-host"
+  runtime = "cloudfront-js-2.0"
+  comment = "Host of the request as x-forwarded-host"
+  publish = true
+  code    = <<-EOT
+    function handler(event) {
+      var request = event.request;
+      request.headers["x-forwarded-host"] = { value: request.headers.host.value };
+      return request;
+    }
+  EOT
+}
+
 resource "aws_cloudfront_distribution" "app" {
   enabled             = true
   comment             = "${var.name} web chat"
@@ -246,6 +299,24 @@ resource "aws_cloudfront_distribution" "app" {
     cache_policy_id            = aws_cloudfront_cache_policy.images.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.simple_cors.id
+  }
+
+  # Pages of the views without an assistant (/v/<view>), written by the Lambda with their link preview: cached like the
+  # images (by query string, a minute), embeddable by any site (CSP of local.views_csp)
+  ordered_cache_behavior {
+    path_pattern               = "/v/*"
+    target_origin_id           = "mcp"
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    cache_policy_id            = aws_cloudfront_cache_policy.images.id
+    origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.views.id
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.forwarded_host.arn
+    }
   }
 
   restrictions {

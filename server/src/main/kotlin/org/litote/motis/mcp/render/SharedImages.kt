@@ -47,6 +47,7 @@ import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.tools.ToolErrorRecorder
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 
 private val logger = KotlinLogging.logger {}
@@ -69,11 +70,15 @@ class SharedImages(
     private val tools: Server,
     private val resvg: Resvg?,
     private val site: String?,
-    private val source: String?,
+    /** The source of the data, in the footer of the images (and the description of the pages /v). */
+    val source: String?,
     /** Where the images are rasterized (CPU-bound): not on the threads of the HTTP engine. */
     private val renderDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val clock: () -> Instant = Instant::now,
 ) {
+    /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
+    val drawsImages: Boolean get() = resvg != null
+
     /** A shared view: its tool and the arguments of the URL it accepts. */
     private class View(val tool: String, val arguments: (Parameters, Layout, Messages, Instant?) -> JsonObject)
 
@@ -105,9 +110,9 @@ class SharedImages(
 
     /**
      * Response to a request of an image: [body] of [contentType], cached [cacheSeconds], not cached when null (no-store:
-     * else CloudFront would keep it for the default TTL of its cache policy).
+     * else CloudFront would keep it for the default TTL of its cache policy), redirected to [location] if any.
      */
-    class Answer(val status: HttpStatusCode, val contentType: ContentType, val body: ByteArray, val cacheSeconds: Int?) {
+    class Answer(val status: HttpStatusCode, val contentType: ContentType, val body: ByteArray, val cacheSeconds: Int?, val location: String? = null) {
         val text: String get() = body.decodeToString()
 
         companion object {
@@ -140,6 +145,11 @@ class SharedImages(
         val cache = if (parameters["at"] != null) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         image.undrawableText()?.let {
+            // a link preview (og:image of the pages /v, which cannot know the names of the result): the image of the site
+            // asked explicitly: the default layout keeps its error, which says to use the text alternative
+            if (parameters["layout"] == Layout.CARD.value) {
+                return Answer(HttpStatusCode.Found, ContentType.Text.Plain, "The images cannot draw \"$it\"".toByteArray(), cache, location = SITE_PREVIEW)
+            }
             return Answer.text(
                 HttpStatusCode.UnprocessableEntity,
                 "The images cannot draw \"$it\" (only Latin, Greek and Cyrillic letters): use the text alternative (.txt)",
@@ -175,8 +185,7 @@ class SharedImages(
 
     private fun instant(value: String): Instant =
         try {
-            // the + of an offset written as is in a URL is decoded as a space
-            Instant.parse(value.trim().replace(' ', '+'))
+            parseInstant(value)
         } catch (_: DateTimeParseException) {
             throw InvalidShareRequest("'at' must be an ISO-8601 instant, e.g. 2026-12-05T14:05:00Z")
         }
@@ -198,6 +207,9 @@ class SharedImages(
 
         private const val ERROR_CACHE_SECONDS = 60
 
+        /** The image of the site, served with the web app: the preview of a result the images cannot draw. */
+        const val SITE_PREVIEW = "/social-preview.png"
+
         private val json = Json { ignoreUnknownKeys = true }
 
         /** Footer of the images of [config]: the name of the instance, and the source of the data. */
@@ -215,6 +227,12 @@ class SharedImages(
     }
 }
 
+/**
+ * The instant of an ISO-8601 date-time with its offset (`Z`, `+01:00`), with or without seconds; the + of an offset
+ * written as is in a URL, decoded as a space, is read too.
+ */
+internal fun parseInstant(value: String): Instant = OffsetDateTime.parse(value.trim().replace(' ', '+')).toInstant()
+
 /** The images of [images] at `/img/<view>.<png|txt>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
 fun Application.sharedImages(images: SharedImages) {
     routing {
@@ -229,6 +247,7 @@ private suspend fun respondImage(call: ApplicationCall, images: SharedImages, he
     val file = call.parameters["file"].orEmpty()
     val answer = images.answer(file.substringBeforeLast('.'), file.substringAfterLast('.', ""), call.request.queryParameters)
     call.response.header(HttpHeaders.CacheControl, answer.cacheSeconds?.let { "public, max-age=$it" } ?: "no-store")
+    answer.location?.let { call.response.header(HttpHeaders.Location, it) }
     if (head) {
         // the headers of the GET, without its body
         call.respond(

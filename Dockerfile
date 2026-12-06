@@ -55,6 +55,8 @@ COPY server server
 # the texts of the views, also those of the images (server/build.gradle.kts)
 COPY ui/src/shared/locales ui/src/shared/locales
 COPY web/public/logo.svg web/public/logo-128.png web/public/
+# the titles of the pages /v: the texts of the web viewer (server/build.gradle.kts)
+COPY web/src/locales web/src/locales
 COPY --from=ui /build/ui/dist ui/dist
 ARG VERSION_NAME=main-SNAPSHOT
 # the views are bundled by the ui stage: no npm in this stage

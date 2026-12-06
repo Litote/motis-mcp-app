@@ -110,6 +110,16 @@ tasks.processResources {
         include("*.json")
         into("render/locales")
     }
+    // the titles of the pages of the views without an assistant (render/ViewPages.kt): those of the web viewer
+    val viewerLocales = rootProject.file("web/src/locales")
+    doFirst {
+        // a missing directory is skipped by from(): pages titled with their keys (a Docker build context without it)
+        check(viewerLocales.resolve("en.json").isFile) { "Missing $viewerLocales: texts of the pages /v" }
+    }
+    from(viewerLocales) {
+        include("*.json")
+        into("render/viewer")
+    }
     // the logo of the web chat, given inline to the clients (serverInfo.icons): also on self-hosted instances
     from(rootProject.file("web/public")) {
         include("logo.svg", "logo-128.png")

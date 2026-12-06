@@ -2,7 +2,8 @@
 #   docker compose up            published images
 #   docker compose up --build    images built from the sources
 #
-#   web chat:   http://localhost:8080 (view sandbox on http://localhost:8081)
+#   web chat:   http://localhost:8080 (view sandbox on http://localhost:8081), views without an assistant on
+#               http://localhost:8080/v/departures?stop=… (docs/EMBED.md)
 #   MCP server: http://localhost:3001/mcp (Claude Code, MCP Inspector, basic-host…)
 #
 # Settings in .env (see .env.sample): MOTIS_APP_CONTACT is required with Transitous (default MOTIS server).
@@ -17,6 +18,8 @@ services:
       MOTIS_BASE_URL: ${MOTIS_BASE_URL:-}
       MOTIS_APP_TITLE: ${MOTIS_APP_TITLE:-}
       MOTIS_APP_WEBSITE_URL: ${MOTIS_APP_WEBSITE_URL:-}
+      # the links of the pages /v: the origin of the web chat, not the headers of a request
+      MOTIS_PUBLIC_URL: ${APP_ORIGIN:-http://localhost:8080}
       MOTIS_LOG_LEVEL: ${MOTIS_LOG_LEVEL:-NONE}
       MOTIS_TILE_URL: ${MOTIS_TILE_URL:-}
       MOTIS_TILE_ATTRIBUTION: ${MOTIS_TILE_ATTRIBUTION:-}
@@ -45,6 +48,8 @@ services:
       # name of the instance, the same as the one of the MCP server
       APP_TITLE: ${MOTIS_APP_TITLE:-MOTIS explorer}
       LEGAL_PAGES: ${WEB_LEGAL_PAGES:-false}
+      # MCP server as seen by the web container: pages /v and images /img of the chat origin
+      MCP_UPSTREAM: http://mcp:3001
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8081:8081"
