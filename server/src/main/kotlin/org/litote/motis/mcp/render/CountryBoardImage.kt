@@ -41,7 +41,7 @@ internal abstract class CountryBoardImage(
 
     /** The 1rem of the view, in pixels: on a card, as big as its rows fit its height. */
     protected val u: Double =
-        if (card) minOf(MAX_CARD_UNIT, (CARD_HEIGHT - headerHeight - footerHeight) / (CARD_ROWS * rowUnits + bandUnits)) else FULL_UNIT
+        if (card) minOf(MAX_CARD_UNIT, (CARD_HEIGHT - headerHeight - footerHeight) / (CARD_MAX_ROWS * rowUnits + bandUnits)) else FULL_UNIT
     protected val rowHeight = rowUnits * u
     private val bandHeight = bandUnits * u
 
@@ -118,7 +118,8 @@ internal abstract class CountryBoardImage(
         val via =
             (if (arriveBy) stops.drop(origin + 1) else stops.dropLast(1))
                 .filter { it.name.isNotBlank() && DeparturesImage.drawable(it.name) }
-        return TripEnd(image.label(st), end?.time, via)
+        // the time of the end only when it is the label: not next to the headsign standing for a stop without a name
+        return TripEnd(image.label(st), end?.takeIf { it.name.isNotBlank() }?.time, via)
     }
 
     /**
@@ -198,9 +199,6 @@ internal abstract class CountryBoardImage(
 
         /** Height of a link preview (`og:image`), 1200×630. */
         private const val CARD_HEIGHT = 630
-
-        /** The rows of a card at most (see DeparturesImage), its units sized for them. */
-        private const val CARD_ROWS = 5
 
         /** The 1rem of the view in the image of the whole board, and at most on a card. */
         private const val FULL_UNIT = 20.0

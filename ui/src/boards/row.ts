@@ -62,8 +62,9 @@ export const theoreticalMark = () =>
 /**
  * The end of the trip of a departure (its origin for an arrival), the big label of a board, and the stops in between
  * (from the station, or to it for an arrival); the headsign when the stops are unknown. A stop of a blank name (a bad
- * feed) is left out: the end of a departure is then its headsign, the origin of an arrival its first stop with a name
- * (its headsign is where it goes, the station itself). As the image of the board (CountryBoardImage.tripEnd).
+ * feed) is left out: the end of a departure is then its headsign (without the time of the stop), the origin of an arrival
+ * its first stop with a name (its headsign is where it goes, the station itself: none when no stop has a name). As the
+ * image of the board (CountryBoardImage.tripEnd).
  */
 export function tripEnd(st: StopTimeDto, arriveBy: boolean): { label: string; time?: string; via: { name: string; time?: string }[] } {
   const stops = st.stops ?? [];
@@ -72,7 +73,8 @@ export function tripEnd(st: StopTimeDto, arriveBy: boolean): { label: string; ti
   const end = arriveBy ? stops[origin] : stops.at(-1);
   // the origin of an arrival is a stop with a name; the last stop of a departure may have none
   const endName = end && named(end) ? end.name : undefined;
-  const label = endName ?? st.headsign;
+  const fallback = arriveBy && stops.length > 0 ? "" : st.headsign;
+  const label = endName ?? fallback;
   const via = (arriveBy ? stops.slice(origin + 1) : stops.slice(0, -1)).filter(named);
-  return { label, time: end?.time, via };
+  return { label, time: endName === undefined ? undefined : end?.time, via };
 }

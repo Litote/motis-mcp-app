@@ -95,13 +95,18 @@ internal class AdifBoard(image: DeparturesImage) :
         val operatorStyle = TextStyle(u * 0.8, operator?.let { OPERATORS[it] } ?: "#555555", bold = true)
         // the product, unless it is the operator ("OUIGO 06231")
         val product = category.takeUnless { operator != null && it.lowercase() == operator }
-        if (product == null) {
-            text(trainCenter, middle(top, operatorStyle.size), operator ?: agency(st), operatorStyle, Anchor.MIDDLE, u * 4.4)
-            return
+        val name = operator ?: agency(st)
+        val productStyle = TextStyle(u * 0.68, "#8a1a77")
+        when {
+            product == null -> text(trainCenter, middle(top, operatorStyle.size), name, operatorStyle, Anchor.MIDDLE, u * 4.4)
+            // no operator (unknown, or not drawable): the product alone, centered, as in the view
+            name.isBlank() -> text(trainCenter, middle(top, productStyle.size), product, productStyle, Anchor.MIDDLE, u * 4.4)
+            else -> {
+                val (first, second) = twoLines(top, operatorStyle.size, productStyle.size)
+                text(trainCenter, first, name, operatorStyle, Anchor.MIDDLE, u * 4.4)
+                text(trainCenter, second, product, productStyle, Anchor.MIDDLE, u * 4.4)
+            }
         }
-        val (first, second) = twoLines(top, operatorStyle.size, u * 0.68)
-        text(trainCenter, first, operator ?: agency(st), operatorStyle, Anchor.MIDDLE, u * 4.4)
-        text(trainCenter, second, product, TextStyle(u * 0.68, "#8a1a77"), Anchor.MIDDLE, u * 4.4)
     }
 
     private companion object {

@@ -1446,12 +1446,14 @@ describe("end of the trip on the board of a country", () => {
       time: "2026-12-05T13:11:00Z",
       via: [{ name: "Bonn Hbf", time: "2026-12-05T13:13:00Z" }],
     });
-    // a departure whose last stop has no name: its headsign
+    // a departure whose last stop has no name: its headsign, without the time of that stop
     expect(tripEnd(st(["Bonn Hbf", " ", ""]), false)).toEqual({
       label: "Köln Hbf",
-      time: "2026-12-05T13:12:00Z",
+      time: undefined,
       via: [{ name: "Bonn Hbf", time: "2026-12-05T13:10:00Z" }],
     });
+    // an arrival whose stops have no name: no origin, not its headsign (the station itself)
+    expect(tripEnd(st([" ", ""]), true)).toEqual({ label: "", time: undefined, via: [] });
     // no stops: the headsign
     expect(tripEnd({ headsign: "Basel SBB" } as StopTimeDto, false)).toEqual({ label: "Basel SBB", time: undefined, via: [] });
   });

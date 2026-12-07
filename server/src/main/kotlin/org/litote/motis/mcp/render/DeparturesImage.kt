@@ -61,10 +61,13 @@ private class Metrics(
     val trackSize = badgeHeight
 }
 
+/** The rows of a card at most: its rows, and the units of the boards of the countries ([CountryBoardImage]), sized for them. */
+internal const val CARD_MAX_ROWS = 5
+
 private val CARD_METRICS =
     Metrics(
         width = 1200, padding = 48.0, title = 52.0, subtitle = 30.0, headerHeight = 178.0, rowHeight = 76.0, time = 40.0, badge = 26.0,
-        label = 34.0, status = 28.0, footer = 24.0, footerHeight = 72.0, maxRows = 5,
+        label = 34.0, status = 28.0, footer = 24.0, footerHeight = 72.0, maxRows = CARD_MAX_ROWS,
     )
 
 private val FULL_METRICS =
@@ -274,11 +277,11 @@ class DeparturesImage(
      * The end of the trip: its destination, or its origin on an arrivals board. On the board of a country, its last stop
      * (its first for an arrival), as in the view: the headsign of a RER train is its mission code. A stop of a blank name
      * (a bad feed) is not the end: the headsign for a departure, the first stop with a name for an arrival (its headsign
-     * is where it goes, the station itself).
+     * is where it goes, the station itself: none when no stop has a name, the headsign only when the stops are unknown).
      */
     internal fun label(st: StopTimeDto): String =
         when {
-            result.arriveBy -> st.stops?.firstOrNull { it.name.isNotBlank() }?.name ?: st.headsign
+            result.arriveBy -> st.stops?.takeIf { it.isNotEmpty() }?.let { stops -> stops.firstOrNull { it.name.isNotBlank() }?.name.orEmpty() } ?: st.headsign
             board != null -> st.stops?.lastOrNull()?.name?.takeIf { it.isNotBlank() } ?: st.headsign
             else -> st.headsign
         }

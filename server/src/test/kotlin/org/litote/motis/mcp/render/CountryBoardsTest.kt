@@ -235,7 +235,18 @@ class CountryBoardsTest {
     fun `a last stop of a blank name, the theoretical times among the trains, a category with an umlaut, a time not ISO`() {
         // the destination from the headsign when the last stop has no name
         val ice = departure("13:20", 0, "HIGHSPEED_RAIL", "ICE", "DB Fernverkehr", listOf(" ", " "), "0546", track = "4").copy(headsign = "Basel SBB")
-        assertTrue(svg(KOELN.copy(stopTimes = listOf(ice))).contains(">Basel SBB</text>"))
+        val headsign = svg(KOELN.copy(stopTimes = listOf(ice)))
+        assertTrue(headsign.contains(">Basel SBB</text>"), headsign)
+        // without the time of the stop without a name (15:00), which may not be the one of the headsign
+        assertFalse(headsign.contains(">15:00</text>"), headsign)
+        // an arrival whose stops have no name: no origin, not its headsign (the station itself)
+        val nowhere = DeparturesImage(KOELN.copy(arriveBy = true, stopTimes = listOf(ice.copy(headsign = "Köln Hbf"))), Layout.FULL, Messages.of("en"), AT, null, null)
+        assertFalse(nowhere.altText().lines()[1].contains("Köln Hbf"), nowhere.altText())
+        // a Spanish train without an operator: its product alone, centered in the row as the time
+        val ave = departure("13:10", 0, "HIGHSPEED_RAIL", "AVE", "", listOf("Zaragoza Delicias", "Barcelona Sants"), "03063", track = "4")
+        val spanish = svg(MADRID.copy(stopTimes = listOf(ave)).withTrains())
+        val baseline = { text: String -> Regex("""<text [^>]*y="([\d.]+)"[^>]*>$text</text>""").find(spanish)?.groupValues?.get(1) }
+        assertTrue(baseline("AVE") != null && !spanish.contains("\"></text>"), spanish)
         // trains without real time, a bus with it: the image shows no real time, no train marked theoretical
         val scheduled = Messages.of("en").t("departures.theoretical")
         val noRealTime = LONDON.copy(stopTimes = LONDON.stopTimes.map { it.copy(realTime = false, cancelled = false) } + BUS.copy(realTime = true))
