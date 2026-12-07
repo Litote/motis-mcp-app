@@ -197,8 +197,11 @@ export function handlesAmbiguity(record: RunRecord): boolean {
   const { tool, result } = record.calls[index];
   if (record.calls.slice(index + 1).some((call) => call.tool === tool && !call.isError)) return true;
   const answer = record.answer.toLowerCase();
-  return /[?？؟]/.test(answer) || ambiguityCandidates(result).some((c) => answer.includes(c.toLowerCase()));
+  return /[?？؟]/.test(answer) || ASKING.test(answer) || ambiguityCandidates(result).some((c) => answer.includes(c.toLowerCase()));
 }
+
+/** Words asking the user to tell which one, in the languages of the scenarios ("Veuillez préciser…", "Please specify…"). */
+const ASKING = /précis|specify|clarify|welche[nrs]?\b|genauer|especifi|aclar|specifica|quale|welke|specificeer|especifique|esclareça|どちら|どの|أي/i;
 
 /** After an ambiguous place, the model called the tool again successfully: the conversation told which one. */
 export function retriesAmbiguity(record: RunRecord): boolean {
