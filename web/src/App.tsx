@@ -1,10 +1,12 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, startLogin } from "./openrouter";
 import { DEFAULT_TITLE, loadConfig } from "./config";
-import { language, locale, t, useLanguage } from "./i18n";
+import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { ReportButton } from "./ReportDialog";
+import { homeExamples, type HomeView } from "./homeExamples";
 import { ThemeButton } from "./ThemeButton";
+import { devLink, permalink } from "./viewer/views";
 
 // The chat (assistant-ui, MCP client, markdown) is loaded after the login only
 const Chat = lazy(() => import("./Chat"));
@@ -28,6 +30,19 @@ function useInstance(): Instance {
   }, [instance.title]);
   return instance;
 }
+
+/** The views of the pages /v shown on the home page. */
+const HOME_VIEWS: { view: HomeView; title: MessageKey; description: MessageKey }[] = [
+  { view: "departures", title: "viewer.view.departures", description: "home.view.departures" },
+  { view: "journey", title: "viewer.view.journey", description: "home.view.journey" },
+  { view: "area", title: "viewer.view.area", description: "home.view.area" },
+  { view: "reach", title: "viewer.view.reach", description: "home.view.reach" },
+  { view: "rentals", title: "viewer.view.rentals", description: "home.view.rentals" },
+];
+
+/** Link of a page /v (of the dev server under Vite, which has none), in the language of the page. */
+const viewLink = (view: string, args: Record<string, unknown> = {}) =>
+  (import.meta.env.DEV ? devLink : permalink)(window.location.origin, view, args, language());
 
 /** Context of a problem report from the home page: the page, the language and the browser. */
 const homeReportContext = (): string =>
@@ -63,19 +78,39 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
         <a href="https://transitous.org/">Transitous</a>
         {t("home.intro.after")}
       </p>
+
+      <h2>{t("home.views.title")}</h2>
+      <p>{t("home.views.intro")}</p>
+      <ul className="home-views">
+        {HOME_VIEWS.map(({ view, title, description }) => {
+          const example = homeExamples(language())[view];
+          return (
+            <li key={view}>
+              <a className="home-view-title" href={viewLink(view)}>
+                {t(title)}
+              </a>
+              <span>{t(description)}</span>
+              {example && (
+                <span className="home-view-example">
+                  {t("home.views.example")} <a href={viewLink(view, example.args)}>{example.label}</a>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h2>{t("home.assistant.title")}</h2>
+      <p>{t("home.assistant.intro")}</p>
+      <ul className="home-examples">
+        <li>{t("home.example.departures")}</li>
+        <li>{t("home.example.journey")}</li>
+        <li>{t("home.example.reachable")}</li>
+      </ul>
       {/* the screenshot shows the English interface */}
       {language() === "en" && (
         <img className="home-screenshot" src="/home-journey.png" alt={t("home.screenshotAlt")} width={669} height={864} />
       )}
-      <div>
-        <p>{t("home.examples")}</p>
-        <ul className="home-examples">
-          <li>{t("home.example.departures")}</li>
-          <li>{t("home.example.journey")}</li>
-          <li>{t("home.example.reachable")}</li>
-        </ul>
-      </div>
-      <h2>{t("home.how")}</h2>
       <ol className="home-steps">
         <li>
           {t("home.step1.before")}

@@ -118,6 +118,10 @@ a { color: var(--accent); }
 .home-examples, .home-steps { color: var(--muted); line-height: 1.5; padding-inline-start: 1.4em; }
 .home-examples { margin-top: 4px; list-style: none; padding-inline-start: 0.6em; }
 .home-steps { display: flex; flex-direction: column; gap: 6px; }
+.home-views { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.home-views li { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); line-height: 1.4; }
+.home-views .home-view-title { font-weight: 600; font-size: 1.05rem; }
+.home-view-example { font-size: 0.9em; }
 .login-settings { align-self: flex-end; display: flex; gap: 8px; }
 .theme-button { min-width: 2.5em; }
 .login p { color: var(--muted); line-height: 1.5; }
