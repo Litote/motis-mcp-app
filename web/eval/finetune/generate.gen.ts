@@ -11,7 +11,7 @@
  *
  * `npm run gen`
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, it, vi } from "vitest";
 import { handlesAmbiguity, type RunRecord } from "../checks";
 import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
@@ -131,6 +131,10 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   if (kind === "last_evening") parts.push(`Tell the last departure: ${expected![0]}.`);
   if (kind === "whole_day") parts.push(`Tell the fastest itinerary of the day, leaving at ${expected!.join(" or ")}.`);
   if (kind === "ambiguous_ask") parts.push("Ask the user which one they mean, naming up to 3 of the candidates.");
+  if (kind === "wheelchair") parts.push("Say that these itineraries are the wheelchair accessible ones.");
+  if (kind === "departures_mode") parts.push("Tell only the departures of the mode asked.");
+  if (kind !== "departures" && kind !== "departures_mode" && !kind.startsWith("ambiguous"))
+    parts.push("If service alerts concern the trip, mention them in one short sentence.");
   return parts.join(" ");
 }
 
@@ -179,31 +183,34 @@ describe("fine-tuning data", () => {
     const mcp = await connectMcp();
     const tools = liteTools(modelTools(mcp), BROWSER_PROFILE);
     const rnd = random(seed + 1);
-    const train: string[] = [];
-    const valid: string[] = [];
-    const report: string[] = [];
-    let kept = 0;
+    // written case by case: a run stopped (timeout, model server down) keeps the cases done
+    mkdirSync(out, { recursive: true });
+    for (const file of ["train", "valid", "cases"]) writeFileSync(`${out}/${file}.jsonl`, "");
+    const counts = { train: 0, valid: 0, cases: 0, kept: 0 };
+    const write = (file: "train" | "valid" | "cases", lines: string[]) => {
+      if (!lines.length) return;
+      appendFileSync(`${out}/${file}.jsonl`, lines.map((line) => `${line}\n`).join(""));
+      counts[file] += lines.length;
+    };
     let failure: unknown;
     for (const c of cases(count, seed)) {
       let status: Message[] | string;
       try {
         status = await generate(c);
       } catch (e) {
-        // the model server down (e.g. GPU device lost): the cases done so far are written, then the test fails
+        // the model server down (e.g. GPU device lost): the cases done so far are kept, then the test fails
         failure = e;
         break;
       }
-      report.push(JSON.stringify({ id: c.id, prompt: c.prompt, status: typeof status === "string" ? status : "ok" }));
+      write("cases", [JSON.stringify({ id: c.id, prompt: c.prompt, status: typeof status === "string" ? status : "ok" })]);
       if (typeof status === "string") continue;
-      kept++;
+      counts.kept++;
       // the split by case: the samples of a conversation in the same set
-      (rnd() < 0.1 ? valid : train).push(...samples(status, tools));
+      write(rnd() < 0.1 ? "valid" : "train", samples(status, tools));
     }
-    mkdirSync(out, { recursive: true });
-    writeFileSync(`${out}/train.jsonl`, train.join("\n") + "\n");
-    writeFileSync(`${out}/valid.jsonl`, (valid.length ? valid : train.slice(0, 1)).join("\n") + "\n");
-    writeFileSync(`${out}/cases.jsonl`, report.join("\n") + "\n");
-    console.log(`${kept}/${report.length} cases kept: ${train.length} train and ${valid.length} valid samples in ${out}`);
+    // MLX-LM needs a validation set
+    if (!counts.valid) write("valid", readFileSync(`${out}/train.jsonl`, "utf8").split("\n").filter(Boolean).slice(0, 1));
+    console.log(`${counts.kept}/${counts.cases} cases kept: ${counts.train} train and ${counts.valid} valid samples in ${out}`);
     if (failure) throw failure;
 
     /** The conversation of [c], or why it was left out. */
