@@ -1,6 +1,6 @@
 // Shared mobility (rentals): providers, stations and free-floating vehicles on a map.
 import L from "leaflet";
-import { callTool, startView, type Args } from "./shared/app";
+import { callTool, setShared, startView, type Args } from "./shared/app";
 import { distance, esc } from "./shared/format";
 import { t, tOptional } from "./shared/i18n";
 import { createMap, fit } from "./shared/map";
@@ -69,6 +69,13 @@ async function refresh(): Promise<void> {
   const args = Object.keys(rentalsArgs).length || !data?.bbox ? rentalsArgs : { ...data.bbox };
   data = await callTool<RentalsResult>(app, "rentals", args);
   render(false);
+}
+
+/** Shares the area with the providers left shown, when some are hidden: the page shows only them. */
+function shareProviders(): void {
+  if (!data) return;
+  const shown = data.providers.map((p) => p.id).filter((id) => !hidden.has(id));
+  setShared("rentals", hidden.size && shown.length ? { ...rentalsArgs, providers: shown } : rentalsArgs);
 }
 
 function colors(result: RentalsResult): Map<string, string> {
@@ -262,6 +269,7 @@ providersEl.addEventListener("change", (e) => {
   if (!id) return;
   if (input.checked) hidden.delete(id);
   else hidden.add(id);
+  shareProviders();
   // the providers are left as they are (the checkbox keeps the focus): only their stations and vehicles change
   if (data) drawProviders(data, colors(data));
 });
