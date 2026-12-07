@@ -87,6 +87,8 @@ class SncfBoardTest {
         val alt = image.altText()
         assertTrue(alt.contains("A ZUMO · Marne-la-Vallée Chessy"), alt)
         assertTrue(alt.contains("TGV INOUI 6107"), alt)
+        // the TGV Lyria without real time, among trains with it: marked theoretical, as in the view
+        assertTrue(svg.contains(">${Messages.of("fr").t("departures.theoretical")}</text>"), svg)
     }
 
     @Test

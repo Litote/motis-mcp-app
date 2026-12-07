@@ -4,7 +4,7 @@ import java.util.Base64
 import java.util.Locale
 
 /** An SVG document of [width]×[height] pixels, built by [Svg.build]: the source of the images rasterized by resvg. */
-class Svg internal constructor(val width: Int, val height: Int, val content: String) {
+class Svg internal constructor(val width: Int, val height: Int, val content: String, internal val texts: List<String> = emptyList()) {
     override fun toString(): String = content
 
     companion object {
@@ -15,7 +15,7 @@ class Svg internal constructor(val width: Int, val height: Int, val content: Str
             val content =
                 """<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height" viewBox="0 0 $width $height" """ +
                     """font-family="${Fonts.FAMILY}">${builder.body}</svg>"""
-            return Svg(width, height, content)
+            return Svg(width, height, content, builder.texts)
         }
     }
 }
@@ -33,6 +33,9 @@ data class Stroke(val color: String, val width: Double)
 class SvgBuilder internal constructor() {
     internal val body = StringBuilder()
 
+    /** The texts written, whole (before an ellipsis cuts them), to check that the fonts can draw them. */
+    internal val texts = mutableListOf<String>()
+
     fun rect(x: Double, y: Double, width: Double, height: Double, fill: String, radius: Double = 0.0, stroke: Stroke? = null) {
         body.append("""<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}"""")
         if (radius > 0) body.append(""" rx="${n(radius)}"""")
@@ -46,6 +49,7 @@ class SvgBuilder internal constructor() {
      * Returns the width of the text drawn.
      */
     fun text(x: Double, y: Double, value: String, style: TextStyle, anchor: Anchor = Anchor.START, maxWidth: Double? = null): Double {
+        texts += value
         val font = Fonts.of(style.bold)
         val shown = maxWidth?.let { fit(value, font, style.size, it) } ?: value
         body.append("""<text x="${n(x)}" y="${n(y)}" font-size="${n(style.size)}" fill="${attr(style.fill)}"""")
@@ -76,6 +80,7 @@ class SvgBuilder internal constructor() {
      * clockwise around ([x], [y]), the top of the letters on the right of [x].
      */
     fun verticalText(x: Double, y: Double, value: String, style: TextStyle) {
+        texts += value
         body.append("""<text transform="translate(${n(x)} ${n(y)}) rotate(90)" font-size="${n(style.size)}" fill="${attr(style.fill)}"""")
         if (style.bold) body.append(""" font-weight="700"""")
         body.append(""" xml:space="preserve">""").append(escape(value)).append("</text>")

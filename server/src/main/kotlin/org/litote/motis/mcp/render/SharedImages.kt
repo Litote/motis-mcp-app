@@ -135,8 +135,8 @@ class SharedImages(
                                 stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
                                 stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
                                 at?.let { put("time", JsonPrimitive(it.toString())) }
-                                // more departures than drawn: the SNCF board of a French station draws only its trains, its
-                                // buses and metros (most of the departures of a big station) left out
+                                // more departures than drawn: the board of a railway station (SNCF, DB...) draws only its
+                                // trains, its buses and metros (most of the departures of a big station) left out
                                 put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
                                 parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
                                 parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }
@@ -227,7 +227,8 @@ class SharedImages(
         val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
         val cache = if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
-        image.undrawableText()?.let {
+        // the image is drawn here (DeparturesImage) to check its texts: on the render dispatcher, as its rasterizing
+        withContext(renderDispatcher) { image.undrawableText() }?.let {
             // a link preview (og:image of the pages /v, which cannot know the names of the result): the image of the site
             // asked explicitly: the default layout keeps its error, which says to use the text alternative
             if (parameters["layout"] == Layout.CARD.value) {

@@ -14,10 +14,22 @@ The departures board and the journeys have an image; the other views will follow
 
 ## Departures
 
-A French railway station is drawn like
-the boards of the SNCF stations, as in the view: blue for the departures, green for the arrivals, the logo of the brand
-or the pictogram of the Île-de-France line, the number of the train (the mission code of a RER train) or its state when
-late or cancelled, the stops of the trip, the track in a box. The other stations have the generic board of the views.
+A railway station is drawn like the boards of the stations of its country, as in the view, with its trains only (in
+the order of their scheduled times):
+
+- France (SNCF): blue for the departures, green for the arrivals, the logo of the brand or the pictogram of the
+  Île-de-France line, the number of the train (the mission code of a RER train) or its state when late or cancelled,
+  the stops of the trip, the track in a box;
+- Germany (DB): black on yellow (on white for the arrivals), the long-distance trains in red, the stops with their times;
+- Switzerland (SBB): white on blue under "Départ Abfahrt Partenza", the pictogram of the category, the remarks in yellow;
+- Belgium (SNCB / NMBS): white on blue, the delays in yellow ("+5'"), the track in a white box;
+- the Netherlands (NS): white on blue, the track on yellow, the type of train and its operator;
+- Italy (RFI): the column labels on yellow, the rows pale yellow and grey, the brand of the train (Frecciarossa, Italo);
+- Spain (Adif): "Salidas DEPARTURES", the bilingual column labels in green, the operator over the product ("renfe" over
+  "AVE");
+- the United Kingdom (National Rail): amber on black, "On time", the expected time or "Cancelled".
+
+The other stops (and a station without trains among its departures) have the generic board of the views.
 
 | Argument   | Default | Description |
 |------------|---------|-------------|
@@ -72,7 +84,8 @@ The preview stays on each Mastodon server for about two weeks: the time of the d
 ## How they are made
 
 The tool is called in the process, with the arguments of the URL (`render/SharedImages.kt`). Its result is drawn in SVG
-by Kotlin (`render/DeparturesImage.kt`, `render/JourneyImage.kt`), with the embedded Noto Sans fonts (whose widths lay out the texts), and
+by Kotlin (`render/DeparturesImage.kt`, the boards of the countries in `render/SncfBoard.kt` and
+`render/CountryBoardImage.kt` with a file a board, `render/JourneyImage.kt`), with the embedded Noto Sans fonts (whose widths lay out the texts), and
 rasterized by [resvg](https://github.com/linebender/resvg) through the Foreign Function and Memory API
 (`render/Resvg.kt`), into a PNG (`render/Png.kt`). The texts are the translations of the views
 (`ui/src/shared/locales`), with their plural forms. The paths of the legs of a journey are those of its view, in the
