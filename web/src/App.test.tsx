@@ -68,7 +68,8 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Errance" })).toBeDefined();
-    expect(document.title).toBe("Errance");
+    // the title of the page is set by an effect, after the render of the heading
+    await waitFor(() => expect(document.title).toBe("Errance"));
     expect(screen.getByText("Privacy").getAttribute("href")).toBe("/privacy.html");
     expect(screen.getByText("Terms of use").getAttribute("href")).toBe("/terms.html");
   });
@@ -93,6 +94,32 @@ describe("App", () => {
       "https://www.openstreetmap.org/copyright",
     );
     expect(screen.getByRole("img").getAttribute("src")).toBe("/home-journey.png");
+  });
+
+  it("opens the views first, without an account: their forms and an example each", () => {
+    mocks.completeLogin.mockResolvedValue(false);
+    render(<App />);
+
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Look it up directly", "Ask an assistant"]);
+    // vitest runs as the dev server: the links of its viewer
+    expect(screen.getByText("Departures").getAttribute("href")).toBe(`${window.location.origin}/viewer.html?view=departures&lang=en`);
+    expect(screen.getByText("London Kings Cross → Edinburgh").getAttribute("href")).toBe(
+      `${window.location.origin}/viewer.html?view=journey&from=London+Kings+Cross&to=Edinburgh&lang=en`,
+    );
+    expect(screen.getByText("London Waterloo, 30 min").getAttribute("href")).toContain("maxTravelTimeMinutes=30");
+  });
+
+  it("gives examples in a country of the language of the page, none for a view without data there", async () => {
+    mocks.completeLogin.mockResolvedValue(false);
+    render(<App />);
+
+    await act(() => chooseLanguage("de"));
+    expect(screen.getByText("Berlin Hbf → München Hbf")).toBeDefined();
+    await act(() => chooseLanguage("ar"));
+    // shared mobility: no example
+    expect(screen.getAllByText("مثال:")).toHaveLength(2);
+    await act(() => chooseLanguage(undefined));
   });
 
   it("shows the English screenshot only in English", async () => {

@@ -1,12 +1,12 @@
 // Journey planner: itineraries (plan_journey) as a list, the selected one on a map.
 import L from "leaflet";
-import { callTool, callToolResult, setStatus, startView, updateModelContext, type Args } from "./shared/app";
+import { callTool, callToolResult, setShared, setStatus, startView, updateModelContext, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
-import { route, t, type MessageKey } from "./shared/i18n";
+import { language, route, t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
-import { canOpenShared, openShared } from "./shared/share";
+import { shareLink, shareOrigin } from "./shared/share";
 import { legDirection, trainLogo } from "./shared/sncf";
 import type { DeparturesResult, ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
 
@@ -132,6 +132,7 @@ async function refresh(): Promise<void> {
   };
   const { data, text } = await callToolResult<JourneyResult>(app, "plan_journey", args);
   planArgs = args;
+  setShared("plan_journey", planArgs);
   render(data);
   fillOptions(planArgs);
   await updateModelContext(app, `The user refreshed the journey planner view for now: plan_journey was called again with ${JSON.stringify(args)}.\n${text}`);
@@ -309,7 +310,7 @@ async function loadOtherDepartures(leg: LegDto): Promise<string> {
 
 /**
  * Fills the [list] with the other departures of [leg], a message while loading or on failure; then a link to the whole
- * board of the stop at that time, on the web app, when the host opens it.
+ * board of the stop at that time, on the web app.
  */
 async function showOtherDepartures(list: HTMLElement, leg: LegDto): Promise<void> {
   list.innerHTML = `<li class="muted">${t("explorer.loadingDepartures")}</li>`;
@@ -318,11 +319,28 @@ async function showOtherDepartures(list: HTMLElement, leg: LegDto): Promise<void
   } catch (e) {
     list.innerHTML = `<li class="muted">${esc(e instanceof Error ? e.message : String(e))}</li>`;
   }
-  if (!canOpenShared(app)) return;
+  const url = boardLink(leg);
+  if (!url) return;
   const item = list.appendChild(document.createElement("li"));
   item.className = "full-board";
   item.innerHTML = `<button type="button">${esc(t("itinerary.fullBoard"))}${chevronRight}</button>`;
-  item.querySelector("button")!.addEventListener("click", () => openShared(app, { view: "departures", args: boardArgs(leg) }));
+  // opened by the host: the sandbox of the view may block it
+  item.querySelector("button")!.addEventListener("click", () => {
+    app.openLink({ url }).catch(() => window.open(url, "_blank", "noopener"));
+  });
+}
+
+/**
+ * Page of the board of the boarding stop of [leg] on the web app, without its share panel: undefined when the server
+ * gives no public origin.
+ */
+function boardLink(leg: LegDto): string | undefined {
+  const origin = shareOrigin();
+  const link = origin ? shareLink(origin, "departures", boardArgs(leg), language()) : undefined;
+  if (!link) return undefined;
+  const url = new URL(link);
+  url.searchParams.delete("share");
+  return url.href;
 }
 
 /**
@@ -674,6 +692,7 @@ options.addEventListener("submit", async (e) => {
   try {
     const { data, text } = await callToolResult<JourneyResult>(app, "plan_journey", args);
     planArgs = args;
+    setShared("plan_journey", planArgs);
     // the fields are now those of the call
     initialModeGroups = checkedModeGroups();
     initialTime = field<HTMLInputElement>("time").value;

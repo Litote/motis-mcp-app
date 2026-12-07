@@ -1,12 +1,20 @@
 {
-  "home.tagline": "대중교통에 관한 질문을 평소 말투로 물어보세요.",
-  "home.intro.before": "시간표, 경로, 노선, 공유 자전거와 킥보드: 어시스턴트가 대신 ",
-  "home.intro.after": "에 질의합니다. 전 세계 교통망의 오픈 데이터를 실시간 정보까지 모은 서비스입니다. 답변에는 지도, 출발 안내판, 상세 경로 같은 대화형 화면이 함께 나옵니다.",
-  "home.examples": "예:",
+  "home.tagline": "전 세계 대중교통: 시간표, 경로, 노선, 공유 모빌리티.",
+  "home.intro.before": "전 세계 교통망의 오픈 데이터(실시간 정보 포함)를 바탕으로 하며, 데이터를 모으는 곳은 ",
+  "home.intro.after": "입니다. 직접 조회하거나 어시스턴트에게 물어보세요.",
+  "home.views.title": "직접 조회하기",
+  "home.views.intro": "보기를 선택하고 양식을 채우세요. 계정은 필요 없습니다. 각 보기에는 고유한 주소가 있어 북마크하거나 공유하거나 웹사이트에 삽입할 수 있습니다.",
+  "home.views.example": "예:",
+  "home.view.departures": "정류장의 다음 출발 또는 도착을 그 나라의 안내판 스타일로 보여 줍니다.",
+  "home.view.journey": "두 장소 사이의 경로.",
+  "home.view.area": "한 장소 주변의 정류장과 노선을 지도에 표시합니다.",
+  "home.view.reach": "정해진 시간 안에 대중교통으로 얼마나 멀리 갈 수 있는지.",
+  "home.view.rentals": "한 장소 주변에서 이용할 수 있는 공유 자전거, 킥보드, 자동차.",
+  "home.assistant.title": "어시스턴트에게 묻기",
+  "home.assistant.intro": "평소 말투로 질문하면 AI 어시스턴트가 찾아보고 같은 보기로 답합니다. 예:",
   "home.example.departures": "“Lyon Part-Dieu 다음 출발 편”",
   "home.example.journey": "“Paris Gare de Lyon에서 Avignon TGV까지 어떻게 가나요?”",
   "home.example.reachable": "“Bellecour에서 30분 안에 갈 수 있는 곳은?”",
-  "home.how": "사용 방법",
   "home.step1.before": "로그인은 ",
   "home.step1.after": "(으)로 합니다: “{button}” 버튼을 누르세요. 계정은 무료이며, 답변하는 AI 모델을 제공합니다.",
   "home.step2": "기본으로 선택된 무료 모델을 그대로 쓰거나 다른 모델을 고르세요. 무료 모델은 하루 요청 수가 제한되지만, 가끔 쓰기에는 충분합니다.",
@@ -128,6 +136,5 @@
   "viewer.copyAltText": "텍스트 복사",
   "viewer.embed": "삽입 코드",
   "viewer.copyEmbed": "코드 복사",
-  "viewer.assistant": "{title} 도우미에게 묻기",
-  "tool.openView": "따로 열기 / 공유"
+  "viewer.assistant": "{title} 도우미에게 묻기"
 }

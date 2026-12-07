@@ -1,12 +1,20 @@
 {
-  "home.tagline": "Puneți întrebări despre transportul public, în limbaj natural.",
-  "home.intro.before": "Orare, trasee, linii, biciclete și trotinete în regim de închiriere: un asistent interoghează pentru dumneavoastră ",
-  "home.intro.after": ", care reunește datele deschise ale rețelelor din întreaga lume, inclusiv în timp real. Răspunsurile sunt însoțite de vizualizări interactive: hărți, panouri de plecări, trasee detaliate.",
-  "home.examples": "De exemplu:",
+  "home.tagline": "Transportul public din toată lumea: orare, itinerare, linii și mobilitate partajată.",
+  "home.intro.before": "Din datele deschise ale rețelelor de transport din toată lumea, inclusiv în timp real, adunate de ",
+  "home.intro.after": ". Consultați-le direct sau întrebați un asistent.",
+  "home.views.title": "Consultare directă",
+  "home.views.intro": "Alegeți o vizualizare și completați formularul ei, fără cont. Fiecare vizualizare are adresa ei: salvați-o la favorite, distribuiți-o sau încorporați-o într-un site.",
+  "home.views.example": "Exemplu:",
+  "home.view.departures": "Următoarele plecări sau sosiri ale unei stații, în stilul panourilor din țara ei.",
+  "home.view.journey": "Itinerarele dintre două locuri.",
+  "home.view.area": "Stațiile și liniile din jurul unui loc, pe o hartă.",
+  "home.view.reach": "Cât de departe se poate ajunge cu transportul public într-un timp dat.",
+  "home.view.rentals": "Biciclete, trotinete și mașini partajate disponibile în jurul unui loc.",
+  "home.assistant.title": "Întrebați un asistent",
+  "home.assistant.intro": "Puneți întrebări în limbaj obișnuit: un asistent AI le caută pentru dvs. și răspunde cu aceleași vizualizări. De exemplu:",
   "home.example.departures": "„Următoarele plecări din Lyon Part-Dieu”",
   "home.example.journey": "„Cum ajung de la Paris Gare de Lyon la Avignon TGV?”",
   "home.example.reachable": "„Unde pot ajunge în 30 de minute din Bellecour?”",
-  "home.how": "Cum funcționează",
   "home.step1.before": "Conectați-vă cu ",
   "home.step1.after": " făcând clic pe butonul „{button}”. Contul este gratuit și el oferă modelul de IA care răspunde.",
   "home.step2": "Păstrați modelul gratuit propus implicit sau alegeți altul. Modelele gratuite au un număr limitat de cereri pe zi, mai mult decât suficient pentru o utilizare ocazională.",
@@ -130,6 +138,5 @@
   "viewer.copyAltText": "Copiază textul",
   "viewer.embed": "Cod de încorporare",
   "viewer.copyEmbed": "Copiază codul",
-  "viewer.assistant": "Întrebați asistentul {title}",
-  "tool.openView": "Deschide separat / partajează"
+  "viewer.assistant": "Întrebați asistentul {title}"
 }

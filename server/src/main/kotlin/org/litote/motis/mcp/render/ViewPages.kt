@@ -96,7 +96,7 @@ class ViewPages(
         val messages = Messages.page(parameters["lang"])
         val subject = page.subject(parameters)?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SUBJECT)
         val heading = listOfNotNull(messages.t(page.titleKey), subject).joinToString(" · ")
-        val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme"))
+        val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme", "share"))
         val image =
             page.imageArguments?.takeIf { drawsImages && page.hasImage(parameters) }?.let { kept ->
                 val arguments = Parameters.build {

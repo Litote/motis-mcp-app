@@ -39,9 +39,11 @@ The page itself takes:
 Without its required arguments (`stop` or `stopId`, `from` and `to`, `place` or the bounds of an area…), the page shows
 only its form.
 
-From the web chat, the link **Open on its own / share** under each view opens its page, with the arguments of the tool
-call of the model but the position of the user (`position`, any place given as `lat,lon` and the bounds of an area),
-not shared.
+In any assistant (the web chat, Claude, ChatGPT…), the **Share** button of a view opens its page in a new tab, its
+**Share** panel open (`share=1`): the page of what the view shows (a line opened on a map, another tab of a board…), with
+the arguments of its tool call but the position of the user (`position`, any place given as `lat,lon` and the bounds of
+an area), not shared. The button is shown when the server knows the public address of the web app (`MOTIS_PUBLIC_URL`),
+not on the page itself, nor for a call without arguments left to share.
 
 ## Share
 

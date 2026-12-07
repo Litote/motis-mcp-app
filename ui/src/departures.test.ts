@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $, FakeApp, fixture, flush, loadView } from "./test/host";
 import type { DeparturesResult, StopTimeDto, TripResult } from "./shared/types";
+import { tripEnd } from "./boards/row";
 
 /** Board of Lyon Part Dieu: the first train 3 min late on track 4, the second cancelled, the third on time. */
 function sncfBoard(): DeparturesResult {
@@ -1434,6 +1435,30 @@ describe("departures view at a German station", () => {
   });
 });
 
+describe("end of the trip on the board of a country", () => {
+  const st = (stops: string[]) =>
+    ({ headsign: "Köln Hbf", stops: stops.map((name, i) => ({ name, time: `2026-12-05T13:${10 + i}:00Z` })) }) as StopTimeDto;
+
+  it("leaves out the stops of a blank name, as the image", () => {
+    // an arrival: from its first stop with a name, not from its headsign (the station itself)
+    expect(tripEnd(st([" ", "Mannheim Hbf", "", "Bonn Hbf"]), true)).toEqual({
+      label: "Mannheim Hbf",
+      time: "2026-12-05T13:11:00Z",
+      via: [{ name: "Bonn Hbf", time: "2026-12-05T13:13:00Z" }],
+    });
+    // a departure whose last stop has no name: its headsign, without the time of that stop
+    expect(tripEnd(st(["Bonn Hbf", " ", ""]), false)).toEqual({
+      label: "Köln Hbf",
+      time: undefined,
+      via: [{ name: "Bonn Hbf", time: "2026-12-05T13:10:00Z" }],
+    });
+    // an arrival whose stops have no name: no origin, not its headsign (the station itself)
+    expect(tripEnd(st([" ", ""]), true)).toEqual({ label: "", time: undefined, via: [] });
+    // no stops: the headsign
+    expect(tripEnd({ headsign: "Basel SBB" } as StopTimeDto, false)).toEqual({ label: "Basel SBB", time: undefined, via: [] });
+  });
+});
+
 describe("departures view at the stations of the other countries with a board of their own", () => {
   /** Board of a station in [tz]: a long-distance train 5 min late, a cancelled one, a commuter line, and a bus. */
   function countryBoard(tz: string, name: string, trains: Partial<StopTimeDto>[]): DeparturesResult {
@@ -1470,6 +1495,20 @@ describe("departures view at the stations of the other countries with a board of
       "Trenord S5 Treviglio 06:04+1d",
     ]);
     expect(document.querySelector("tr[data-index='3']")).not.toBeNull();
+  });
+
+  it("names the operator of a EuroCity on the Italian board: Trenitalia only for its own", async () => {
+    const app = await loadView("departures");
+    await app.toolResult(
+      { stopId: "S1" },
+      countryBoard("Europe/Rome", "Milano Centrale", [
+        { mode: "LONG_DISTANCE", line: "EC 37", trainNumber: "37", agency: "SBB", headsign: "Zürich HB", track: "14" },
+        { mode: "LONG_DISTANCE", line: "EC 81", trainNumber: "81", agency: "Trenitalia", headsign: "Bolzano", track: "9" },
+        { mode: "LONG_DISTANCE", line: "EC 86", trainNumber: "86", agency: "", headsign: "München Hbf", track: "7" },
+      ]),
+    );
+    // without an operator (a feed without it): Trenitalia
+    expect(rowsOf("rfi-board").map((row) => row.split(" EC ")[0])).toEqual(["SBB", "Trenitalia", "Trenitalia"]);
   });
 
   it("shows the board of a Spanish station like the screens of Adif", async () => {

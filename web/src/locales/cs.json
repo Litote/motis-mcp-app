@@ -1,12 +1,20 @@
 {
-  "home.tagline": "Ptejte se na veřejnou dopravu běžnou řečí.",
-  "home.intro.before": "Jízdní řády, spojení, linky, sdílená kola a koloběžky: asistent se za vás zeptá služby ",
-  "home.intro.after": ", která shromažďuje otevřená data dopravních sítí z celého světa včetně údajů v reálném čase. Odpovědi doprovázejí interaktivní zobrazení: mapy, tabule odjezdů, podrobná spojení.",
-  "home.examples": "Například:",
+  "home.tagline": "Veřejná doprava z celého světa: jízdní řády, spojení, linky a sdílená mobilita.",
+  "home.intro.before": "Z otevřených dat dopravních sítí z celého světa, včetně dat v reálném čase, shromážděných službou ",
+  "home.intro.after": ". Prohlédněte si je přímo, nebo se zeptejte asistenta.",
+  "home.views.title": "Prohlédnout přímo",
+  "home.views.intro": "Vyberte zobrazení a vyplňte jeho formulář, bez účtu. Každé zobrazení má svou adresu: uložte si ji do záložek, sdílejte ji nebo ji vložte do webu.",
+  "home.views.example": "Příklad:",
+  "home.view.departures": "Nejbližší odjezdy nebo příjezdy zastávky, ve stylu tabulí její země.",
+  "home.view.journey": "Spojení mezi dvěma místy.",
+  "home.view.area": "Zastávky a linky v okolí místa, na mapě.",
+  "home.view.reach": "Kam až se dostanete veřejnou dopravou za daný čas.",
+  "home.view.rentals": "Sdílená kola, koloběžky a auta dostupná v okolí místa.",
+  "home.assistant.title": "Zeptat se asistenta",
+  "home.assistant.intro": "Ptejte se běžným jazykem: asistent s umělou inteligencí to za vás vyhledá a odpoví stejnými zobrazeními. Například:",
   "home.example.departures": "„Nejbližší odjezdy z Lyon Part-Dieu“",
   "home.example.journey": "„Jak se dostanu z Paris Gare de Lyon do Avignon TGV?“",
   "home.example.reachable": "„Kam se dostanu za 30 minut z Bellecour?“",
-  "home.how": "Jak to funguje",
   "home.step1.before": "Přihlaste se přes ",
   "home.step1.after": " kliknutím na tlačítko „{button}“. Účet je zdarma a poskytuje model AI, který odpovídá.",
   "home.step2": "Ponechte výchozí bezplatný model, nebo zvolte jiný. Bezplatné modely mají omezený počet požadavků za den, který pro občasné použití bohatě stačí.",
@@ -130,6 +138,5 @@
   "viewer.copyAltText": "Kopírovat text",
   "viewer.embed": "Kód pro vložení",
   "viewer.copyEmbed": "Kopírovat kód",
-  "viewer.assistant": "Zeptat se asistenta {title}",
-  "tool.openView": "Otevřít samostatně / sdílet"
+  "viewer.assistant": "Zeptat se asistenta {title}"
 }

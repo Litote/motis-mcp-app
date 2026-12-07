@@ -459,8 +459,9 @@ describe("itinerary view", () => {
     expect(items("#legs .other-departures li")).toEqual(["No other departure"]);
   });
 
-  it("links the other departures to the whole board of the stop at their time, when the host opens the links", async () => {
-    const app = await loadView("itinerary", "https://errance.example.org");
+  it("links the other departures to the whole board of the stop at their time, when the server gives the public origin", async () => {
+    const app = await loadView("itinerary");
+    document.head.insertAdjacentHTML("beforeend", '<script type="application/json" id="motis-share">{"origin":"https://errance.example.org"}</script>');
     await app.toolResult({}, journey());
     app.answer(fixture("departures"));
     const others = $<HTMLDetailsElement>("#legs li[data-leg='1'] details.departures");
@@ -470,7 +471,7 @@ describe("itinerary view", () => {
 
     expect(items("#legs .other-departures li").at(-1)).toBe("Full departure board");
     $("#legs .full-board button").click();
-    // the local time of the stop, read by the board in its time zone
+    // the local time of the stop, read by the board in its time zone; without the share panel
     expect(app.openLink).toHaveBeenCalledWith({
       url: "https://errance.example.org/v/departures?stop=Part-Dieu+Jules+Favre&stopId=fr-lyon-tcl_47118&time=2026-10-12T23%3A17&lang=en",
     });
@@ -478,9 +479,8 @@ describe("itinerary view", () => {
     expect($("#status").hidden).toBe(true);
   });
 
-  it("does not link the other departures to the board when the host does not open the links", async () => {
-    const app = await loadView("itinerary", "https://errance.example.org");
-    app.hostCapabilities = { serverTools: {} };
+  it("does not link the other departures to the board without the public origin", async () => {
+    const app = await loadView("itinerary");
     await app.toolResult({}, journey());
     app.answer(fixture("departures"));
     const others = $<HTMLDetailsElement>("#legs li[data-leg='1'] details.departures");

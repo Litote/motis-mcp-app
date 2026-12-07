@@ -1,12 +1,20 @@
 {
-  "home.tagline": "Kysy joukkoliikenteestä omin sanoin.",
-  "home.intro.before": "Aikataulut, reitit, linjat, kaupunkipyörät ja sähköpotkulaudat: avustaja hakee puolestasi tiedot palvelusta ",
-  "home.intro.after": ", joka kokoaa avoimet liikennedatat eri puolilta maailmaa, myös reaaliaikaiset tiedot. Vastausten mukana tulee vuorovaikutteisia näkymiä: karttoja, lähtötauluja, yksityiskohtaisia reittejä.",
-  "home.examples": "Esimerkiksi:",
+  "home.tagline": "Joukkoliikenne kaikkialla maailmassa: aikataulut, reitit, linjat ja yhteiskäyttöliikkuminen.",
+  "home.intro.before": "Maailman liikenneverkkojen avoimista tiedoista, reaaliaika mukaan lukien, jotka kokoaa ",
+  "home.intro.after": ". Katso ne suoraan tai kysy avustajalta.",
+  "home.views.title": "Katso suoraan",
+  "home.views.intro": "Valitse näkymä ja täytä sen lomake, ilman tiliä. Jokaisella näkymällä on oma osoitteensa: tallenna se kirjanmerkkeihin, jaa se tai upota se sivustolle.",
+  "home.views.example": "Esimerkki:",
+  "home.view.departures": "Pysäkin seuraavat lähdöt tai saapumiset, sen maan näyttötaulujen tyyliin.",
+  "home.view.journey": "Reitit kahden paikan välillä.",
+  "home.view.area": "Pysäkit ja linjat paikan ympärillä, kartalla.",
+  "home.view.reach": "Kuinka pitkälle joukkoliikenteellä pääsee annetussa ajassa.",
+  "home.view.rentals": "Kaupunkipyörät, sähköpotkulaudat ja yhteiskäyttöautot paikan ympärillä.",
+  "home.assistant.title": "Kysy avustajalta",
+  "home.assistant.intro": "Kysy tavallisella kielellä: tekoälyavustaja etsii vastaukset puolestasi ja vastaa samoilla näkymillä. Esimerkiksi:",
   "home.example.departures": "”Seuraavat lähdöt Lyon Part-Dieusta”",
   "home.example.journey": "”Miten pääsen Paris Gare de Lyonilta Avignon TGV:lle?”",
   "home.example.reachable": "”Minne pääsen 30 minuutissa Bellecourista?”",
-  "home.how": "Näin se toimii",
   "home.step1.before": "Kirjaudu palveluun ",
   "home.step1.after": " napsauttamalla painiketta ”{button}”. Tili on maksuton, ja se tarjoaa vastaavan tekoälymallin.",
   "home.step2": "Pidä oletuksena ehdotettu maksuton malli tai valitse toinen. Maksuttomilla malleilla on päivittäinen pyyntöraja, joka riittää hyvin satunnaiseen käyttöön.",
@@ -129,6 +137,5 @@
   "viewer.copyAltText": "Kopioi teksti",
   "viewer.embed": "Upotuskoodi",
   "viewer.copyEmbed": "Kopioi koodi",
-  "viewer.assistant": "Kysy avustajalta {title}",
-  "tool.openView": "Avaa erikseen / jaa"
+  "viewer.assistant": "Kysy avustajalta {title}"
 }

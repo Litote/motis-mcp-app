@@ -1,12 +1,20 @@
 {
-  "home.tagline": "Fai le tue domande sul trasporto pubblico, in linguaggio naturale.",
-  "home.intro.before": "Orari, itinerari, linee, bici e monopattini in condivisione: un assistente interroga per te ",
-  "home.intro.after": ", che raccoglie i dati aperti delle reti di tutto il mondo, tempo reale compreso. Le risposte sono accompagnate da viste interattive: mappe, tabelloni delle partenze, itinerari dettagliati.",
-  "home.examples": "Per esempio:",
+  "home.tagline": "Il trasporto pubblico di tutto il mondo: orari, itinerari, linee e mobilità condivisa.",
+  "home.intro.before": "Dai dati aperti delle reti di trasporto di tutto il mondo, tempo reale compreso, raccolti da ",
+  "home.intro.after": ". Consultali direttamente o chiedi a un assistente.",
+  "home.views.title": "Consulta direttamente",
+  "home.views.intro": "Scegli una vista e compila il suo modulo, senza account. Ogni vista ha il suo indirizzo: salvalo nei preferiti, condividilo o incorporalo in un sito.",
+  "home.views.example": "Esempio:",
+  "home.view.departures": "Le prossime partenze o arrivi di una fermata, nello stile dei tabelloni del suo paese.",
+  "home.view.journey": "Gli itinerari tra due luoghi.",
+  "home.view.area": "Le fermate e le linee intorno a un luogo, su una mappa.",
+  "home.view.reach": "Fin dove si arriva con i mezzi pubblici in un tempo dato.",
+  "home.view.rentals": "Bici, monopattini e auto in condivisione disponibili intorno a un luogo.",
+  "home.assistant.title": "Chiedere a un assistente",
+  "home.assistant.intro": "Fai le tue domande in linguaggio naturale: un assistente IA le consulta per te e risponde con le stesse viste. Per esempio:",
   "home.example.departures": "«Prossime partenze da Lyon Part-Dieu»",
   "home.example.journey": "«Come andare da Parigi Gare de Lyon ad Avignon TGV?»",
   "home.example.reachable": "«Dove posso arrivare in 30 minuti da Bellecour?»",
-  "home.how": "Come funziona",
   "home.step1.before": "Accedi con ",
   "home.step1.after": " facendo clic sul pulsante «{button}». L'account è gratuito ed è lui a fornire il modello di IA che risponde.",
   "home.step2": "Mantieni il modello gratuito proposto di default o scegline un altro. I modelli gratuiti hanno un numero di richieste limitato al giorno, più che sufficiente per un uso occasionale.",
@@ -129,6 +137,5 @@
   "viewer.copyAltText": "Copia il testo",
   "viewer.embed": "Codice da incorporare",
   "viewer.copyEmbed": "Copia il codice",
-  "viewer.assistant": "Chiedi all'assistente {title}",
-  "tool.openView": "Apri da sola / condividi"
+  "viewer.assistant": "Chiedi all'assistente {title}"
 }

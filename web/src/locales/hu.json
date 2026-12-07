@@ -1,12 +1,20 @@
 {
-  "home.tagline": "Kérdezzen a tömegközlekedésről, hétköznapi nyelven.",
-  "home.intro.before": "Menetrendek, útvonalak, vonalak, közbringák és rollerek: egy asszisztens lekérdezi Ön helyett a(z) ",
-  "home.intro.after": " szolgáltatást, amely a világ közlekedési hálózatainak nyílt adatait gyűjti össze, a valós idejű adatokkal együtt. A válaszokat interaktív nézetek kísérik: térképek, indulási táblák, részletes útvonalak.",
-  "home.examples": "Például:",
+  "home.tagline": "Tömegközlekedés az egész világon: menetrendek, útvonalak, vonalak és megosztott mobilitás.",
+  "home.intro.before": "A közlekedési hálózatok nyílt adataiból az egész világról, valós idejű adatokkal együtt, amelyeket gyűjt a(z) ",
+  "home.intro.after": ". Nézze meg őket közvetlenül, vagy kérdezzen egy asszisztenst.",
+  "home.views.title": "Közvetlen lekérdezés",
+  "home.views.intro": "Válasszon egy nézetet és töltse ki az űrlapját, fiók nélkül. Minden nézetnek saját címe van: mentse könyvjelzőként, ossza meg vagy ágyazza be egy weboldalba.",
+  "home.views.example": "Példa:",
+  "home.view.departures": "Egy megálló következő indulásai vagy érkezései, az országa kijelzőinek stílusában.",
+  "home.view.journey": "Útvonalak két hely között.",
+  "home.view.area": "Megállók és vonalak egy hely körül, térképen.",
+  "home.view.reach": "Milyen messzire lehet eljutni tömegközlekedéssel adott idő alatt.",
+  "home.view.rentals": "Közösségi kerékpárok, rollerek és autók egy hely körül.",
+  "home.assistant.title": "Kérdezzen egy asszisztenst",
+  "home.assistant.intro": "Tegye fel kérdéseit hétköznapi nyelven: egy MI-asszisztens utánanéz, és ugyanezekkel a nézetekkel válaszol. Például:",
   "home.example.departures": "„Következő indulások Lyon Part-Dieu állomásról”",
   "home.example.journey": "„Hogyan jutok el Paris Gare de Lyon állomásról Avignon TGV-re?”",
   "home.example.reachable": "„Hová juthatok el 30 perc alatt Bellecourból?”",
-  "home.how": "Hogyan működik",
   "home.step1.before": "Jelentkezzen be a(z) ",
   "home.step1.after": " fiókjával a „{button}” gombra kattintva. A fiók ingyenes, és ez biztosítja a válaszoló MI-modellt.",
   "home.step2": "Tartsa meg az alapértelmezettként javasolt ingyenes modellt, vagy válasszon másikat. Az ingyenes modellek napi kérésszáma korlátozott, de alkalmi használatra bőven elég.",
@@ -129,6 +137,5 @@
   "viewer.copyAltText": "Szöveg másolása",
   "viewer.embed": "Beágyazási kód",
   "viewer.copyEmbed": "Kód másolása",
-  "viewer.assistant": "Kérdezze a(z) {title} asszisztenst",
-  "tool.openView": "Megnyitás külön / megosztás"
+  "viewer.assistant": "Kérdezze a(z) {title} asszisztenst"
 }

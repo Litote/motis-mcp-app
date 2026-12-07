@@ -48,12 +48,15 @@ class AppResourcesTest {
     }
 
     @Test
-    fun `the public origin of the web app is given to the views when configured, to share them`() {
-        val load = { view: UiView -> "<html><head></head><body>${view.name}</body></html>" }
+    fun `the views get the public origin of the web app, for their share button`() {
+        val html = { _: UiView -> "<html><head></head><body></body></html>" }
 
-        val shared = loadViews(MapTiles(), "https://errance.example.org", load)[UiView.DEPARTURES].html
-        assertTrue(shared.contains("</script><script type=\"application/json\" id=\"motis-site\">{\"publicUrl\":\"https://errance.example.org\"}</script></head>"), shared)
-        assertTrue("motis-site" !in loadViews(MapTiles(), load = load)[UiView.DEPARTURES].html)
+        val views = loadViews(MapTiles(), "https://errance.example.org", html)
+
+        val json = views[UiView.DEPARTURES].html.substringAfter("<script type=\"application/json\" id=\"motis-share\">").substringBefore("</script>")
+        assertEquals("""{"origin":"https://errance.example.org"}""", json)
+        // without it, no share button
+        assertTrue(loadViews(MapTiles(), null, html).all.none { it.html.contains("motis-share") })
     }
 
     @Test

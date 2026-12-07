@@ -1,12 +1,20 @@
 {
-  "home.tagline": "Posez vos questions sur les transports en commun, en langage naturel.",
-  "home.intro.before": "Horaires, itinéraires, lignes, vélos et trottinettes en libre-service : un assistant interroge pour vous ",
-  "home.intro.after": ", qui rassemble les données ouvertes des réseaux du monde entier, temps réel compris. Les réponses s'accompagnent de vues interactives : cartes, tableaux de départs, itinéraires détaillés.",
-  "home.examples": "Par exemple :",
+  "home.tagline": "Les transports en commun du monde entier : horaires, itinéraires, lignes et mobilité partagée.",
+  "home.intro.before": "À partir des données ouvertes des réseaux du monde entier, temps réel compris, rassemblées par ",
+  "home.intro.after": ". Consultez-les directement, ou demandez à un assistant.",
+  "home.views.title": "Consulter directement",
+  "home.views.intro": "Choisissez une vue et remplissez son formulaire, sans compte. Chaque vue a son adresse : gardez-la en favori, partagez-la ou intégrez-la dans un site.",
+  "home.views.example": "Exemple :",
+  "home.view.departures": "Les prochains départs ou arrivées d'un arrêt, dans le style des tableaux de son pays.",
+  "home.view.journey": "Les itinéraires entre deux lieux.",
+  "home.view.area": "Les arrêts et les lignes autour d'un lieu, sur une carte.",
+  "home.view.reach": "Jusqu'où aller en transports en commun en un temps donné.",
+  "home.view.rentals": "Vélos, trottinettes et voitures en libre-service disponibles autour d'un lieu.",
+  "home.assistant.title": "Demander à un assistant",
+  "home.assistant.intro": "Posez vos questions en langage courant : un assistant d'IA les consulte pour vous et répond avec les mêmes vues. Par exemple :",
   "home.example.departures": "« Prochains départs à Lyon Part-Dieu »",
   "home.example.journey": "« Comment aller de Paris Gare de Lyon à Avignon TGV ? »",
   "home.example.reachable": "« Où peut-on aller en 30 minutes depuis Bellecour ? »",
-  "home.how": "Comment ça marche",
   "home.step1.before": "Connectez-vous avec ",
   "home.step1.after": " en cliquant sur le bouton « {button} ». Le compte est gratuit, et c'est lui qui fournit le modèle d'IA qui répond.",
   "home.step2": "Gardez le modèle gratuit proposé par défaut, ou choisissez-en un autre. Les modèles gratuits ont un nombre de requêtes limité par jour, qui suffit largement pour un usage ponctuel.",
@@ -129,6 +137,5 @@
   "viewer.copyAltText": "Copier le texte",
   "viewer.embed": "Code d'intégration",
   "viewer.copyEmbed": "Copier le code",
-  "viewer.assistant": "Interroger l'assistant {title}",
-  "tool.openView": "Ouvrir seule / partager"
+  "viewer.assistant": "Interroger l'assistant {title}"
 }

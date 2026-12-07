@@ -128,22 +128,26 @@ internal fun mapConfig(tiles: MapTiles): JsonObject =
         }
     }
 
-/** Configuration of the site of the views, read by `ui/src/shared/share.ts`: the public origin of the pages `/v`, if any. */
-internal fun siteConfig(publicUrl: String): JsonObject = buildJsonObject { put("publicUrl", publicUrl) }
-
-/** [json] in a JSON data block of id [id] (`<` escaped: the JSON cannot close the script element). */
-private fun dataBlock(id: String, json: JsonObject): String =
-    """<script type="application/json" id="$id">${json.toString().replace("<", "\\u003c")}</script>"""
-
 /**
- * Adds the map configuration to the view, and the public origin of the web app ([publicUrl], to share what the view shows
- * as a link to its page `/v`) if any, as JSON data blocks.
+ * Adds the map configuration to the view, as a JSON data block (`<` escaped: the JSON cannot close the script element).
  */
-internal fun injectConfig(html: String, tiles: MapTiles, publicUrl: String? = null): String =
+internal fun injectTiles(html: String, tiles: MapTiles): String =
     html.replaceFirst(
         "<head>",
-        "<head>" + dataBlock("motis-map", mapConfig(tiles)) + (publicUrl?.let { dataBlock("motis-site", siteConfig(it)) } ?: ""),
+        """<head><script type="application/json" id="motis-map">${mapConfig(tiles).toString().replace("<", "\\u003c")}</script>""",
     )
+
+/**
+ * Adds the public origin of the web app ([publicUrl], MOTIS_PUBLIC_URL) to the view, as a JSON data block: its share
+ * button opens the page of what it shows there (/v). Without it, the view has no share button.
+ */
+internal fun injectShare(html: String, publicUrl: String?): String =
+    if (publicUrl == null) {
+        html
+    } else {
+        val config = buildJsonObject { put("origin", publicUrl) }.toString().replace("<", "\\u003c")
+        html.replaceFirst("<head>", """<head><script type="application/json" id="motis-share">$config</script>""")
+    }
 
 /** Reads the bundled HTML of [view] from the classpath. */
 fun loadView(view: UiView): String =
@@ -151,11 +155,11 @@ fun loadView(view: UiView): String =
         ?: error("UI view ${view.file} not found in the classpath: run ./gradlew :server:buildUi")
 
 /**
- * HTML of the views, with the configuration of the [tiles] and the public origin of the web app ([publicUrl]): prepared
- * once, as a server is created for each request in stateless mode (about 1.7 MB of HTML).
+ * HTML of the views, with the configuration of the [tiles] and the public origin of the web app ([publicUrl], for their
+ * share button): prepared once, as a server is created for each request in stateless mode (about 1.7 MB of HTML).
  */
 fun loadViews(tiles: MapTiles, publicUrl: String? = null, load: (UiView) -> String = ::loadView): AppViews =
-    AppViews(UiView.entries.associateWith { injectConfig(load(it), tiles, publicUrl) })
+    AppViews(UiView.entries.associateWith { injectShare(injectTiles(load(it), tiles), publicUrl) })
 
 /**
  * Registers every view as a `ui://` resource at its versioned URI, with a CSP allowing the [tiles].

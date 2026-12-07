@@ -1,6 +1,6 @@
 // Map explorer: stops and routes of an area (explore_area), a route (route_details), an isochrone (reachability).
 import L from "leaflet";
-import { callTool, showRefresh, startView, type Args } from "./shared/app";
+import { callTool, setShared, showRefresh, startView, type Args } from "./shared/app";
 import { esc, lineBadge, modeColor, modeLabel, time } from "./shared/format";
 import { t } from "./shared/i18n";
 import { arrowLeft } from "./shared/icons";
@@ -36,10 +36,17 @@ let current: ExplorerData | null = null;
 /** Arguments of the reachability call shown, for the refresh. */
 let reachabilityArgs: Args = {};
 
+/** The tool call of each result shown (the area of the host, a line opened on it...), shared when it is shown again. */
+const calls = new WeakMap<ExplorerData, { tool: string; args: Args }>();
+
+const TOOLS: Record<ExplorerData["kind"], string> = { area: "explore_area", routeDetails: "route_details", reachability: "reachability" };
+
 const app = startView("MOTIS map explorer", {
   render: (data, args) => {
     if (data.kind === "reachability") reachabilityArgs = args;
-    show(data as unknown as ExplorerData, false);
+    const result = data as unknown as ExplorerData;
+    calls.set(result, { tool: TOOLS[result.kind], args });
+    show(result, false);
   },
   themeChanged: setTheme,
   refresh,
@@ -55,6 +62,7 @@ async function refresh(): Promise<void> {
   const args = { ...rest, place: rest.place ?? `${current.origin.lat},${current.origin.lon}` };
   const data = await callTool<ReachabilityResult>(app, "reachability", args);
   reachabilityArgs = args;
+  calls.set(data, { tool: "reachability", args });
   if (current?.kind === "reachability") show(data, false);
 }
 
@@ -63,6 +71,8 @@ function show(data: ExplorerData, push: boolean): void {
   current = data;
   back.hidden = history.length === 0;
   showRefresh(data.kind === "reachability");
+  const call = calls.get(data);
+  if (call) setShared(call.tool, call.args);
   layer.clearLayers();
   chips.innerHTML = "";
   legend.innerHTML = "";
@@ -173,7 +183,9 @@ chips.addEventListener("click", (e) => {
 
 async function openRoute(routeIdx: number): Promise<void> {
   try {
-    show(await callTool<AreaResult>(app, "route_details", { routeIdx }), true);
+    const line = await callTool<AreaResult>(app, "route_details", { routeIdx });
+    calls.set(line, { tool: "route_details", args: { routeIdx } });
+    show(line, true);
   } catch {
     // reported in the status bar
   }

@@ -1,10 +1,7 @@
 package org.litote.motis.mcp.render
 
-import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.RAIL_MODE_LABELS
 import org.litote.motis.mcp.dto.StopTimeDto
-import org.litote.motis.mcp.tools.hhmm
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 /** Logos of the brands and pictograms of the Île-de-France lines (ui/src/shared/sncf, copied in render/sncf). */
@@ -36,6 +33,9 @@ private const val YELLOW = "#fde68a"
 private const val DELAY = "#ffa24d"
 private const val CANCELLED_ROW = "#b93535"
 private const val CANCELLED_TRACK = "#ffc9c9"
+
+/** The mark of a theoretical time, as in the view (ui/src/boards/sncf.ts). */
+private const val THEORETICAL = "#cdd5e0"
 
 /**
  * Sizes of a [Layout] of the SNCF board: those of the view in units of its text ([unit], the 1rem of the view), so that
@@ -153,10 +153,18 @@ internal class SncfBoard(private val image: DeparturesImage) {
 
         // the time in yellow (with the mark of another day), then the end of the trip
         val baseline = center + m.time * 0.36
-        x += text(x, baseline, hhmm(st.scheduledTime ?: st.time, tz), TextStyle(m.time, YELLOW, bold = true))
+        x += text(x, baseline, image.scheduledTime(st), TextStyle(m.time, YELLOW, bold = true))
         image.dayShift(st)?.let { x += m.unit * 0.2 + text(x + m.unit * 0.2, baseline, it, TextStyle(m.time * 0.7, YELLOW, bold = true)) }
         x += m.gap
-        text(x, baseline, image.label(st), TextStyle(m.time, WHITE), maxWidth = end - x)
+        // a theoretical time (no real time) on a board mixing them: marked after the end of the trip, as in the view
+        if (image.markTheoretical && !st.realTime && !st.cancelled) {
+            val mark = TextStyle(m.time * 0.6, THEORETICAL)
+            val markWidth = Fonts.regular.width(image.messages.t("departures.theoretical"), mark.size)
+            val labelWidth = text(x, baseline, image.label(st), TextStyle(m.time, WHITE), maxWidth = end - x - markWidth - m.gap)
+            text(x + labelWidth + m.gap * 0.5, baseline, image.messages.t("departures.theoretical"), mark)
+        } else {
+            text(x, baseline, image.label(st), TextStyle(m.time, WHITE), maxWidth = end - x)
+        }
 
         // the stops on the second line, separated by yellow points, as many as fit
         stops(m.padding + m.originWidth + m.repereWidth + m.gap * 2, mainTop + m.mainHeight + m.second, end, st)
@@ -252,10 +260,5 @@ internal class SncfBoard(private val image: DeparturesImage) {
         /** The departures on the board: the trains, and the trams of Île-de-France (their pictogram), as in the view. */
         fun onBoard(st: StopTimeDto): Boolean = st.mode in RAIL_MODE_LABELS || st.train?.pictogram != null
 
-        /** The rows of the board, by scheduled time: a late train keeps its place, as at the stations. */
-        fun rows(result: DeparturesResult): List<StopTimeDto> =
-            result.stopTimes
-                .filter(::onBoard)
-                .sortedBy { st -> (st.scheduledTime ?: st.time)?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.MAX }
     }
 }

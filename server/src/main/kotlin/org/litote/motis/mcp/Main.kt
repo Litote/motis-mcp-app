@@ -62,7 +62,7 @@ Environment:
   MOTIS_REPORTS_BUCKET S3 bucket of the problems reported from the views and the web chat (default: none, in the logs);
                        requires AWS_REGION
   MOTIS_PUBLIC_URL     public origin of the web app, in the links of the pages /v (default: the host of the request, or
-                       the X-Forwarded-Host of a proxy); given to the views for their share button (without it, none)
+                       the X-Forwarded-Host of a proxy)
 """
 
 /** Options of the command line. */
