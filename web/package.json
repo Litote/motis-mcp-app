@@ -9,6 +9,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "eval": "vitest run --config vitest.eval.config.ts",
+    "gen": "vitest run --config vitest.gen.config.ts",
     "contract": "vitest run --config vitest.contract.config.ts",
     "preview": "vite preview"
   },

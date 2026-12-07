@@ -1,0 +1,266 @@
+/**
+ * Fine-tuning data of a small model, without teacher model: the questions and their tool calls come from templates
+ * (cases.ts), the calls are run against a real MCP server, and the final answer is written by the model to fine-tune
+ * itself (it answers well once the tool results are there), kept only when it passes the checks (language, short,
+ * no time missing from the tool results, the user asked which place when ambiguous). The prompt is the one of the browser (lite.ts, BROWSER_PROFILE).
+ *
+ * Output (GEN_OUT, default eval/finetune/out): train.jsonl, valid.jsonl in the `tools` format of MLX-LM, one sample per
+ * message of the model (its prefix as prompt: `--mask-prompt` learns the last message only), and cases.jsonl (status of
+ * each case). Environment: GEN_COUNT (default 50), GEN_SEED (default 1), GEN_BASE_URL (default
+ * http://localhost:8080/v1), GEN_MODEL (default gemma-4-E2B-it-Q4_K_M), EVAL_MCP_URL (default http://localhost:3001/mcp).
+ *
+ * `npm run gen`
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import { describe, it, vi } from "vitest";
+import { handlesAmbiguity, type RunRecord } from "../checks";
+import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
+import { ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
+
+vi.mock("../../src/config", () => ({
+  loadConfig: () => Promise.resolve({ mcpUrl: process.env.EVAL_MCP_URL ?? "http://localhost:3001/mcp", sandboxUrl: "", hostOrigins: [] }),
+}));
+vi.stubGlobal("window", { location: new URL("http://localhost:5173/") });
+
+const { connectMcp, callTool, modelTools, resultText } = await import("../../src/mcp");
+const { systemPrompt } = await import("../../src/agent");
+
+const env = process.env;
+const count = Number(env.GEN_COUNT ?? 50);
+const seed = Number(env.GEN_SEED ?? 1);
+const baseUrl = (env.GEN_BASE_URL ?? "http://localhost:8080/v1").replace(/\/$/, "");
+const model = env.GEN_MODEL ?? "gemma-4-E2B-it-Q4_K_M";
+const out = env.GEN_OUT ?? "eval/finetune/out";
+
+interface ToolCallMessage {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+}
+
+type Message =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCallMessage[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+/** French words of an answer: an answer in another language should not have them (beyond the place names). */
+const FRENCH = /\b(prochains?|départs?|vous|pour aller|voie|trajet)\b/i;
+
+/** Words of an answer in each language. */
+const WORDS: Record<Lang, RegExp> = {
+  fr: /\b(vous|départs?|trajet|arrivée|train|correspondance|prochains?)\b/i,
+  en: /\b(the|you|departures?|train|arrive|leave|next|from)\b/i,
+  de: /\b(und|nach|mit|Uhr|Abfahrt(en)?|Ankunft|Zug|umsteigen|Sie)\b/i,
+  es: /\b(salidas?|próxim[oa]s?|hacia|tren(es)?|llegada|usted|para)\b/i,
+  it: /\b(treno|treni|partenza|arrivo|alle|binario|cambio|partenze)\b/i,
+  nl: /\b(vertrek(ken)?|aankomst|trein|naar|uur|overstappen|je|u)\b/i,
+  pt: /\b(partidas?|próxim[oa]s?|comboios?|chegada|para|linha)\b/i,
+};
+
+const inLanguage = (lang: Lang, answer: string) => WORDS[lang].test(answer) && (lang === "fr" || !FRENCH.test(answer));
+
+/**
+ * The answer a model should learn: short (the views show the details, the model should not repeat them: a list of 3
+ * items at most, 800 characters), and every time it gives (`08:46`) found in the tool results or the question (a time
+ * made up is the worst answer).
+ */
+function faithful(answer: string, sources: string): string[] {
+  const items = answer.split("\n").filter((line) => /^\s*([-*•]|\d+\.)\s/.test(line)).length;
+  const unknown = answerTimes(answer).filter((t) => !sources.includes(t));
+  return [
+    ...(answer.length > 800 ? [`${answer.length} chars`] : []),
+    ...(items > 3 ? [`${items} items`] : []),
+    ...(unknown.length ? [`times not in the results: ${unknown.join(" ")}`] : []),
+  ];
+}
+
+/** Candidates of an ambiguity error of the server: area and the argument to retry with. */
+function candidates(result: string): { area: string; argument: string; value: string }[] {
+  return [...result.matchAll(/^- .+? — (.+?) \(-?[\d.]+,-?[\d.]+\): (\w+)="([^"]+)"$/gm)].map((m) => ({ area: m[1], argument: m[2], value: m[3] }));
+}
+
+interface Itinerary {
+  startTime: string;
+  endTime: string;
+  durationSeconds: number;
+  legs: { from: { tz?: string } }[];
+}
+
+/** `HH:MM` of the ISO date-time [time] in the time zone [tz]. */
+const localTime = (time: string, tz: string | undefined) =>
+  new Date(time).toLocaleTimeString("fr-FR", { timeZone: tz ?? "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+
+/** The times of an answer, as `HH:MM` (`8h19`, `08:19`). */
+const answerTimes = (answer: string) => [...answer.matchAll(/\b(\d{1,2})[:h](\d{2})\b/g)].map((m) => `${m[1].padStart(2, "0")}:${m[2]}`);
+
+/**
+ * The departures of which the answer must tell one for [kind], from the itineraries of plan_journey (structured
+ * content, with the dates): the last one of the evening, the latest arrival (in time, for arriveBy: the time to
+ * leave), the fastest of the day (ties). Null: no departure required; undefined: no itinerary.
+ */
+function expectedDepartures(kind: Case["kind"], structured: unknown): string[] | null | undefined {
+  if (kind !== "last_evening" && kind !== "arrive_by" && kind !== "whole_day") return null;
+  const found = ((structured as { itineraries?: Itinerary[] } | undefined)?.itineraries ?? []).filter((i) => i.startTime);
+  if (!found.length) return undefined;
+  const departure = (i: Itinerary) => localTime(i.startTime, i.legs[0]?.from.tz);
+  if (kind === "whole_day") {
+    const fastest = Math.min(...found.map((i) => i.durationSeconds));
+    return found.filter((i) => i.durationSeconds === fastest).map(departure);
+  }
+  const key = kind === "arrive_by" ? "endTime" : "startTime";
+  const latest = found.reduce((best, i) => (i[key] > best[key] ? i : best));
+  return [departure(latest)];
+}
+
+const LANGUAGE_NAMES: Record<Lang, string> = {
+  fr: "French",
+  en: "English",
+  de: "German",
+  es: "Spanish",
+  it: "Italian",
+  nl: "Dutch",
+  pt: "Portuguese",
+};
+
+/** What the answer should say, for the model writing it: the language, short, the departure the question asks. */
+function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string {
+  const parts = [
+    `Answer in ${LANGUAGE_NAMES[lang]}, in 2 or 3 sentences, without listing every result: the user sees them in the views.`,
+  ];
+  if (kind === "arrive_by") parts.push(`Tell the latest itinerary arriving in time: it leaves at ${expected![0]}.`);
+  if (kind === "last_evening") parts.push(`Tell the last departure: ${expected![0]}.`);
+  if (kind === "whole_day") parts.push(`Tell the fastest itinerary of the day, leaving at ${expected!.join(" or ")}.`);
+  if (kind === "ambiguous_ask") parts.push("Ask the user which one they mean, naming up to 3 of the candidates.");
+  return parts.join(" ");
+}
+
+/** The last answer of the model refused, and the checks it failed, for the report. */
+let refused = "";
+
+/** The final answer of the model, with the tool results: up to 5 tries until it passes [accept] (the failed checks). */
+async function finalAnswer(
+  messages: Message[],
+  tools: unknown[],
+  hint: string,
+  accept: (answer: string) => string[],
+): Promise<string | null> {
+  // the hint, at the end of the last tool result: for the generation only, not in the samples (the model learns to
+  // answer this way without it)
+  const last = messages.at(-1)!;
+  const hinted = [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n[${hint}]` }];
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages: hinted, tools, tool_choice: "none", temperature: 0.4 + 0.15 * attempt, max_tokens: 500 }),
+    });
+    if (!response.ok) throw new Error(`model: HTTP ${response.status} ${await response.text()}`);
+    const message = (await response.json()).choices?.[0]?.message;
+    const answer = (message?.content ?? "").trim();
+    const failed = message?.tool_calls?.length ? ["tool call"] : answer ? accept(answer) : ["empty"];
+    if (!failed.length) return answer;
+    refused = `${failed.join(", ")}: ${answer.slice(0, 300)}`;
+  }
+  return null;
+}
+
+/** The samples of a conversation: one per message of the model, the conversation up to it (arguments as objects). */
+function samples(messages: Message[], tools: unknown[]): string[] {
+  const asObjects = messages.map((m) =>
+    m.role === "assistant" && m.tool_calls
+      ? { ...m, tool_calls: m.tool_calls.map((c) => ({ ...c, function: { ...c.function, arguments: JSON.parse(c.function.arguments) } })) }
+      : m,
+  );
+  return asObjects.flatMap((m, i) => (m.role === "assistant" ? [JSON.stringify({ messages: asObjects.slice(0, i + 1), tools })] : []));
+}
+
+describe("fine-tuning data", () => {
+  it(`generates ${count} cases (seed ${seed})`, async () => {
+    const mcp = await connectMcp();
+    const tools = liteTools(modelTools(mcp), BROWSER_PROFILE);
+    const rnd = random(seed + 1);
+    const train: string[] = [];
+    const valid: string[] = [];
+    const report: string[] = [];
+    let kept = 0;
+    let failure: unknown;
+    for (const c of cases(count, seed)) {
+      let status: Message[] | string;
+      try {
+        status = await generate(c);
+      } catch (e) {
+        // the model server down (e.g. GPU device lost): the cases done so far are written, then the test fails
+        failure = e;
+        break;
+      }
+      report.push(JSON.stringify({ id: c.id, prompt: c.prompt, status: typeof status === "string" ? status : "ok" }));
+      if (typeof status === "string") continue;
+      kept++;
+      // the split by case: the samples of a conversation in the same set
+      (rnd() < 0.1 ? valid : train).push(...samples(status, tools));
+    }
+    mkdirSync(out, { recursive: true });
+    writeFileSync(`${out}/train.jsonl`, train.join("\n") + "\n");
+    writeFileSync(`${out}/valid.jsonl`, (valid.length ? valid : train.slice(0, 1)).join("\n") + "\n");
+    writeFileSync(`${out}/cases.jsonl`, report.join("\n") + "\n");
+    console.log(`${kept}/${report.length} cases kept: ${train.length} train and ${valid.length} valid samples in ${out}`);
+    if (failure) throw failure;
+
+    /** The conversation of [c], or why it was left out. */
+    async function generate(c: Case): Promise<Message[] | string> {
+      let callId = 0;
+      const messages: Message[] = [{ role: "system", content: systemPrompt(mcp.instructions, c.now, null) }];
+      const calls: RunRecord["calls"] = [];
+      const run = async (tool: string, args: Record<string, unknown>) => {
+        const id = `call_${++callId}`;
+        messages.push({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name: tool, arguments: JSON.stringify(args) } }] });
+        const result = await callTool(mcp, tool, args);
+        lastStructured = result.structuredContent;
+        const text = liteResult(resultText(result), BROWSER_PROFILE);
+        messages.push({ role: "tool", tool_call_id: id, content: text });
+        calls.push({ tool, args, isError: result.isError === true, result: text });
+        return { isError: result.isError === true, text };
+      };
+      let lastStructured: unknown;
+      let prompt = c.prompt;
+      if (c.kind === "ambiguous_city") {
+        // the city of the question: one of the candidates of the server, then retried with it
+        const probe = await callTool(mcp, c.call.tool, c.call.args);
+        const listed = candidates(resultText(probe));
+        if (!probe.isError || !listed.length) return "not ambiguous";
+        const chosen = listed[Math.floor(rnd() * listed.length)];
+        prompt = c.prompt = ambiguousCityPrompt(c.lang, c.ambiguous!.name, chosen.area.split(" - ")[0]);
+        messages.push({ role: "user", content: prompt });
+        const first = await run(c.call.tool, c.call.args);
+        if (!first.isError) return "not ambiguous";
+        const retried = await run(c.call.tool, { ...c.call.args, [chosen.argument]: chosen.value });
+        if (retried.isError) return `retry failed: ${retried.text.slice(0, 100)}`;
+      } else {
+        messages.push({ role: "user", content: prompt });
+        const first = await run(c.call.tool, c.call.args);
+        if (c.kind === "ambiguous_ask" && !first.isError) return "not ambiguous";
+        if (c.kind !== "ambiguous_ask" && first.isError) return `tool error: ${first.text.slice(0, 100)}`;
+      }
+      const record = (answer: string): RunRecord => ({ calls, answer, complete: true, steps: calls.length + 1 });
+      // the time of the question too (`à 9h`, `17 uur`), as the arguments give it
+      const asked = typeof c.call.args.time === "string" ? c.call.args.time.slice(11, 16) : "";
+      const sources = [...calls.map((call) => call.result), prompt, asked].join("\n");
+      const found = expectedDepartures(c.kind, lastStructured);
+      if (found === undefined) return "no itinerary to tell";
+      // only the departures the model sees in its (cut) results: else it would learn to tell times it has not seen
+      const expected = found && found.filter((t) => calls.at(-1)!.result.includes(t));
+      if (expected && !expected.length) return `${found!.join(" ")} not in the cut result`;
+      const answer = await finalAnswer(messages, tools, hint(c.kind, c.lang, expected), (a) =>
+        [
+          ...faithful(a, sources),
+          ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
+          ...(c.kind !== "ambiguous_ask" || handlesAmbiguity(record(a)) ? [] : ["does not ask"]),
+          ...(expected === null || answerTimes(a).some((t) => expected.includes(t)) ? [] : [`none of ${expected.join(" ")}`]),
+        ],
+      );
+      if (answer === null) return `refused (${refused})`;
+      messages.push({ role: "assistant", content: answer });
+      return messages;
+    }
+  });
+});

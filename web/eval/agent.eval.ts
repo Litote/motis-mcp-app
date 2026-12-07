@@ -83,53 +83,12 @@ vi.mock("../src/openrouter", async (importOriginal) => {
 vi.mock("../src/mcp", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/mcp")>();
   if (process.env.EVAL_LITE !== "1") return actual;
-  const maxChars = Number(process.env.EVAL_LITE_RESULT_CHARS ?? 3000);
-  const toolChars = Number(process.env.EVAL_LITE_TOOL_CHARS ?? 200);
-  const paramChars = Number(process.env.EVAL_LITE_PARAM_CHARS ?? 100);
-  const onlyTools = process.env.EVAL_LITE_TOOLS?.split(",").map((t) => t.trim());
-  const required = (process.env.EVAL_LITE_REQUIRE?.split(",") ?? []).map((r) => r.trim().split("."));
-  const firstSentence = (text: string | undefined, max: number) => {
-    const flat = (text ?? "").replace(/\s+/g, " ").trim();
-    // the end of the first sentence: not the colon of "true: ..." nor the period of "e.g."
-    const end = flat.search(/(?<!\b(?:e\.g|i\.e|etc))\.(\s|$)/);
-    const sentence = end > 0 ? flat.slice(0, end + 1) : flat;
-    return sentence.length > max ? `${sentence.slice(0, max - 1)}…` : sentence;
-  };
-  const DROPPED = new Set(["pageCursor", "cursor", ...(process.env.EVAL_LITE_DROP?.split(",").map((p) => p.trim()) ?? [])]);
-  type Schema = { properties?: Record<string, { description?: string }>; required?: string[] };
+  const { liteOptionsFromEnv, liteResult, liteTools } = await import("./lite");
+  const options = liteOptionsFromEnv(process.env);
   return {
     ...actual,
-    modelTools: (mcp: Parameters<typeof actual.modelTools>[0]) =>
-      actual
-        .modelTools(mcp)
-        .filter((tool) => !onlyTools || onlyTools.includes(tool.function.name))
-        .map((tool) => {
-          const schema = tool.function.parameters as Schema;
-          const properties = Object.fromEntries(
-            Object.entries(schema.properties ?? {})
-              .filter(([name]) => !DROPPED.has(name))
-              .map(([name, p]) => [name, { ...p, description: firstSentence(p.description, paramChars) }]),
-          );
-          return {
-            ...tool,
-            function: {
-              ...tool.function,
-              description: firstSentence(tool.function.description, toolChars),
-              parameters: {
-                ...schema,
-                properties,
-                required: [
-                  ...(schema.required ?? []),
-                  ...required.filter(([t, p]) => t === tool.function.name && p in properties).map(([, p]) => p),
-                ],
-              },
-            },
-          };
-        }),
-    resultText: (result: Parameters<typeof actual.resultText>[0]) => {
-      const text = actual.resultText(result);
-      return text.length > maxChars ? `${text.slice(0, maxChars)}\n[truncated]` : text;
-    },
+    modelTools: (mcp: Parameters<typeof actual.modelTools>[0]) => liteTools(actual.modelTools(mcp), options),
+    resultText: (result: Parameters<typeof actual.resultText>[0]) => liteResult(actual.resultText(result), options),
   };
 });
 
