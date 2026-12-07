@@ -1531,6 +1531,22 @@ class MotisToolsTest {
         }
     }
 
+    @Test
+    fun `a city searched with its region has the region as area, not also its own name`() {
+        // "Versailles, Île-de-France": the region matched, the city its own default area
+        val match =
+            """{"id":"node/26692491","name":"Versailles","type":"PLACE","lat":48.80,"lon":2.13,"score":-10.0,"tokens":[],"areas":[""" +
+                """{"name":"France","adminLevel":2,"matched":false,"default":false},""" +
+                """{"name":"Île-de-France","adminLevel":4,"matched":true,"default":false},""" +
+                """{"name":"Versailles","adminLevel":7,"matched":false,"default":false},""" +
+                """{"name":"Versailles","adminLevel":8,"matched":false,"default":true}]}"""
+        withMcpClient(MockMotis { respondJson("[$match]") }) { client ->
+            val result = client.callTool("search_places", mapOf("text" to "Versailles, Île-de-France"))
+
+            assertEquals("Île-de-France", result.data(SearchResult.serializer()).matches.single().area)
+        }
+    }
+
     /** Geocoding of `Brest`: the cities of Belarus and France, the plan otherwise. */
     private fun brestMotis() =
         MockMotis { request ->
