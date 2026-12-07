@@ -135,8 +135,8 @@ class SharedImages(
                                 stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
                                 stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
                                 at?.let { put("time", JsonPrimitive(it.toString())) }
-                                // more departures than drawn: the SNCF board of a French station draws only its trains, its
-                                // buses and metros (most of the departures of a big station) left out
+                                // more departures than drawn: the board of a railway station (SNCF, DB...) draws only its
+                                // trains, its buses and metros (most of the departures of a big station) left out
                                 put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
                                 parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
                                 parameters["station"]?.let { put("station", JsonPrimitive(it == "true")) }

@@ -1,10 +1,8 @@
 package org.litote.motis.mcp.render
 
-import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.RAIL_MODE_LABELS
 import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.tools.hhmm
-import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 /** Logos of the brands and pictograms of the Île-de-France lines (ui/src/shared/sncf, copied in render/sncf). */
@@ -252,10 +250,5 @@ internal class SncfBoard(private val image: DeparturesImage) {
         /** The departures on the board: the trains, and the trams of Île-de-France (their pictogram), as in the view. */
         fun onBoard(st: StopTimeDto): Boolean = st.mode in RAIL_MODE_LABELS || st.train?.pictogram != null
 
-        /** The rows of the board, by scheduled time: a late train keeps its place, as at the stations. */
-        fun rows(result: DeparturesResult): List<StopTimeDto> =
-            result.stopTimes
-                .filter(::onBoard)
-                .sortedBy { st -> (st.scheduledTime ?: st.time)?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.MAX }
     }
 }
