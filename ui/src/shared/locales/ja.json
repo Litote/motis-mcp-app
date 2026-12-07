@@ -59,6 +59,8 @@
   "itinerary.none": "経路が見つかりません。",
   "itinerary.stops_other": "{count} 駅",
   "itinerary.nonstop": "ノンストップ",
+  "itinerary.otherDepartures": "{stop} 行きの他の便",
+  "itinerary.noOtherDeparture": "他の便はありません",
   "itinerary.options": "オプション",
   "itinerary.start": "出発地",
   "itinerary.end": "目的地",

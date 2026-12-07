@@ -61,6 +61,8 @@
   "itinerary.stops_one": "{count} stop",
   "itinerary.stops_other": "{count} stop",
   "itinerary.nonstop": "uden stop",
+  "itinerary.otherDepartures": "Andre afgange til {stop}",
+  "itinerary.noOtherDeparture": "Ingen andre afgange",
   "itinerary.options": "Indstillinger",
   "itinerary.start": "Fra",
   "itinerary.end": "Til",

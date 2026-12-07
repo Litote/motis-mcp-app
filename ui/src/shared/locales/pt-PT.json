@@ -61,6 +61,8 @@
   "itinerary.stops_one": "{count} paragem",
   "itinerary.stops_other": "{count} paragens",
   "itinerary.nonstop": "sem paragens",
+  "itinerary.otherDepartures": "Outras partidas para {stop}",
+  "itinerary.noOtherDeparture": "Nenhuma outra partida",
   "itinerary.options": "Opções",
   "itinerary.start": "Origem",
   "itinerary.end": "Destino",

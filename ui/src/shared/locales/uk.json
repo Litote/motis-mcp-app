@@ -65,6 +65,8 @@
   "itinerary.stops_many": "{count} зупинок",
   "itinerary.stops_other": "{count} зупинки",
   "itinerary.nonstop": "без зупинок",
+  "itinerary.otherDepartures": "Інші відправлення до {stop}",
+  "itinerary.noOtherDeparture": "Інших відправлень немає",
   "itinerary.options": "Параметри",
   "itinerary.start": "Звідки",
   "itinerary.end": "Куди",

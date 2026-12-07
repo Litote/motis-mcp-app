@@ -61,6 +61,8 @@
   "itinerary.stops_one": "{count} hållplats",
   "itinerary.stops_other": "{count} hållplatser",
   "itinerary.nonstop": "utan uppehåll",
+  "itinerary.otherDepartures": "Andra avgångar till {stop}",
+  "itinerary.noOtherDeparture": "Inga andra avgångar",
   "itinerary.options": "Alternativ",
   "itinerary.start": "Från",
   "itinerary.end": "Till",

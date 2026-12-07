@@ -61,6 +61,8 @@
   "itinerary.stops_one": "{count} στάση",
   "itinerary.stops_other": "{count} στάσεις",
   "itinerary.nonstop": "χωρίς στάσεις",
+  "itinerary.otherDepartures": "Άλλες αναχωρήσεις προς {stop}",
+  "itinerary.noOtherDeparture": "Καμία άλλη αναχώρηση",
   "itinerary.options": "Επιλογές",
   "itinerary.start": "Αφετηρία",
   "itinerary.end": "Προορισμός",

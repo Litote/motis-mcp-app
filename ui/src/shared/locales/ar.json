@@ -69,6 +69,8 @@
   "itinerary.stops_many": "{count} محطة",
   "itinerary.stops_other": "{count} محطة",
   "itinerary.nonstop": "بدون توقف",
+  "itinerary.otherDepartures": "رحلات أخرى إلى {stop}",
+  "itinerary.noOtherDeparture": "لا توجد رحلات أخرى",
   "itinerary.options": "خيارات",
   "itinerary.start": "الانطلاق",
   "itinerary.end": "الوجهة",

@@ -61,6 +61,8 @@
   "itinerary.stops_one": "{count} fermata",
   "itinerary.stops_other": "{count} fermate",
   "itinerary.nonstop": "senza fermate",
+  "itinerary.otherDepartures": "Altre partenze per {stop}",
+  "itinerary.noOtherDeparture": "Nessun'altra partenza",
   "itinerary.options": "Opzioni",
   "itinerary.start": "Partenza",
   "itinerary.end": "Destinazione",

@@ -59,6 +59,8 @@
   "itinerary.none": "未找到行程。",
   "itinerary.stops_other": "{count} 站",
   "itinerary.nonstop": "不停站",
+  "itinerary.otherDepartures": "前往{stop}的其他班次",
+  "itinerary.noOtherDeparture": "没有其他班次",
   "itinerary.options": "选项",
   "itinerary.start": "出发地",
   "itinerary.end": "目的地",

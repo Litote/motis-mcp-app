@@ -61,6 +61,8 @@
   "itinerary.stops_one": "{count} pysäkki",
   "itinerary.stops_other": "{count} pysäkkiä",
   "itinerary.nonstop": "ei välipysäkkejä",
+  "itinerary.otherDepartures": "Muut lähdöt kohteeseen {stop}",
+  "itinerary.noOtherDeparture": "Ei muita lähtöjä",
   "itinerary.options": "Asetukset",
   "itinerary.start": "Lähtöpaikka",
   "itinerary.end": "Määränpää",

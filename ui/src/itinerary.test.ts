@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $, FakeApp, fixture, flush, loadView } from "./test/host";
-import type { JourneyResult } from "./shared/types";
+import L from "leaflet";
+import type { DeparturesResult, JourneyResult } from "./shared/types";
 
 const items = (selector: string) => [...document.querySelectorAll(selector)].map((el) => el.textContent!.replace(/\s+/g, " ").trim());
 
@@ -34,7 +35,7 @@ describe("itinerary view", () => {
     expect($("#itineraries li.selected").dataset.index).toBe("0");
     const legs = items("#legs > li");
     expect(legs[0]).toBe("23:10 Start Walk 562 m (8 min)");
-    expect(legs[1]).toBe("23:18 Part-Dieu Jules Favre C23 → Cité Internationale3 stops · TCL23:20Halles Paul Bocuse23:21Saxe - Lafayette23:23Cordeliers");
+    expect(legs[1]).toBe("23:18 Part-Dieu Jules Favre C23 → Cité Internationale3 stops · TCL23:20Halles Paul Bocuse23:21Saxe - Lafayette23:23CordeliersOther departures to Hôtel de Ville L. Pradel");
     expect(legs.at(-1)).toBe("23:32 Destination");
     expect($<HTMLButtonElement>("#earlier").disabled).toBe(false);
   });
@@ -412,13 +413,84 @@ describe("itinerary view", () => {
     expect($("#status").hidden).toBe(true);
   });
 
+  it("unfolds the other departures to the arrival stop of a leg, from just before its own, loaded once", async () => {
+    const app = await loadView("itinerary");
+    const data = journey();
+    await app.toolResult({}, data);
+    const departures = fixture<DeparturesResult>("departures");
+    departures.stopTimes[1].tripId = data.itineraries[0].legs[1].tripId!;
+    departures.stopTimes[2].cancelled = true;
+    app.answer(departures, { ...departures, stopTimes: [] }, new Error("MOTIS error: timeout"));
+    const others = $<HTMLDetailsElement>("#legs li[data-leg='1'] details.departures");
+    const unfold = async () => {
+      others.open = !others.open;
+      others.dispatchEvent(new Event("toggle"));
+      await flush();
+    };
+
+    expect(document.querySelectorAll("#legs details.departures")).toHaveLength(1);
+    await unfold();
+
+    expect(app.callServerTool).toHaveBeenLastCalledWith({
+      name: "departures",
+      arguments: { stopId: "fr-lyon-tcl_47118", stop: "Part-Dieu Jules Favre", time: "2026-10-12T21:17:00.000Z", count: 6, via: "Hôtel de Ville L. Pradel" },
+    });
+    expect(items("#legs li[data-leg='1'] .other-departures li")).toEqual([
+      "23:166633Lyon Perrache",
+      "05:50+1d9852Bruxelles Midi",
+      "06:04+1d6602Paris Gare de Lyon Hall 1 - 2",
+    ]);
+    expect(others.querySelector(".other-departures li:nth-child(2)")!.classList.contains("current")).toBe(true);
+    expect(others.querySelector(".other-departures li:nth-child(3)")!.classList.contains("cancelled")).toBe(true);
+    // the map stays where it is
+    expect($("#status").hidden).toBe(true);
+
+    // folded and unfolded again: not loaded again
+    await unfold();
+    await unfold();
+    expect(app.callServerTool).toHaveBeenCalledTimes(1);
+
+    // another itinerary: its own departures
+    $("#itineraries li[data-index='1']").click();
+    const second = $<HTMLDetailsElement>("#legs details.departures");
+    second.open = true;
+    second.dispatchEvent(new Event("toggle"));
+    await flush();
+    expect(items("#legs .other-departures li")).toEqual(["No other departure"]);
+  });
+
+  it("shows the other departures of a boarding stop clicked on the map, and the failure to load them", async () => {
+    const clicks: (() => void)[] = [];
+    const on = vi.spyOn(L.Layer.prototype, "on").mockImplementation(function (this: L.Layer, type: unknown, handler?: unknown) {
+      if (type === "click" && typeof handler === "function") clicks.push(handler as () => void);
+      return this;
+    } as typeof L.Layer.prototype.on);
+    const app = await loadView("itinerary");
+    await app.toolResult({}, journey());
+    on.mockRestore();
+    app.answer(new Error("MOTIS error: timeout"), fixture("departures"));
+
+    // the boarding stop of the bus, the only one clickable
+    expect(clicks).toHaveLength(1);
+    const popup = async () => {
+      clicks[0]();
+      await flush();
+      return document.querySelector(".leaflet-popup-content")?.textContent ?? "";
+    };
+
+    expect(await popup()).toBe("Part-Dieu Jules FavreOther departures to Hôtel de Ville L. PradelMOTIS error: timeout");
+    // loaded again after a failure
+    expect(await popup()).toMatch(/^Part-Dieu Jules FavreOther departures to Hôtel de Ville L. Pradel23:166633Lyon Perrache/);
+    expect(app.callServerTool).toHaveBeenCalledTimes(2);
+  });
+
   it("counts the intermediate stops of a leg, those unfolded, and says a leg without them nonstop", async () => {
     const app = await loadView("itinerary");
     const data = journey();
     data.itineraries[0].legs[1].intermediateStops = [];
     await app.toolResult({}, data);
 
-    expect(items("#legs li[data-leg='1'] .detail")).toEqual(["nonstop · TCL"]);
+    expect(items("#legs li[data-leg='1'] div.detail")).toEqual(["nonstop · TCL"]);
     expect(document.querySelector("#legs li[data-leg='1'] .stops")).toBeNull();
   });
 
