@@ -33,7 +33,10 @@ export function shareOrigin(): string | undefined {
   if (!json) return undefined;
   try {
     const origin = (JSON.parse(json) as { origin?: unknown }).origin;
-    return typeof origin === "string" && /^https?:\/\//.test(origin) ? origin.replace(/\/+$/, "") : undefined;
+    if (typeof origin !== "string" || !/^https?:\/\//.test(origin)) return undefined;
+    let end = origin.length;
+    while (end > 0 && origin[end - 1] === "/") end--;
+    return origin.slice(0, end);
   } catch {
     return undefined;
   }
