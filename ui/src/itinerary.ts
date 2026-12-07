@@ -2,12 +2,13 @@
 import L from "leaflet";
 import { callTool, callToolResult, setShared, setStatus, startView, updateModelContext, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
-import { route, t, type MessageKey } from "./shared/i18n";
+import { language, route, t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
+import { shareLink, shareOrigin } from "./shared/share";
 import { legDirection, trainLogo } from "./shared/sncf";
-import type { ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
+import type { DeparturesResult, ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
 
 const title = document.getElementById("title")!;
 const subtitle = document.getElementById("subtitle")!;
@@ -241,7 +242,7 @@ function extraNumber(leg: LegDto): string | undefined {
   return rest.length ? rest.join(" ") : undefined;
 }
 
-function transitDescription(leg: LegDto): string {
+function transitDescription(leg: LegDto, index: number): string {
   const intermediate = leg.intermediateStops ?? [];
   const track = leg.from.track ? ` · ${t("track", { track: esc(leg.from.track) })}` : "";
   const agency = leg.agency ? ` · ${esc(leg.agency)}` : "";
@@ -254,19 +255,113 @@ function transitDescription(leg: LegDto): string {
       `<ol>${intermediateStops(leg)}</ol></details>`
     : `<div class="detail">${info}</div>`;
   const badge = lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.train) + numberOf(leg);
+  // the other departures to the same stop (if this one is missed), loaded when unfolded
+  const others = leg.from.stopId
+    ? `<details class="departures" data-departures="${index}"><summary class="detail">${chevronRight}` +
+      `<span>${t("itinerary.otherDepartures", { stop: esc(leg.to.name) })}</span></summary><ol class="other-departures"></ol></details>`
+    : "";
   return (
     `<div class="what">${route(badge, esc(legDirection(leg).direction))}</div>` +
     detail +
+    others +
     alertList(alertsOf(journey?.alerts, leg.alerts), leg.from.tz)
   );
 }
+
+/** The other departures are listed from just before the one of the leg: it first, then the next ones if it is missed. */
+const OTHER_DEPARTURES_BEFORE_MS = 60_000;
+const OTHER_DEPARTURES_COUNT = 6;
+/** Rows of the other departures of each leg, loaded once. */
+const otherDeparturesOf = new WeakMap<LegDto, Promise<string>>();
+
+/**
+ * Departures of the boarding stop of a [leg] through its arrival stop, from a little before its own departure, as rows
+ * of time, line and direction: the trip of the leg marked. Loaded once, again after a failure.
+ */
+function otherDepartures(leg: LegDto): Promise<string> {
+  let rows = otherDeparturesOf.get(leg);
+  if (!rows) {
+    rows = loadOtherDepartures(leg);
+    otherDeparturesOf.set(leg, rows);
+    rows.catch(() => otherDeparturesOf.delete(leg));
+  }
+  return rows;
+}
+
+async function loadOtherDepartures(leg: LegDto): Promise<string> {
+  const from = Date.parse(leg.scheduledStartTime ?? leg.startTime) - OTHER_DEPARTURES_BEFORE_MS;
+  const result = await callTool<DeparturesResult>(
+    app,
+    "departures",
+    { stopId: leg.from.stopId, stop: leg.from.name, time: new Date(from).toISOString(), count: OTHER_DEPARTURES_COUNT, via: leg.to.name },
+    { quiet: true },
+  );
+  const tz = result.stop.tz ?? leg.from.tz;
+  const rows = result.stopTimes.map((st) => {
+    const at = st.realTime ? stopTimeHtml(st.time, st.scheduledTime, tz) : time(st.time ?? st.scheduledTime, tz);
+    const classes = [st.tripId === leg.tripId ? "current" : "", st.cancelled ? "cancelled" : ""].filter(Boolean).join(" ");
+    return (
+      `<li class="${classes}"><span class="time">${at}${dayShiftMark(st.time ?? st.scheduledTime, reference, tz)}</span>` +
+      `<span>${lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train)}</span><span>${esc(st.headsign)}</span></li>`
+    );
+  });
+  return rows.join("") || `<li class="muted">${t("itinerary.noOtherDeparture")}</li>`;
+}
+
+/**
+ * Fills the [list] with the other departures of [leg], a message while loading or on failure; then a link to the whole
+ * board of the stop at that time, on the web app.
+ */
+async function showOtherDepartures(list: HTMLElement, leg: LegDto): Promise<void> {
+  list.innerHTML = `<li class="muted">${t("explorer.loadingDepartures")}</li>`;
+  try {
+    list.innerHTML = await otherDepartures(leg);
+  } catch (e) {
+    list.innerHTML = `<li class="muted">${esc(e instanceof Error ? e.message : String(e))}</li>`;
+  }
+  const url = boardLink(leg);
+  if (!url) return;
+  const item = list.appendChild(document.createElement("li"));
+  item.className = "full-board";
+  item.innerHTML = `<button type="button">${esc(t("itinerary.fullBoard"))}${chevronRight}</button>`;
+  // opened by the host: the sandbox of the view may block it
+  item.querySelector("button")!.addEventListener("click", () => {
+    app.openLink({ url }).catch(() => window.open(url, "_blank", "noopener"));
+  });
+}
+
+/**
+ * Page of the board of the boarding stop of [leg] on the web app, without its share panel: undefined when the server
+ * gives no public origin.
+ */
+function boardLink(leg: LegDto): string | undefined {
+  const origin = shareOrigin();
+  const link = origin ? shareLink(origin, "departures", boardArgs(leg), language()) : undefined;
+  if (!link) return undefined;
+  const url = new URL(link);
+  url.searchParams.delete("share");
+  return url.href;
+}
+
+/**
+ * Arguments of the board of the boarding stop of [leg] from the time of its other departures: the local time of the
+ * stop (the board reads a time without offset in it), else an instant.
+ */
+function boardArgs(leg: LegDto): Args {
+  const from = new Date(Date.parse(leg.scheduledStartTime ?? leg.startTime) - OTHER_DEPARTURES_BEFORE_MS).toISOString();
+  const tz = validTimeZone(leg.from.tz ?? undefined);
+  return { stop: leg.from.name, stopId: leg.from.stopId, time: tz ? localDateTime(from, tz) : from };
+}
+
+/** Leg [index] of the itinerary shown. */
+const shownLeg = (index: number): LegDto | undefined => (journey && selected >= 0 ? allItineraries(journey)[selected]?.legs[index] : undefined);
 
 function legDescription(leg: LegDto, index: number, color: string): string {
   const transit = Boolean(leg.tripId);
   const delay = delayMinutes(leg.startTime, leg.scheduledStartTime);
   const delayText = leg.realTime ? delayBadge(delay) : "";
   const what = transit
-    ? transitDescription(leg)
+    ? transitDescription(leg, index)
     : `<div class="what">${esc(modeLabel(leg.mode))} ${distance(leg.distanceMeters)} (${duration(leg.durationSeconds)})</div>`;
   return legRow(leg.startTime, leg.from, transit ? "" : "street", color, what, delayText, index);
 }
@@ -333,13 +428,27 @@ function drawLeg(leg: LegDto, color: string): { line: L.Polyline; weight: number
     .bindTooltip(transit ? `${esc([leg.line, extraNumber(leg)].filter(Boolean).join(" "))} → ${esc(leg.headsign ?? "")}` : esc(modeLabel(leg.mode)), { sticky: true })
     .addTo(layer);
   if (transit) {
-    for (const stop of [leg.from, leg.to]) {
-      L.circleMarker([stop.lat, stop.lon], { radius: 5, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
+    // the boarding stop last, on top of the arrival of the previous leg: its other departures shown when clicked
+    for (const stop of [leg.to, leg.from]) {
+      const marker = L.circleMarker([stop.lat, stop.lon], { radius: 5, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
         .bindTooltip(esc(stop.name))
         .addTo(layer);
+      if (stop === leg.from && stop.stopId) marker.on("click", () => void openStop(marker, leg));
     }
   }
   return { line, weight };
+}
+
+/** Popup of the boarding stop of [leg] with its other departures. */
+async function openStop(marker: L.CircleMarker, leg: LegDto): Promise<void> {
+  // an element, filled in place: the popup would draw a text content again when updated
+  const content = document.createElement("div");
+  content.innerHTML = `<strong>${esc(leg.from.name)}</strong><div class="muted">${t("itinerary.otherDepartures", { stop: esc(leg.to.name) })}</div>`;
+  const list = content.appendChild(document.createElement("ol"));
+  list.className = "other-departures";
+  marker.bindPopup(content, { maxWidth: 320 }).openPopup();
+  await showOtherDepartures(list, leg);
+  marker.getPopup()?.update();
 }
 
 /** Highlights the leg [index] on the map: thicker, the other legs faded; none when undefined. */
@@ -361,8 +470,8 @@ function showLeg(index: number): void {
 }
 
 const legIndex = (e: Event) => {
-  // the alerts and the stops of a leg unfold, without moving the map
-  if ((e.target as HTMLElement).closest(".alerts, .stops")) return undefined;
+  // the alerts, the stops and the other departures of a leg unfold, without moving the map
+  if ((e.target as HTMLElement).closest(".alerts, .stops, .departures")) return undefined;
   const li = (e.target as HTMLElement).closest<HTMLElement>("li[data-leg]");
   return li ? Number(li.dataset.leg) : undefined;
 };
@@ -374,6 +483,17 @@ legsList.addEventListener("click", (e) => {
   const index = legIndex(e);
   if (index !== undefined) showLeg(index);
 });
+// the other departures of a leg loaded when unfolded ('toggle' does not bubble)
+legsList.addEventListener(
+  "toggle",
+  (e) => {
+    const details = e.target as HTMLDetailsElement;
+    const leg = details.open && details.dataset.departures !== undefined ? shownLeg(Number(details.dataset.departures)) : undefined;
+    const list = details.querySelector<HTMLElement>(".other-departures");
+    if (leg && list && !list.childElementCount) void showOtherDepartures(list, leg);
+  },
+  true,
+);
 legsList.addEventListener("keydown", (e) => {
   const index = legIndex(e);
   if (index !== undefined && (e.key === "Enter" || e.key === " ")) {
@@ -638,16 +758,28 @@ style.textContent = `
   .legs .what { margin-top: 4px; }
   .legs .street .what { margin-top: 1px; color: var(--color-text-secondary); font-size: var(--font-text-sm-size); }
   .legs .detail { margin-top: 2px; color: var(--color-text-secondary); font-size: var(--font-text-sm-size); }
-  .legs .stops > summary { display: flex; align-items: center; gap: 2px; width: max-content; max-width: 100%; cursor: pointer;
+  .legs :is(.stops, .departures) > summary { display: flex; align-items: center; gap: 2px; width: max-content; max-width: 100%; cursor: pointer;
     list-style: none; color: var(--color-text-primary); text-decoration: underline dotted; text-underline-offset: 3px; }
-  .legs .stops > summary::-webkit-details-marker { display: none; }
-  .legs .stops > summary:hover { text-decoration-style: solid; }
-  .legs .stops > summary:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--border-radius-sm); }
-  .legs .stops > summary .icon { flex: none; width: 14px; height: 14px; margin-inline-start: -2px; transition: transform var(--ease); }
-  .legs .stops[open] > summary .icon { transform: rotate(90deg); }
+  .legs :is(.stops, .departures) > summary::-webkit-details-marker { display: none; }
+  .legs :is(.stops, .departures) > summary:hover { text-decoration-style: solid; }
+  .legs :is(.stops, .departures) > summary:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--border-radius-sm); }
+  .legs :is(.stops, .departures) > summary .icon { flex: none; width: 14px; height: 14px; margin-inline-start: -2px; transition: transform var(--ease); }
+  .legs :is(.stops, .departures)[open] > summary .icon { transform: rotate(90deg); }
   .legs .stops ol { list-style: none; margin: 6px 0 0; padding: 0; font-size: var(--font-text-sm-size); }
   .legs .stops li { display: flex; gap: 8px; padding: 2px 0; }
   .legs .stops .time { flex: none; min-width: 40px; font-weight: 400; line-height: inherit; color: var(--color-text-secondary); }
+  .legs .departures { margin-top: 2px; }
+  /* other departures of a leg: time, line and direction in columns, the trip of the leg in bold */
+  .other-departures { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 8px; align-items: center;
+    list-style: none; margin: 6px 0 0; padding: 0; font-size: var(--font-text-sm-size); font-variant-numeric: tabular-nums; }
+  .other-departures li { display: contents; }
+  .other-departures li.muted, .other-departures li.full-board { display: block; grid-column: 1 / -1; }
+  .other-departures .full-board button { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none;
+    color: var(--color-text-primary); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .other-departures .full-board .icon { width: 14px; height: 14px; }
+  .other-departures .time { min-width: 0; white-space: nowrap; }
+  .other-departures li.current > span { font-weight: 600; color: var(--color-text-primary); }
+  .other-departures li.cancelled > span:not(:nth-child(2)) { text-decoration: line-through; color: var(--color-text-secondary); }
 
   .options { display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--color-border-secondary);
     border-radius: var(--border-radius-md); background: var(--color-background-secondary); font-size: var(--font-text-sm-size); }
