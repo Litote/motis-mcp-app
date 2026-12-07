@@ -93,7 +93,7 @@ class McpLambda internal constructor(
                 FunctionUrlResponse(statusCode = 500)
             }
         // the instance may be frozen once the response is returned, until its next invocation
-        InstanceFreezes.responded()
+        InstanceFreezes.mayFreeze()
         return lambdaJson.encodeToString(response)
     }
 }
@@ -131,6 +131,8 @@ fun main() {
         runLambda { event, _ -> refresh.handle(event) }
     } else {
         val lambda = createMcpLambda()
+        // an instance initialized ahead of its first invocation is frozen until it: its prefetch with it
+        InstanceFreezes.mayFreeze()
         logger.info { "MCP Lambda started" }
         runLambda { event, _ -> lambda.handle(event) }
     }

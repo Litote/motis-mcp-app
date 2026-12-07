@@ -31,8 +31,8 @@ private val logger = KotlinLogging.logger {}
  * - a [prefetch]: the calls waiting for it get null, without waiting for a second timeout, and the next ones load it.
  *
  * A background load (a refresh or a [prefetch]) may be frozen with a Lambda instance after a response (see
- * [InstanceFreezes]): its timeout then fires as soon as the instance is called again, telling nothing of the feed. Such
- * a load, like a skipped one ([LoadScope.skip]), is not a failure: the calls waiting for it, and the next ones, load the
+ * [InstanceFreezes]): its timeout then fires as soon as the instance is called again, well after its time, telling
+ * nothing of the feed. Such a load, like a skipped one ([LoadScope.skip]), is not a failure: the calls waiting for it, and the next ones, load the
  * feed again.
  *
  * A load may change the [ttl] of the value it returns ([LoadScope.ttl]), e.g. shorter for a value read from a store than
@@ -245,7 +245,13 @@ internal class CachedFeed<T : Any>(
             release(pending, e)
             throw e
         } catch (e: Exception) {
-            val frozen = kind != Kind.CALL && e is FeedTimeoutException && freezes.count != freezesAtStart
+            // a timeout fired well after its time, across a possible freeze: a timeout of a running instance fires on
+            // time (each refresh runs across the response of the call that started it)
+            val frozen =
+                kind != Kind.CALL &&
+                    e is FeedTimeoutException &&
+                    freezes.count != freezesAtStart &&
+                    startedAt.elapsedNow() > timeout * 3 / 2
             // not a failure: a background load possibly frozen, or skipped (a refresh delayed all the same, its
             // stale value kept rather than read again by each call)
             if (frozen || e is SkippedLoad) {
@@ -256,6 +262,10 @@ internal class CachedFeed<T : Any>(
             // a failed load delays the next one (a refresh) or disables the feed (a call's load), under the lock
             // releasing it: no call starts another before
             release(pending, e, retryInBackground = kind == Kind.REFRESH, disable = kind == Kind.CALL)
+            throw e
+        } catch (e: Throwable) {
+            // an error (e.g. out of memory): the load released all the same, or the calls would wait for it forever
+            release(pending, e, disable = kind == Kind.CALL)
             throw e
         } finally {
             // the whole load (download and parsing, unlike its request), in the measures of the call waiting for it
@@ -284,17 +294,17 @@ internal class CachedFeed<T : Any>(
 }
 
 /**
- * The responses of a Lambda instance, after each of which the instance may be frozen until its next invocation
- * ([responded], called by the Lambda): a background load running across one of them may have been frozen. Without a
- * Lambda, never incremented.
+ * The points after which a Lambda instance may be frozen until its next invocation ([mayFreeze], called by the Lambda
+ * after its init, an instance being initialized ahead of its first invocation, and after each response): a background
+ * load running across one of them may have been frozen. Without a Lambda, never incremented.
  */
 open class InstanceFreezes {
     @Volatile
     var count: Long = 0
         private set
 
-    /** A response returned: the instance may be frozen until it is invoked again. */
-    fun responded() {
+    /** The instance may be frozen from now until it is invoked again. */
+    fun mayFreeze() {
         count++
     }
 

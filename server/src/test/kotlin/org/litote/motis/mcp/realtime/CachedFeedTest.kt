@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -88,7 +89,9 @@ class CachedFeedTest {
         runBlocking {
             val feed = feed(timeout = 300.milliseconds) {
                 if (it == 1) {
-                    freezes.responded()
+                    // frozen after the init: the timeout fires long after its time
+                    freezes.mayFreeze()
+                    time += 1.seconds
                     awaitCancellation()
                 } else {
                     42
@@ -147,8 +150,9 @@ class CachedFeedTest {
                     1 -> 1
                     2 -> error("unavailable")
                     3 -> {
-                        // a response of the Lambda instance during the load: possibly frozen
-                        freezes.responded()
+                        // frozen after a response of the Lambda instance: the timeout fires long after its time
+                        freezes.mayFreeze()
+                        time += 1.seconds
                         awaitCancellation()
                     }
                     else -> it
@@ -176,10 +180,43 @@ class CachedFeedTest {
         }
 
     @Test
+    fun `a refresh timing out on time across a response is a failure, delayed`() =
+        runBlocking {
+            val feed = feed(timeout = 300.milliseconds) {
+                if (it == 1) {
+                    1
+                } else {
+                    // the response of the call that started it, the instance running
+                    freezes.mayFreeze()
+                    awaitCancellation()
+                }
+            }
+            feed.get()
+            time += 1.minutes
+
+            assertEquals(1, feed.get())
+            awaitRefreshes()
+            assertEquals(1, feed.get())
+            awaitRefreshes()
+            assertEquals(2, loads.get())
+        }
+
+    @Test
+    fun `a call's load failing with an error is released, the feed disabled`() =
+        runBlocking {
+            val feed = feed { if (it == 1) throw StackOverflowError() else 42 }
+
+            assertFailsWith<StackOverflowError> { feed.get() }
+            assertEquals(null, feed.get())
+            time += 5.minutes
+            assertEquals(42, feed.get())
+        }
+
+    @Test
     fun `a call's load that times out disables the feed, even after a response of the Lambda instance`() =
         runBlocking {
             val feed = feed(timeout = 300.milliseconds) {
-                freezes.responded()
+                freezes.mayFreeze()
                 awaitCancellation()
             }
 
