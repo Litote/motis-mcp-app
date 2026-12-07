@@ -45,7 +45,7 @@ internal class NationalRailBoard(image: DeparturesImage) :
         val end = plat - u - u * 0.5
         label(x, first, trip.label, TextStyle(u, AMBER, bold = true), end, struck = st.cancelled)
         var line = 1
-        if (stops.isNotEmpty()) text(x, baselines[line++], stops, TextStyle(small, DIM), maxWidth = end - x)
+        if (stops.isNotBlank()) text(x, baselines[line++], stops, TextStyle(small, DIM), maxWidth = end - x)
         if (st.agency.isNotBlank()) text(x, baselines[line], st.agency, TextStyle(small, DIM), maxWidth = end - x)
     }
 }

@@ -207,6 +207,20 @@ class CountryBoardsTest {
     }
 
     @Test
+    fun `a stop of a blank name, the train number in the text alternative, a board not drawn`() {
+        // only a blank stop between the station and the destination: no line of stops under the destination
+        val blank = LONDON.copy(stopTimes = listOf(departure("13:12", 6, "REGIONAL_RAIL", "GN", "Great Northern", listOf(" ", "Cambridge"), track = "10")))
+        assertTrue(svg(blank).contains(">Cambridge</text>"))
+        // the number of the train without its leading zeros, as on the image
+        val alt = DeparturesImage(KOELN, Layout.FULL, Messages.of("en"), AT, null, null).altText()
+        assertTrue(alt.contains("ICE 546") && !alt.contains("0546"), alt)
+        // a board the image cannot draw: the generic board, with all the departures
+        val unknown = svg(KOELN.copy(board = "oebb"))
+        assertFalse(unknown.contains("#ffdc00"), unknown)
+        assertTrue(unknown.contains(">Nachtbus</text>") || unknown.contains(">N10</text>"), unknown)
+    }
+
+    @Test
     fun `resvg draws the boards of the countries`() {
         val resvg = resvg
         assumeTrue(resvg != null, "libresvg.so not built (./gradlew :server:buildResvg)")

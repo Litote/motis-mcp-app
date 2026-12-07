@@ -227,7 +227,8 @@ class SharedImages(
         val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
         val cache = if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
-        image.undrawableText()?.let {
+        // the image is drawn here (DeparturesImage) to check its texts: on the render dispatcher, as its rasterizing
+        withContext(renderDispatcher) { image.undrawableText() }?.let {
             // a link preview (og:image of the pages /v, which cannot know the names of the result): the image of the site
             // asked explicitly: the default layout keeps its error, which says to use the text alternative
             if (parameters["layout"] == Layout.CARD.value) {

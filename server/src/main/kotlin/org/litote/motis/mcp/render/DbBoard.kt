@@ -9,6 +9,11 @@ private const val RED = "#c50014"
 /** Long-distance trains (high speed, intercity, night trains): in red. */
 internal val LONG_DISTANCE_MODES = setOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL")
 
+private val LEADING_ZEROS = Regex("^0+(?=\\d)")
+
+/** The number of a German train without its leading zeros ("546" for "0546"), as on the boards of the Deutsche Bahn. */
+internal fun dbTrainNumber(number: String): String = number.replace(LEADING_ZEROS, "")
+
 private val CATEGORY_AND_LINE = Regex("^([A-Za-zÄÖÜäöü]+)(\\d+)$")
 
 /**
@@ -77,7 +82,7 @@ internal class DbBoard(image: DeparturesImage) :
             st.mode == "SUBURBAN" -> badge(x, top + rowHeight / 2, st, u * 1.3, width)
             category == null -> text(x, first, st.line, style.copy(fill = INK), maxWidth = width)
             else -> {
-                val number = number(st)?.replace(Regex("^0+(?=\\d)"), "")
+                val number = number(st)?.let(::dbTrainNumber)
                 // a bare category ("ICE"): named by the train number
                 if (number != null && category.all { it.isLetter() }) {
                     text(x, first, "$category $number", style, maxWidth = width)

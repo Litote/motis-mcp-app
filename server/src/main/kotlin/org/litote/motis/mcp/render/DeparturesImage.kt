@@ -158,7 +158,7 @@ class DeparturesImage(
         return messages.t("departures.dayShift", "shift" to if (days > 0) "+$days" else "-${-days}")
     }
 
-    /** The image, built once: [undrawableText] checks its texts before it is drawn. */
+    /** The image, drawn once: [undrawableText] checks the texts written while drawing it, then it is rasterized. */
     private val drawn: Svg by lazy { draw() }
 
     override fun svg(): Svg = drawn
@@ -262,7 +262,8 @@ class DeparturesImage(
     private fun lineText(st: StopTimeDto): String? {
         val train = st.train?.takeIf { board != null }
         val name = train?.pictogram ?: train?.brand ?: st.line.ifBlank { null }
-        return listOfNotNull(name, train?.mission ?: train?.number).joinToString(" ").ifEmpty { null }
+        val number = (train?.mission ?: train?.number)?.let { if (board == "db") dbTrainNumber(it) else it }
+        return listOfNotNull(name, number).joinToString(" ").ifEmpty { null }
     }
 
     /**
