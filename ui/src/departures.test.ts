@@ -177,6 +177,28 @@ describe("departures view", () => {
     expect(shared().every((call) => call.initial)).toBe(true);
   });
 
+  it("tells its page the board without the stop id it filled in, nor the trains of its later pages", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("departures", "https://errance.example.org");
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown>; initial: boolean });
+    const data = sncfBoard();
+    data.stopTimes[0].mode = "BUS";
+    await app.toolResult({ stop: "Lyon Part Dieu" }, data);
+
+    // later departures: its trains only, to fill the board
+    app.answer(sncfBoard());
+    $("button[data-action=next]").click();
+    await flush();
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: expect.objectContaining({ stopId: data.stop.stopId, modes: expect.any(Array) }) });
+    expect(shared().at(-1)?.args).toEqual({ stop: "Lyon Part Dieu" });
+
+    // the arrivals, activated by a screen reader (a click only): a change of the user
+    app.answer(sncfBoard());
+    $("button[data-action=arrivals]").click();
+    await flush();
+    expect(shared().at(-1)).toEqual({ tool: "departures", args: { stop: "Lyon Part Dieu", arriveBy: true }, initial: false });
+  });
+
   it("tells nothing to its page when the host does not take a structured context", async () => {
     FakeApp.nextOnPage = true;
     const app = await loadView("departures", "https://errance.example.org");

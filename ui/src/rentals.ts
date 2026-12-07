@@ -71,11 +71,15 @@ async function refresh(): Promise<void> {
   render(false);
 }
 
-/** Shares the area with the providers left shown, when some are hidden: the page shows only them. */
+/**
+ * Shares the area with the providers left shown, when some are hidden: the page shows only them. All hidden: the call
+ * shared before is kept, a link not telling "no provider" (all of them without the argument).
+ */
 function shareProviders(): void {
   if (!data) return;
   const shown = data.providers.map((p) => p.id).filter((id) => !hidden.has(id));
-  setShared("rentals", hidden.size && shown.length ? { ...rentalsArgs, providers: shown } : rentalsArgs);
+  if (hidden.size && !shown.length) return;
+  setShared("rentals", hidden.size ? { ...rentalsArgs, providers: shown } : rentalsArgs);
 }
 
 function colors(result: RentalsResult): Map<string, string> {

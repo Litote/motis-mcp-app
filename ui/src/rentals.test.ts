@@ -102,6 +102,19 @@ describe("rentals view", () => {
     expect(shared()).toHaveLength(2);
   });
 
+  it("keeps the call told to its page when every provider is hidden", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("rentals", "https://errance.example.org");
+    await app.toolResult({ place: "Châtelet", radiusKm: 1 }, fixture("rentals"));
+    await flush();
+    for (const checkbox of document.querySelectorAll<HTMLInputElement>("input[data-provider]")) {
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const shared = app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown> });
+    expect(shared.at(-1)?.args).toEqual({ place: "Châtelet", radiusKm: 1, providers: ["fr-velib-velos-et-bornes-disponibilite-temps-reel"] });
+  });
+
   it("does not tell the host what it shows out of its page", async () => {
     const app = await loadView("rentals", "https://errance.example.org");
     await app.toolResult({ place: "Châtelet", radiusKm: 1 }, fixture("rentals"));

@@ -205,6 +205,22 @@ describe("Viewer", () => {
     await waitFor(() => expect(window.location.search).toBe("?stop=Lyon&lang=en"));
   });
 
+  it("does not follow the view while the board is refreshed with the same arguments", async () => {
+    mocks.callTool.mockResolvedValueOnce(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+
+    let answer: (value: CallToolResult) => void = () => undefined;
+    mocks.callTool.mockReturnValueOnce(new Promise<CallToolResult>((resolve) => (answer = resolve)));
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
+
+    act(() => mocks.onShared!("departures", { stop: "Lyon", via: "Grenoble" }, false));
+    expect(window.location.search).toBe("?stop=Lyon&lang=en");
+    await act(async () => answer(result("2 departures")));
+  });
+
   it("follows the view on the dev server without calling the tool again", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     open("/viewer.html?view=departures&stop=Lyon&lang=en");

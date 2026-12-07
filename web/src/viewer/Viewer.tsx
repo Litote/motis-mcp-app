@@ -46,17 +46,17 @@ interface Shown {
 const argumentText = (args: Record<string, unknown>, name: string): string | undefined => query({ [name]: args[name] }).get(name) ?? undefined;
 
 /**
- * The arguments [args] of the page with the changes of the user in its view: the arguments of [now] different from those
- * of [initial], the call of the page as the view first showed it (with what it resolved: a stop id, the modes of a
- * station…, left out of the URL). The position of the user is not taken from the view (the bounds of a map moved, a place
- * given as coordinates…): the page keeps its own value.
- */
-/**
  * Arguments resolved by the view that a change of the user needs: the modes or lines of a tab are those of the whole
  * station (station=true), not of the stop found for its name.
  */
 const NEEDED_WITH: Record<string, string[]> = { modes: ["station"], lines: ["station"] };
 
+/**
+ * The arguments [args] of the page with the changes of the user in its view: the arguments of [now] different from those
+ * of [initial], the call of the page as the view first showed it (with what it resolved: a stop id, the modes of a
+ * station…, left out of the URL). The position of the user is not taken from the view (the bounds of a map moved, a place
+ * given as coordinates…): the page keeps its own value.
+ */
 export function withChanges(args: Record<string, unknown>, initialArgs: Record<string, unknown>, nowArgs: Record<string, unknown>): Record<string, unknown> {
   const changed = { ...args };
   const initial = shareableArguments(initialArgs);
@@ -314,6 +314,8 @@ export function Viewer() {
   // the call in progress: aborted by the next one, so that its result is not shown in another view
   const current = useRef<AbortController | null>(null);
   const calls = useRef(0);
+  // a call of the tool in progress: the view shown is no longer the one of the URL (another call, or a refresh)
+  const inFlight = useRef(false);
   const [lastShown, setShown] = useState<Shown | null>(null);
   const shown = lastShown && lastShown.callId === call?.id ? lastShown : null;
   // the URL written for what the view shows: its call is not made again
@@ -350,6 +352,7 @@ export function Viewer() {
       const tool = server.tools.get(definition.tool);
       const args = tool ? toolArguments(tool, urlParams) : {};
       if (!tool || !complete(definition, tool, args)) {
+        inFlight.current = false;
         setRunning(false);
         setLastCall(null);
         return;
@@ -357,8 +360,10 @@ export function Viewer() {
       const withLanguage = "language" in (tool.inputSchema.properties ?? {}) && args.language === undefined ? { ...args, language: language() } : args;
       setRunning(true);
       setError(null);
+      inFlight.current = true;
       const result = await callTool(server, definition.tool, withLanguage, controller.signal);
       if (controller.signal.aborted) return;
+      inFlight.current = false;
       setRunning(false);
       calls.current += 1;
       setLastCall({ id: `viewer-${calls.current}`, view: callView, args, result, params: urlParams.toString() });
@@ -384,7 +389,7 @@ export function Viewer() {
   const follow = useCallback((tool: string, args: Record<string, unknown>, isInitial: boolean) => {
     const { call: current, name: currentView, params: currentParams, mcp: server } = state.current;
     const target = viewOfTool(tool);
-    if (!current || !target) return;
+    if (!current || !target || inFlight.current) return;
     // a view of a call no longer asked by the URL (a form submitted, a page back, still loading): not followed
     const pageQuery = currentParams.toString();
     if (pageQuery !== current.params && pageQuery !== followed.current) return;

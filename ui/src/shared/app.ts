@@ -317,7 +317,8 @@ export function startView(name: string, handlers: ViewHandlers): App {
     event.stopPropagation();
     app.openLink({ url: link.href }).catch(() => window.open(link.href, "_blank", "noopener"));
   });
-  for (const type of ["pointerdown", "keydown", "change"]) document.addEventListener(type, () => (userActed = true), { capture: true });
+  // a click too: a screen reader activates a button without pointer nor key
+  for (const type of ["pointerdown", "keydown", "click", "change"]) document.addEventListener(type, () => (userActed = true), { capture: true });
   // Escape leaves fullscreen: the keyboard focus is in the view, the host does not receive the key
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && isFullscreen()) {

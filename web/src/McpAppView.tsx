@@ -106,8 +106,8 @@ function createBridge(
       openLinks: {},
       serverTools: capabilities?.tools,
       serverResources: capabilities?.resources,
-      // structured: the call shown by a view on its page (errance/shared)
-      updateModelContext: { text: {}, structuredContent: {} },
+      // structured on its page only: the call shown by the view (errance/shared), not a context of a model
+      updateModelContext: props.page ? { text: {}, structuredContent: {} } : { text: {} },
     },
     {
       hostContext: {

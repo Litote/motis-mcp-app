@@ -19,6 +19,10 @@ const history: BoardData[] = [];
 let current: BoardData | null = null;
 /** Arguments of the departures call, reused for paging and the arrivals toggle. */
 let boardArgs: Args = {};
+/** Arguments of the call of the host: the stop it gave (its name, its id) is shared, not the one the view fills in. */
+let hostArgs: Args = {};
+/** The modes of the board are those of its later pages (its trains only), not chosen by the user: not shared. */
+let pagingModes = false;
 /** Tabs of the board of a railway station (none for the other stops), and the one shown. */
 let tabs: StationTab[] = [];
 let activeTab: StationTab | null = null;
@@ -68,6 +72,8 @@ const app = startView("MOTIS departures", {
     const departures = data as unknown as DeparturesResult;
     const rendering = ++lastRender;
     boardArgs = { ...args, pageCursor: undefined };
+    hostArgs = args;
+    pagingModes = false;
     tabs = stationTabs(departures.stationLines ?? []);
     if (stringsOf(args.modes) || stringsOf(args.lines)) {
       // the departures asked by the model (e.g. the metro line 14) as they are, among the tabs of the whole station
@@ -166,6 +172,7 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
  */
 function selectTab(tab: StationTab, changes: Args = {}, resolved = false): Promise<boolean> {
   activeTab = tab;
+  pagingModes = false;
   const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel(), resolved);
   void loadOpposite();
   return board;
@@ -304,7 +311,21 @@ function show(data: BoardData, push: boolean, resolved = false): void {
   else renderBoard(data);
   // the board of its tab and direction, or the trip in its place
   if (data.kind === "trip") setShared("trip_details", tripArgs, resolved);
-  else setShared("departures", boardArgs, resolved);
+  else setShared("departures", sharedBoardArgs(), resolved);
+}
+
+/**
+ * The arguments of the board for its page: without what the view adds for itself, the stop it fills in (its id may change
+ * with the feed) and the trains of the later pages.
+ */
+function sharedBoardArgs(): Args {
+  const { stopId, stop, modes, ...rest } = boardArgs;
+  return {
+    ...rest,
+    ...(hostArgs.stop === undefined ? {} : { stop }),
+    ...(hostArgs.stopId === undefined ? {} : { stopId }),
+    ...(pagingModes ? {} : { modes }),
+  };
 }
 
 /**
@@ -586,8 +607,10 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
       if (action === "previous") void reload({ pageCursor: data.previousPageCursor }, false, tabPanel());
       // later departures of a station with a board of its country and other lines (buses, metros): its trains only,
       // to fill the board
-      else if (action === "next" && !activeTab && fillsBoard(data))
+      else if (action === "next" && !activeTab && fillsBoard(data)) {
+        pagingModes = true;
         void reload({ pageCursor: data.nextPageCursor, modes: TRAIN_MODES }, false, tabPanel());
+      }
       else if (action === "next") void reload({ pageCursor: data.nextPageCursor }, false, tabPanel());
       else {
         // the station chosen for the departures is not where the arrivals come from: chosen again among theirs

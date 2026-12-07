@@ -149,6 +149,15 @@ describe("McpAppView", () => {
     expect(mocks.setViewContext).not.toHaveBeenCalled();
   });
 
+  it("takes a structured context of a view on its page only", async () => {
+    const { AppBridge } = await import("@modelcontextprotocol/ext-apps/app-bridge");
+    await renderView();
+    expect(vi.mocked(AppBridge).mock.calls.at(-1)![2].updateModelContext).toEqual({ text: {} });
+    cleanup();
+    await renderView(vi.fn(), { onShared: vi.fn() });
+    expect(vi.mocked(AppBridge).mock.calls.at(-1)![2].updateModelContext).toEqual({ text: {}, structuredContent: {} });
+  });
+
   it("ignores the call shown by a view out of its page", async () => {
     const bridge = await renderView();
     await bridge.onupdatemodelcontext!({ structuredContent: { "errance/shared": { tool: "departures", args: { stop: "Lyon" } } } });
