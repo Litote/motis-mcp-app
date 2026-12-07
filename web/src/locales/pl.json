@@ -144,5 +144,7 @@
   "viewer.copyAltText": "Kopiuj tekst",
   "viewer.embed": "Kod do osadzenia",
   "viewer.copyEmbed": "Kopiuj kod",
+  "viewer.ambiguous": "Kilka miejsc nazywa się „{place}”: które?",
+  "viewer.ambiguousHint": "Możesz też doprecyzować je w formularzu, np. „{example}”.",
   "viewer.assistant": "Zapytaj bota {title}"
 }

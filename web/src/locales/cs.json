@@ -143,5 +143,7 @@
   "viewer.copyAltText": "Kopírovat text",
   "viewer.embed": "Kód pro vložení",
   "viewer.copyEmbed": "Kopírovat kód",
+  "viewer.ambiguous": "Několik míst se jmenuje „{place}“: které?",
+  "viewer.ambiguousHint": "Můžete ho také upřesnit ve formuláři, např. „{example}“.",
   "viewer.assistant": "Zeptat se bota {title}"
 }

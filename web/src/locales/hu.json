@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Szöveg másolása",
   "viewer.embed": "Beágyazási kód",
   "viewer.copyEmbed": "Kód másolása",
+  "viewer.ambiguous": "Több hely neve „{place}”: melyik?",
+  "viewer.ambiguousHint": "Az űrlapon pontosabban is megadhatja, pl. „{example}”.",
   "viewer.assistant": "Kérdezze a(z) {title} botot"
 }

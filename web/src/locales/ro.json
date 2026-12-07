@@ -143,5 +143,7 @@
   "viewer.copyAltText": "Copiază textul",
   "viewer.embed": "Cod de încorporare",
   "viewer.copyEmbed": "Copiază codul",
+  "viewer.ambiguous": "Mai multe locuri se numesc „{place}”: care?",
+  "viewer.ambiguousHint": "Îl puteți preciza și în formular, de exemplu „{example}”.",
   "viewer.assistant": "Întrebați botul {title}"
 }

@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Kopier teksten",
   "viewer.embed": "Innbyggingskode",
   "viewer.copyEmbed": "Kopier koden",
+  "viewer.ambiguous": "Flere steder heter «{place}»: hvilket?",
+  "viewer.ambiguousHint": "Du kan også angi det mer presist i skjemaet, f.eks. «{example}».",
   "viewer.assistant": "Spør boten {title}"
 }

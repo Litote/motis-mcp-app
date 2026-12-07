@@ -83,9 +83,23 @@ fun Match.toDto(): PlaceMatchDto =
         type = type.serialName(),
         lat = lat,
         lon = lon,
-        area = areas.filter { it.default == true || it.matched }.map { it.name }.distinct().joinToString(", ").ifBlank { null },
+        area = areaName(),
         modes = modes?.map { it.label() }?.ifEmpty { null },
     )
+
+/** Admin levels of the area telling a city from the others of its name: its region, else its county, else its country. */
+private val REGION_LEVELS = listOf(4.0, 6.0, 2.0)
+
+/**
+ * Area of a match: its areas matched or by default. A city is its own default area ("Versailles"): its region instead
+ * (Île-de-France, Kentucky), telling it from the other cities of its name.
+ */
+fun Match.areaName(): String? {
+    val own = areas.filter { it.default == true || it.matched }.map { it.name }.distinct()
+    if (own.isNotEmpty() && own != listOf(name)) return own.joinToString(", ")
+    return REGION_LEVELS.firstNotNullOfOrNull { level -> areas.firstOrNull { it.adminLevel == level && it.name != name }?.name }
+        ?: own.firstOrNull()
+}
 
 /** Display order of the modes: trains first, then urban transit. */
 private val MODE_ORDER =

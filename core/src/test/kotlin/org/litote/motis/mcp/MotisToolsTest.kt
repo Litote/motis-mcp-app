@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.litote.motis.mcp.cities.StationPair
 import org.litote.motis.mcp.cities.StationPairsCursor
 import org.litote.motis.mcp.dto.AreaResult
@@ -1500,6 +1501,31 @@ class MotisToolsTest {
             assertEquals(true, result.isError)
             assertTrue(result.text().startsWith("\"Brest\" ('from') is ambiguous, candidates:\n"), result.text())
             assertTrue(result.text().contains("- Brest — France (48.391,-4.485): from=\"Brest@48.391,-4.485\"\n"), result.text())
+        }
+    }
+
+    @Test
+    fun `an ambiguous city, its own default area, is told by its region, its candidates in the meta of the error`() {
+        fun versailles(id: String, lat: Double, lon: Double, region: String, country: String) =
+            """{"id":"$id","name":"Versailles","type":"PLACE","lat":$lat,"lon":$lon,"score":-10.0,"tokens":[],"areas":[""" +
+                """{"name":"$country","adminLevel":2,"matched":false,"default":false},""" +
+                """{"name":"$region","adminLevel":4,"matched":false,"default":false},""" +
+                """{"name":"Versailles","adminLevel":8,"matched":false,"default":true}]}"""
+        val matches =
+            "[" + versailles("fr", 48.80, 2.13, "Île-de-France", "France") + "," +
+                versailles("us", 38.05, -84.73, "Kentucky", "États-Unis") + "]"
+        withMcpClient(MockMotis { respondJson(matches) }) { client ->
+            val result = client.callTool("explore_area", mapOf("place" to "Versailles"))
+
+            assertEquals(true, result.isError)
+            assertTrue(result.text().contains("- Versailles — Île-de-France (48.8,2.13): place=\"Versailles@48.8,2.13\"\n"), result.text())
+            val ambiguous = result.meta!!["ambiguous"]!!.jsonObject
+            assertEquals("Versailles", ambiguous["input"]!!.jsonPrimitive.content)
+            assertEquals("place", ambiguous["argument"]!!.jsonPrimitive.content)
+            assertEquals(
+                listOf("Versailles, Île-de-France", "Versailles, Kentucky"),
+                ambiguous["candidates"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content },
+            )
         }
     }
 

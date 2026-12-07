@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Copiar el texto",
   "viewer.embed": "Código para insertar",
   "viewer.copyEmbed": "Copiar el código",
+  "viewer.ambiguous": "Varios lugares se llaman «{place}»: ¿cuál?",
+  "viewer.ambiguousHint": "También puede precisarlo en el formulario, por ejemplo «{example}».",
   "viewer.assistant": "Preguntar al bot {title}"
 }

@@ -31,7 +31,7 @@ vi.mock("../McpAppView", () => ({
   },
 }));
 
-const { Viewer, parentOrigin, withChanges } = await import("./Viewer");
+const { Viewer, parentOrigin, suggestions, withChanges } = await import("./Viewer");
 
 const tool = (name: string, properties: Tool["inputSchema"]["properties"], required?: string[]): Tool => ({
   name,
@@ -85,6 +85,35 @@ describe("Viewer", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Embed code").value).toContain("embed=1");
     // no suggestion for the place of the URL: only for a typed one
     expect(mocks.callTool).not.toHaveBeenCalledWith(expect.anything(), "search_places", expect.anything());
+  });
+
+  it("offers the candidates of an ambiguous place in the language of the page, the view of the one chosen", async () => {
+    const ambiguous: CallToolResult = {
+      content: [{ type: "text", text: "\"Versailles\" ('from') is ambiguous" }],
+      isError: true,
+      _meta: {
+        ambiguous: {
+          input: "Versailles",
+          argument: "from",
+          candidates: [
+            { name: "Versailles", area: "Île-de-France", text: "Versailles, Île-de-France" },
+            { name: "Versailles", area: "Kentucky", text: "Versailles, Kentucky" },
+          ],
+        },
+      },
+    };
+    mocks.callTool.mockResolvedValueOnce(ambiguous).mockResolvedValue(result("journeys"));
+    open("/v/journey?from=Versailles&to=Paris");
+
+    expect(await screen.findByText("Several places are named “Versailles”: which one?")).toBeDefined();
+    expect(screen.getByText("You can also give it more precisely in the form, e.g. “Versailles, Île-de-France”.")).toBeDefined();
+    expect(screen.queryByText(/is ambiguous/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Versailles, Kentucky" }));
+    expect(await screen.findByText(/view of plan_journey/)).toBeDefined();
+    expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "plan_journey", { from: "Versailles, Kentucky", to: "Paris" }, expect.any(AbortSignal));
+    expect(new URLSearchParams(window.location.search).get("from")).toBe("Versailles, Kentucky");
+    expect(screen.getByLabelText<HTMLInputElement>("From").value).toBe("Versailles, Kentucky");
   });
 
   it("opens its share panel when asked by the share button of a view, which it hides", async () => {
@@ -486,5 +515,24 @@ describe("parentOrigin", () => {
     // a sandboxed page: an opaque origin
     Object.defineProperty(document, "referrer", { value: "about:blank", configurable: true });
     expect(parentOrigin()).toBeNull();
+  });
+});
+
+describe("suggestions", () => {
+  it("tells the places of the same name by their area, the others by their name", () => {
+    expect(
+      suggestions([
+        { name: "Versailles", area: "Île-de-France" },
+        { name: "Versailles", area: "Kentucky" },
+        { name: "Versailles", area: "Kentucky" },
+        { name: "Versailles Chantiers", area: "Versailles" },
+        { name: "Lyon", area: "Lyon" },
+      ]),
+    ).toEqual([
+      { value: "Versailles, Île-de-France" },
+      { value: "Versailles, Kentucky" },
+      { value: "Versailles Chantiers", label: "Versailles" },
+      { value: "Lyon", label: undefined },
+    ]);
   });
 });

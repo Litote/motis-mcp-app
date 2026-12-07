@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Metni kopyala",
   "viewer.embed": "Yerleştirme kodu",
   "viewer.copyEmbed": "Kodu kopyala",
+  "viewer.ambiguous": "“{place}” adında birden fazla yer var: hangisi?",
+  "viewer.ambiguousHint": "Formda daha açık da belirtebilirsiniz, örneğin “{example}”.",
   "viewer.assistant": "{title} botuna sor"
 }

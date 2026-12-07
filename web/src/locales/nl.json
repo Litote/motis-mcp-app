@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Tekst kopiëren",
   "viewer.embed": "Insluitcode",
   "viewer.copyEmbed": "Code kopiëren",
+  "viewer.ambiguous": "Meerdere plaatsen heten ‘{place}’: welke?",
+  "viewer.ambiguousHint": "U kunt het ook preciezer in het formulier opgeven, bijv. ‘{example}’.",
   "viewer.assistant": "De bot {title} vragen"
 }

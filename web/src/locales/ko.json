@@ -141,5 +141,7 @@
   "viewer.copyAltText": "텍스트 복사",
   "viewer.embed": "삽입 코드",
   "viewer.copyEmbed": "코드 복사",
+  "viewer.ambiguous": "‘{place}’(이)라는 장소가 여러 곳 있습니다: 어느 곳인가요?",
+  "viewer.ambiguousHint": "양식에서 더 자세히 입력할 수도 있습니다(예: ‘{example}’).",
   "viewer.assistant": "{title} 봇에게 묻기"
 }

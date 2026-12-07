@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Copy the text",
   "viewer.embed": "Embed code",
   "viewer.copyEmbed": "Copy the code",
+  "viewer.ambiguous": "Several places are named “{place}”: which one?",
+  "viewer.ambiguousHint": "You can also give it more precisely in the form, e.g. “{example}”.",
   "viewer.assistant": "Ask the {title} bot"
 }

@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Kopiér teksten",
   "viewer.embed": "Indlejringskode",
   "viewer.copyEmbed": "Kopiér koden",
+  "viewer.ambiguous": "Flere steder hedder »{place}«: hvilket?",
+  "viewer.ambiguousHint": "Du kan også angive det mere præcist i formularen, f.eks. »{example}«.",
   "viewer.assistant": "Spørg botten {title}"
 }
