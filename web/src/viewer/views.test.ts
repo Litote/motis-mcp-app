@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tool } from "@modelcontextprotocol/client";
-import { VIEWS, replacedField, subject, localDateTime, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
+import { VIEWS, expectsCall, replacedField, subject, localDateTime, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
 
 const departures: Tool = {
   name: "departures",
@@ -112,5 +112,19 @@ describe("views without an assistant", () => {
     expect(imageUrl("https://e.org", "departures", { stop: "X", time: "2026-12-24T18:00" }, "full", "en", "txt")).toBe(
       "https://e.org/img/departures.txt?stop=X&lang=en&layout=full",
     );
+  });
+});
+
+describe("expectsCall", () => {
+  it("is true when the URL gives the required fields of the view, or their alternatives", () => {
+    expect(expectsCall(VIEWS.departures, new URLSearchParams("stop=Lyon&lang=fr"))).toBe(true);
+    expect(expectsCall(VIEWS.departures, new URLSearchParams("stopId=s1"))).toBe(true);
+    expect(expectsCall(VIEWS.departures, new URLSearchParams("stop=%20&lang=fr"))).toBe(false);
+    expect(expectsCall(VIEWS.journey, new URLSearchParams("from=Paris"))).toBe(false);
+  });
+
+  it("is true for a view without required fields when the URL has an argument of its tool", () => {
+    expect(expectsCall(VIEWS.trip, new URLSearchParams("tripId=t1"))).toBe(true);
+    expect(expectsCall(VIEWS.trip, new URLSearchParams("lang=fr&embed=1&view=trip"))).toBe(false);
   });
 });
