@@ -2,11 +2,14 @@ package org.litote.motis.mcp
 
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.logging.LogLevel
+import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.DynamoDbSharedCache
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cities.DynamoDbCityStationsStore
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -192,6 +195,19 @@ class MotisMcpConfigTest {
 
         val error = assertFailsWith<IllegalArgumentException> { MotisMcpConfig.fromEnv(mapOf(contact, table)).cityStationsStore() }
         assertEquals("AWS_REGION is required with MOTIS_CITY_STATIONS_TABLE", error.message)
+    }
+
+    @Test
+    fun `the data of Transitous are switched daily at half past five in Berlin, of another server when configured`() {
+        val contact = "MOTIS_APP_CONTACT" to "you@example.org"
+        assertEquals(DataUpdate.TRANSITOUS, MotisMcpConfig.fromEnv(mapOf(contact)).dataUpdate)
+        assertNull(MotisMcpConfig.fromEnv(mapOf("MOTIS_BASE_URL" to "https://motis.example.org")).dataUpdate)
+        assertEquals(
+            DataUpdate(LocalTime.of(3, 0), ZoneId.of("UTC")),
+            MotisMcpConfig.fromEnv(mapOf("MOTIS_BASE_URL" to "https://motis.example.org", "MOTIS_DATA_UPDATE_TIME" to "03:00 UTC")).dataUpdate,
+        )
+        assertFailsWith<IllegalArgumentException> { MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_DATA_UPDATE_TIME" to "3h")) }
+        assertFailsWith<IllegalArgumentException> { MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_DATA_UPDATE_TIME" to "03:00 Mars/Olympus")) }
     }
 
     @Test

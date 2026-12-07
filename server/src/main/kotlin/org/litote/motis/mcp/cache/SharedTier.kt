@@ -16,7 +16,8 @@ import kotlin.time.TimeSource
 private val logger = KotlinLogging.logger {}
 
 /**
- * Second level of an in-memory cache ([org.litote.motis.mcp.TtlCache]): its values in the shared [cache] for [ttl], in
+ * Second level of an in-memory cache ([org.litote.motis.mcp.TtlCache]): its values in the shared [cache] for [ttl] (from
+ * now, e.g. until the next switch of the server to newly imported data, see [DataUpdate]), in
  * gzipped JSON by their [serializer], under the [key] of their key in memory, e.g. `geocode:v1:…` (a new version of the
  * format, a new key). [key] null: a value of the process only, e.g. a query with the position of a user; [share] false:
  * a value not written, e.g. the addresses found by a geocoding. The values are written by the call that loaded them,
@@ -25,7 +26,7 @@ private val logger = KotlinLogging.logger {}
  */
 internal class SharedTier<K, V>(
     private val cache: SharedCache,
-    private val ttl: Duration,
+    private val ttl: () -> Duration,
     private val serializer: KSerializer<V>,
     private val key: (K) -> String?,
     private val share: (V) -> Boolean = { true },
@@ -33,6 +34,9 @@ internal class SharedTier<K, V>(
 ) {
     /** Whether the value of [key] may be in the shared cache. */
     fun shares(key: K): Boolean = cache !== NoSharedCache && key(key) != null
+
+    /** How long a value loaded now is kept in the shared cache: not longer in memory. */
+    fun ttl(): Duration = ttl.invoke()
 
     /** A value read from the shared cache, and how long it is still to be kept there. */
     class Shared<V>(val value: V, val ttl: Duration)
@@ -65,7 +69,7 @@ internal class SharedTier<K, V>(
                     GZIPOutputStream(out).use { it.write(JSON.encodeToString(serializer, value).encodeToByteArray()) }
                 }.toByteArray()
             val start = TimeSource.Monotonic.markNow()
-            withTimeoutOrNull(writeTimeout) { cache.put(sharedKey, bytes, ttl) }
+            withTimeoutOrNull(writeTimeout) { cache.put(sharedKey, bytes, ttl()) }
             recordUpstream("shared-write", start.elapsedNow())
         } catch (e: CancellationException) {
             throw e

@@ -2,9 +2,13 @@ package org.litote.motis.mcp
 
 import kotlinx.coroutines.runBlocking
 import org.litote.motis.client.model.LocationType
+import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.InMemorySharedCache
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 
 private const val STOP_MATCH =
     """[{"type":"STOP","id":"fr-lyon-tcl_S5520","name":"Gare Part-Dieu V.Merle","lat":45.7615,"lon":4.8578,
@@ -43,6 +47,27 @@ class MotisGatewaySharedCacheTest {
 
             assertEquals("Gare Part-Dieu V.Merle", instance().geocode("Part-Dieu", listOf(LocationType.STOP)).single().name)
             assertEquals(1, motis.requests.size)
+        }
+
+    @Test
+    fun `a geocoding is shared until the next data import of the server`() =
+        runBlocking {
+            // 2026-12-07 23:30 in Berlin: the next switch at 05:30, 6 hours later
+            val clock =
+                object : Clock {
+                    override fun now(): Instant = Instant.parse("2026-12-07T22:30:00Z")
+                }
+            val gateway =
+                MotisGateway(
+                    MotisMcpConfig(contact = "https://example.org/tests").clientConfiguration(motis.engine),
+                    sharedCache = shared,
+                    dataUpdate = DataUpdate.TRANSITOUS,
+                    clock = clock,
+                )
+
+            gateway.geocode("Part-Dieu", listOf(LocationType.STOP))
+
+            assertEquals(listOf(6.hours), shared.ttls.values.toList())
         }
 
     @Test

@@ -108,6 +108,7 @@ fun createMcpLambda(): McpLambda {
         alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
         sharedCache = config.sharedCache(),
+        dataUpdate = config.dataUpdate,
     )
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.warmUp()

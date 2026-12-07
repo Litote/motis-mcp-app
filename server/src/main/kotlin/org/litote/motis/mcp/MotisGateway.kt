@@ -1,5 +1,7 @@
 package org.litote.motis.mcp
 
+import kotlin.time.Clock
+import org.litote.motis.mcp.cache.DataUpdate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -183,6 +185,9 @@ class MotisGateway(
     private val logShapeRepair: (String) -> Unit = { message -> logger.warn { message } },
     /** Second level of the caches of the static responses, shared by the processes (DynamoDB on AWS). */
     private val sharedCache: SharedCache = NoSharedCache,
+    /** The daily switch of the MOTIS server to newly imported data, until which the geocodings are kept; null: unknown. */
+    dataUpdate: DataUpdate? = null,
+    clock: Clock = Clock.System,
 ) {
     private val client = Client(configuration)
     private val geocodeClient = GeocodeClient(configuration)
@@ -199,8 +204,9 @@ class MotisGateway(
     )
 
     /**
-     * Geocodings, shared 6 hours (Transitous imports its data every night, the ids of its stops may change, and MOTIS gives
-     * no version of its data to put in the key): only those of public places, never a query near a position (that of a
+     * Geocodings, shared until the next switch of the server to the data it imported in the night ([dataUpdate]: the ids
+     * of the stops may change then, MOTIS giving no version of its data to put in the key), 6 hours when unknown: only
+     * those of public places, never a query near a position (that of a
      * user), with a number (a house number, before or after the street) or finding an address (that of a user), nor one
      * finding nothing (a stop added since).
      */
@@ -213,7 +219,7 @@ class MotisGateway(
             shared =
                 SharedTier(
                     sharedCache,
-                    ttl = 6.hours,
+                    ttl = { dataUpdate?.untilNext(clock.now()) ?: 6.hours },
                     ListSerializer(Match.serializer()),
                     key = { key ->
                         key.takeIf { it.near == null && it.text.none(Char::isDigit) }?.let {
@@ -288,7 +294,7 @@ class MotisGateway(
             name = "country",
             keep = { it.isNotEmpty() },
             // shared 30 days: the coordinates of stations
-            shared = SharedTier(sharedCache, ttl = 30.days, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }),
+            shared = SharedTier(sharedCache, ttl = { 30.days }, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }),
         )
 
     /**

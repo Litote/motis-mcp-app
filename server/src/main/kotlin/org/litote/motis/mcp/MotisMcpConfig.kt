@@ -1,5 +1,6 @@
 package org.litote.motis.mcp
 
+import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.DynamoDbSharedCache
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cache.SharedCache
@@ -110,7 +111,8 @@ internal const val MAX_REQUESTS_PER_HOST = 16
  *
  * [cityStationsTable] is the DynamoDB table of the stations of the journeys between cities (in [awsRegion]), null to
  * keep them in memory, see [CityJourneys]. [responseCacheTable] is the DynamoDB table of the responses of MOTIS shared
- * by the processes (in [awsRegion]), null for none, see [DynamoDbSharedCache]. [dynamoDbEndpoint] replaces the endpoint
+ * by the processes (in [awsRegion]), null for none, see [DynamoDbSharedCache]; [dataUpdate] is the daily switch of the
+ * MOTIS server to the data it imported, until which its geocodings are kept (that of Transitous by default with it). [dynamoDbEndpoint] replaces the endpoint
  * of the region, e.g. DynamoDB Local.
  *
  * [identity] is the title and the website of the instance shown by the MCP clients.
@@ -132,6 +134,7 @@ data class MotisMcpConfig(
     val repairShapes: Boolean = true,
     val cityStationsTable: String? = null,
     val responseCacheTable: String? = null,
+    val dataUpdate: DataUpdate? = null,
     val awsRegion: String? = null,
     val dynamoDbEndpoint: String? = null,
     val identity: ServerIdentity = ServerIdentity(),
@@ -297,6 +300,9 @@ data class MotisMcpConfig(
                 repairShapes = env.boolean("MOTIS_REPAIR_SHAPES") ?: true,
                 cityStationsTable = env["MOTIS_CITY_STATIONS_TABLE"]?.takeIf { it.isNotBlank() },
                 responseCacheTable = env["MOTIS_RESPONSE_CACHE_TABLE"]?.takeIf { it.isNotBlank() },
+                dataUpdate =
+                    env["MOTIS_DATA_UPDATE_TIME"]?.takeIf { it.isNotBlank() }?.let(DataUpdate::parse)
+                        ?: DataUpdate.TRANSITOUS.takeIf { isTransitous(env["MOTIS_BASE_URL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL) },
                 awsRegion = (env["AWS_REGION"] ?: env["AWS_DEFAULT_REGION"])?.takeIf { it.isNotBlank() },
                 dynamoDbEndpoint = env["AWS_ENDPOINT_URL_DYNAMODB"]?.takeIf { it.isNotBlank() },
                 identity =

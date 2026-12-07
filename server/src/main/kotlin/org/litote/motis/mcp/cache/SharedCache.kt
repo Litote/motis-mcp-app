@@ -64,11 +64,15 @@ class InMemorySharedCache(private val clock: Clock = Clock.System) : SharedCache
     /** Keys written, in order: tests. */
     val writes: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
+    /** Lifetime of the values written, by key: tests. */
+    val ttls: MutableMap<String, Duration> = ConcurrentHashMap()
+
     override suspend fun get(key: String): SharedValue? =
         entries[key]?.let { entry -> (entry.expiresAt - clock.now()).takeIf { it.isPositive() }?.let { SharedValue(entry.value, it) } }
 
     override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
         writes += key
+        ttls[key] = ttl
         entries[key] = Entry(value, clock.now() + ttl)
     }
 }

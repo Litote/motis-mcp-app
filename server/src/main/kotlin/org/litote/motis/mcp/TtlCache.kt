@@ -115,7 +115,8 @@ internal class TtlCache<K : Any, V : Any>(
             fromShared = readShared(key)
             value = fromShared?.value ?: load()
             synchronized(entries) {
-                if (keep(value)) put(key, value, fromShared?.ttl ?: ttl)
+                // a value of the shared tier kept in memory no longer than there (e.g. until the next data import)
+                if (keep(value)) put(key, value, fromShared?.ttl ?: shared?.ttl() ?: ttl)
                 loads.remove(key)
             }
             pending.complete(value)

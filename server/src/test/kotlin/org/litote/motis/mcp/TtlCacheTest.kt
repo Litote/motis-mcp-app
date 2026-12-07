@@ -28,6 +28,9 @@ class TtlCacheTest {
 
     private val shared = InMemorySharedCache()
 
+    /** Lifetime of the values written to [shared]. */
+    private var sharedTtl = 7.days
+
     /** A cache of an instance, its second level in [shared]: keys starting with `private` not shared, values with `x` not written. */
     private fun sharedCache(cache: SharedCache = shared) =
         TtlCache<String, String>(
@@ -37,7 +40,7 @@ class TtlCacheTest {
             shared =
                 SharedTier(
                     cache,
-                    ttl = 7.days,
+                    ttl = { sharedTtl },
                     String.serializer(),
                     key = { key -> key.takeUnless { it.startsWith("private") }?.let { "test:$it" } },
                     share = { !it.contains("x") },
@@ -70,6 +73,19 @@ class TtlCacheTest {
             // expired in memory after a minute (not 5), read again from the shared cache
             assertEquals("a1", cache.get("a"))
             assertEquals(1, loads)
+            assertEquals(listOf("test:a"), shared.writes)
+        }
+
+    @Test
+    fun `a value loaded is kept in memory no longer than in the shared cache`() =
+        runBlocking {
+            // e.g. the next data import of the server in a minute
+            sharedTtl = 1.minutes
+            val cache = sharedCache()
+
+            assertEquals("a1", cache.get("a"))
+            time += 1.minutes
+            assertEquals("a1", cache.get("a"))
             assertEquals(listOf("test:a"), shared.writes)
         }
 
