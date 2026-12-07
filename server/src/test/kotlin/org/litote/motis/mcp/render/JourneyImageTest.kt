@@ -170,6 +170,56 @@ class JourneyImageTest {
     }
 
     @Test
+    fun `the itinerary chosen in the view is highlighted and detailed, by its scheduled departure and arrival`() {
+        val chosen = ChosenItinerary.parse("2026-12-05T08:07:00Z/2026-12-05T12:45:00Z")
+        assertEquals(chosen, ChosenItinerary.Transit.of(PARIS_FRANKFURT.itineraries[1]))
+        val full = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = chosen)
+        // the legs of the second itinerary in the text, not those of the first
+        assertTrue(full.altText().contains("\n09:07 Paris Est · track 3 · TGV INOUI"), full.altText())
+        assertFalse(full.altText().contains("ICE 9553 · "), full.altText())
+        assertTrue(full.svg().content.contains("#e4e9fe"), "the row of the itinerary chosen")
+
+        // not in the result (the same departure, another arrival): the image of the journey, the first one detailed and no row highlighted
+        val missing = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = ChosenItinerary.parse("2026-12-05T08:07:00Z/2026-12-05T13:00:00Z"))
+        assertFalse(missing.svg().content.contains("#e4e9fe"))
+        assertEquals(JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null).altText(), missing.altText())
+    }
+
+    @Test
+    fun `two itineraries on the same first train are told apart by their arrival`() {
+        val first = PARIS_FRANKFURT.itineraries[0]
+        // the same walk and train, then a slower end
+        val other = itinerary(first.legs[0], first.legs[1].copy(endTime = "2026-12-05T11:30:00Z", scheduledEndTime = "2026-12-05T11:30:00Z"))
+        val journey = PARIS_FRANKFURT.copy(itineraries = listOf(first, other))
+        val image = JourneyImage(journey, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = ChosenItinerary.Transit.of(other))
+        assertTrue(image.altText().contains("\n08:10 Paris Est · track 3 · ICE 9553 · 12:30 "), image.altText())
+    }
+
+    @Test
+    fun `the itinerary chosen after the rows drawn takes the place of the last one`() {
+        val walk = itinerary(leg("WALK", HOME, FRANKFURT, "2026-12-05T07:00:00Z", "2026-12-06T13:00:00Z"))
+        val journey = PARIS_FRANKFURT.copy(direct = listOf(walk))
+        // a direct one, named by its mode: its times are those of the request
+        assertEquals(ChosenItinerary.Direct("WALK"), ChosenItinerary.parse("WALK"))
+        val card = JourneyImage(journey, null, Layout.CARD, Messages.of("en"), AT, null, null, maxRows = 3, selected = ChosenItinerary.parse("WALK"))
+        val rows = card.altText().lines().drop(1).filter { "→" in it }
+        assertEquals(3, rows.size, card.altText())
+        assertTrue(rows[2].startsWith("08:00 → 14:00"), card.altText())
+        assertTrue(card.svg().content.contains("#e4e9fe"))
+    }
+
+    @Test
+    fun `an itinerary of a link edited by hand names none`() {
+        assertNull(ChosenItinerary.parse("2026-12-07T10"))
+        assertNull(ChosenItinerary.parse("2026-12-07T10:07:00Z"))
+        assertNull(ChosenItinerary.parse("2026-12-07T10:07:00Z/soon"))
+        assertEquals(
+            ChosenItinerary.Transit(Instant.parse("2026-12-07T09:07:00Z"), Instant.parse("2026-12-07T11:00:00Z")),
+            ChosenItinerary.parse("2026-12-07T10:07:00 01:00/2026-12-07T11:00:00Z"),
+        )
+    }
+
+    @Test
     fun `a train number is left out only when the line has it as a word`() {
         val leg = leg("REGIONAL_RAIL", STRASBOURG, KARLSRUHE, "2026-12-05T10:08:00Z", "2026-12-05T11:20:00Z", "RE 12", "DB Regio", "Karlsruhe Hbf", "1", 6)
         val journey = PARIS_FRANKFURT.copy(itineraries = listOf(itinerary(leg))).withTrains()

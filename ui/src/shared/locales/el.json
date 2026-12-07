@@ -48,6 +48,8 @@
   "departures.allOrigins": "Όλες οι αφετηρίες",
   "departures.destination": "Προορισμός",
   "departures.noneVia": "Κανένα τρένο μέσω {station} στις επόμενες αναχωρήσεις.",
+  "departures.headingVia": "μέσω {station}",
+  "departures.headingFrom": "από {station}",
   "departures.backToBoard": "Πίσω στον πίνακα",
   "departures.trainHere": "Τρέχουσα θέση του τρένου",
   "departures.otherLines": "Άλλες γραμμές",

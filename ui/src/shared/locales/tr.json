@@ -48,6 +48,8 @@
   "departures.allOrigins": "Tüm kalkış noktaları",
   "departures.destination": "Varış noktası",
   "departures.noneVia": "Sonraki kalkışlarda {station} üzerinden tren yok.",
+  "departures.headingVia": "{station} üzerinden",
+  "departures.headingFrom": "{station} kalkışlı",
   "departures.backToBoard": "Tabloya dön",
   "departures.trainHere": "Trenin şu anki konumu",
   "departures.otherLines": "Diğer hatlar",

@@ -131,6 +131,26 @@ class RenderTest {
     }
 
     @Test
+    fun `the station chosen in the view is written under the name of the stop`() {
+        val image = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, null, null, via = "Lyon Part-Dieu")
+        // last: a long one cut, rather than the time of the data
+        assertTrue(image.heading.startsWith("Départs · ") && image.heading.endsWith(" · vers Lyon Part-Dieu"), image.heading)
+        assertTrue(image.altText().lines()[0].endsWith(" · vers Lyon Part-Dieu"), image.altText())
+        assertTrue("vers Lyon Part-Dieu" in image.svg().content)
+        val arrivals = DeparturesImage(SAMPLE_DEPARTURES.copy(arriveBy = true), Layout.CARD, Messages.of("en"), AT, null, null, via = "Lyon Part-Dieu")
+        assertTrue(arrivals.heading.endsWith(" · from Lyon Part-Dieu"), arrivals.heading)
+
+        // the fonts cannot draw it: left out, the board drawn all the same
+        val arabic = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, null, null, via = "ليون")
+        assertFalse("ليون" in arabic.heading, arabic.heading)
+        assertNull(arabic.undrawableText())
+
+        // too long for the card: cut at its width
+        val long = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, null, null, via = "Aéroport Charles de Gaulle 2 TGV ".repeat(4))
+        assertFalse(long.heading in long.svg().content)
+    }
+
+    @Test
     fun `an empty board says no departure, or no arrival`() {
         val empty = SAMPLE_DEPARTURES.copy(stopTimes = emptyList())
         assertTrue(DeparturesImage(empty, Layout.CARD, Messages.of("en"), AT, null, null).altText().endsWith("\nNo departure in this period."))

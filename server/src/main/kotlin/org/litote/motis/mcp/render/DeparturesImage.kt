@@ -94,6 +94,8 @@ class DeparturesImage(
     internal val site: String?,
     internal val source: String?,
     maxRows: Int? = null,
+    /** The station the trains go through (come from for the arrivals), chosen in the view: the board shows only them. */
+    private val via: String? = null,
 ) : SharedImage {
     private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
     private val maxRows = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
@@ -147,10 +149,21 @@ class DeparturesImage(
     private val boardDay = at.atZone(zone).toLocalDate()
 
     /**
-     * Under the name of the stop: departures or arrivals, the day and the time of the data, e.g. "Departures · Sat, Dec
-     * 5 · 14:05" ("Départs · sam. 5 déc. · 14:05"): a link preview stays for days on the Mastodon servers.
+     * Under the name of the stop: departures or arrivals, the day and the time of the data, then the station chosen in the
+     * view, e.g. "Departures · Sat, Dec 5 · 14:05 · via Lyon Part-Dieu" ("Départs · sam. 5 déc. · 14:05 · vers Lyon
+     * Part-Dieu"): a link preview stays for days on the Mastodon servers. The station last, a long one cut rather than the
+     * time; left out when the fonts cannot draw it, the board drawn all the same.
      */
-    internal val heading: String get() = "$title · $day · ${hhmm(at.toString(), tz)}"
+    internal val heading: String
+        get() =
+            listOfNotNull(
+                title,
+                day,
+                hhmm(at.toString(), tz),
+                via
+                    ?.takeIf { drawable(it) }
+                    ?.let { messages.t(if (result.arriveBy) "departures.headingFrom" else "departures.headingVia", "station" to it) },
+            ).joinToString(" · ")
 
     /** The day of the board in the language of the image, e.g. "Sat, Dec 5". */
     private val day: String
@@ -183,7 +196,7 @@ class DeparturesImage(
         return Svg.build(m.width, height, Colors.BACKGROUND) {
             val right = m.width - m.padding
             text(m.padding, m.padding + m.title * 0.9, result.stop.name, TextStyle(m.title, Colors.TEXT, bold = true), maxWidth = right - m.padding)
-            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, Colors.SECONDARY))
+            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, Colors.SECONDARY), maxWidth = right - m.padding)
             rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, Colors.BORDER)
             if (rows.isEmpty()) {
                 text(m.padding, m.headerHeight + m.rowHeight * 0.62, none, TextStyle(m.label, Colors.SECONDARY))
@@ -248,7 +261,7 @@ class DeparturesImage(
     /** Text alternative of the image: the same rows, one a line. */
     override fun altText(): String =
         buildString {
-            append(title).append(" · ").append(result.stop.name).append(" · ").append(day).append(" · ").append(hhmm(at.toString(), tz))
+            append(title).append(" · ").append(result.stop.name).append(" · ").append(heading.removePrefix("$title · "))
             if (rows.isEmpty()) append('\n').append(none)
             rows.forEach { st ->
                 val line =

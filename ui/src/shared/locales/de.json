@@ -48,6 +48,8 @@
   "departures.allOrigins": "Alle Herkunftsorte",
   "departures.destination": "Ziel",
   "departures.noneVia": "Kein Zug über {station} in den nächsten Abfahrten.",
+  "departures.headingVia": "über {station}",
+  "departures.headingFrom": "aus {station}",
   "departures.backToBoard": "Zurück zur Anzeigetafel",
   "departures.trainHere": "Aktuelle Position des Zuges",
   "departures.otherLines": "Weitere Linien",

@@ -47,6 +47,8 @@
   "departures.allOrigins": "모든 출발지",
   "departures.destination": "행선지",
   "departures.noneVia": "다음 출발 편 중 {station}을(를) 경유하는 열차가 없습니다.",
+  "departures.headingVia": "{station} 경유",
+  "departures.headingFrom": "{station} 출발",
   "departures.backToBoard": "출발 안내로 돌아가기",
   "departures.trainHere": "열차 현재 위치",
   "departures.otherLines": "다른 노선",

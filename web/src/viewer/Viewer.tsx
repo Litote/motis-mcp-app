@@ -10,7 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
-import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, query, replacedField, shareableArguments, subject, toolArguments, viewName, viewOfTool, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -353,14 +353,16 @@ export function Viewer() {
       const controller = new AbortController();
       current.current = controller;
       const tool = server.tools.get(definition.tool);
-      const args = tool ? toolArguments(tool, urlParams) : {};
-      if (!tool || !complete(definition, tool, args)) {
+      // the arguments of the view too (the itinerary chosen…), not given to the tool
+      const args = tool ? viewArguments(definition, tool, urlParams) : {};
+      const toolArgs = withoutViewArguments(definition, args);
+      if (!tool || !complete(definition, tool, toolArgs)) {
         inFlight.current = false;
         setRunning(false);
         setLastCall(null);
         return;
       }
-      const withLanguage = "language" in (tool.inputSchema.properties ?? {}) && args.language === undefined ? { ...args, language: language() } : args;
+      const withLanguage = "language" in (tool.inputSchema.properties ?? {}) && toolArgs.language === undefined ? { ...toolArgs, language: language() } : toolArgs;
       setRunning(true);
       setError(null);
       inFlight.current = true;
@@ -415,7 +417,7 @@ export function Viewer() {
     const changed = withChanges(current.args, initial.current?.callId === current.id ? initial.current.args : current.args, shownArgs);
     setLastShown({ callId: current.id, view: target, args: changed });
     const definition = server?.tools.get(tool);
-    if (!definition || sameArguments(toolArguments(definition, currentParams), changed)) return;
+    if (!definition || sameArguments(viewArguments(VIEWS[currentView], definition, currentParams), changed)) return;
     const next = query(changed, currentParams.get("lang") ?? undefined);
     const theme = currentParams.get("theme");
     if (theme) next.set("theme", theme);
@@ -454,6 +456,8 @@ export function Viewer() {
       if (mcp) void run(mcp, name, view, next);
       return;
     }
+    // another search: what the user chose in the view (the itinerary of a journey) was in the previous result
+    view.viewArguments?.forEach((argument) => next.delete(argument));
     followed.current = null;
     window.history.pushState(null, "", pageUrl(name, next));
     setLocation({ pathname: window.location.pathname, search: window.location.search });

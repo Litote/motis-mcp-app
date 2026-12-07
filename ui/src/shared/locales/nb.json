@@ -48,6 +48,8 @@
   "departures.allOrigins": "Alle avgangssteder",
   "departures.destination": "Destinasjon",
   "departures.noneVia": "Ingen tog via {station} i de neste avgangene.",
+  "departures.headingVia": "via {station}",
+  "departures.headingFrom": "fra {station}",
   "departures.backToBoard": "Tilbake til tavlen",
   "departures.trainHere": "Togets nåværende posisjon",
   "departures.otherLines": "Andre linjer",

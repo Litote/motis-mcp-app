@@ -32,6 +32,11 @@ export interface ViewDefinition {
   imageLocalTime?: boolean;
   /** Shown in the navigation: the other views are opened from a link (a trip of a board, a line of a map). */
   listed: boolean;
+  /**
+   * Arguments of the URL for the view, not for its tool: what the user chose in it (the itinerary of a journey, by its
+   * departure), given to the view with the arguments of the tool, and to its images.
+   */
+  viewArguments?: string[];
 }
 
 const TIME: Field = { name: "time", type: "datetime", label: "viewer.field.time" };
@@ -68,6 +73,7 @@ export const VIEWS: Record<string, ViewDefinition> = {
     maxImageRows: 10,
     imageLocalTime: true,
     listed: true,
+    viewArguments: ["itinerary"],
   },
   area: {
     tool: "explore_area",
@@ -152,6 +158,24 @@ export function toolArguments(tool: Tool, params: URLSearchParams): Record<strin
     if (argument !== undefined) args[name] = argument;
   }
   return args;
+}
+
+/**
+ * The arguments given to [view] from the URL [params]: those of its tool ([toolArguments]) and its own
+ * ([ViewDefinition.viewArguments]), as text.
+ */
+export function viewArguments(view: ViewDefinition, tool: Tool, params: URLSearchParams): Record<string, unknown> {
+  const args = toolArguments(tool, params);
+  for (const name of view.viewArguments ?? []) {
+    const value = params.get(name)?.trim();
+    if (value) args[name] = withOffset(value);
+  }
+  return args;
+}
+
+/** The arguments of [args] for the tool of [view]: without those of the view itself ([ViewDefinition.viewArguments]). */
+export function withoutViewArguments(view: ViewDefinition, args: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(args).filter(([name]) => !view.viewArguments?.includes(name)));
 }
 
 /** The value of an argument of the JSON schema type [type] from its text [value] in a URL; undefined if not a number. */

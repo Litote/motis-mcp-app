@@ -617,4 +617,84 @@ describe("itinerary view", () => {
     $("#legs .alert a").click();
     expect(app.openLink).toHaveBeenCalledWith({ url });
   });
+
+  it("selects the itinerary of its link, without giving it to the tool", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("itinerary", "https://errance.example.org");
+    await app.toolResult({ from: "A", to: "B", itinerary: "2026-10-12T21:18:00Z/2026-10-12T21:40:00Z" }, journey());
+
+    expect($("#itineraries li.selected").dataset.index).toBe("2");
+    // the options of the view call the tool without it
+    app.answer(journey());
+    $<HTMLButtonElement>("#later").click();
+    await flush();
+    expect(app.callServerTool.mock.calls.at(-1)?.[0].arguments).not.toHaveProperty("itinerary");
+  });
+
+  it("selects a direct itinerary of its link by its mode, and one with an offset", async () => {
+    const app = await loadView("itinerary");
+    await app.toolResult({ itinerary: "WALK" }, journey());
+    expect($("#itineraries li.selected").dataset.index).toBe("3");
+
+    await app.toolResult({ itinerary: "2026-10-12T23:14:00 02:00/2026-10-12T23:38:00+02:00" }, journey());
+    expect($("#itineraries li.selected").dataset.index).toBe("1");
+  });
+
+  it("selects the first itinerary when the one of its link is not in the result", async () => {
+    const app = await loadView("itinerary");
+    // the same departure as the second one, another arrival
+    await app.toolResult({ itinerary: "2026-10-12T21:14:00Z/2026-10-12T21:50:00Z" }, journey());
+    expect($("#itineraries li.selected").dataset.index).toBe("0");
+
+    // a link edited by hand
+    await app.toolResult({ itinerary: "2026-10-12T21:14:00Z" }, journey());
+    expect($("#itineraries li.selected").dataset.index).toBe("0");
+  });
+
+  it("forgets the itinerary of its link when the result has none", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("itinerary", "https://errance.example.org");
+    await app.toolResult({ from: "A", to: "B", itinerary: "2026-10-12T21:18:00Z/2026-10-12T21:40:00Z" }, { ...journey(), itineraries: [], direct: [] });
+
+    app.answer(journey());
+    $<HTMLButtonElement>("#refresh").click();
+    await flush();
+    expect($("#itineraries li.selected").dataset.index).toBe("0");
+  });
+
+  it("tells its page the itinerary chosen by the user, by its scheduled departure and arrival", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("itinerary", "https://errance.example.org");
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown>; initial: boolean });
+    await app.toolResult({ from: "A", to: "B" }, journey());
+    await flush();
+    expect(shared().at(-1)?.args).toEqual({ from: "A", to: "B" });
+
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    $<HTMLElement>('#itineraries li[data-index="1"]').click();
+    await flush();
+    // the bus of the second one is late: its scheduled times name it
+    expect(shared().at(-1)).toMatchObject({ args: { from: "A", to: "B", itinerary: "2026-10-12T21:14:00Z/2026-10-12T21:38:00Z" }, initial: false });
+
+    // a direct one, by its mode: its times are those of the request
+    $<HTMLElement>('#itineraries li[data-index="3"]').click();
+    await flush();
+    expect(shared().at(-1)?.args).toEqual({ from: "A", to: "B", itinerary: "WALK" });
+  });
+
+  it("does not put in its link an itinerary chosen on another page, which the link would not show", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("itinerary", "https://errance.example.org");
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown>; initial: boolean });
+    await app.toolResult({ from: "A", to: "B" }, journey());
+    app.answer(journey());
+    $<HTMLButtonElement>("#later").click();
+    await flush();
+
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    $<HTMLElement>('#itineraries li[data-index="1"]').click();
+    await flush();
+    expect($("#itineraries li.selected").dataset.index).toBe("1");
+    expect(shared().at(-1)?.args).toEqual({ from: "A", to: "B" });
+  });
 });

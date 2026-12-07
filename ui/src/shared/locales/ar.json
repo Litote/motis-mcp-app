@@ -52,6 +52,8 @@
   "departures.allOrigins": "كل نقاط الانطلاق",
   "departures.destination": "الوجهة",
   "departures.noneVia": "لا يوجد قطار عبر {station} ضمن المغادرات القادمة.",
+  "departures.headingVia": "عبر {station}",
+  "departures.headingFrom": "من {station}",
   "departures.backToBoard": "العودة إلى اللوحة",
   "departures.trainHere": "الموقع الحالي للقطار",
   "departures.otherLines": "خطوط أخرى",

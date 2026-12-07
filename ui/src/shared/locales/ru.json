@@ -50,6 +50,8 @@
   "departures.allOrigins": "Все пункты отправления",
   "departures.destination": "Направление",
   "departures.noneVia": "Нет поездов через {station} среди ближайших отправлений.",
+  "departures.headingVia": "через {station}",
+  "departures.headingFrom": "из {station}",
   "departures.backToBoard": "Назад к табло",
   "departures.trainHere": "Текущее положение поезда",
   "departures.otherLines": "Другие линии",

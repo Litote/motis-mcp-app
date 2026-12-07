@@ -47,6 +47,8 @@
   "departures.allOrigins": "所有始发地",
   "departures.destination": "目的地",
   "departures.noneVia": "接下来的班次中没有经停 {station} 的列车。",
+  "departures.headingVia": "经停 {station}",
+  "departures.headingFrom": "来自 {station}",
   "departures.backToBoard": "返回时刻表",
   "departures.trainHere": "列车当前位置",
   "departures.otherLines": "其他线路",

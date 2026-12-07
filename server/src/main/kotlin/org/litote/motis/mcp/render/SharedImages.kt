@@ -113,6 +113,12 @@ class SharedImages(
         return minOf(count ?: DEFAULT_JOURNEY_ROWS, if (layout == Layout.CARD) CARD_JOURNEY_ROWS else MAX_JOURNEY_ROWS)
     }
 
+    /**
+     * The itinerary chosen in the view (`itinerary`, see [ChosenItinerary]); null without it, or when it names none (a link
+     * edited by hand): the image of the journey, as the view shows it.
+     */
+    private fun chosenItinerary(parameters: Parameters): ChosenItinerary? = parameters.text("itinerary")?.let(ChosenItinerary::parse)
+
     /** A text argument of the URL, trimmed and cut, or null when empty. */
     private fun Parameters.text(name: String): String? = this[name]?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_TEXT)
 
@@ -131,7 +137,17 @@ class SharedImages(
             "departures" to
                 View(
                     "departures",
-                    image = { d -> DeparturesImage(departures(d.result), d.layout, d.messages, d.at, site, source, maxRows = departuresRows(d.parameters, d.layout)) },
+                    image = { d -> DeparturesImage(
+                            departures(d.result),
+                            d.layout,
+                            d.messages,
+                            d.at,
+                            site,
+                            source,
+                            maxRows = departuresRows(d.parameters, d.layout),
+                            via = d.parameters.text("via"),
+                        )
+                    },
                     // the board of the country of a railway station draws only its trains: too few among the buses of the
                     // first result (e.g. a RER stop served by many buses), its trains only are asked, unless the URL chooses
                     // its modes or lines
@@ -186,7 +202,17 @@ class SharedImages(
                                     time.atZone(JourneyImage.originTimeZone(journey)?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC).toInstant()
                                 }
                             }
-                        JourneyImage(journey, paths, d.layout, d.messages, asked ?: d.at, site, source, maxRows = journeyRows(d.parameters, d.layout))
+                        JourneyImage(
+                            journey,
+                            paths,
+                            d.layout,
+                            d.messages,
+                            asked ?: d.at,
+                            site,
+                            source,
+                            maxRows = journeyRows(d.parameters, d.layout),
+                            selected = chosenItinerary(d.parameters),
+                        )
                     },
                     arguments = { parameters, layout, messages, at ->
                         val to = parameters.text("to") ?: throw InvalidShareRequest("'to' is required")
@@ -200,7 +226,8 @@ class SharedImages(
                                 position?.let { put("position", JsonPrimitive(it)) }
                                 put("to", JsonPrimitive(to))
                                 (at?.toString() ?: localTime(parameters)?.toString())?.let { put("time", JsonPrimitive(it)) }
-                                put("count", JsonPrimitive(journeyRows(parameters, layout)))
+                                // the itinerary chosen in the view: perhaps after the rows drawn, among the most of them
+                                put("count", JsonPrimitive(if (chosenItinerary(parameters) != null) MAX_JOURNEY_ROWS else journeyRows(parameters, layout)))
                                 parameters["arriveBy"]?.let { put("arriveBy", JsonPrimitive(it == "true")) }
                                 parameters.text("modes")?.let { put("modes", JsonPrimitive(it)) }
                                 // the options of the itineraries, as given: checked by the tool (an invalid one is a 400)

@@ -101,6 +101,13 @@ let journey: JourneyResult | null = null;
 let planArgs: Args = {};
 /** Index of the itinerary shown on the map. */
 let selected = -1;
+/**
+ * The itinerary to select in the result of the call of the host (`itinerary`, an argument of the view, not of the tool,
+ * see [itineraryKey]), given by the link of a view where the user chose it.
+ */
+let wantedItinerary: string | undefined;
+/** True when the itineraries shown are another page ('earlier', 'later') than the one of the link: not in it. */
+let otherPage = false;
 /** Lines of the legs of the selected itinerary, by index of leg, with their weight. */
 let legLines: { line: L.Polyline; weight: number }[] = [];
 /** Mode groups checked when the options were filled: unchanged, the modes of the call are kept as they are. */
@@ -108,7 +115,10 @@ let initialModeGroups = "";
 
 const app = startView("MOTIS journey planner", {
   render: (data, args) => {
-    planArgs = { ...args, pageCursor: undefined };
+    const { itinerary, ...toolArgs } = args;
+    planArgs = { ...toolArgs, pageCursor: undefined };
+    wantedItinerary = typeof itinerary === "string" ? itinerary : undefined;
+    otherPage = false;
     render(data as unknown as JourneyResult);
     fillOptions(planArgs);
   },
@@ -132,6 +142,7 @@ async function refresh(): Promise<void> {
   };
   const { data, text } = await callToolResult<JourneyResult>(app, "plan_journey", args);
   planArgs = args;
+  otherPage = false;
   setShared("plan_journey", planArgs);
   render(data);
   fillOptions(planArgs);
@@ -190,16 +201,55 @@ function render(data: JourneyResult): void {
         })
         .join("")
     : `<li class="muted">${t("itinerary.none")}</li>`;
-  if (itineraries.length) select(0);
+  // the itinerary of the link, looked for in this result only
+  const wanted = wantedIndex(data);
+  if (itineraries.length) select(Math.max(0, wanted));
   else {
     layer.clearLayers();
     legsList.innerHTML = "";
   }
 }
 
+/**
+ * The name of [itinerary] in a link (`itinerary`), as the server (ChosenItinerary): one by public transport by the
+ * scheduled departure of its first leg and arrival of its last one, which a delay does not change, an ISO-8601 interval
+ * (two itineraries on the same first train do not arrive at the same time); a direct one (walk, bike…) by its mode, its
+ * times being those of the request.
+ */
+function itineraryKey(itinerary: ItineraryDto, direct: boolean): string {
+  if (direct) return itinerary.legs[0]?.mode ?? "";
+  const departure = itinerary.legs[0]?.scheduledStartTime ?? itinerary.startTime;
+  const arrival = itinerary.legs.at(-1)?.scheduledEndTime ?? itinerary.endTime;
+  return `${departure}/${arrival}`;
+}
+
+/** Index in the itineraries of [data] of the one asked by the link ([wantedItinerary]), used once; -1 when none or not found. */
+function wantedIndex(data: JourneyResult): number {
+  const wanted = wantedItinerary?.trim();
+  wantedItinerary = undefined;
+  if (!wanted) return -1;
+  if (/^[A-Z_]+$/.test(wanted)) {
+    const index = data.direct.findIndex((it) => itineraryKey(it, true) === wanted);
+    return index < 0 ? -1 : data.itineraries.length + index;
+  }
+  // the times of a link with an offset ('+' read as a space in a URL)
+  const times = (key: string) => key.split("/").map((time) => Date.parse(time.replace(/ (\d\d:\d\d)$/, "+$1")));
+  const [departure, arrival, ...rest] = times(wanted);
+  if (rest.length || Number.isNaN(departure) || Number.isNaN(arrival)) return -1;
+  return data.itineraries.findIndex((it) => {
+    const [d, a] = times(itineraryKey(it, false));
+    return d === departure && a === arrival;
+  });
+}
+
 list.addEventListener("click", (e) => {
   const li = (e.target as HTMLElement).closest<HTMLElement>("li[data-index]");
-  if (li) select(Number(li.dataset.index));
+  if (!li || !journey) return;
+  const index = Number(li.dataset.index);
+  select(index);
+  // the itinerary chosen, in the link and the images of the journey; on another page, the link would not show it
+  const it = allItineraries(journey)[index];
+  if (it && !otherPage) setShared("plan_journey", { ...planArgs, itinerary: itineraryKey(it, index >= journey.itineraries.length) });
 });
 
 /** Time of an intermediate stop: its arrival, else its departure. */
@@ -522,6 +572,9 @@ async function page(pageCursor?: string): Promise<void> {
   const { until: _until, ...args } = planArgs;
   try {
     render(await callTool<JourneyResult>(app, "plan_journey", { ...args, pageCursor }));
+    // another page, not the one of the link: no itinerary chosen any more
+    otherPage = true;
+    setShared("plan_journey", planArgs);
   } catch {
     // reported in the status bar
   }
@@ -692,6 +745,7 @@ options.addEventListener("submit", async (e) => {
   try {
     const { data, text } = await callToolResult<JourneyResult>(app, "plan_journey", args);
     planArgs = args;
+    otherPage = false;
     setShared("plan_journey", planArgs);
     // the fields are now those of the call
     initialModeGroups = checkedModeGroups();

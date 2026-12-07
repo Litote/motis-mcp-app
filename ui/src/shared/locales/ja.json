@@ -47,6 +47,8 @@
   "departures.allOrigins": "すべての始発駅",
   "departures.destination": "行先",
   "departures.noneVia": "次の発車の中に {station} を経由する列車はありません。",
+  "departures.headingVia": "{station} 経由",
+  "departures.headingFrom": "{station} 発",
   "departures.backToBoard": "発車案内に戻る",
   "departures.trainHere": "列車の現在位置",
   "departures.otherLines": "その他の路線",
