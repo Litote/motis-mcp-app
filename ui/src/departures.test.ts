@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { $, FakeApp, fixture, flush, loadView } from "./test/host";
 import type { DeparturesResult, StopTimeDto, TripResult } from "./shared/types";
+import { tripEnd } from "./boards/row";
 
 /** Board of Lyon Part Dieu: the first train 3 min late on track 4, the second cancelled, the third on time. */
 function sncfBoard(): DeparturesResult {
@@ -1431,6 +1432,28 @@ describe("departures view at a German station", () => {
 
     expect(document.querySelector("ol.db-board")).toBeNull();
     expect(document.querySelectorAll("tr[data-index]")).toHaveLength(4);
+  });
+});
+
+describe("end of the trip on the board of a country", () => {
+  const st = (stops: string[]) =>
+    ({ headsign: "Köln Hbf", stops: stops.map((name, i) => ({ name, time: `2026-12-05T13:${10 + i}:00Z` })) }) as StopTimeDto;
+
+  it("leaves out the stops of a blank name, as the image", () => {
+    // an arrival: from its first stop with a name, not from its headsign (the station itself)
+    expect(tripEnd(st([" ", "Mannheim Hbf", "", "Bonn Hbf"]), true)).toEqual({
+      label: "Mannheim Hbf",
+      time: "2026-12-05T13:11:00Z",
+      via: [{ name: "Bonn Hbf", time: "2026-12-05T13:13:00Z" }],
+    });
+    // a departure whose last stop has no name: its headsign
+    expect(tripEnd(st(["Bonn Hbf", " ", ""]), false)).toEqual({
+      label: "Köln Hbf",
+      time: "2026-12-05T13:12:00Z",
+      via: [{ name: "Bonn Hbf", time: "2026-12-05T13:10:00Z" }],
+    });
+    // no stops: the headsign
+    expect(tripEnd({ headsign: "Basel SBB" } as StopTimeDto, false)).toEqual({ label: "Basel SBB", time: undefined, via: [] });
   });
 });
 
