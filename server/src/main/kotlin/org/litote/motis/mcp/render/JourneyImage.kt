@@ -79,13 +79,56 @@ private object Detail {
 }
 
 /**
+ * The itinerary chosen in a view, as its link names it (`itinerary`, as ui/src/itinerary.ts): one by public transport by
+ * the scheduled departure of its first leg and arrival of its last one, which a delay does not change, an ISO-8601
+ * interval ("2026-12-05T08:07:00Z/2026-12-05T12:02:00Z": two itineraries on the same first train do not arrive at the
+ * same time, or one of them would be better); a direct one (walk, bike…) by its mode ("WALK"), its times being those of
+ * the request.
+ */
+sealed interface ChosenItinerary {
+    data class Transit(val departure: Instant, val arrival: Instant) : ChosenItinerary {
+        companion object {
+            /** The name of [itinerary], by public transport; null when its times cannot be read. */
+            fun of(itinerary: ItineraryDto): Transit? =
+                runCatching {
+                    Transit(
+                        parseInstant(itinerary.legs.firstOrNull()?.scheduledStartTime ?: itinerary.startTime),
+                        parseInstant(itinerary.legs.lastOrNull()?.scheduledEndTime ?: itinerary.endTime),
+                    )
+                }.getOrNull()
+        }
+    }
+
+    data class Direct(val mode: String) : ChosenItinerary {
+        companion object {
+            /** The name of [itinerary], a direct one; null without leg. */
+            fun of(itinerary: ItineraryDto): Direct? = itinerary.legs.firstOrNull()?.let { Direct(it.mode) }
+        }
+    }
+
+    companion object {
+        private val MODE = Regex("[A-Z_]+")
+
+        /** The itinerary named by [value], the `itinerary` of a link; null when it names none (a link edited by hand). */
+        fun parse(value: String): ChosenItinerary? {
+            val text = value.trim()
+            if (MODE.matches(text)) return Direct(text)
+            val parts = text.split('/')
+            if (parts.size != 2) return null
+            return runCatching { Transit(parseInstant(parts[0]), parseInstant(parts[1])) }.getOrNull()
+        }
+    }
+}
+
+/**
  * Image of the itineraries of a journey (plan_journey), and its text alternative: the itineraries as in the list of the
  * view (times, duration, transfers, the badges of their lines); the full image adds the detail of the first one, its stops
  * and legs beside their paths ([polylines], from the `_meta` of the result, the map without its background).
  *
  * [at] is the time asked, written on the image: a link preview stays for days on the Mastodon servers. [selected] is the
- * departure of the itinerary chosen in the view (the `itinerary` of its link, see [departure]): its row is highlighted,
- * and it is the one detailed in the full image; none found, the image is the one of the journey.
+ * itinerary chosen in the view (the `itinerary` of its link, see [ChosenItinerary]): its row is highlighted, in place of
+ * the last one drawn when after them, and it is the one detailed in the full image; none found, the image is the one of
+ * the journey.
  */
 class JourneyImage(
     private val result: JourneyResult,
@@ -96,20 +139,30 @@ class JourneyImage(
     private val site: String?,
     private val source: String?,
     maxRows: Int? = null,
-    selected: Instant? = null,
+    selected: ChosenItinerary? = null,
 ) : SharedImage {
     private val m = if (layout == Layout.CARD) CARD_JOURNEY else FULL_JOURNEY
 
-    /** All the itineraries of the result: by public transport, then the direct ones (walk, bike…), as in the view. */
-    private val all: List<Pair<ItineraryDto, List<Polyline>?>> =
-        result.itineraries.mapIndexed { i, it -> it to polylines?.itineraries?.getOrNull(i) } +
-            result.direct.mapIndexed { i, it -> it to polylines?.direct?.getOrNull(i) }
+    /** The itineraries by public transport, then the direct ones (walk, bike…), with their paths. */
+    private val transit = result.itineraries.mapIndexed { i, it -> it to polylines?.itineraries?.getOrNull(i) }
+    private val direct = result.direct.mapIndexed { i, it -> it to polylines?.direct?.getOrNull(i) }
 
-    /** The itineraries drawn in the list. */
-    private val itineraries = all.take(minOf(maxRows ?: m.maxRows, m.maxRows))
+    /** The itinerary chosen in the view, if in the result. */
+    private val chosen: Pair<ItineraryDto, List<Polyline>?>? =
+        when (selected) {
+            null -> null
+            is ChosenItinerary.Transit -> transit.firstOrNull { (itinerary, _) -> ChosenItinerary.Transit.of(itinerary) == selected }
+            is ChosenItinerary.Direct -> direct.firstOrNull { (itinerary, _) -> ChosenItinerary.Direct.of(itinerary) == selected }
+        }
 
-    /** The itinerary chosen in the view, if in the result: perhaps after the rows drawn, still detailed. */
-    private val chosen: Pair<ItineraryDto, List<Polyline>?>? = selected?.let { at -> all.firstOrNull { (itinerary, _) -> departure(itinerary) == at } }
+    /**
+     * The itineraries drawn in the list, as in the view: the one chosen in place of the last one when after them (a direct
+     * one, the 5th of a card), the image showing what the user chose.
+     */
+    private val itineraries: List<Pair<ItineraryDto, List<Polyline>?>> =
+        (transit + direct).take(minOf(maxRows ?: m.maxRows, m.maxRows)).let { drawn ->
+            if (chosen == null || drawn.isEmpty() || drawn.any { it === chosen }) drawn else drawn.dropLast(1) + chosen
+        }
 
     /** Time zones of the origin and of the destination: of the legs for an address or a position, which have none. */
     private val tz = originTimeZone(result)
@@ -469,13 +522,6 @@ class JourneyImage(
         private const val DASH = " – "
 
         private val WORD_SEPARATOR = Regex("""[\s\-_/]+""")
-
-        /**
-         * The departure that names an itinerary in a link (its `itinerary`, as the view, ui/src/itinerary.ts): the
-         * scheduled one of its first leg, which a delay does not change; else its departure.
-         */
-        fun departure(itinerary: ItineraryDto): Instant? =
-            (itinerary.legs.firstOrNull()?.scheduledStartTime ?: itinerary.startTime).let { iso -> runCatching { parseInstant(iso) }.getOrNull() }
 
         /**
          * Time zone of the origin of [result]: for an address or a position (MOTIS gives a time zone to the stops only),

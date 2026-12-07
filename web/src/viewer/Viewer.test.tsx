@@ -166,20 +166,35 @@ describe("Viewer", () => {
 
     act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon" }, true));
     // the third itinerary chosen by the user
-    act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon", itinerary: "2026-12-07T10:07:00Z" }, false));
-    await waitFor(() => expect(window.location.search).toBe("?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z&lang=en"));
+    act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon", itinerary: "2026-12-07T10:07:00Z/2026-12-07T12:48:00Z" }, false));
+    await waitFor(() => expect(window.location.search).toBe("?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z%2F2026-12-07T12%3A48%3A00Z&lang=en"));
     fireEvent.click(screen.getByText("Share"));
     expect(screen.getByText("Image (whole board)").getAttribute("href")).toBe(
-      `${window.location.origin}/img/journey.png?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z&lang=en&layout=full`,
+      `${window.location.origin}/img/journey.png?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z%2F2026-12-07T12%3A48%3A00Z&lang=en&layout=full`,
     );
     expect(mocks.callTool).toHaveBeenCalledOnce();
 
     // the link opened: the view selects it, the tool is called without it
     cleanup();
     mocks.callTool.mockClear();
-    open("/v/journey?from=Paris&to=Avignon&itinerary=2026-12-07T10:07:00+01:00");
-    expect(await screen.findByText(/view of plan_journey .*"itinerary":"2026-12-07T10:07:00\+01:00"/)).toBeDefined();
+    open("/v/journey?from=Paris&to=Avignon&itinerary=WALK");
+    expect(await screen.findByText(/view of plan_journey .*"itinerary":"WALK"/)).toBeDefined();
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "plan_journey", { from: "Paris", to: "Avignon" }, expect.any(AbortSignal));
+  });
+
+  it("leaves out the itinerary chosen in a journey when the user searches another one, not when the same one is refreshed", async () => {
+    mocks.callTool.mockResolvedValue(result("journeys"));
+    open("/v/journey?from=Paris&to=Avignon&itinerary=WALK&lang=en");
+    await screen.findByText(/view of plan_journey/);
+
+    // the same search: refreshed, the itinerary kept
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
+    expect(window.location.search).toBe("?from=Paris&to=Avignon&itinerary=WALK&lang=en");
+
+    fireEvent.change(screen.getByLabelText<HTMLInputElement>("To"), { target: { value: "Dijon" } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(window.location.search).toBe("?from=Paris&to=Dijon&lang=en"));
   });
 
   it("keeps what the user typed in the form, not submitted, when the URL follows the view", async () => {

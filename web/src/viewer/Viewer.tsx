@@ -456,6 +456,8 @@ export function Viewer() {
       if (mcp) void run(mcp, name, view, next);
       return;
     }
+    // another search: what the user chose in the view (the itinerary of a journey) was in the previous result
+    view.viewArguments?.forEach((argument) => next.delete(argument));
     followed.current = null;
     window.history.pushState(null, "", pageUrl(name, next));
     setLocation({ pathname: window.location.pathname, search: window.location.search });

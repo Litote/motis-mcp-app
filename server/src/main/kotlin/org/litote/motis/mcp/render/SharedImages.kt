@@ -114,17 +114,10 @@ class SharedImages(
     }
 
     /**
-     * The itinerary chosen in the view (`itinerary`): its scheduled departure, an instant ([JourneyImage.departure]); null
-     * without it.
+     * The itinerary chosen in the view (`itinerary`, see [ChosenItinerary]); null without it, or when it names none (a link
+     * edited by hand): the image of the journey, as the view shows it.
      */
-    private fun chosenItinerary(parameters: Parameters): Instant? =
-        parameters.text("itinerary")?.let {
-            try {
-                parseInstant(it)
-            } catch (_: DateTimeParseException) {
-                throw InvalidShareRequest("'itinerary' must be an ISO-8601 instant, e.g. 2026-12-05T14:05:00Z")
-            }
-        }
+    private fun chosenItinerary(parameters: Parameters): ChosenItinerary? = parameters.text("itinerary")?.let(ChosenItinerary::parse)
 
     /** A text argument of the URL, trimmed and cut, or null when empty. */
     private fun Parameters.text(name: String): String? = this[name]?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_TEXT)
