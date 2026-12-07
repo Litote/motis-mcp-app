@@ -13,4 +13,9 @@ interface RealtimeOverlay {
 
     /** The stop times it patched, by index in [stopTimes], the others left as they are. Never fails: empty instead. */
     suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime>
+
+    /** Starts loading its data in the background, e.g. when a Lambda instance starts, without waiting for it. */
+    fun prefetch() {
+        // nothing to load by default: a source without data of its own, or loading them only when called
+    }
 }

@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.lambda
 
+import org.litote.motis.mcp.realtime.InstanceFreezes
 import com.asyncant.aws.lambda.runtime.runLambda
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.engine.EmbeddedServer
@@ -91,6 +92,8 @@ class McpLambda internal constructor(
                 logger.error(e) { "Technical error: ${e.message}" }
                 FunctionUrlResponse(statusCode = 500)
             }
+        // the instance may be frozen once the response is returned, until its next invocation
+        InstanceFreezes.mayFreeze()
         return lambdaJson.encodeToString(response)
     }
 }
@@ -105,6 +108,8 @@ fun createMcpLambda(): McpLambda {
         alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
     )
+    // during the init of the instance and its first request: most instances serve only a few tool calls
+    gateway.prefetchFeeds()
     val views = loadViews(config.tiles, config.publicUrl)
     val cityStations = config.cityStationsStore()
     val images = SharedImages.of(createMotisMcpServer(gateway, config, views, cityStations), Resvg.load(), config)
@@ -126,6 +131,8 @@ fun main() {
         runLambda { event, _ -> refresh.handle(event) }
     } else {
         val lambda = createMcpLambda()
+        // an instance initialized ahead of its first invocation is frozen until it: its prefetch with it
+        InstanceFreezes.mayFreeze()
         logger.info { "MCP Lambda started" }
         runLambda { event, _ -> lambda.handle(event) }
     }

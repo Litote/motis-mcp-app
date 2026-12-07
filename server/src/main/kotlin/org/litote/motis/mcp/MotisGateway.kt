@@ -195,6 +195,15 @@ class MotisGateway(
     private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
 
     /**
+     * Starts loading the feeds of the [overlays] and [alertSources] in the background, without waiting for them: called
+     * when a Lambda instance starts, its first tool calls do not load them (0.4 to 0.8 s each in December 2026).
+     */
+    fun prefetchFeeds() {
+        overlays.forEach(RealtimeOverlay::prefetch)
+        alertSources.forEach(AlertSource::prefetch)
+    }
+
+    /**
      * Shapes of the lines passing near a point (rounded coordinates) on some tracks (see [LegGeometry.tracks]), lent to
      * the legs drawn straight: 3 to 6 MB from MOTIS around a large station (December 2026: 700,000 points at Paris
      * Montparnasse, 1.2 million at Lyon Part-Dieu, half of them of coaches and buses), kept decoded, at most

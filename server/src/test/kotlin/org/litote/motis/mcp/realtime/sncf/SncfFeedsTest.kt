@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -16,6 +17,8 @@ import kotlinx.serialization.json.Json
 import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.FEED_ENGINE
+import org.litote.motis.mcp.MotisGateway
+import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.client.model.Itinerary
 import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.InMemoryFeedStore
@@ -73,9 +76,11 @@ class SncfFeedsTest {
 
     /** Store counting its reads. */
     private class CountingStore(private val store: InMemoryFeedStore) : FeedStore by store {
-        var reads = 0
+        // atomic: the feeds are read concurrently (two feeds, background reads)
+        private val readCount = AtomicInteger()
+        val reads: Int get() = readCount.get()
 
-        override suspend fun read(key: String): StoredFeed? = store.read(key).also { reads++ }
+        override suspend fun read(key: String): StoredFeed? = store.read(key).also { readCount.incrementAndGet() }
     }
 
     private val memory = InMemoryFeedStore(clock)
@@ -290,7 +295,7 @@ class SncfFeedsTest {
         }
 
     @Test
-    fun `the stored trip updates are read again after 30 seconds, the tracks after a minute, not served stale`() =
+    fun `the stored trip updates are read again after 30 seconds, the tracks after a minute, in the background while served stale`() =
         runBlocking {
             stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS)
             val time = TestTimeSource()
@@ -299,11 +304,32 @@ class SncfFeedsTest {
             overlay.patch(stopTimes)
             assertEquals(2, store.reads)
             time += 31.seconds
-            overlay.patch(stopTimes)
+            assertEquals(sncfStopTimes, overlay.patch(stopTimes).keys)
+            awaitRefreshes()
             assertEquals(3, store.reads)
             time += 30.seconds
             overlay.patch(stopTimes)
+            awaitRefreshes()
             assertEquals(5, store.reads)
+            // too old to be served stale: read by the call
+            time += 6.minutes
+            overlay.patch(stopTimes)
+            assertEquals(7, store.reads)
+            assertEquals(emptyList(), requests)
+        }
+
+    @Test
+    fun `a prefetch reads the stored feeds before the first call`() =
+        runBlocking {
+            stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS)
+            val overlay = overlay()
+
+            overlay.prefetch()
+            awaitRefreshes()
+            assertEquals(2, store.reads)
+
+            assertEquals(sncfStopTimes, overlay.patch(stopTimes).keys)
+            assertEquals(2, store.reads)
             assertEquals(emptyList(), requests)
         }
 
@@ -330,26 +356,28 @@ class SncfFeedsTest {
         }
 
     @Test
-    fun `a feed downloaded rather than read from the store is kept as without a store, 1 and 3 minutes`() =
+    fun `a feed downloaded rather than read from the store is kept 1 and 3 minutes, downloaded again by a call only`() =
         runBlocking {
             val time = TestTimeSource()
             val overlay = overlay(time)
 
             overlay.patch(stopTimes)
-            awaitRefreshes()
             assertEquals(2, requests.size)
-            time += 59.seconds
+            time += 61.seconds
+            // stale trip updates: read again from the store in the background, not downloaded
             overlay.patch(stopTimes)
             awaitRefreshes()
             assertEquals(2, requests.size)
-            time += 2.seconds
+            assertEquals(3, store.reads)
+            // too old to be served (1 minute + 90 s): downloaded by the call
+            time += 90.seconds
+            overlay.patch(stopTimes)
+            assertEquals(listOf(SncfFeed.TRIP_UPDATES.url()), requests.drop(2))
+            // stale tracks: not downloaded in the background either
+            time += 30.seconds
             overlay.patch(stopTimes)
             awaitRefreshes()
             assertEquals(listOf(SncfFeed.TRIP_UPDATES.url()), requests.drop(2))
-            time += 2.minutes
-            overlay.patch(stopTimes)
-            awaitRefreshes()
-            assertEquals(listOf(SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRACKS.url()), requests.drop(2).sorted())
         }
 
     @Test
@@ -362,6 +390,46 @@ class SncfFeedsTest {
             alerts.addToItineraries(emptyList<Itinerary>(), null)
 
             assertEquals(1, store.reads)
+            assertEquals(emptyList(), requests)
+        }
+
+    @Test
+    fun `the gateway prefetches the stored feeds of its overlays and alert sources`() =
+        runBlocking {
+            stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, SncfFeed.ALERTS)
+            val alerts = SncfAlerts(client(), "tests", store = store, clock = clock, backgroundScope = refreshes)
+            val gateway = MotisGateway(MotisMcpConfig(contact = "https://example.org/tests").clientConfiguration(), overlays = listOf(overlay()), alertSources = listOf(alerts))
+
+            gateway.prefetchFeeds()
+            awaitRefreshes()
+
+            assertEquals(3, store.reads)
+            alerts.addToStopTimes(stopTimes, null)
+            assertEquals(3, store.reads)
+            assertEquals(emptyList(), requests)
+        }
+
+    @Test
+    fun `a prefetch does not download the stored feeds too old, left to the calls`() =
+        runBlocking {
+            stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, age = 20.minutes)
+            val overlay = overlay()
+
+            overlay.prefetch()
+            awaitRefreshes()
+            assertEquals(emptyList(), requests)
+
+            overlay.patch(stopTimes)
+            assertEquals(setOf(SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRACKS.url()), requests.toSet())
+        }
+
+    @Test
+    fun `without a store, a prefetch downloads nothing`() =
+        runBlocking {
+            SncfRealtimeOverlay(client(), "tests", backgroundScope = refreshes).prefetch()
+            SncfAlerts(client(), "tests", backgroundScope = refreshes).prefetch()
+            awaitRefreshes()
+
             assertEquals(emptyList(), requests)
         }
 }

@@ -182,7 +182,7 @@ internal class SncfFeedReader(private val store: FeedStore?, private val clock: 
             } catch (e: Exception) {
                 e.toString()
             }
-        logger.warn { "SNCF ${feed.id} not read from the store ($reason): downloaded" }
+        logger.warn { "SNCF ${feed.id} not read from the store ($reason)" }
         return download()
     }
 }
