@@ -153,7 +153,6 @@ MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-m
 | `MOTIS_SNCF_REALTIME`    | `true`                                           | SNCF real time overlay and alerts (see below) |
 | `MOTIS_SNCF_FEED_BASE_URL` | `https://proxy.transport.data.gouv.fr/resource/` | base URL of the SNCF feeds (a mirror, tests) |
 | `MOTIS_REPAIR_SHAPES`    | `true`                                           | repair of the detours of the shapes of the journeys (see below) |
-| `MOTIS_DATA_UPDATE_TIME` | `05:30 Europe/Berlin` with Transitous, else none | Daily time at which the MOTIS server switches to the data it imported, `HH:mm <time zone>`: the geocodings in the cache shared by the instances of the Lambda (`MOTIS_RESPONSE_CACHE_TABLE`, see [AWS deployment](AWS-DEPLOYMENT.md#storage-of-the-function)) are kept until the next one (the ids of the stops may change then), 6 hours when none. Transitous: 05:00 Europe/Berlin (`motis_update_time` in its `ansible/hosts`), plus half an hour for the restart |
 | `MOTIS_RESVG_LIBRARY`    | `libresvg.so` in the library path                | resvg library rendering the [images of the results](IMAGES.md) (`/img`); without it, no image |
 | `MOTIS_PUBLIC_URL`       | the host of the request (or its `X-Forwarded-Host`) | public origin of the web app, in the links of the [pages of the views](EMBED.md) (`/v`); without it, the views have no Share button |
 

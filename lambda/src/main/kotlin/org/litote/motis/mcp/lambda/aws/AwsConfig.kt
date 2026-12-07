@@ -1,6 +1,8 @@
 package org.litote.motis.mcp.lambda.aws
 
+import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.ServerStores
+import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.realtime.FeedStore
@@ -11,7 +13,9 @@ import org.litote.motis.mcp.reports.ReportSink
  * Where the Lambda keeps what outlives a tool call, read from the environment, in the AWS [region] with the default
  * AWS credentials:
  * - [cityStationsTable]: the DynamoDB table of the stations of the journeys between cities, null to keep them in memory;
- * - [responseCacheTable]: the DynamoDB table of the responses of MOTIS shared by the instances, null for none;
+ * - [responseCacheTable]: the DynamoDB table of the responses of MOTIS shared by the instances, null for none; its
+ *   geocodings are kept until [dataUpdate], the daily switch of the MOTIS server to the data it imported (that of
+ *   Transitous by default with it, else 6 hours);
  * - [sncfFeedsBucket]: the S3 bucket of the feeds of the SNCF refreshed out of the tool calls (by the refresh function),
  *   null to download them in the tool calls;
  * - [reportsBucket]: the S3 bucket of the problems reported from the views and the web chat, null to log them.
@@ -22,6 +26,7 @@ data class AwsConfig(
     val region: String? = null,
     val cityStationsTable: String? = null,
     val responseCacheTable: String? = null,
+    val dataUpdate: DataUpdate? = null,
     val sncfFeedsBucket: String? = null,
     val reportsBucket: String? = null,
     val dynamoDbEndpoint: String? = null,
@@ -47,6 +52,7 @@ data class AwsConfig(
             sharedCache =
                 responseCacheTable?.let { DynamoDbSharedCache.create(it, namespace = motisBaseUrl, region = checkNotNull(region), endpoint = dynamoDbEndpoint) }
                     ?: NoSharedCache,
+            dataUpdate = dataUpdate ?: DataUpdate.TRANSITOUS.takeIf { MotisMcpConfig.isTransitous(motisBaseUrl) },
             cityStations =
                 cityStationsTable?.let { DynamoDbCityStationsStore.create(it, checkNotNull(region), dynamoDbEndpoint) }
                     ?: InMemoryCityStationsStore(),
@@ -67,6 +73,7 @@ data class AwsConfig(
                 region = value("AWS_REGION") ?: value("AWS_DEFAULT_REGION"),
                 cityStationsTable = value("MOTIS_CITY_STATIONS_TABLE"),
                 responseCacheTable = value("MOTIS_RESPONSE_CACHE_TABLE"),
+                dataUpdate = value("MOTIS_DATA_UPDATE_TIME")?.let(DataUpdate::parse),
                 sncfFeedsBucket = value("MOTIS_SNCF_FEEDS_BUCKET"),
                 reportsBucket = value("MOTIS_REPORTS_BUCKET"),
                 dynamoDbEndpoint = value("AWS_ENDPOINT_URL_DYNAMODB"),

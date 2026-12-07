@@ -1,7 +1,10 @@
 package org.litote.motis.mcp.lambda.aws
 
+import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -77,5 +80,17 @@ class AwsConfigTest {
 
         val error = assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_REPORTS_BUCKET" to "reports")) }
         assertEquals("AWS_REGION is required with MOTIS_REPORTS_BUCKET", error.message)
+    }
+
+    @Test
+    fun `the data of Transitous are switched daily at half past five in Berlin, of another server when configured`() {
+        assertEquals(DataUpdate.TRANSITOUS, AwsConfig.fromEnv(emptyMap()).stores(baseUrl).dataUpdate)
+        assertNull(AwsConfig.fromEnv(emptyMap()).stores("https://motis.example.org").dataUpdate)
+        assertEquals(
+            DataUpdate(LocalTime.of(3, 0), ZoneId.of("UTC")),
+            AwsConfig.fromEnv(mapOf("MOTIS_DATA_UPDATE_TIME" to "03:00 UTC")).stores("https://motis.example.org").dataUpdate,
+        )
+        assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_DATA_UPDATE_TIME" to "3h")) }
+        assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_DATA_UPDATE_TIME" to "03:00 Mars/Olympus")) }
     }
 }

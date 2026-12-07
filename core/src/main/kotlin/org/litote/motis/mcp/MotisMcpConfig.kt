@@ -1,6 +1,5 @@
 package org.litote.motis.mcp
 
-import org.litote.motis.mcp.cache.DataUpdate
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineFactory
@@ -96,11 +95,7 @@ internal const val MAX_REQUESTS_PER_HOST = 16
  * [repairShapes] replaces the detours of the shapes of the transit legs by straight lines between their stops, see
  * [org.litote.motis.mcp.dto.LegGeometry].
  *
- * [dataUpdate] is the daily switch of the MOTIS server to the data it imported, until which its geocodings are kept in
- * the shared cache (that of Transitous by default with it), see [ServerStores.sharedCache].
- *
  * [identity] is the title and the website of the instance shown by the MCP clients.
- *
  *
  * [publicUrl] is the public origin of the web app (e.g. `https://errance.litote.org`), in the links of the pages of the
  * views (/v); null to take it from the request (its host, or the X-Forwarded-Host of a proxy).
@@ -114,7 +109,6 @@ data class MotisMcpConfig(
     val allowedHosts: List<String>? = null,
     val sncfRealtime: Boolean = true,
     val repairShapes: Boolean = true,
-    val dataUpdate: DataUpdate? = null,
     val identity: ServerIdentity = ServerIdentity(),
     val sncfFeedBaseUrl: String = SNCF_FEED_BASE_URL,
     val publicUrl: String? = null,
@@ -245,9 +239,6 @@ data class MotisMcpConfig(
                         ?.ifEmpty { null },
                 sncfRealtime = env.boolean("MOTIS_SNCF_REALTIME") ?: true,
                 repairShapes = env.boolean("MOTIS_REPAIR_SHAPES") ?: true,
-                dataUpdate =
-                    env["MOTIS_DATA_UPDATE_TIME"]?.takeIf { it.isNotBlank() }?.let(DataUpdate::parse)
-                        ?: DataUpdate.TRANSITOUS.takeIf { isTransitous(env["MOTIS_BASE_URL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL) },
                 identity =
                     ServerIdentity(
                         title = env["MOTIS_APP_TITLE"]?.takeIf { it.isNotBlank() } ?: ServerIdentity.DEFAULT_TITLE,

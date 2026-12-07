@@ -113,7 +113,13 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
 
 /** Settings of the storage of the AWS Lambda, not read by this server (see `AwsConfig` in lambda/). */
 private val LAMBDA_SETTINGS =
-    listOf("MOTIS_CITY_STATIONS_TABLE", "MOTIS_RESPONSE_CACHE_TABLE", "MOTIS_SNCF_FEEDS_BUCKET", "MOTIS_REPORTS_BUCKET")
+    listOf(
+        "MOTIS_CITY_STATIONS_TABLE",
+        "MOTIS_RESPONSE_CACHE_TABLE",
+        "MOTIS_DATA_UPDATE_TIME",
+        "MOTIS_SNCF_FEEDS_BUCKET",
+        "MOTIS_REPORTS_BUCKET",
+    )
 
 /** The settings of the Lambda set in [env]: ignored, a self-hosted server set up before they were Lambda only. */
 internal fun ignoredLambdaSettings(env: Map<String, String>): List<String> = LAMBDA_SETTINGS.filter { !env[it].isNullOrBlank() }
@@ -130,7 +136,7 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
         alertSources = config.alertSources(motis.userAgent, stores.sncfFeeds),
         repairShapes = config.repairShapes,
         sharedCache = stores.sharedCache,
-        dataUpdate = config.dataUpdate,
+        dataUpdate = stores.dataUpdate,
     )
     // the connection to the shared cache opened before the first tool call; the feeds by a long-running HTTP server only
     gateway.warmUp(feeds = options.http)

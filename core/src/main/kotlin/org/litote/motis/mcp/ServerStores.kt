@@ -1,5 +1,6 @@
 package org.litote.motis.mcp
 
+import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.cities.CityStationsStore
@@ -14,13 +15,15 @@ import org.litote.motis.mcp.reports.ReportSink
  * (memory, logs), as a self-hosted server; the Lambda gives its own (DynamoDB, S3). Created once, shared by the server
  * instances of the process.
  *
- * [sharedCache] is the second level of the caches of the responses of MOTIS (see [MotisGateway]), [cityStations] the
+ * [sharedCache] is the second level of the caches of the responses of MOTIS (see [MotisGateway]), its geocodings kept
+ * until [dataUpdate], the daily switch of the MOTIS server to the data it imported (6 hours when null); [cityStations] the
  * stations of the journeys between cities (see [org.litote.motis.mcp.cities.CityJourneys]), [sncfFeeds] the feeds of
  * the SNCF refreshed out of the tool calls, null to download them in the tool calls (see
  * [org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay]), and [reports] where the problems reported are kept.
  */
 class ServerStores(
     val sharedCache: SharedCache = NoSharedCache,
+    val dataUpdate: DataUpdate? = null,
     val cityStations: CityStationsStore = InMemoryCityStationsStore(),
     val sncfFeeds: FeedStore? = null,
     reports: ReportSink = LogReportSink,
