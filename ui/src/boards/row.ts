@@ -70,7 +70,9 @@ export function tripEnd(st: StopTimeDto, arriveBy: boolean): { label: string; ti
   const named = (stop: { name: string }) => stop.name.trim() !== "";
   const origin = stops.findIndex(named);
   const end = arriveBy ? stops[origin] : stops.at(-1);
-  const label = (arriveBy ? end?.name : end && named(end) ? end.name : undefined) ?? st.headsign;
+  // the origin of an arrival is a stop with a name; the last stop of a departure may have none
+  const endName = end && named(end) ? end.name : undefined;
+  const label = endName ?? st.headsign;
   const via = (arriveBy ? stops.slice(origin + 1) : stops.slice(0, -1)).filter(named);
   return { label, time: end?.time, via };
 }
