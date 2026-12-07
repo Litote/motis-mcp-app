@@ -66,6 +66,16 @@ class MotisGatewaySharedCacheTest {
         }
 
     @Test
+    fun `the parts of the key of a geocoding are kept apart`() =
+        runBlocking {
+            instance().geocode("Part-Dieu", listOf(LocationType.STOP))
+            instance().geocode("Part-Dieu\u001fSTOP")
+
+            assertEquals(2, shared.writes.toSet().size)
+            assertEquals(2, motis.requests.size)
+        }
+
+    @Test
     fun `a geocoding near a position is not shared`() =
         runBlocking {
             instance().geocode("Part-Dieu", near = "45.76,4.83")

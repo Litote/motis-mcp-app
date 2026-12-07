@@ -48,12 +48,15 @@ internal class TtlCache<K : Any, V : Any>(
         entries.remove(key)?.let { totalWeight -= it.weight }
     }
 
-    /** Keeps [value] under [key], evicting the least recently used entries beyond [maxSize] or [maxWeight]. */
-    private fun put(key: K, value: V) {
+    /**
+     * Keeps [value] under [key] for [ttl] at most (a value of the [shared] tier, as long as it is still kept there),
+     * evicting the least recently used entries beyond [maxSize] or [maxWeight].
+     */
+    private fun put(key: K, value: V, maxTtl: Duration = ttl) {
         val valueWeight = weight(value)
         remove(key)
         if (valueWeight > maxWeight) return
-        entries[key] = Entry(value, timeSource.markNow() + ttl, valueWeight)
+        entries[key] = Entry(value, timeSource.markNow() + minOf(ttl, maxTtl), valueWeight)
         totalWeight += valueWeight
         val eldest = entries.entries.iterator()
         while (entries.size > maxSize || totalWeight > maxWeight) {
@@ -63,7 +66,7 @@ internal class TtlCache<K : Any, V : Any>(
     }
 
     /** The value of [key] in the [shared] tier, null without one. */
-    private suspend fun readShared(key: K): V? {
+    private suspend fun readShared(key: K): SharedTier.Shared<V>? {
         val tier = shared?.takeIf { it.shares(key) } ?: return null
         return tier.read(key).also { value -> name?.let { recordCacheLookup("$it-shared", hit = value != null) } }
     }
@@ -106,21 +109,23 @@ internal class TtlCache<K : Any, V : Any>(
 
     /** Loads the value of [key] for the calls waiting for [pending]: from the [shared] tier, else by [load]. */
     private suspend fun loadFor(key: K, pending: CompletableDeferred<V>, load: suspend () -> V): V {
+        val fromShared: SharedTier.Shared<V>?
+        val value: V
         try {
-            val fromShared = readShared(key)
-            val value = fromShared ?: load()
+            fromShared = readShared(key)
+            value = fromShared?.value ?: load()
             synchronized(entries) {
-                if (keep(value)) put(key, value)
+                if (keep(value)) put(key, value, fromShared?.ttl ?: ttl)
                 loads.remove(key)
             }
             pending.complete(value)
-            // after the calls waiting for it got the value, by this call (not in the background: see SharedTier)
-            if (fromShared == null && keep(value)) shared?.write(key, value)
-            return value
         } catch (e: Throwable) {
-            synchronized(entries) { loads.remove(key) }
+            synchronized(entries) { if (loads[key] === pending) loads.remove(key) }
             pending.completeExceptionally(e)
             throw e
         }
+        // after the calls waiting for it got the value, by this call (not in the background: see SharedTier)
+        if (fromShared == null && keep(value)) shared?.write(key, value)
+        return value
     }
 }

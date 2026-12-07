@@ -3,6 +3,7 @@ package org.litote.motis.mcp
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cache.SHARED_CACHE_SCOPE
 import org.litote.motis.mcp.cache.SharedCache
@@ -216,8 +217,11 @@ class MotisGateway(
                     ListSerializer(Match.serializer()),
                     key = { key ->
                         key.takeIf { it.near == null && it.text.none(Char::isDigit) }?.let {
-                            listOf(it.text, it.types?.joinToString(","), it.numResults, it.language?.joinToString(","))
-                                .joinToString(SHARED_KEY_SEPARATOR, prefix = "geocode:v1:")
+                            // in JSON: a part can hold any character, a separator too
+                            "geocode:v2:" +
+                                Json.encodeToString(
+                                    listOf(it.text, it.types?.joinToString(","), it.numResults?.toString(), it.language?.joinToString(",")),
+                                )
                         }
                     },
                     share = { matches -> matches.isNotEmpty() && matches.none { it.type == LocationType.ADDRESS } },
@@ -232,11 +236,14 @@ class MotisGateway(
     /**
      * Starts loading the feeds of the [overlays] and [alertSources], and opening the connection of the [sharedCache], in
      * the background, without waiting for them: called when a Lambda instance starts, its first tool calls do not load
-     * the feeds (0.4 to 0.8 s each in December 2026) nor miss the shared cache while connecting to it.
+     * the feeds (0.4 to 0.8 s each in December 2026) nor miss the shared cache while connecting to it. Without [feeds],
+     * the connection only (e.g. a server in stdio, started for a conversation that may not need the feeds).
      */
-    fun warmUp() {
-        overlays.forEach(RealtimeOverlay::prefetch)
-        alertSources.forEach(AlertSource::prefetch)
+    fun warmUp(feeds: Boolean = true) {
+        if (feeds) {
+            overlays.forEach(RealtimeOverlay::prefetch)
+            alertSources.forEach(AlertSource::prefetch)
+        }
         if (sharedCache !== NoSharedCache) SHARED_CACHE_SCOPE.launch { sharedCache.warmUp() }
     }
 
@@ -959,6 +966,3 @@ internal fun Itinerary.onlyTrip(tripId: String): Itinerary {
     val end = own.last().endTime
     return copy(legs = own, startTime = start, endTime = end, duration = (end - start).inWholeSeconds, transfers = 0)
 }
-
-/** Separator of the parts of the keys of the shared cache: not in a query. */
-private const val SHARED_KEY_SEPARATOR = "\u001f"

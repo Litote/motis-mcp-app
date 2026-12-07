@@ -10,6 +10,7 @@ import kotlinx.serialization.builtins.serializer
 import org.litote.motis.mcp.cache.InMemorySharedCache
 import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.cache.SharedTier
+import org.litote.motis.mcp.cache.SharedValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,6 +54,26 @@ class TtlCacheTest {
         }
 
     @Test
+    fun `a value read from the shared cache is kept in memory no longer than there`() =
+        runBlocking {
+            val ending =
+                object : SharedCache {
+                    override suspend fun get(key: String): SharedValue? = shared.get(key)?.let { SharedValue(it.bytes, 1.minutes) }
+
+                    override suspend fun put(key: String, value: ByteArray, ttl: Duration) = shared.put(key, value, ttl)
+                }
+            sharedCache().get("a")
+            val cache = sharedCache(ending)
+
+            assertEquals("a1", cache.get("a"))
+            time += 1.minutes
+            // expired in memory after a minute (not 5), read again from the shared cache
+            assertEquals("a1", cache.get("a"))
+            assertEquals(1, loads)
+            assertEquals(listOf("test:a"), shared.writes)
+        }
+
+    @Test
     fun `a key not shared is neither read nor written`() =
         runBlocking {
             sharedCache().get("private")
@@ -84,7 +105,7 @@ class TtlCacheTest {
             val writing = CompletableDeferred<Unit>()
             val slow =
                 object : SharedCache {
-                    override suspend fun get(key: String): ByteArray? = null
+                    override suspend fun get(key: String): SharedValue? = null
 
                     override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
                         writing.complete(Unit)
@@ -111,7 +132,7 @@ class TtlCacheTest {
         runBlocking {
             val failing =
                 object : SharedCache {
-                    override suspend fun get(key: String): ByteArray? = null
+                    override suspend fun get(key: String): SharedValue? = null
 
                     override suspend fun put(key: String, value: ByteArray, ttl: Duration) = error("unavailable")
                 }

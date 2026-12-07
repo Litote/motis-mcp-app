@@ -32,12 +32,16 @@ internal class SharedTier<K, V>(
     /** Whether the value of [key] may be in the shared cache. */
     fun shares(key: K): Boolean = cache !== NoSharedCache && key(key) != null
 
+    /** A value read from the shared cache, and how long it is still to be kept there. */
+    class Shared<V>(val value: V, val ttl: Duration)
+
     /** The value of [key] in the shared cache, null when missing or not readable (another format). */
-    suspend fun read(key: K): V? {
+    suspend fun read(key: K): Shared<V>? {
         val sharedKey = key(key) ?: return null
-        val bytes = cache.get(sharedKey) ?: return null
+        val stored = cache.get(sharedKey) ?: return null
         return try {
-            JSON.decodeFromString(serializer, GZIPInputStream(bytes.inputStream()).use { it.readBytes() }.decodeToString())
+            val json = GZIPInputStream(stored.bytes.inputStream()).use { it.readBytes() }.decodeToString()
+            Shared(JSON.decodeFromString(serializer, json), stored.ttl)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

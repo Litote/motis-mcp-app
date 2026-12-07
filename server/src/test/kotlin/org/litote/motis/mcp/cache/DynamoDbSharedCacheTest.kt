@@ -14,6 +14,7 @@ import aws.smithy.kotlin.runtime.net.url.Url
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -71,7 +72,8 @@ class DynamoDbSharedCacheTest {
             assertNull(cache(client).get(key))
             cache(client).put(key, value, 7.days)
 
-            assertContentEquals(value, cache(client).get(key))
+            assertContentEquals(value, cache(client).get(key)?.bytes)
+            assertEquals(7.days, cache(client).get(key)?.ttl)
             assertNull(cache(client, namespace = "https://motis.example.org").get(key))
             // deleted late by DynamoDB: checked when read
             clock.now += 7.days
@@ -100,6 +102,20 @@ class DynamoDbSharedCacheTest {
 
                 cache.warmUp()
                 cache.put("geocode:a", byteArrayOf(1), 7.days)
+                assertNull(cache.get("geocode:a"))
+            }
+        }
+
+    @Test
+    fun `beyond the requests running at most, a request is a miss without being sent`() =
+        runBlocking {
+            DynamoDbClient {
+                region = "eu-west-3"
+                endpointUrl = Url.parse("http://127.0.0.1:1")
+                credentialsProvider = StaticCredentialsProvider(Credentials("local", "local"))
+            }.use { client ->
+                val cache = DynamoDbSharedCache(client, TABLE, "https://api.transitous.org", maxInFlight = 0)
+
                 assertNull(cache.get("geocode:a"))
             }
         }

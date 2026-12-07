@@ -14,7 +14,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -23,6 +26,9 @@ import kotlin.time.Instant
 
 private val logger = KotlinLogging.logger {}
 
+/** A value of a [SharedCache], and how long it is still to be kept: an in-memory copy is not kept longer. */
+class SharedValue(val bytes: ByteArray, val ttl: Duration)
+
 /**
  * Responses of the data sources shared by the processes (on AWS, by the Lambda instances): the second level of the
  * in-memory caches ([org.litote.motis.mcp.TtlCache]), read after their miss. A cold instance gets there what another one
@@ -30,7 +36,7 @@ private val logger = KotlinLogging.logger {}
  */
 interface SharedCache {
     /** The value of [key], null when missing, expired or not read in time. */
-    suspend fun get(key: String): ByteArray?
+    suspend fun get(key: String): SharedValue?
 
     /** Keeps [value] under [key] for [ttl]. */
     suspend fun put(key: String, value: ByteArray, ttl: Duration)
@@ -44,7 +50,7 @@ interface SharedCache {
 
 /** No shared cache: the in-memory caches only. */
 object NoSharedCache : SharedCache {
-    override suspend fun get(key: String): ByteArray? = null
+    override suspend fun get(key: String): SharedValue? = null
 
     override suspend fun put(key: String, value: ByteArray, ttl: Duration) = Unit
 }
@@ -56,9 +62,10 @@ class InMemorySharedCache(private val clock: Clock = Clock.System) : SharedCache
     private val entries = ConcurrentHashMap<String, Entry>()
 
     /** Keys written, in order: tests. */
-    val writes: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    val writes: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
-    override suspend fun get(key: String): ByteArray? = entries[key]?.takeIf { it.expiresAt > clock.now() }?.value
+    override suspend fun get(key: String): SharedValue? =
+        entries[key]?.let { entry -> (entry.expiresAt - clock.now()).takeIf { it.isPositive() }?.let { SharedValue(entry.value, it) } }
 
     override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
         writes += key
@@ -72,6 +79,11 @@ class InMemorySharedCache(private val clock: Clock = Clock.System) : SharedCache
  * of the MOTIS server, its responses not those of another one). A read without an answer within [readTimeout] is a miss
  * (the data source is called instead); a value of more than [maxBytes] is not written (a write costs a unit per KB, an
  * item at most 400 KB). DynamoDB deletes the expired items up to a few days late: their expiry is checked when read.
+ *
+ * A request beyond its bound ends in [scope] rather than being cancelled (cut in the middle, its HTTP connection would be
+ * closed, the next request opening another one, slower than the bound of a read); at most [maxInFlight] of them, beyond
+ * which a request is a miss without being sent (DynamoDB slow or unreachable). The client of [create] makes one attempt
+ * with short timeouts: such a request ends within about a second.
  */
 class DynamoDbSharedCache(
     private val client: DynamoDbClient,
@@ -82,18 +94,40 @@ class DynamoDbSharedCache(
     private val clock: Clock = Clock.System,
     private val writeTimeout: Duration = WRITE_TIMEOUT,
     private val scope: CoroutineScope = SHARED_CACHE_SCOPE,
+    private val maxInFlight: Int = MAX_IN_FLIGHT,
 ) : SharedCache {
-    /**
-     * The result of [request], run in [scope] and waited for at most [bound]: beyond it, the request is not cancelled
-     * (cut in the middle, its HTTP connection would be closed, the next request opening another one, slower than the
-     * bound of a read), its result is lost.
-     */
+    private val inFlight = AtomicInteger()
+
+    /** Whether a failure was already logged as a warning: the next ones in debug. */
+    private val failureLogged = AtomicBoolean()
+
+    /** The result of [request], run in [scope] and waited for at most [bound], null beyond it or when too many run. */
     private suspend fun <R> bounded(bound: Duration, request: suspend () -> R): R? {
-        val call = scope.async { request() }
+        if (inFlight.incrementAndGet() > maxInFlight) {
+            inFlight.decrementAndGet()
+            return null
+        }
+        val call =
+            scope.async {
+                try {
+                    request()
+                } finally {
+                    inFlight.decrementAndGet()
+                }
+            }
         return withTimeoutOrNull(bound) { call.await() }
     }
 
-    override suspend fun get(key: String): ByteArray? =
+    /** Logs [e]: the first failure as a warning (e.g. a table or a permission missing), the next ones in debug. */
+    private fun failed(what: String, e: Exception) {
+        if (failureLogged.compareAndSet(false, true)) {
+            logger.warn { "Shared cache $what ($e): a miss, the next failures logged in debug" }
+        } else {
+            logger.debug(e) { "Shared cache $what: $e" }
+        }
+    }
+
+    override suspend fun get(key: String): SharedValue? =
         try {
             bounded(readTimeout) {
                 client
@@ -101,13 +135,16 @@ class DynamoDbSharedCache(
                         tableName = table
                         this.key = mapOf(K to AttributeValue.S(hash(key)))
                     }.item
-            }?.takeIf { item -> item[EXPIRES_AT]?.asN()?.toLongOrNull()?.let { it > clock.now().epochSeconds } == true }
-                ?.get(V)
-                ?.asB()
+            }?.let { item ->
+                val expiresAt = item[EXPIRES_AT]?.asN()?.toLongOrNull()?.let(Instant::fromEpochSeconds)
+                val ttl = expiresAt?.minus(clock.now())?.takeIf { it.isPositive() }
+                val bytes = item[V]?.asB()
+                if (ttl != null && bytes != null) SharedValue(bytes, ttl) else null
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.debug(e) { "Shared cache not read: $e" }
+            failed("not read", e)
             null
         }
 
@@ -122,7 +159,7 @@ class DynamoDbSharedCache(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.debug(e) { "Shared cache not warmed up: $e" }
+            failed("not warmed up", e)
         }
     }
 
@@ -143,7 +180,7 @@ class DynamoDbSharedCache(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.debug(e) { "Shared cache not written: $e" }
+            failed("not written", e)
         }
     }
 
@@ -170,15 +207,26 @@ class DynamoDbSharedCache(
         /** Largest value written, compressed. */
         const val MAX_BYTES: Int = 100_000
 
+        /** Requests running at most, those beyond their bound included. */
+        const val MAX_IN_FLIGHT: Int = 16
+
         /**
          * Shared cache in [table] of the AWS [region], with the default credentials. [endpoint]: another endpoint than
-         * the one of the region, e.g. DynamoDB Local.
+         * the one of the region, e.g. DynamoDB Local. One attempt, short timeouts: a request ends within about a second,
+         * a cache being called again by the next miss.
          */
         fun create(table: String, namespace: String, region: String, endpoint: String? = null): DynamoDbSharedCache =
             DynamoDbSharedCache(
                 DynamoDbClient {
                     this.region = region
                     endpointUrl = endpoint?.let(Url::parse)
+                    retryStrategy { maxAttempts = 1 }
+                    httpClient {
+                        connectTimeout = 1.seconds
+                        connectionAcquireTimeout = 1.seconds
+                        socketReadTimeout = 1.seconds
+                        socketWriteTimeout = 1.seconds
+                    }
                 },
                 table,
                 namespace,
