@@ -115,6 +115,7 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
         overlays = config.realtimeOverlays(motis.userAgent),
         alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
+        sharedCache = config.sharedCache(),
     )
     val views = loadViews(config.tiles, config.publicUrl)
     val cityStations = config.cityStationsStore()

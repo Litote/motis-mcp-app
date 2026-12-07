@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import org.litote.motis.mcp.cache.SharedTier
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -16,8 +17,11 @@ import kotlin.time.TimeSource
  * Failures are not cached (the exception of [getOrPut] loader propagates), nor the values rejected by [keep].
  * Concurrent misses of a key share a single load, e.g. the lines of a station asked by several clients (5 MOTIS calls).
  *
+ * With a [shared] tier, a miss reads the shared cache (DynamoDB on AWS) before loading the value, and a value loaded is
+ * written to it (in the background), when [keep] keeps it.
+ *
  * With a [name], the lookups are counted in the measures of the tool call ([CallStats]): a hit when the value is cached
- * or loaded by another call, a miss when this call loads it.
+ * or loaded by another call, a miss when this call loads it; those of the [shared] tier as `<name>-shared`.
  */
 internal class TtlCache<K : Any, V : Any>(
     private val maxSize: Int,
@@ -27,6 +31,7 @@ internal class TtlCache<K : Any, V : Any>(
     private val maxWeight: Long = Long.MAX_VALUE,
     private val weight: (V) -> Long = { 0 },
     private val keep: (V) -> Boolean = { true },
+    private val shared: SharedTier<K, V>? = null,
 ) {
     private class Entry<V>(val value: V, val expiry: TimeMark, val weight: Long)
 
@@ -55,6 +60,12 @@ internal class TtlCache<K : Any, V : Any>(
             totalWeight -= eldest.next().value.weight
             eldest.remove()
         }
+    }
+
+    /** The value of [key] in the [shared] tier, null without one. */
+    private suspend fun readShared(key: K): V? {
+        val tier = shared?.takeIf { it.shares(key) } ?: return null
+        return tier.read(key).also { value -> name?.let { recordCacheLookup("$it-shared", hit = value != null) } }
     }
 
     /** Loads in progress, guarded by [entries]. */
@@ -91,7 +102,7 @@ internal class TtlCache<K : Any, V : Any>(
             }
         }
         try {
-            val value = load()
+            val value = readShared(key) ?: load().also { if (keep(it)) shared?.write(key, it) }
             synchronized(entries) {
                 if (keep(value)) put(key, value)
                 loads.remove(key)

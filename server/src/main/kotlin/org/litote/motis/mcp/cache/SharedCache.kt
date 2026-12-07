@@ -1,0 +1,147 @@
+package org.litote.motis.mcp.cache
+
+import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
+import aws.sdk.kotlin.services.dynamodb.getItem
+import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
+import aws.sdk.kotlin.services.dynamodb.putItem
+import aws.smithy.kotlin.runtime.net.url.Url
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
+
+private val logger = KotlinLogging.logger {}
+
+/**
+ * Responses of the data sources shared by the processes (on AWS, by the Lambda instances): the second level of the
+ * in-memory caches ([org.litote.motis.mcp.TtlCache]), read after their miss. A cold instance gets there what another one
+ * loaded. Its reads and writes never fail: a failure, or an answer too slow, is a miss.
+ */
+interface SharedCache {
+    /** The value of [key], null when missing, expired or not read in time. */
+    suspend fun get(key: String): ByteArray?
+
+    /** Keeps [value] under [key] for [ttl]. */
+    suspend fun put(key: String, value: ByteArray, ttl: Duration)
+}
+
+/** No shared cache: the in-memory caches only. */
+object NoSharedCache : SharedCache {
+    override suspend fun get(key: String): ByteArray? = null
+
+    override suspend fun put(key: String, value: ByteArray, ttl: Duration) = Unit
+}
+
+/** Shared cache of the process: tests, and a process without DynamoDB. */
+class InMemorySharedCache(private val clock: Clock = Clock.System) : SharedCache {
+    private class Entry(val value: ByteArray, val expiresAt: Instant)
+
+    private val entries = ConcurrentHashMap<String, Entry>()
+
+    /** Keys written, in order: tests. */
+    val writes: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+
+    override suspend fun get(key: String): ByteArray? = entries[key]?.takeIf { it.expiresAt > clock.now() }?.value
+
+    override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
+        writes += key
+        entries[key] = Entry(value, clock.now() + ttl)
+    }
+}
+
+/**
+ * Shared cache in the DynamoDB table [table] (partition key `k`, string; TTL attribute `expiresAt`): items
+ * `{k, v (bytes), expiresAt}`, the key being the SHA-256 of the key of the value prefixed by [namespace] (e.g. the URL
+ * of the MOTIS server, its responses not those of another one). A read without an answer within [readTimeout] is a miss
+ * (the data source is called instead); a value of more than [maxBytes] is not written (a write costs a unit per KB, an
+ * item at most 400 KB). DynamoDB deletes the expired items up to a few days late: their expiry is checked when read.
+ */
+class DynamoDbSharedCache(
+    private val client: DynamoDbClient,
+    private val table: String,
+    private val namespace: String,
+    private val readTimeout: Duration = READ_TIMEOUT,
+    private val maxBytes: Int = MAX_BYTES,
+    private val clock: Clock = Clock.System,
+) : SharedCache {
+    override suspend fun get(key: String): ByteArray? =
+        try {
+            withTimeoutOrNull(readTimeout) {
+                client
+                    .getItem {
+                        tableName = table
+                        this.key = mapOf(K to AttributeValue.S(hash(key)))
+                    }.item
+            }?.takeIf { item -> item[EXPIRES_AT]?.asN()?.toLongOrNull()?.let { it > clock.now().epochSeconds } == true }
+                ?.get(V)
+                ?.asB()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.debug(e) { "Shared cache not read: $e" }
+            null
+        }
+
+    override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
+        if (value.size > maxBytes) return
+        try {
+            client.putItem {
+                tableName = table
+                item =
+                    mapOf(
+                        K to AttributeValue.S(hash(key)),
+                        V to AttributeValue.B(value),
+                        EXPIRES_AT to AttributeValue.N((clock.now() + ttl).epochSeconds.toString()),
+                    )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.debug(e) { "Shared cache not written: $e" }
+        }
+    }
+
+    private fun hash(key: String): String =
+        MessageDigest
+            .getInstance("SHA-256")
+            .digest("$namespace\n$key".encodeToByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    companion object {
+        private const val K = "k"
+        private const val V = "v"
+        private const val EXPIRES_AT = "expiresAt"
+
+        /** Bound of a read, in the region: about 10 ms when warm, beyond it the data source is called instead. */
+        val READ_TIMEOUT: Duration = 150.milliseconds
+
+        /** Largest value written, compressed. */
+        const val MAX_BYTES: Int = 100_000
+
+        /**
+         * Shared cache in [table] of the AWS [region], with the default credentials. [endpoint]: another endpoint than
+         * the one of the region, e.g. DynamoDB Local.
+         */
+        fun create(table: String, namespace: String, region: String, endpoint: String? = null): DynamoDbSharedCache =
+            DynamoDbSharedCache(
+                DynamoDbClient {
+                    this.region = region
+                    endpointUrl = endpoint?.let(Url::parse)
+                },
+                table,
+                namespace,
+            )
+    }
+}
+
+/** Writes to the shared cache, out of the tool calls: a failure does not cancel the others. */
+internal val SHARED_CACHE_WRITE_SCOPE = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("shared cache writes"))

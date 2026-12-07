@@ -148,6 +148,12 @@ The stations of the journeys between cities are kept in the DynamoDB table `<nam
 30 days, read and written by the Lambda): the deploy and plan roles need its permissions in `bootstrap/` (`make bootstrap`
 again on an account bootstrapped before).
 
+The responses of MOTIS that do not depend on real time (geocodings of public places, countries of the stations) are
+shared by the instances in the DynamoDB table `<name>-response-cache` (on demand, TTL attribute `expiresAt`), read after
+a miss of their in-memory cache, within 150 ms: a cold instance gets what another one loaded. The lookups are in the
+`timing` lines (`geocode-shared`, `country-shared`). Same permissions: run `make bootstrap` before the next deploy on an
+account bootstrapped before, the deploy fails with `AccessDenied` until then.
+
 The problems reported from the views and the web chat are written by the Lambda to the bucket
 `<name>-reports-<account id>` (`infra/reports.tf`, `reports/yyyy/MM/dd/<id>.json` and its image `<id>.jpg` if any,
 deleted after a year), and the alarm

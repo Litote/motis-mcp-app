@@ -195,9 +195,12 @@ data "aws_iam_policy_document" "lambda_boundary" {
   }
 
   statement {
-    sid       = "CityStations"
-    actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
-    resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations"]
+    sid     = "CacheTables"
+    actions = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
+    ]
   }
 
   statement {
@@ -381,9 +384,9 @@ data "aws_iam_policy_document" "deploy" {
     }
   }
 
-  # Stations of the journeys between cities
+  # Stations of the journeys between cities, responses of MOTIS shared by the instances
   statement {
-    sid = "CityStationsTable"
+    sid = "CacheTablesManagement"
     actions = [
       "dynamodb:CreateTable",
       "dynamodb:DeleteTable",
@@ -396,7 +399,10 @@ data "aws_iam_policy_document" "deploy" {
       "dynamodb:UntagResource",
       "dynamodb:ListTagsOfResource",
     ]
-    resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations"]
+    resources = [
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
+    ]
   }
 
   statement {
@@ -692,7 +698,10 @@ data "aws_iam_policy_document" "plan" {
       "dynamodb:DescribeContinuousBackups",
       "dynamodb:ListTagsOfResource",
     ]
-    resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations"]
+    resources = [
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
+    ]
   }
 
   statement {

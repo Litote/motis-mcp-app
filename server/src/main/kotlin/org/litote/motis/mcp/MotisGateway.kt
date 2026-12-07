@@ -1,5 +1,13 @@
 package org.litote.motis.mcp
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import org.litote.motis.mcp.cache.NoSharedCache
+import org.litote.motis.mcp.cache.SHARED_CACHE_WRITE_SCOPE
+import org.litote.motis.mcp.cache.SharedCache
+import org.litote.motis.mcp.cache.SharedTier
+import kotlin.time.Duration.Companion.days
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -172,6 +180,9 @@ class MotisGateway(
     private val alertSources: List<AlertSource> = emptyList(),
     private val repairShapes: Boolean = true,
     private val logShapeRepair: (String) -> Unit = { message -> logger.warn { message } },
+    /** Second level of the caches of the static responses, shared by the processes (DynamoDB on AWS). */
+    sharedCache: SharedCache = NoSharedCache,
+    sharedWriteScope: CoroutineScope = SHARED_CACHE_WRITE_SCOPE,
 ) {
     private val client = Client(configuration)
     private val geocodeClient = GeocodeClient(configuration)
@@ -187,7 +198,32 @@ class MotisGateway(
         val language: List<String>?,
     )
 
-    private val geocodeCache = TtlCache<GeocodeKey, List<Match>>(maxSize = 1000, ttl = 1.hours, timeSource, name = "geocode")
+    /**
+     * Geocodings, shared 7 days (a place is renamed or added rarely, Transitous imports its data every night): only those
+     * of public places, never a query near a position (that of a user) nor one finding an address (that of a user), nor
+     * one finding nothing (a stop added since).
+     */
+    private val geocodeCache =
+        TtlCache<GeocodeKey, List<Match>>(
+            maxSize = 1000,
+            ttl = 1.hours,
+            timeSource,
+            name = "geocode",
+            shared =
+                SharedTier(
+                    sharedCache,
+                    ttl = 7.days,
+                    ListSerializer(Match.serializer()),
+                    key = { key ->
+                        key.takeIf { it.near == null }?.let {
+                            listOf(it.text, it.types?.joinToString(","), it.numResults, it.language?.joinToString(","))
+                                .joinToString(SHARED_KEY_SEPARATOR, prefix = "geocode:v1:")
+                        }
+                    },
+                    share = { matches -> matches.isNotEmpty() && matches.none { it.type == LocationType.ADDRESS } },
+                    writeScope = sharedWriteScope,
+                ),
+        )
     private val healthCache = TtlCache<Unit, HealthResponse>(maxSize = 1, ttl = 1.minutes, timeSource, name = "health")
     private val initialCache = TtlCache<Unit, MapClient.InitialResponseBody>(maxSize = 1, ttl = 1.hours, timeSource, name = "initial")
 
@@ -230,13 +266,22 @@ class MotisGateway(
      * (several MOTIS calls). Not cached when empty: a quiet period or a transient MOTIS answer would hide the tabs.
      */
     internal val stationLines =
-        TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines") { it.isNotEmpty() }
+        TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines", keep = { it.isNotEmpty() })
 
     /**
      * Countries of the railway stations by coordinates (the same station in two feeds); not cached when unknown (a
      * transient MOTIS failure).
      */
-    private val countryCache = TtlCache<Pair<Double, Double>, String>(maxSize = 1000, ttl = 24.hours, timeSource, name = "country") { it.isNotEmpty() }
+    private val countryCache =
+        TtlCache<Pair<Double, Double>, String>(
+            maxSize = 1000,
+            ttl = 24.hours,
+            timeSource,
+            name = "country",
+            keep = { it.isNotEmpty() },
+            // shared 30 days: the coordinates of stations
+            shared = SharedTier(sharedCache, ttl = 30.days, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }, writeScope = sharedWriteScope),
+        )
 
     /**
      * Country (ISO 3166-1 alpha-2) of the place at [lat], [lon], from the geocoding of its coordinates: null when unknown,
@@ -913,3 +958,6 @@ internal fun Itinerary.onlyTrip(tripId: String): Itinerary {
     val end = own.last().endTime
     return copy(legs = own, startTime = start, endTime = end, duration = (end - start).inWholeSeconds, transfers = 0)
 }
+
+/** Separator of the parts of the keys of the shared cache: not in a query. */
+private const val SHARED_KEY_SEPARATOR = "\u001f"

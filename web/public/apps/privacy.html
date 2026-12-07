@@ -19,7 +19,7 @@
 
       <section id="en" lang="en">
         <h1>Privacy policy of the Errance app for AI assistants</h1>
-        <p class="updated">Last updated: 3 December 2026</p>
+        <p class="updated">Last updated: 7 December 2026</p>
 
         <p>
           This policy covers Errance used from an AI assistant: the Errance app in ChatGPT, the Errance connector in
@@ -69,7 +69,7 @@
         <ul>
           <li>
             The parameters are processed in memory for the duration of the request and are <strong>not stored</strong>,
-            except in the logs below, when they are enabled.
+            except in the logs below, when they are enabled, and as a fingerprint in the search cache.
           </li>
           <li>
             <strong>Logs</strong>: to help fix a problem, the requests <strong>may</strong> be logged, one line per
@@ -95,6 +95,12 @@
             <strong>Station cache</strong>: for journeys between two cities, the stations found (e.g. “Paris – Nantes:
             Paris Montparnasse, Massy TGV”) are cached in a database for 30 days to answer faster. This cache is shared by
             all users and is not linked to any of them.
+          </li>
+          <li>
+            <strong>Search cache</strong>: the places found by searching a stop, a station, a city or a point of
+            interest are cached in a database for 7 days, under a fingerprint of the search (not its text), to answer
+            faster; never a search finding an address, nor a search around a position. The countries of the stations
+            are cached for 30 days. This cache is shared by all users and is not linked to any of them.
           </li>
           <li>
             Transitous receives the parameters of the query from the server (places, coordinates, times), never an IP
@@ -162,6 +168,7 @@
           <li>Rate limit counters: one minute, in memory; those of the problem reports: one hour.</li>
           <li>Problem reports: one year, or less on request.</li>
           <li>Station cache: 30 days, not linked to any user.</li>
+          <li>Search cache: 7 days (countries of the stations: 30 days), not linked to any user.</li>
         </ul>
 
         <h2>Children</h2>
@@ -193,7 +200,7 @@
 
       <section id="fr" lang="fr">
         <h1>Politique de confidentialité de l'app Errance pour les assistants d'IA</h1>
-        <p class="updated">Dernière mise à jour : 3 décembre 2026</p>
+        <p class="updated">Dernière mise à jour : 7 décembre 2026</p>
 
         <p>
           Cette politique concerne Errance utilisé depuis un assistant d'IA : l'app Errance dans ChatGPT, le connecteur
@@ -245,7 +252,7 @@
         <ul>
           <li>
             Les paramètres sont traités en mémoire le temps de la requête et ne sont <strong>pas conservés</strong>, sauf
-            dans les journaux ci-dessous, quand ils sont activés.
+            dans les journaux ci-dessous, quand ils sont activés, et sous forme d\'empreinte dans le cache des recherches.
           </li>
           <li>
             <strong>Journaux</strong> : pour aider à corriger un problème, les requêtes <strong>peuvent</strong> être
@@ -273,6 +280,13 @@
             <strong>Cache des gares</strong> : pour les trajets entre deux villes, les gares trouvées (par exemple « Paris
             – Nantes : Paris Montparnasse, Massy TGV ») sont gardées 30 jours dans une base de données, pour répondre plus
             vite. Ce cache est commun à tous les utilisateurs et n'est lié à aucun d'eux.
+          </li>
+          <li>
+            <strong>Cache des recherches</strong> : les lieux trouvés en cherchant un arrêt, une gare, une ville ou un
+            lieu public sont gardés 7 jours dans une base de données, sous une empreinte de la recherche (pas son
+            texte), pour répondre plus vite ; jamais une recherche qui trouve une adresse, ni une recherche autour d'une
+            position. Les pays des gares sont gardés 30 jours. Ce cache est commun à tous les utilisateurs et n'est lié
+            à aucun d'eux.
           </li>
           <li>
             Transitous reçoit du serveur les paramètres de la recherche (lieux, coordonnées, heures), jamais une adresse IP
@@ -348,6 +362,7 @@
           <li>Compteurs de la limite de débit : une minute, en mémoire ; ceux des signalements : une heure.</li>
           <li>Signalements de problème : un an, ou moins sur demande.</li>
           <li>Cache des gares : 30 jours, lié à aucun utilisateur.</li>
+          <li>Cache des recherches : 7 jours (pays des gares : 30 jours), lié à aucun utilisateur.</li>
         </ul>
 
         <h2>Enfants</h2>

@@ -71,6 +71,20 @@ resource "aws_iam_role_policy" "city_stations" {
   policy = data.aws_iam_policy_document.city_stations.json
 }
 
+# Responses of MOTIS shared by the instances (MotisGateway): read and written by the Lambda
+data "aws_iam_policy_document" "response_cache" {
+  statement {
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [aws_dynamodb_table.response_cache.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "response_cache" {
+  name   = "response-cache"
+  role   = aws_iam_role.lambda.id
+  policy = data.aws_iam_policy_document.response_cache.json
+}
+
 # ─── DynamoDB ─────────────────────────────────────────────────────────────────
 
 # Stations of the journeys between two cities (e.g. Paris Montparnasse and Massy TGV to Nantes), discovered from the
@@ -83,6 +97,25 @@ resource "aws_dynamodb_table" "city_stations" {
 
   attribute {
     name = "pair"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+}
+
+# Responses of MOTIS that do not depend on real time (geocodings of public places, countries of stations), shared by
+# the instances: a cold instance gets what another one loaded. A cache, rebuilt when lost (no backup). Items deleted by
+# the TTL at the end of their life (7 or 30 days), their expiry also checked when read (DynamoDB deletes them late).
+resource "aws_dynamodb_table" "response_cache" {
+  name         = "${var.name}-response-cache"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "k"
+
+  attribute {
+    name = "k"
     type = "S"
   }
 
@@ -126,7 +159,8 @@ resource "aws_lambda_function" "mcp" {
       MOTIS_BASE_URL    = var.motis_base_url
       MOTIS_LOG_LEVEL   = var.motis_log_level
       # AWS_REGION is set by Lambda
-      MOTIS_CITY_STATIONS_TABLE = aws_dynamodb_table.city_stations.name
+      MOTIS_CITY_STATIONS_TABLE  = aws_dynamodb_table.city_stations.name
+      MOTIS_RESPONSE_CACHE_TABLE = aws_dynamodb_table.response_cache.name
       # SNCF feeds refreshed by the feeds function (feeds.tf)
       MOTIS_SNCF_FEEDS_BUCKET = aws_s3_bucket.feeds.id
       # problems reported from the views and the web chat (reports.tf)
@@ -147,6 +181,7 @@ resource "aws_lambda_function" "mcp" {
     aws_cloudwatch_log_group.lambda,
     aws_iam_role_policy_attachment.basic_execution,
     aws_iam_role_policy.city_stations,
+    aws_iam_role_policy.response_cache,
     aws_iam_role_policy.feeds_read,
   ]
 }

@@ -1,13 +1,25 @@
 package org.litote.motis.mcp
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.serialization.builtins.serializer
+import org.litote.motis.mcp.cache.InMemorySharedCache
+import org.litote.motis.mcp.cache.SharedCache
+import org.litote.motis.mcp.cache.SharedTier
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
 
@@ -16,6 +28,85 @@ class TtlCacheTest {
     private var loads = 0
 
     private suspend fun TtlCache<String, String>.get(key: String): String = getOrPut(key) { "$key${++loads}" }
+
+    private val writes = CoroutineScope(SupervisorJob())
+
+    @AfterTest
+    fun cancelWrites() = writes.cancel()
+
+    private suspend fun awaitWrites() = writes.coroutineContext.job.children.toList().joinAll()
+
+    private val shared = InMemorySharedCache()
+
+    /** A cache of an instance, its second level in [shared]: keys starting with `private` not shared, values with `x` not written. */
+    private fun sharedCache(cache: SharedCache = shared) =
+        TtlCache<String, String>(
+            maxSize = 10,
+            ttl = 5.minutes,
+            time,
+            shared =
+                SharedTier(
+                    cache,
+                    ttl = 7.days,
+                    String.serializer(),
+                    key = { key -> key.takeUnless { it.startsWith("private") }?.let { "test:$it" } },
+                    share = { !it.contains("x") },
+                    writeScope = writes,
+                ),
+        )
+
+    @Test
+    fun `a value loaded by an instance is read from the shared cache by another one`() =
+        runBlocking {
+            assertEquals("a1", sharedCache().get("a"))
+            awaitWrites()
+
+            assertEquals("a1", sharedCache().get("a"))
+            assertEquals(1, loads)
+        }
+
+    @Test
+    fun `a key not shared is neither read nor written`() =
+        runBlocking {
+            sharedCache().get("private")
+            awaitWrites()
+
+            assertEquals("private2", sharedCache().get("private"))
+            assertEquals(emptyList(), shared.writes)
+        }
+
+    @Test
+    fun `a value not shared is not written`() =
+        runBlocking {
+            sharedCache().get("x")
+            awaitWrites()
+
+            assertEquals("x2", sharedCache().get("x"))
+            assertEquals(emptyList(), shared.writes)
+        }
+
+    @Test
+    fun `a shared value not readable is loaded again`() =
+        runBlocking {
+            shared.put("test:a", "not gzip".encodeToByteArray(), 1.days)
+
+            assertEquals("a1", sharedCache().get("a"))
+        }
+
+    @Test
+    fun `a shared cache failing is a miss`() =
+        runBlocking {
+            val failing =
+                object : SharedCache {
+                    override suspend fun get(key: String): ByteArray? = null
+
+                    override suspend fun put(key: String, value: ByteArray, ttl: Duration) = error("unavailable")
+                }
+
+            assertEquals("a1", sharedCache(failing).get("a"))
+            awaitWrites()
+            assertEquals("a2", sharedCache(failing).get("a"))
+        }
 
     @Test
     fun `values are kept until they expire`() =

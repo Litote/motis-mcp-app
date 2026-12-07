@@ -107,6 +107,7 @@ fun createMcpLambda(): McpLambda {
         overlays = config.realtimeOverlays(motis.userAgent),
         alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
+        sharedCache = config.sharedCache(),
     )
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.prefetchFeeds()
