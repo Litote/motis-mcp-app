@@ -40,7 +40,7 @@ internal class SbbBoard(image: DeparturesImage) :
         val regional = REGIONAL_CATEGORY.matches(category)
         box(
             side, center, category, TextStyle(u * 0.78, if (regional) "#000000" else WHITE, bold = true), if (regional) WHITE else "#eb0000",
-            height = u * 1.25, minWidth = u * 1.6, maxWidth = u * 2.6,
+            BoxSize(u * 1.25, minWidth = u * 1.6, maxWidth = u * 2.6),
         )
         var x = side + u * 2.6 + gap
         text(x, baseline, scheduled(st), TextStyle(u, WHITE))

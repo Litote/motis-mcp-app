@@ -18,6 +18,9 @@ internal class Mark(val text: String, val style: TextStyle, val fill: String? = 
 /** The end of the trip of a departure (its origin for an arrival), the big label of a board, and the stops in between. */
 internal class TripEnd(val label: String, val time: String?, val via: List<StopCallDto>)
 
+/** Size of a box ([CountryBoardImage.box]): [height] high, between [minWidth] and [maxWidth] wide. */
+internal class BoxSize(val height: Double, val minWidth: Double = 0.0, val maxWidth: Double = Double.MAX_VALUE)
+
 /**
  * Board of the railway stations of a country in an image, like the one of the view (ui/src/boards/<board>.ts): its
  * columns and colors, in units of the 1rem of the view ([u]), under a band naming the station and the time of the data
@@ -101,12 +104,7 @@ internal abstract class CountryBoardImage(
     /** The mark of a departure on another day than the board ("+1d"), if so. */
     protected fun dayShift(st: StopTimeDto) = image.dayShift(st)
 
-    /** A short text after a label (a state: delay, cancelled; a time), in a box of [fill] color when given. */
-internal class Mark(val text: String, val style: TextStyle, val fill: String? = null) {
-    val width: Double get() = Fonts.of(style.bold).width(text, style.size) + if (fill != null) style.size * 0.8 else 0.0
-}
-
-/** The end of the trip of a departure (its origin for an arrival) and the stops in between (from the station, or to it). */
+    /** The end of the trip of a departure (its origin for an arrival) and the stops in between (from the station, or to it). */
     protected fun tripEnd(st: StopTimeDto): TripEnd {
         val stops = st.stops.orEmpty()
         val end = if (arriveBy) stops.firstOrNull() else stops.lastOrNull()
@@ -126,8 +124,8 @@ internal class Mark(val text: String, val style: TextStyle, val fill: String? = 
     }
 
     /**
-     * [value] in a box of [fill] color ([height] high, at least [minWidth] wide), its left at [x] (or its right with
-     * [Anchor.END], or its center with [Anchor.MIDDLE]), centered on [center]; returns its width.
+     * [value] in a box of [fill] color and of [size], its left at [x] (or its right with [Anchor.END], or its center with
+     * [Anchor.MIDDLE]), centered on [center]; returns its width.
      */
     protected fun SvgBuilder.box(
         x: Double,
@@ -135,21 +133,19 @@ internal class Mark(val text: String, val style: TextStyle, val fill: String? = 
         value: String,
         style: TextStyle,
         fill: String,
-        height: Double = style.size * 1.5,
-        minWidth: Double = 0.0,
-        maxWidth: Double = Double.MAX_VALUE,
+        size: BoxSize = BoxSize(style.size * 1.5),
         anchor: Anchor = Anchor.START,
     ): Double {
         val font = Fonts.of(style.bold)
-        val shown = fit(value, font, style.size, maxWidth - style.size * 0.6)
-        val boxWidth = minOf(maxWidth, maxOf(minWidth, font.width(shown, style.size) + style.size * 0.6))
+        val shown = fit(value, font, style.size, size.maxWidth - style.size * 0.6)
+        val boxWidth = minOf(size.maxWidth, maxOf(size.minWidth, font.width(shown, style.size) + style.size * 0.6))
         val left =
             when (anchor) {
                 Anchor.START -> x
                 Anchor.MIDDLE -> x - boxWidth / 2
                 Anchor.END -> x - boxWidth
             }
-        rect(left, center - height / 2, boxWidth, height, fill, radius = height * 0.15)
+        rect(left, center - size.height / 2, boxWidth, size.height, fill, radius = size.height * 0.15)
         text(left + boxWidth / 2, center + style.size * 0.36, value, style, anchor = Anchor.MIDDLE, maxWidth = boxWidth - style.size * 0.6)
         return boxWidth
     }
@@ -198,17 +194,22 @@ internal class Mark(val text: String, val style: TextStyle, val fill: String? = 
         private const val SUBTITLE = 22.0
         private const val FOOTER = 20.0
 
+        /** The boards drawn, by their names given by the server (DeparturesResult.board), but the SNCF one ([SncfBoard]). */
+        private val BOARDS: Map<String, (DeparturesImage) -> CountryBoardImage> =
+            mapOf(
+                "db" to ::DbBoard,
+                "sbb" to ::SbbBoard,
+                "sncb" to ::SncbBoard,
+                "ns" to ::NsBoard,
+                "rfi" to ::RfiBoard,
+                "adif" to ::AdifBoard,
+                "nationalRail" to ::NationalRailBoard,
+            )
+
+        /** The board named [board] is drawn (the SNCF one included). */
+        fun draws(board: String): Boolean = board == "sncf" || board in BOARDS
+
         /** The board named [board] by the server (DeparturesResult.board), drawing [image]; null for a board not drawn. */
-        fun of(board: String, image: DeparturesImage): CountryBoardImage? =
-            when (board) {
-                "db" -> DbBoard(image)
-                "sbb" -> SbbBoard(image)
-                "sncb" -> SncbBoard(image)
-                "ns" -> NsBoard(image)
-                "rfi" -> RfiBoard(image)
-                "adif" -> AdifBoard(image)
-                "nationalRail" -> NationalRailBoard(image)
-                else -> null
-            }
+        fun of(board: String, image: DeparturesImage): CountryBoardImage? = BOARDS[board]?.invoke(image)
     }
 }

@@ -36,7 +36,7 @@ internal class NsBoard(image: DeparturesImage) :
         // the track on yellow before it
         val spoor = trein - u * 0.5
         st.track?.takeIf { it.isNotBlank() }?.let {
-            box(spoor - u * 1.25, center, it, TextStyle(u * 1.05, BLUE, bold = true), YELLOW, height = u * 2, minWidth = u * 2.5, maxWidth = u * 2.5, anchor = Anchor.MIDDLE)
+            box(spoor - u * 1.25, center, it, TextStyle(u * 1.05, BLUE, bold = true), YELLOW, BoxSize(u * 2, minWidth = u * 2.5, maxWidth = u * 2.5), anchor = Anchor.MIDDLE)
         }
 
         val x = side + maxOf(u * 3, Fonts.bold.width("00:00", u)) + u * 0.5

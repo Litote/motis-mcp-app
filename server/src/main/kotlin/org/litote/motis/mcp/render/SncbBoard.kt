@@ -38,7 +38,7 @@ internal class SncbBoard(image: DeparturesImage) :
         // the track in a white box at the right
         val voie =
             st.track?.takeIf { it.isNotBlank() }?.let {
-                box(right, center, it, TextStyle(u * 1.15, BLUE, bold = true), WHITE, height = u * 2, minWidth = u * 2.25, maxWidth = u * 3.5, anchor = Anchor.END)
+                box(right, center, it, TextStyle(u * 1.15, BLUE, bold = true), WHITE, BoxSize(u * 2, minWidth = u * 2.25, maxWidth = u * 3.5), anchor = Anchor.END)
             } ?: (u * 2.25)
         val end = right - voie - u * 0.5
 

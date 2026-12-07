@@ -100,7 +100,8 @@ class DeparturesImage(
      * The board of the stations of the country of a railway station (chosen by the server: DeparturesResult.board), with
      * trains among the departures; null for the generic board.
      */
-    private val board: String? = result.board?.takeIf { board -> result.stopTimes.any { onBoard(board, it) } }
+    private val board: String? =
+        result.board?.takeIf { board -> CountryBoardImage.draws(board) && result.stopTimes.any { onBoard(board, it) } }
 
     /**
      * The rows drawn: only the trains on the board of a country, in the order of their scheduled times (a late train
@@ -157,7 +158,12 @@ class DeparturesImage(
         return messages.t("departures.dayShift", "shift" to if (days > 0) "+$days" else "-${-days}")
     }
 
-    override fun svg(): Svg {
+    /** The image, built once: [undrawableText] checks its texts before it is drawn. */
+    private val drawn: Svg by lazy { draw() }
+
+    override fun svg(): Svg = drawn
+
+    private fun draw(): Svg {
         when (board) {
             null -> Unit
             "sncf" -> return SncfBoard(this).svg()

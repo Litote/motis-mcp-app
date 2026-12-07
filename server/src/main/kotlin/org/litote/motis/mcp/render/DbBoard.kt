@@ -3,6 +3,7 @@ package org.litote.motis.mcp.render
 import org.litote.motis.mcp.dto.StopTimeDto
 
 private const val INK = "#000000"
+private const val WHITE = "#ffffff"
 private const val RED = "#c50014"
 
 /** Long-distance trains (high speed, intercity, night trains): in red. */
@@ -19,10 +20,10 @@ internal class DbBoard(image: DeparturesImage) :
     CountryBoardImage(
         image,
         BoardColors(
-            paper = if (image.result.arriveBy) "#ffffff" else "#ffdc00",
+            paper = if (image.result.arriveBy) WHITE else "#ffdc00",
             ink = INK,
             band = INK,
-            bandText = "#ffffff",
+            bandText = WHITE,
             bandSecondary = if (image.result.arriveBy) "#cccccc" else "#ffdc00",
         ),
         rowUnits = 3.3,
@@ -53,7 +54,7 @@ internal class DbBoard(image: DeparturesImage) :
             listOfNotNull(
                 trip.time?.let { Mark(time(it), TextStyle(u, INK)) },
                 when {
-                    st.cancelled -> Mark(t("departures.cancelled"), TextStyle(u * 0.75, "#ffffff", bold = true), fill = RED)
+                    st.cancelled -> Mark(t("departures.cancelled"), TextStyle(u * 0.75, WHITE, bold = true), fill = RED)
                     delay > 0 -> Mark(t("departures.delay", "minutes" to delay), TextStyle(u * 0.75, RED, bold = true))
                     theoretical(st) -> Mark(t("departures.theoretical"), TextStyle(u * 0.7, "#444444"))
                     else -> null
