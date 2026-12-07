@@ -10,7 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
-import { VIEWS, complete, imageUrl, localDateTime, permalink, replacedField, subject, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, replacedField, subject, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -347,13 +347,17 @@ export function Viewer() {
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
 
+  // the call of the view, running or awaiting the connection to the server
+  const loading = !call && !error && (running || (!mcp && expectsCall(view, params)));
+  const loader = <div className="view view-loading" role="status" aria-label={t("viewer.running")} />;
+
   const viewPart = (
     <>
       {error && <p className="message-error">{error}</p>}
-      {running && !call && <div className="view view-loading" />}
+      {loading && loader}
       {call?.result.isError && <div className="tool-error">{resultText(call.result)}</div>}
       {call && !call.result.isError && (
-        <Suspense fallback={<div className="view view-loading" />}>
+        <Suspense fallback={loader}>
           <McpAppView
             key={call.id}
             toolCallId={call.id}
@@ -423,7 +427,7 @@ export function Viewer() {
           </button>
         </form>
       )}
-      {!call && !running && !error && view.fields.length > 0 && <p className="viewer-hint">{t("viewer.hint")}</p>}
+      {!call && !loading && !error && view.fields.length > 0 && <p className="viewer-hint">{t("viewer.hint")}</p>}
       {call && !call.result.isError && <SharePanel name={name} view={view} args={call.args} initiallyOpen={params.get("share") === "1"} />}
       {viewPart}
       <p className="viewer-assistant">

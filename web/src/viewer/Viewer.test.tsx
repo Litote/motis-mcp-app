@@ -232,6 +232,30 @@ describe("Viewer", () => {
     expect(screen.getByRole("link", { name: "Errance ↗" }).getAttribute("href")).toBe("/v/departures?stop=Lyon&lang=en");
   });
 
+  it("shows a loader while it connects to the server and calls the tool, not the hint of its form", async () => {
+    let connected!: (server: unknown) => void;
+    mocks.connectMcp.mockReturnValue(new Promise((resolve) => (connected = resolve)));
+    let answer!: (result: CallToolResult) => void;
+    mocks.callTool.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    open("/v/departures?stop=Lyon&lang=en");
+
+    expect(screen.getByRole("status", { name: "Loading…" })).toBeDefined();
+    expect(screen.queryByText(/Fill in the form/)).toBeNull();
+    connected({ client: {}, instructions: "", tools: TOOLS, resources: new Map() });
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalled());
+    expect(screen.getByRole("status", { name: "Loading…" })).toBeDefined();
+    answer(result("3 departures"));
+    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    expect(screen.queryByRole("status", { name: "Loading…" })).toBeNull();
+  });
+
+  it("shows no loader without the arguments its tool needs", async () => {
+    mocks.connectMcp.mockReturnValue(new Promise(() => undefined));
+    open("/v/journey?from=Paris");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText(/Fill in the form/)).toBeDefined();
+  });
+
   it("opens a view of the dev server from viewer.html", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     open("/viewer.html?view=departures&stop=Lyon&embed=1");

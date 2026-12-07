@@ -211,6 +211,20 @@ export function complete(view: ViewDefinition, tool: Tool, args: Record<string, 
   );
 }
 
+/** Arguments of a page URL that are not those of its tool (view: the page of the dev server). */
+const PAGE_PARAMS = new Set(["lang", "embed", "theme", "share", "view"]);
+
+/**
+ * True when the URL [params] gives what [view] needs to call its tool (before the tools of the server are known, as
+ * [complete] after): the page shows it loading while it connects to the server, not its form hint.
+ */
+export function expectsCall(view: ViewDefinition, params: URLSearchParams): boolean {
+  const fields = view.fields.filter((field) => field.required);
+  // a trip or a line: their id, given by the link that opened them
+  if (fields.length === 0) return [...params.keys()].some((name) => !PAGE_PARAMS.has(name));
+  return fields.every((field) => params.get(field.name)?.trim() || replacedField(field, params));
+}
+
 /** The query of the URL of [args] (arrays comma-separated), with the language [lang]. */
 export function query(args: Record<string, unknown>, lang?: string): URLSearchParams {
   const params = new URLSearchParams();
