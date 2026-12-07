@@ -5,6 +5,13 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.parametersOf
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import org.litote.motis.mcp.FIXTURES
 import org.litote.motis.mcp.MockMotis
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
@@ -45,6 +52,57 @@ class SharedImagesTest {
             assertEquals("2026-10-12T08:00:00Z", stopTimes["time"])
             assertTrue(answer.text.lines().size <= 1 + SharedImages.CARD_ROWS)
         }
+
+    @Test
+    fun `the board of a railway stop served by many buses asks its trains only, to fill the image`() =
+        runBlocking {
+            val motis = MockMotis { request -> respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") busyStop(request.url.parameters) else fixture(FIXTURES.getValue(request.url.encodedPath))) }
+            val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "at" to "2026-10-12T08:00:00Z"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+            // a train every 15 minutes, among buses every 2 minutes: 2 trains in the first 15 departures
+            assertEquals(SharedImages.CARD_ROWS, answer.text.lines().count { "Train" in it }, answer.text)
+            val modes = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["radius"] == null }.map { it.url.parameters["mode"] }
+            assertEquals(2, modes.size)
+            assertNull(modes.first())
+            assertTrue(modes.last()!!.split(",").containsAll(listOf("REGIONAL_RAIL", "TRAM")), modes.last())
+        }
+
+    @Test
+    fun `a board with enough trains, or with the modes of the URL, is asked once`() =
+        runBlocking {
+            val motis = MockMotis { request -> respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") busyStop(request.url.parameters) else fixture(FIXTURES.getValue(request.url.encodedPath))) }
+            images(motis).answer("departures", "txt", parameters("stopId" to "stop", "modes" to "BUS,REGIONAL_RAIL"))
+            images(motis).answer("departures", "txt", parameters("stopId" to "stop", "count" to "1"))
+            assertEquals(2, motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["radius"] == null })
+        }
+
+    /**
+     * The n next stop times of a RER stop of [parameters]: a train ("Train <i>") every 15 minutes, among buses every 2
+     * minutes ("Bus <i>"); the trains only when a mode is asked.
+     */
+    private fun busyStop(parameters: io.ktor.http.Parameters): String {
+        val fixture = Json.parseToJsonElement(fixture("stoptimes")).jsonObject
+        val template = fixture.getValue("stopTimes").jsonArray.first().jsonObject
+        val n = parameters["n"]!!.toInt()
+        val trainsOnly = parameters["mode"] != null
+        val start = Instant.parse("2026-10-12T08:00:00Z")
+        val trains = (0 until n).map { i -> Triple("Train $i", "REGIONAL_RAIL", start.plusSeconds(i * 900L + 60)) }
+        val buses = if (trainsOnly) emptyList() else (0 until n).map { i -> Triple("Bus $i", "BUS", start.plusSeconds(i * 120L)) }
+        val stopTimes =
+            (trains + buses).sortedBy { it.third }.take(n).map { (name, mode, time) ->
+                val place = template.getValue("place").jsonObject
+                JsonObject(
+                    template + mapOf(
+                        "mode" to JsonPrimitive(mode),
+                        "headsign" to JsonPrimitive(name),
+                        "tripId" to JsonPrimitive(name),
+                        "routeShortName" to JsonPrimitive(if (mode == "BUS") "171" else "C"),
+                        "place" to JsonObject(place + mapOf("departure" to JsonPrimitive(time.toString()), "scheduledDeparture" to JsonPrimitive(time.toString()))),
+                    ),
+                )
+            }
+        return JsonObject(fixture + ("stopTimes" to JsonArray(stopTimes))).toString()
+    }
 
     @Test
     fun `without a time, the board of now is cached a minute, in English without a language`() =

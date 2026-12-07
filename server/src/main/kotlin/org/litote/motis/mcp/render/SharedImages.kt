@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.litote.motis.mcp.MotisMcpConfig
@@ -99,6 +100,11 @@ class SharedImages(
         val image: (Drawing) -> SharedImage,
         /** True when a local `time` of the URL (without offset) fixes the time of the image, as `at` does. */
         val localTime: Boolean = false,
+        /**
+         * The arguments of a second call of the tool, when its first result (of the given arguments) cannot fill the
+         * image; null to draw the first result.
+         */
+        val retry: (CallToolResult, Parameters, Layout, JsonObject) -> JsonObject? = { _, _, _, _ -> null },
     )
 
     /** The itineraries drawn: the count of the URL, the rows of a card at most. */
@@ -117,14 +123,29 @@ class SharedImages(
         return minOf(count ?: DEFAULT_FULL_ROWS, maxCount)
     }
 
+    private fun departures(result: CallToolResult): DeparturesResult =
+        json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
+
     private val views: Map<String, View> =
         mapOf(
             "departures" to
                 View(
                     "departures",
-                    image = { d ->
-                        val departures = json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(d.result) ?: JsonObject(emptyMap()))
-                        DeparturesImage(departures, d.layout, d.messages, d.at, site, source, maxRows = departuresRows(d.parameters, d.layout))
+                    image = { d -> DeparturesImage(departures(d.result), d.layout, d.messages, d.at, site, source, maxRows = departuresRows(d.parameters, d.layout)) },
+                    // the board of the country of a railway station draws only its trains: too few among the buses of the
+                    // first result (e.g. a RER stop served by many buses), its trains only are asked, unless the URL chooses
+                    // its modes or lines
+                    retry = { result, parameters, layout, arguments ->
+                        val departures = departures(result)
+                        val board = departures.board?.takeIf(CountryBoardImage::draws)
+                        when {
+                            board == null || "modes" in arguments || "lines" in arguments -> null
+                            departures.stopTimes.count { DeparturesImage.onBoard(board, it) } >= departuresRows(parameters, layout) -> null
+                            else -> {
+                                val modes = if (board == "sncf") TRAIN_MODES + "TRAM" else TRAIN_MODES
+                                JsonObject(arguments + ("modes" to JsonArray(modes.map(::JsonPrimitive))))
+                            }
+                        }
                     },
                     arguments = { parameters, layout, messages, at ->
                         val stop = parameters["stop"]?.trim()?.takeIf { it.isNotEmpty() }
@@ -218,7 +239,13 @@ class SharedImages(
                 val at = parameters["at"]?.let(::instant)
                 val messages = Messages.of(parameters["lang"])
                 val error = ToolErrorRecorder()
-                val result = withContext(error) { callTool(shared.tool, shared.arguments(parameters, layout, messages, at)) }
+                val arguments = shared.arguments(parameters, layout, messages, at)
+                val first = withContext(error) { callTool(shared.tool, arguments) }
+                // a failed second call: the first result is drawn
+                val result =
+                    first.takeIf { it.isError == true }
+                        ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
+                        ?: first
                 if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
                 shared.image(Drawing(result, parameters, layout, messages, at ?: clock()))
             } catch (e: InvalidShareRequest) {
@@ -300,6 +327,12 @@ class SharedImages(
 
         /** Departures asked to the tool for each row of an image: 90 at most ([MAX_FULL_ROWS]), the tool accepts 100. */
         private const val DEPARTURES_FETCHED_PER_ROW = 3
+
+        /**
+         * Modes of the rows of the boards of the countries ([DeparturesImage.onBoard]): the trains, and the trams of
+         * Île-de-France on the SNCF board.
+         */
+        private val TRAIN_MODES = listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
 
         /** Options of plan_journey kept in the image of a journey, as they change its itineraries. */
         val JOURNEY_OPTIONS = listOf("until", "maxTransfers", "maxWalkMinutes", "walkingSpeed", "wheelchair", "transferMargin", "bike")
