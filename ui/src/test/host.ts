@@ -74,9 +74,10 @@ export function fixture<T = Record<string, unknown>>(name: string): T {
 }
 
 /** Loads the body of src/<view>.html, then runs the script of the view: returns its host. */
-export async function loadView(view: string): Promise<FakeApp> {
+export async function loadView(view: string, shareOrigin?: string): Promise<FakeApp> {
   const html = readFileSync(resolve("src", `${view}.html`), "utf8");
-  document.head.innerHTML = "";
+  // the public origin of the web app, given by the server to share the view
+  document.head.innerHTML = shareOrigin ? `<script type="application/json" id="motis-share">${JSON.stringify({ origin: shareOrigin })}</script>` : "";
   document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.indexOf("</body>"));
   vi.resetModules();
   await import(`../${view}.ts`);

@@ -58,6 +58,27 @@ describe("rentals view", () => {
     expect(checkbox().checked).toBe(true);
   });
 
+  it("shares the area with the providers left shown", async () => {
+    const app = await loadView("rentals", "https://errance.example.org");
+    await app.toolResult({ place: "Châtelet", radiusKm: 1 }, fixture("rentals"));
+    $("#share").click();
+    expect(app.openLink).toHaveBeenLastCalledWith({ url: "https://errance.example.org/v/rentals?place=Ch%C3%A2telet&radiusKm=1&lang=en&share=1" });
+
+    const checkbox = document.querySelector<HTMLInputElement>("input[data-provider='fr-gbfs-paris-1']")!;
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    $("#share").click();
+    expect(app.openLink).toHaveBeenLastCalledWith({
+      url: "https://errance.example.org/v/rentals?place=Ch%C3%A2telet&radiusKm=1&providers=fr-velib-velos-et-bornes-disponibilite-temps-reel&lang=en&share=1",
+    });
+
+    // all of them shown again: the area as asked
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    $("#share").click();
+    expect(app.openLink).toHaveBeenLastCalledWith({ url: "https://errance.example.org/v/rentals?place=Ch%C3%A2telet&radiusKm=1&lang=en&share=1" });
+  });
+
   it("keeps the providers and the selected item when a provider is hidden", async () => {
     const app = await loadView("rentals");
     await app.toolResult({}, fixture("rentals"));
