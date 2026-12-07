@@ -8,8 +8,11 @@ private const val GREY = "#4a4a4a"
 private const val BLACK = "#000000"
 private const val WHITE = "#ffffff"
 
-/** Brand of a category of trains, and the category shown: the Frecce of Trenitalia are high-speed (AV) trains. */
-private class Brand(val brand: String, val category: String? = null)
+/**
+ * Brand of a category of trains, and the category shown: the Frecce of Trenitalia are high-speed (AV) trains. A brand
+ * of an [agency] only (a EuroCity of Trenitalia, not of the SBB or the ÖBB): the agency otherwise.
+ */
+private class Brand(val brand: String, val category: String? = null, val agency: Regex? = null)
 
 private val BRANDS =
     mapOf(
@@ -18,7 +21,7 @@ private val BRANDS =
         "FB" to Brand("Frecciabianca", "AV"),
         "IC" to Brand("Intercity"),
         "ICN" to Brand("Intercity Notte"),
-        "EC" to Brand("Trenitalia"),
+        "EC" to Brand("Trenitalia", agency = Regex("trenitalia", RegexOption.IGNORE_CASE)),
         "RV" to Brand("Regionale Veloce"),
         "REG" to Brand("Regionale"),
         "R" to Brand("Regionale"),
@@ -118,7 +121,8 @@ internal class RfiBoard(image: DeparturesImage) :
         val number = number(st)
         val category = if (number != null) line.replace(LINE_CATEGORY, "$1") else line
         val known = if (ITALO.containsMatchIn(st.agency)) Brand("Italo", "AV") else BRANDS[category.uppercase()]
-        val brand = if (known != null && !OWN_BRAND.containsMatchIn(st.agency)) known.brand else st.agency
+        val own = OWN_BRAND.containsMatchIn(st.agency) || known?.agency?.containsMatchIn(st.agency) == false
+        val brand = if (known != null && !own) known.brand else st.agency
         return Triple(brand, known?.category ?: category, number.orEmpty())
     }
 }

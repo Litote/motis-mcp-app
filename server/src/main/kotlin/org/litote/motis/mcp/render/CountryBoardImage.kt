@@ -105,12 +105,19 @@ internal abstract class CountryBoardImage(
     /** The mark of a departure on another day than the board ("+1d"), if so. */
     protected fun dayShift(st: StopTimeDto) = image.dayShift(st)
 
-    /** The end of the trip of a departure (its origin for an arrival) and the stops in between (from the station, or to it). */
+    /**
+     * The end of the trip of a departure (its origin for an arrival: its first stop with a name, see
+     * [DeparturesImage.label]) and the stops in between (from the station, or to it).
+     */
     protected fun tripEnd(st: StopTimeDto): TripEnd {
         val stops = st.stops.orEmpty()
-        val end = if (arriveBy) stops.firstOrNull() else stops.lastOrNull()
-        // the stops of a blank name (a feed without them) left out: no empty line of stops under the destination
-        val via = (if (arriveBy) stops.drop(1) else stops.dropLast(1)).filter { it.name.isNotBlank() }
+        val origin = stops.indexOfFirst { it.name.isNotBlank() }
+        val end = if (arriveBy) stops.getOrNull(origin) else stops.lastOrNull()
+        // left out: the stops of a blank name (a feed without them), no empty line of stops under the destination; those
+        // the fonts cannot draw, which would refuse the whole image for a stop maybe cut by the ellipsis
+        val via =
+            (if (arriveBy) stops.drop(origin + 1) else stops.dropLast(1))
+                .filter { it.name.isNotBlank() && DeparturesImage.drawable(it.name) }
         return TripEnd(image.label(st), end?.time, via)
     }
 

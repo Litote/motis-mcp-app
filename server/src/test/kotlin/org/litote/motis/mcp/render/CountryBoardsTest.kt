@@ -250,6 +250,31 @@ class CountryBoardsTest {
     }
 
     @Test
+    fun `the origin of an arrival, a stop the fonts cannot draw, the theoretical times of a card, the operator of a EuroCity`() {
+        // an arrival whose first stop has a blank name: from its first stop with a name, not from its headsign (the station)
+        val arrival = departure("13:20", 0, "HIGHSPEED_RAIL", "ICE", "DB Fernverkehr", listOf(" ", "Mannheim Hbf", "Bonn Hbf", "Köln Hbf"), "546", track = "4")
+        val arrivals = KOELN.copy(arriveBy = true, stopTimes = listOf(arrival))
+        val image = DeparturesImage(arrivals, Layout.FULL, Messages.of("en"), AT, null, null)
+        assertTrue(image.svg().content.contains(">Mannheim Hbf</text>"), image.svg().content)
+        val row = image.altText().lines()[1]
+        assertTrue(row.contains("Mannheim Hbf") && !row.contains("Köln Hbf"), row)
+        // a stop the fonts cannot draw left out of the stops: the image is drawn
+        val tokyo = departure("13:20", 0, "HIGHSPEED_RAIL", "ICE", "DB Fernverkehr", listOf("Frankfurt(Main) Flughafen", "東京", "Basel SBB"), "546", track = "4")
+        val far = DeparturesImage(KOELN.copy(stopTimes = listOf(tokyo)), Layout.FULL, Messages.of("en"), AT, null, null)
+        assertNull(far.undrawableText())
+        assertTrue(far.svg().content.contains(">Frankfurt(Main) Flughafen 14:40</text>"), far.svg().content)
+        // a card of five trains without real time, the seventh with it: not drawn, no row marked theoretical
+        val trains = (0..6).map { i -> departure("13:${10 + i}", if (i == 6) 0 else null, "REGIONAL_RAIL", "RE$i", "DB Regio NRW", listOf("Düsseldorf Hbf", "Dortmund Hbf"), "1012$i") }
+        val card = DeparturesImage(KOELN.copy(stopTimes = trains), Layout.CARD, Messages.of("en"), AT, null, null)
+        assertEquals(5, card.rows.size)
+        assertFalse(card.svg().content.contains(">${Messages.of("en").t("departures.theoretical")}</text>"), card.svg().content)
+        // the EuroCity of the SBB, not of Trenitalia
+        val ec = departure("13:20", 0, "LONG_DISTANCE", "EC 37", "SBB", listOf("Como San Giovanni", "Zürich HB"), "37", track = "14")
+        val milano = svg(ROMA.copy(stopTimes = listOf(ec)).withTrains())
+        assertTrue(milano.contains(">SBB</text>") && !milano.contains(">Trenitalia</text>"), milano)
+    }
+
+    @Test
     fun `resvg draws the boards of the countries`() {
         val resvg = resvg
         assumeTrue(resvg != null, "libresvg.so not built (./gradlew :server:buildResvg)")

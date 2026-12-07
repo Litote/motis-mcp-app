@@ -7,14 +7,17 @@ import { RAIL_MODES } from "../shared/sncf";
 import type { StopTimeDto } from "../shared/types";
 import { delayOf, theoreticalMark, trainName, tripEnd, type BoardRow, type CountryBoard } from "./row";
 
-/** Brands of the categories of trains: the Frecce of Trenitalia are high-speed (AV) trains. */
-const BRANDS: Record<string, { brand: string; category?: string }> = {
+/**
+ * Brands of the categories of trains: the Frecce of Trenitalia are high-speed (AV) trains. A brand of an agency only (a
+ * EuroCity of Trenitalia, not of the SBB or the ÖBB): the agency otherwise.
+ */
+const BRANDS: Record<string, { brand: string; category?: string; agency?: RegExp }> = {
   FR: { brand: "Frecciarossa", category: "AV" },
   FA: { brand: "Frecciargento", category: "AV" },
   FB: { brand: "Frecciabianca", category: "AV" },
   IC: { brand: "Intercity" },
   ICN: { brand: "Intercity Notte" },
-  EC: { brand: "Trenitalia" },
+  EC: { brand: "Trenitalia", agency: /trenitalia/i },
   RV: { brand: "Regionale Veloce" },
   REG: { brand: "Regionale" },
   R: { brand: "Regionale" },
@@ -26,8 +29,11 @@ function trainColumns(st: StopTimeDto): { brand: string; category: string; numbe
   // the category of a line with a train number ("RE" of "RE2"), the line without it ("S5")
   const line = tr?.category ?? st.line;
   const category = tr?.number ? line.replace(/^([A-Za-z]+)\d+$/, "$1") : line;
-  const known = /italo/i.test(st.agency) ? { brand: "Italo", category: "AV" } : BRANDS[category.toUpperCase()];
-  const brand = known && !/trenord|tper|sad\b/i.test(st.agency) ? known.brand : st.agency;
+  const known: { brand: string; category?: string; agency?: RegExp } | undefined = /italo/i.test(st.agency)
+    ? { brand: "Italo", category: "AV" }
+    : BRANDS[category.toUpperCase()];
+  const own = /trenord|tper|sad\b/i.test(st.agency) || (known?.agency !== undefined && !known.agency.test(st.agency));
+  const brand = known && !own ? known.brand : st.agency;
   return { brand, category: known?.category ?? category, number: tr?.number ?? "" };
 }
 

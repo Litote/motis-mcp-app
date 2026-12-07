@@ -118,11 +118,9 @@ class DeparturesImage(
     /**
      * Marks the theoretical times (without real time) on a board mixing them with real ones: they cannot be told from
      * the times on time otherwise. Not when none has real time (a feed without it), as in the view. On the board of a
-     * country, among its trains only: the image does not show the other departures (the view lists them below).
+     * country, among the rows drawn only: the image does not show the other departures (the view lists them all).
      */
-    internal val markTheoretical: Boolean =
-        (board?.let { board -> result.stopTimes.filter { onBoard(board, it) } } ?: result.stopTimes)
-            .let { shown -> shown.any { !it.cancelled && !it.realTime } && shown.any { it.realTime } }
+    internal val markTheoretical: Boolean = rows.any { !it.cancelled && !it.realTime } && rows.any { it.realTime }
 
     /** Scheduled time of a departure (its expected one without it), "--:--" for a time that is not an ISO instant. */
     internal fun scheduledTime(st: StopTimeDto): String = runCatching { hhmm(st.scheduledTime ?: st.time, tz) }.getOrDefault("--:--")
@@ -274,11 +272,13 @@ class DeparturesImage(
 
     /**
      * The end of the trip: its destination, or its origin on an arrivals board. On the board of a country, its last stop
-     * (its first for an arrival), as in the view: the headsign of a RER train is its mission code.
+     * (its first for an arrival), as in the view: the headsign of a RER train is its mission code. A stop of a blank name
+     * (a bad feed) is not the end: the headsign for a departure, the first stop with a name for an arrival (its headsign
+     * is where it goes, the station itself).
      */
     internal fun label(st: StopTimeDto): String =
         when {
-            result.arriveBy -> st.stops?.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: st.headsign
+            result.arriveBy -> st.stops?.firstOrNull { it.name.isNotBlank() }?.name ?: st.headsign
             board != null -> st.stops?.lastOrNull()?.name?.takeIf { it.isNotBlank() } ?: st.headsign
             else -> st.headsign
         }
