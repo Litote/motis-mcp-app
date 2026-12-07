@@ -18,7 +18,8 @@ internal class NationalRailBoard(image: DeparturesImage) :
         val stops = trip.via.joinToString(", ") { it.name }
         // the destination, its stops and the operator, one under the other
         val small = u * 0.72
-        val lines = listOf(u) + listOf(stops, st.agency).filter { it.isNotBlank() }.map { small }
+        val operator = agency(st)
+        val lines = listOf(u) + listOf(stops, operator).filter { it.isNotBlank() }.map { small }
         val blockTop = top + (rowHeight - lines.sumOf { it * 1.25 }) / 2
         val baselines = lines.runningFold(blockTop) { y, size -> y + size * 1.25 }.zip(lines) { y, size -> y + size }
         val first = baselines.first()
@@ -46,6 +47,6 @@ internal class NationalRailBoard(image: DeparturesImage) :
         label(x, first, trip.label, TextStyle(u, AMBER, bold = true), end, struck = st.cancelled)
         var line = 1
         if (stops.isNotBlank()) text(x, baselines[line++], stops, TextStyle(small, DIM), maxWidth = end - x)
-        if (st.agency.isNotBlank()) text(x, baselines[line], st.agency, TextStyle(small, DIM), maxWidth = end - x)
+        if (operator.isNotBlank()) text(x, baselines[line], operator, TextStyle(small, DIM), maxWidth = end - x)
     }
 }

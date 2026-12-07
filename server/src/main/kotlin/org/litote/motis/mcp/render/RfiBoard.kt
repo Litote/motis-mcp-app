@@ -121,8 +121,10 @@ internal class RfiBoard(image: DeparturesImage) :
         val number = number(st)
         val category = if (number != null) line.replace(LINE_CATEGORY, "$1") else line
         val known = if (ITALO.containsMatchIn(st.agency)) Brand("Italo", "AV") else BRANDS[category.uppercase()]
-        val own = OWN_BRAND.containsMatchIn(st.agency) || known?.agency?.containsMatchIn(st.agency) == false
-        val brand = if (known != null && !own) known.brand else st.agency
+        // a brand of an agency only: not for another agency, still without one (a feed without it)
+        val other = known?.agency != null && st.agency.isNotBlank() && !known.agency.containsMatchIn(st.agency)
+        val own = OWN_BRAND.containsMatchIn(st.agency) || other
+        val brand = if (known != null && !own) known.brand else agency(st)
         return Triple(brand, known?.category ?: category, number.orEmpty())
     }
 }

@@ -275,6 +275,25 @@ class CountryBoardsTest {
     }
 
     @Test
+    fun `an operator the fonts cannot draw left out, the EuroCity without an operator`() {
+        // the boards drawing the operator: the image drawn without it
+        val far = "東京鉄道"
+        listOf(
+            LONDON to departure("13:12", 0, "REGIONAL_RAIL", "GN", far, listOf("Finsbury Park", "Cambridge"), track = "10"),
+            AMSTERDAM to departure("13:15", 0, "REGIONAL_RAIL", "Sprinter", far, listOf("Weesp", "Hilversum"), "5745", track = "11a"),
+            MADRID to departure("13:10", 0, "HIGHSPEED_RAIL", "AVE", far, listOf("Zaragoza Delicias", "Barcelona Sants"), "03063", track = "4"),
+            ROMA to departure("13:22", 0, "REGIONAL_RAIL", "S5", far, listOf("Treviglio"), track = "21"),
+        ).forEach { (station, train) ->
+            val image = DeparturesImage(station.copy(stopTimes = listOf(train)).withTrains(), Layout.FULL, Messages.of("en"), AT, null, null)
+            assertNull(image.undrawableText(), station.stop.name)
+            assertFalse(image.svg().content.contains(far), station.stop.name)
+        }
+        // a EuroCity without an operator (a feed without it): Trenitalia, as before
+        val ec = departure("13:20", 0, "LONG_DISTANCE", "EC 81", "", listOf("Verona Porta Nuova", "Bolzano"), "81", track = "9")
+        assertTrue(svg(ROMA.copy(stopTimes = listOf(ec)).withTrains()).contains(">Trenitalia</text>"))
+    }
+
+    @Test
     fun `resvg draws the boards of the countries`() {
         val resvg = resvg
         assumeTrue(resvg != null, "libresvg.so not built (./gradlew :server:buildResvg)")

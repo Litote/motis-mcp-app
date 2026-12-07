@@ -32,7 +32,9 @@ function trainColumns(st: StopTimeDto): { brand: string; category: string; numbe
   const known: { brand: string; category?: string; agency?: RegExp } | undefined = /italo/i.test(st.agency)
     ? { brand: "Italo", category: "AV" }
     : BRANDS[category.toUpperCase()];
-  const own = /trenord|tper|sad\b/i.test(st.agency) || (known?.agency !== undefined && !known.agency.test(st.agency));
+  // a brand of an agency only: not for another agency, still without one (a feed without it)
+  const other = known?.agency !== undefined && st.agency.trim() !== "" && !known.agency.test(st.agency);
+  const own = /trenord|tper|sad\b/i.test(st.agency) || other;
   const brand = known && !own ? known.brand : st.agency;
   return { brand, category: known?.category ?? category, number: tr?.number ?? "" };
 }

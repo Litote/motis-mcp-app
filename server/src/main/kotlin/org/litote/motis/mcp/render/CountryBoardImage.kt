@@ -121,6 +121,12 @@ internal abstract class CountryBoardImage(
         return TripEnd(image.label(st), end?.time, via)
     }
 
+    /**
+     * The operator of a departure drawn on a board: empty when the fonts cannot draw it (a bad feed), rather than
+     * refusing the whole image for it, as the stops ([tripEnd]).
+     */
+    protected fun agency(st: StopTimeDto): String = st.agency.takeIf { DeparturesImage.drawable(it) }.orEmpty()
+
     /** Category and number of a train: "ICE" and "546" for the line "ICE 546" (TrainDto, computed by the server). */
     protected fun category(st: StopTimeDto): String? = st.train?.brand
 

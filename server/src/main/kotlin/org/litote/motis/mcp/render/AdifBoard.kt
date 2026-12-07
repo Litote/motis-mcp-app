@@ -96,11 +96,11 @@ internal class AdifBoard(image: DeparturesImage) :
         // the product, unless it is the operator ("OUIGO 06231")
         val product = category.takeUnless { operator != null && it.lowercase() == operator }
         if (product == null) {
-            text(trainCenter, middle(top, operatorStyle.size), operator ?: st.agency, operatorStyle, Anchor.MIDDLE, u * 4.4)
+            text(trainCenter, middle(top, operatorStyle.size), operator ?: agency(st), operatorStyle, Anchor.MIDDLE, u * 4.4)
             return
         }
         val (first, second) = twoLines(top, operatorStyle.size, u * 0.68)
-        text(trainCenter, first, operator ?: st.agency, operatorStyle, Anchor.MIDDLE, u * 4.4)
+        text(trainCenter, first, operator ?: agency(st), operatorStyle, Anchor.MIDDLE, u * 4.4)
         text(trainCenter, second, product, TextStyle(u * 0.68, "#8a1a77"), Anchor.MIDDLE, u * 4.4)
     }
 

@@ -1502,10 +1502,11 @@ describe("departures view at the stations of the other countries with a board of
       countryBoard("Europe/Rome", "Milano Centrale", [
         { mode: "LONG_DISTANCE", line: "EC 37", trainNumber: "37", agency: "SBB", headsign: "Zürich HB", track: "14" },
         { mode: "LONG_DISTANCE", line: "EC 81", trainNumber: "81", agency: "Trenitalia", headsign: "Bolzano", track: "9" },
-        { mode: "LONG_DISTANCE", line: "EC 86", trainNumber: "86", agency: "ÖBB", headsign: "München Hbf", track: "7" },
+        { mode: "LONG_DISTANCE", line: "EC 86", trainNumber: "86", agency: "", headsign: "München Hbf", track: "7" },
       ]),
     );
-    expect(rowsOf("rfi-board").map((row) => row.split(" EC ")[0])).toEqual(["SBB", "Trenitalia", "ÖBB"]);
+    // without an operator (a feed without it): Trenitalia
+    expect(rowsOf("rfi-board").map((row) => row.split(" EC ")[0])).toEqual(["SBB", "Trenitalia", "Trenitalia"]);
   });
 
   it("shows the board of a Spanish station like the screens of Adif", async () => {
