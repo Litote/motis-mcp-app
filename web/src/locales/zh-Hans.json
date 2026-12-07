@@ -128,6 +128,5 @@
   "viewer.copyAltText": "复制文本",
   "viewer.embed": "嵌入代码",
   "viewer.copyEmbed": "复制代码",
-  "viewer.assistant": "询问 {title} 助手",
-  "tool.openView": "单独打开 / 分享"
+  "viewer.assistant": "询问 {title} 助手"
 }

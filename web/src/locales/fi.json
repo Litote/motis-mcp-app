@@ -129,6 +129,5 @@
   "viewer.copyAltText": "Kopioi teksti",
   "viewer.embed": "Upotuskoodi",
   "viewer.copyEmbed": "Kopioi koodi",
-  "viewer.assistant": "Kysy avustajalta {title}",
-  "tool.openView": "Avaa erikseen / jaa"
+  "viewer.assistant": "Kysy avustajalta {title}"
 }

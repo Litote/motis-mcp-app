@@ -133,6 +133,5 @@
   "viewer.copyAltText": "نسخ النص",
   "viewer.embed": "رمز التضمين",
   "viewer.copyEmbed": "نسخ الرمز",
-  "viewer.assistant": "اسأل المساعد {title}",
-  "tool.openView": "فتح منفردًا / مشاركة"
+  "viewer.assistant": "اسأل المساعد {title}"
 }

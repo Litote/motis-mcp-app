@@ -128,6 +128,5 @@
   "viewer.copyAltText": "텍스트 복사",
   "viewer.embed": "삽입 코드",
   "viewer.copyEmbed": "코드 복사",
-  "viewer.assistant": "{title} 도우미에게 묻기",
-  "tool.openView": "따로 열기 / 공유"
+  "viewer.assistant": "{title} 도우미에게 묻기"
 }

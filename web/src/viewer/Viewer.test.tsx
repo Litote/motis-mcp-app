@@ -15,9 +15,9 @@ vi.mock("../config", async (importOriginal) => ({
   loadConfig: mocks.loadConfig,
 }));
 vi.mock("../McpAppView", () => ({
-  McpAppView: ({ toolName, args }: { toolName: string; args: Record<string, unknown> }) => (
+  McpAppView: ({ toolName, args, page }: { toolName: string; args: Record<string, unknown>; page?: boolean }) => (
     <p>
-      view of {toolName} {JSON.stringify(args)}
+      view of {toolName} {JSON.stringify(args)} {page ? "on its page" : "embedded"}
     </p>
   ),
 }));
@@ -75,6 +75,16 @@ describe("Viewer", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Embed code").value).toContain("embed=1");
     // no suggestion for the place of the URL: only for a typed one
     expect(mocks.callTool).not.toHaveBeenCalledWith(expect.anything(), "search_places", expect.anything());
+  });
+
+  it("opens its share panel when asked by the share button of a view, which it hides", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en&share=1");
+
+    expect(await screen.findByText(/view of departures .* on its page/)).toBeDefined();
+    expect(screen.getByText("Share").closest("details")?.open).toBe(true);
+    // the link shared, without share=1
+    expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/departures?stop=Lyon&lang=en`);
   });
 
   it("calls the tool with the stop id instead of the stop name", async () => {
@@ -216,7 +226,8 @@ describe("Viewer", () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     open("/v/departures?stop=Lyon&embed=1&lang=en");
 
-    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    // its share button shares its page
+    expect(await screen.findByText(/view of departures .* embedded/)).toBeDefined();
     expect(screen.queryByText("Show")).toBeNull();
     expect(screen.getByRole("link", { name: "Errance ↗" }).getAttribute("href")).toBe("/v/departures?stop=Lyon&lang=en");
   });

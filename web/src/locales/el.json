@@ -129,6 +129,5 @@
   "viewer.copyAltText": "Αντιγραφή κειμένου",
   "viewer.embed": "Κώδικας ενσωμάτωσης",
   "viewer.copyEmbed": "Αντιγραφή κώδικα",
-  "viewer.assistant": "Ρωτήστε τον βοηθό {title}",
-  "tool.openView": "Άνοιγμα μόνη / κοινοποίηση"
+  "viewer.assistant": "Ρωτήστε τον βοηθό {title}"
 }

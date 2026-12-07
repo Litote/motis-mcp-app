@@ -129,6 +129,5 @@
   "viewer.copyAltText": "Szöveg másolása",
   "viewer.embed": "Beágyazási kód",
   "viewer.copyEmbed": "Kód másolása",
-  "viewer.assistant": "Kérdezze a(z) {title} asszisztenst",
-  "tool.openView": "Megnyitás külön / megosztás"
+  "viewer.assistant": "Kérdezze a(z) {title} asszisztenst"
 }

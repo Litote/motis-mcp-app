@@ -129,6 +129,5 @@
   "viewer.copyAltText": "Kopiér teksten",
   "viewer.embed": "Indlejringskode",
   "viewer.copyEmbed": "Kopiér koden",
-  "viewer.assistant": "Spørg assistenten {title}",
-  "tool.openView": "Åbn alene / del"
+  "viewer.assistant": "Spørg assistenten {title}"
 }

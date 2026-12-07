@@ -129,6 +129,5 @@
   "viewer.copyAltText": "Metni kopyala",
   "viewer.embed": "Yerleştirme kodu",
   "viewer.copyEmbed": "Kodu kopyala",
-  "viewer.assistant": "{title} asistanına sor",
-  "tool.openView": "Ayrı aç / paylaş"
+  "viewer.assistant": "{title} asistanına sor"
 }

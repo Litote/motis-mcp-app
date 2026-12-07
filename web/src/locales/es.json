@@ -129,6 +129,5 @@
   "viewer.copyAltText": "Copiar el texto",
   "viewer.embed": "Código para insertar",
   "viewer.copyEmbed": "Copiar el código",
-  "viewer.assistant": "Preguntar al asistente {title}",
-  "tool.openView": "Abrir sola / compartir"
+  "viewer.assistant": "Preguntar al asistente {title}"
 }

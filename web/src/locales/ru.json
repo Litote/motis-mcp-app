@@ -131,6 +131,5 @@
   "viewer.copyAltText": "Копировать текст",
   "viewer.embed": "Код для встраивания",
   "viewer.copyEmbed": "Копировать код",
-  "viewer.assistant": "Спросить ассистента {title}",
-  "tool.openView": "Открыть отдельно / поделиться"
+  "viewer.assistant": "Спросить ассистента {title}"
 }

@@ -7,8 +7,9 @@ import {
   type McpUiDisplayMode,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { setLocale, t, translateDocument } from "./i18n";
+import { language, setLocale, t, translateDocument } from "./i18n";
 import { enableReport, hostName, installReport } from "./report";
+import { shareLink, shareOrigin } from "./share";
 import "./style.css";
 
 export type Args = Record<string, unknown>;
@@ -144,6 +145,8 @@ function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
     fullscreen.hidden = !ctx.availableDisplayModes.includes("fullscreen");
   }
   if (ctx.displayMode) setDisplayMode(ctx.displayMode, handlers);
+  if (PAGE_CONTEXT_KEY in ctx) onPage = ctx[PAGE_CONTEXT_KEY] === true;
+  updateShare();
 }
 
 /** Current theme of the document (set by the host, or by the system preference). */
@@ -156,6 +159,46 @@ export function currentTheme(): "light" | "dark" {
 /** Source of the reports of the view [name]: e.g. `departures` for "MOTIS departures". */
 export const reportSource = (name: string): string =>
   name.replace(/^MOTIS\s+/i, "").toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").replaceAll(/^-|-$/g, "");
+
+const shareButton = () => document.getElementById("share") as HTMLButtonElement | null;
+
+/**
+ * The host context key telling that the view is on its own page (/v of the web app), which has the share panel: no share
+ * button in the view.
+ */
+export const PAGE_CONTEXT_KEY = "errance/page";
+
+/** The tool of each kind of result with a page. */
+const TOOL_OF_KIND: Record<string, string> = {
+  departures: "departures",
+  journey: "plan_journey",
+  area: "explore_area",
+  reachability: "reachability",
+  rentals: "rentals",
+  trip: "trip_details",
+  routeDetails: "route_details",
+};
+
+/** The tool call of what the view shows, shared by its share button: the one of the host, then those of the view. */
+let sharedCall: { tool?: string; args: Args } = { args: {} };
+let onPage = false;
+
+/** Shows the share button when the server gives its public origin, the view is not on its page and it shows a tool call with a page. */
+function updateShare(): void {
+  const button = shareButton();
+  if (!button) return;
+  const origin = shareOrigin();
+  button.hidden = onPage || !origin || !sharedCall.tool || !shareLink(origin, sharedCall.tool, sharedCall.args, language());
+}
+
+/**
+ * The view now shows the result of [tool] called with [args] (a line opened on a map, a board of another tab): its share
+ * button shares it.
+ */
+export function setShared(tool: string, args: Args): void {
+  sharedCall = { tool, args };
+  updateShare();
+}
 
 /** Last tool call of the view, by the host or by the view itself: sent with a problem report. */
 let lastCall: { tool?: string; args: Args } = { args: {} };
@@ -182,6 +225,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
   app.ontoolinput = (params) => {
     lastArgs = (params.arguments ?? {}) as Args;
     lastCall = { tool: app.getHostContext()?.toolInfo?.tool.name, args: lastArgs };
+    sharedCall = { tool: lastCall.tool, args: lastArgs };
     setStatus(t("loading"), "loading");
   };
   app.ontoolresult = (result) => {
@@ -192,6 +236,8 @@ export function startView(name: string, handlers: ViewHandlers): App {
       setStatus("");
       // before the rendering: a view may hide it for what it shows
       if (handlers.refresh) showRefresh(true);
+      // a host without the tool in its context: the tool of the kind of its result
+      setShared(sharedCall.tool ?? TOOL_OF_KIND[r.structuredContent.kind] ?? "", lastArgs);
       handlers.render(structuredData(r) as { kind: string }, lastArgs);
     } else {
       setStatus(textOf(r));
@@ -224,6 +270,12 @@ export function startView(name: string, handlers: ViewHandlers): App {
   document.getElementById("fullscreen")?.addEventListener("click", () =>
     requestDisplayMode(isFullscreen() ? "inline" : "fullscreen"),
   );
+  // the page of what the view shows, with its share panel, opened by the host: the sandbox of the view may block it
+  shareButton()?.addEventListener("click", () => {
+    const origin = shareOrigin();
+    const url = origin && sharedCall.tool ? shareLink(origin, sharedCall.tool, sharedCall.args, language()) : undefined;
+    if (url) app.openLink({ url }).catch(() => window.open(url, "_blank", "noopener"));
+  });
   // the links (of the alerts) are opened by the host: the sandbox of the view may block them
   document.addEventListener("click", (event) => {
     const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>("a[data-link]");

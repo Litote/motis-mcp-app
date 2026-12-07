@@ -116,7 +116,7 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
         alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
     )
-    val views = loadViews(config.tiles)
+    val views = loadViews(config.tiles, config.publicUrl)
     val cityStations = config.cityStationsStore()
     val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, views, cityStations, viewDomain, host = host) }
 
