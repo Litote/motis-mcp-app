@@ -1,17 +1,22 @@
 {
   "home.tagline": "Kollektivtrafik i hela världen: tidtabeller, resor, linjer och delad mobilitet.",
-  "home.intro.before": "Utifrån öppna data från trafiknät i hela världen, realtid inräknad, samlade av ",
-  "home.intro.after": ". Slå upp dem direkt eller fråga en assistent.",
+  "home.intro.before": "Utifrån öppna data (open data) från trafiknät i hela världen, realtid inräknad, samlade av öppen källkod-projekten ",
+  "home.intro.and": " och ",
+  "home.intro.after": ". Slå upp dem direkt eller fråga en bot.",
+  "home.quick.title": "Exempel:",
   "home.views.title": "Slå upp direkt",
   "home.views.intro": "Välj en vy och fyll i dess formulär, utan konto. Varje vy har sin egen adress: spara den som bokmärke, dela den eller bädda in den på en webbplats.",
   "home.views.example": "Exempel:",
+  "home.views.more": "Alla vyer",
   "home.view.departures": "Nästa avgångar eller ankomster från en hållplats, i stil med tavlorna i dess land.",
   "home.view.journey": "Resvägarna mellan två platser.",
   "home.view.area": "Hållplatser och linjer runt en plats, på en karta.",
   "home.view.reach": "Hur långt man kommer med kollektivtrafik på en given tid.",
   "home.view.rentals": "Lånecyklar, elsparkcyklar och bilpoolsbilar tillgängliga runt en plats.",
-  "home.assistant.title": "Fråga en assistent",
-  "home.assistant.intro": "Ställ dina frågor med vanliga ord: en AI-assistent slår upp dem åt dig och svarar med samma vyer. Till exempel:",
+  "home.assistant.title": "Fråga en bot",
+  "home.assistant.intro": "Ställ dina frågor på naturligt språk: en bot slår upp dem åt dig och svarar med samma vyer.",
+  "home.assistant.more": "Så fungerar det",
+  "home.assistant.forExample": "Till exempel:",
   "home.example.departures": "”Nästa avgångar från Lyon Part-Dieu”",
   "home.example.journey": "”Hur tar jag mig från Paris Gare de Lyon till Avignon TGV?”",
   "home.example.reachable": "”Vart kan jag komma på 30 minuter från Bellecour?”",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Kopiera texten",
   "viewer.embed": "Inbäddningskod",
   "viewer.copyEmbed": "Kopiera koden",
-  "viewer.assistant": "Fråga assistenten {title}"
+  "viewer.assistant": "Fråga boten {title}"
 }

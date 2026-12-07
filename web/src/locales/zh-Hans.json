@@ -1,17 +1,22 @@
 {
   "home.tagline": "全球公共交通：时刻表、路线规划、线路和共享出行。",
-  "home.intro.before": "基于全球交通网络的开放数据（含实时数据），由 ",
-  "home.intro.after": " 汇集。可以直接查询，也可以询问助手。",
+  "home.intro.before": "基于全球交通网络的开放数据（open data，含实时数据），由开源项目 ",
+  "home.intro.and": " 和 ",
+  "home.intro.after": " 汇集。可以直接查询，也可以询问机器人。",
+  "home.quick.title": "示例：",
   "home.views.title": "直接查询",
   "home.views.intro": "选择一个视图并填写表单，无需账号。每个视图都有自己的地址：可以加入书签、分享或嵌入网站。",
   "home.views.example": "示例：",
+  "home.views.more": "全部视图",
   "home.view.departures": "某个站点接下来的出发或到达，采用其所在国家的显示屏样式。",
   "home.view.journey": "两地之间的路线。",
   "home.view.area": "某地周围的站点和线路，显示在地图上。",
   "home.view.reach": "在给定时间内乘公共交通能到多远。",
   "home.view.rentals": "某地周围可用的共享单车、滑板车和汽车。",
-  "home.assistant.title": "询问助手",
-  "home.assistant.intro": "用日常语言提问：AI 助手会为你查询，并用同样的视图回答。例如：",
+  "home.assistant.title": "问机器人",
+  "home.assistant.intro": "用自然语言提问：机器人会为你查询，并用同样的视图回答。",
+  "home.assistant.more": "使用方法",
+  "home.assistant.forExample": "例如：",
   "home.example.departures": "“Lyon Part-Dieu 接下来的出发班次”",
   "home.example.journey": "“从 Paris Gare de Lyon 怎么去 Avignon TGV？”",
   "home.example.reachable": "“从 Bellecour 出发 30 分钟内能到哪里？”",
@@ -136,5 +141,5 @@
   "viewer.copyAltText": "复制文本",
   "viewer.embed": "嵌入代码",
   "viewer.copyEmbed": "复制代码",
-  "viewer.assistant": "询问 {title} 助手"
+  "viewer.assistant": "询问 {title} 机器人"
 }

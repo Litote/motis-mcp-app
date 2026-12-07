@@ -76,65 +76,90 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
       <p>
         {t("home.intro.before")}
         <a href="https://transitous.org/">Transitous</a>
+        {t("home.intro.and")}
+        <a href="https://github.com/motis-project/motis">MOTIS</a>
         {t("home.intro.after")}
       </p>
 
-      <h2>{t("home.views.title")}</h2>
-      <p>{t("home.views.intro")}</p>
-      <ul className="home-views">
-        {HOME_VIEWS.map(({ view, title, description }) => {
+      <p className="home-quick-title">{t("home.quick.title")}</p>
+      <ul className="home-quick">
+        {HOME_VIEWS.map(({ view, title }) => {
           const example = homeExamples(language())[view];
           return (
-            <li key={view}>
-              <a className="home-view-title" href={viewLink(view)}>
-                {t(title)}
-              </a>
-              <span>{t(description)}</span>
-              {example && (
-                <span className="home-view-example">
-                  {t("home.views.example")} <a href={viewLink(view, example.args)}>{example.label}</a>
-                </span>
-              )}
-            </li>
+            example && (
+              <li key={view}>
+                <span className="home-quick-view">{t(title)}</span>
+                <a href={viewLink(view, example.args)}>{example.label}</a>
+              </li>
+            )
           );
         })}
       </ul>
 
+      <h2>{t("home.views.title")}</h2>
+      <p>{t("home.views.intro")}</p>
+      <details className="home-more">
+        <summary>{t("home.views.more")}</summary>
+        <ul className="home-views">
+          {HOME_VIEWS.map(({ view, title, description }) => {
+            const example = homeExamples(language())[view];
+            return (
+              <li key={view}>
+                <a className="home-view-title" href={viewLink(view)}>
+                  {t(title)}
+                </a>
+                <span>{t(description)}</span>
+                {example && (
+                  <span className="home-view-example">
+                    {t("home.views.example")} <a href={viewLink(view, example.args)}>{example.label}</a>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+
       <h2>{t("home.assistant.title")}</h2>
       <p>{t("home.assistant.intro")}</p>
-      <ul className="home-examples">
-        <li>{t("home.example.departures")}</li>
-        <li>{t("home.example.journey")}</li>
-        <li>{t("home.example.reachable")}</li>
-      </ul>
-      {/* the screenshot shows the English interface */}
-      {language() === "en" && (
-        <img className="home-screenshot" src="/home-journey.png" alt={t("home.screenshotAlt")} width={669} height={864} />
-      )}
-      <ol className="home-steps">
-        <li>
-          {t("home.step1.before")}
-          <a href="https://openrouter.ai/">OpenRouter</a>
-          {t("home.step1.after", { button: t("login.button") })}
-        </li>
-        <li>{t("home.step2")}</li>
-        <li>{t("home.step3")}</li>
-      </ol>
-      <p>{t("home.privacy")}</p>
-      {message && <p className="login-error">{message}</p>}
-      <button type="button" className="primary" onClick={() => void startLogin()}>
-        {t("login.button")}
-      </button>
-      <form onSubmit={submit} className="login-key">
-        <input
-          type="password"
-          placeholder={t("login.keyPlaceholder")}
-          value={pasted}
-          onChange={(e) => setPasted(e.target.value)}
-          autoComplete="off"
-        />
-        <button type="submit">{t("login.useKey")}</button>
-      </form>
+      {/* open with a login error, which is shown in it */}
+      <details className="home-more" open={message !== null || undefined}>
+        <summary>{t("home.assistant.more")}</summary>
+        <p>{t("home.assistant.forExample")}</p>
+        <ul className="home-examples">
+          <li>{t("home.example.departures")}</li>
+          <li>{t("home.example.journey")}</li>
+          <li>{t("home.example.reachable")}</li>
+        </ul>
+        {/* the screenshot shows the English interface */}
+        {language() === "en" && (
+          <img className="home-screenshot" src="/home-journey.png" alt={t("home.screenshotAlt")} width={669} height={864} />
+        )}
+        <ol className="home-steps">
+          <li>
+            {t("home.step1.before")}
+            <a href="https://openrouter.ai/">OpenRouter</a>
+            {t("home.step1.after", { button: t("login.button") })}
+          </li>
+          <li>{t("home.step2")}</li>
+          <li>{t("home.step3")}</li>
+        </ol>
+        <p>{t("home.privacy")}</p>
+        {message && <p className="login-error">{message}</p>}
+        <button type="button" className="primary" onClick={() => void startLogin()}>
+          {t("login.button")}
+        </button>
+        <form onSubmit={submit} className="login-key">
+          <input
+            type="password"
+            placeholder={t("login.keyPlaceholder")}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+            autoComplete="off"
+          />
+          <button type="submit">{t("login.useKey")}</button>
+        </form>
+      </details>
       <p className="home-attribution">
         {t("home.attribution.before")}
         <a href="https://transitous.org/sources/">{t("home.attribution.sources")}</a>

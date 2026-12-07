@@ -1,17 +1,22 @@
 {
   "home.tagline": "Kollektivtransport i hele verden: rutetider, reiseforslag, linjer og delt mobilitet.",
-  "home.intro.before": "Fra åpne data fra transportnett i hele verden, sanntid inkludert, samlet av ",
-  "home.intro.after": ". Slå dem opp direkte, eller spør en assistent.",
+  "home.intro.before": "Fra åpne data (open data) fra transportnett i hele verden, sanntid inkludert, samlet av åpen kildekode-prosjektene ",
+  "home.intro.and": " og ",
+  "home.intro.after": ". Slå dem opp direkte, eller spør en bot.",
+  "home.quick.title": "Eksempler:",
   "home.views.title": "Slå opp direkte",
   "home.views.intro": "Velg en visning og fyll ut skjemaet, uten konto. Hver visning har sin egen adresse: lagre den som bokmerke, del den eller bygg den inn på et nettsted.",
   "home.views.example": "Eksempel:",
+  "home.views.more": "Alle visningene",
   "home.view.departures": "De neste avgangene eller ankomstene fra et stoppested, i stil med tavlene i landet.",
   "home.view.journey": "Reiseforslag mellom to steder.",
   "home.view.area": "Stoppesteder og linjer rundt et sted, på et kart.",
   "home.view.reach": "Hvor langt man kommer med kollektivtransport på en gitt tid.",
   "home.view.rentals": "Bysykler, sparkesykler og delebiler tilgjengelige rundt et sted.",
-  "home.assistant.title": "Spør en assistent",
-  "home.assistant.intro": "Still spørsmålene dine med vanlige ord: en KI-assistent slår dem opp for deg og svarer med de samme visningene. For eksempel:",
+  "home.assistant.title": "Spør en bot",
+  "home.assistant.intro": "Still spørsmålene dine på naturlig språk: en bot slår dem opp for deg og svarer med de samme visningene.",
+  "home.assistant.more": "Slik fungerer det",
+  "home.assistant.forExample": "For eksempel:",
   "home.example.departures": "«Neste avganger fra Lyon Part-Dieu»",
   "home.example.journey": "«Hvordan kommer jeg meg fra Paris Gare de Lyon til Avignon TGV?»",
   "home.example.reachable": "«Hvor kan jeg komme på 30 minutter fra Bellecour?»",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Kopier teksten",
   "viewer.embed": "Innbyggingskode",
   "viewer.copyEmbed": "Kopier koden",
-  "viewer.assistant": "Spør assistenten {title}"
+  "viewer.assistant": "Spør boten {title}"
 }

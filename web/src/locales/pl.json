@@ -1,17 +1,22 @@
 {
   "home.tagline": "Transport publiczny na całym świecie: rozkłady, trasy, linie i współdzielona mobilność.",
-  "home.intro.before": "Na podstawie otwartych danych sieci transportowych z całego świata, w tym w czasie rzeczywistym, zebranych przez ",
-  "home.intro.after": ". Sprawdź je bezpośrednio lub zapytaj asystenta.",
+  "home.intro.before": "Na podstawie otwartych danych (open data) sieci transportowych z całego świata, w tym w czasie rzeczywistym, zebranych przez projekty open source ",
+  "home.intro.and": " i ",
+  "home.intro.after": ". Sprawdź je bezpośrednio lub zapytaj bota.",
+  "home.quick.title": "Przykłady:",
   "home.views.title": "Sprawdź bezpośrednio",
   "home.views.intro": "Wybierz widok i wypełnij jego formularz, bez konta. Każdy widok ma swój adres: dodaj go do zakładek, udostępnij lub osadź na stronie.",
   "home.views.example": "Przykład:",
+  "home.views.more": "Wszystkie widoki",
   "home.view.departures": "Najbliższe odjazdy lub przyjazdy z przystanku, w stylu tablic jego kraju.",
   "home.view.journey": "Trasy między dwoma miejscami.",
   "home.view.area": "Przystanki i linie wokół miejsca, na mapie.",
   "home.view.reach": "Jak daleko można dojechać transportem publicznym w danym czasie.",
   "home.view.rentals": "Rowery, hulajnogi i samochody na minuty dostępne wokół miejsca.",
-  "home.assistant.title": "Zapytaj asystenta",
-  "home.assistant.intro": "Zadawaj pytania zwykłym językiem: asystent AI sprawdzi je za ciebie i odpowie tymi samymi widokami. Na przykład:",
+  "home.assistant.title": "Zapytaj bota",
+  "home.assistant.intro": "Zadawaj pytania językiem naturalnym: bot sprawdzi je za ciebie i odpowie tymi samymi widokami.",
+  "home.assistant.more": "Jak to działa",
+  "home.assistant.forExample": "Na przykład:",
   "home.example.departures": "„Najbliższe odjazdy z Lyon Part-Dieu”",
   "home.example.journey": "„Jak dojechać z Paris Gare de Lyon do Avignon TGV?”",
   "home.example.reachable": "„Dokąd dojadę w 30 minut z Bellecour?”",
@@ -139,5 +144,5 @@
   "viewer.copyAltText": "Kopiuj tekst",
   "viewer.embed": "Kod do osadzenia",
   "viewer.copyEmbed": "Kopiuj kod",
-  "viewer.assistant": "Zapytaj asystenta {title}"
+  "viewer.assistant": "Zapytaj bota {title}"
 }
