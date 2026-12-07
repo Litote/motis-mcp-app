@@ -1,5 +1,16 @@
 package org.litote.motis.mcp
 
+import kotlin.time.Clock
+import org.litote.motis.mcp.cache.DataUpdate
+import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import org.litote.motis.mcp.cache.NoSharedCache
+import org.litote.motis.mcp.cache.SHARED_CACHE_SCOPE
+import org.litote.motis.mcp.cache.SharedCache
+import org.litote.motis.mcp.cache.SharedTier
+import kotlin.time.Duration.Companion.days
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -172,6 +183,11 @@ class MotisGateway(
     private val alertSources: List<AlertSource> = emptyList(),
     private val repairShapes: Boolean = true,
     private val logShapeRepair: (String) -> Unit = { message -> logger.warn { message } },
+    /** Second level of the caches of the static responses, shared by the processes (DynamoDB on AWS). */
+    private val sharedCache: SharedCache = NoSharedCache,
+    /** The daily switch of the MOTIS server to newly imported data, until which the geocodings are kept; null: unknown. */
+    dataUpdate: DataUpdate? = null,
+    clock: Clock = Clock.System,
 ) {
     private val client = Client(configuration)
     private val geocodeClient = GeocodeClient(configuration)
@@ -187,7 +203,36 @@ class MotisGateway(
         val language: List<String>?,
     )
 
-    private val geocodeCache = TtlCache<GeocodeKey, List<Match>>(maxSize = 1000, ttl = 1.hours, timeSource, name = "geocode")
+    /**
+     * Geocodings, shared until the next switch of the server to the data it imported in the night ([dataUpdate]: the ids
+     * of the stops may change then, MOTIS giving no version of its data to put in the key), 6 hours when unknown: only
+     * those of public places, never a query near a position (that of a
+     * user), with a number (a house number, before or after the street) or finding an address (that of a user), nor one
+     * finding nothing (a stop added since).
+     */
+    private val geocodeCache =
+        TtlCache<GeocodeKey, List<Match>>(
+            maxSize = 1000,
+            ttl = 1.hours,
+            timeSource,
+            name = "geocode",
+            shared =
+                SharedTier(
+                    sharedCache,
+                    ttl = { dataUpdate?.untilNext(clock.now()) ?: 6.hours },
+                    ListSerializer(Match.serializer()),
+                    key = { key ->
+                        key.takeIf { it.near == null && it.text.none(Char::isDigit) }?.let {
+                            // in JSON: a part can hold any character, a separator too
+                            "geocode:v2:" +
+                                Json.encodeToString(
+                                    listOf(it.text, it.types?.joinToString(","), it.numResults?.toString(), it.language?.joinToString(",")),
+                                )
+                        }
+                    },
+                    share = { matches -> matches.isNotEmpty() && matches.none { it.type == LocationType.ADDRESS } },
+                ),
+        )
     private val healthCache = TtlCache<Unit, HealthResponse>(maxSize = 1, ttl = 1.minutes, timeSource, name = "health")
     private val initialCache = TtlCache<Unit, MapClient.InitialResponseBody>(maxSize = 1, ttl = 1.hours, timeSource, name = "initial")
 
@@ -195,12 +240,17 @@ class MotisGateway(
     private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
 
     /**
-     * Starts loading the feeds of the [overlays] and [alertSources] in the background, without waiting for them: called
-     * when a Lambda instance starts, its first tool calls do not load them (0.4 to 0.8 s each in December 2026).
+     * Starts loading the feeds of the [overlays] and [alertSources], and opening the connection of the [sharedCache], in
+     * the background, without waiting for them: called when a Lambda instance starts, its first tool calls do not load
+     * the feeds (0.4 to 0.8 s each in December 2026) nor miss the shared cache while connecting to it. Without [feeds],
+     * the connection only (e.g. a server in stdio, started for a conversation that may not need the feeds).
      */
-    fun prefetchFeeds() {
-        overlays.forEach(RealtimeOverlay::prefetch)
-        alertSources.forEach(AlertSource::prefetch)
+    fun warmUp(feeds: Boolean = true) {
+        if (feeds) {
+            overlays.forEach(RealtimeOverlay::prefetch)
+            alertSources.forEach(AlertSource::prefetch)
+        }
+        if (sharedCache !== NoSharedCache) SHARED_CACHE_SCOPE.launch { sharedCache.warmUp() }
     }
 
     /**
@@ -230,13 +280,22 @@ class MotisGateway(
      * (several MOTIS calls). Not cached when empty: a quiet period or a transient MOTIS answer would hide the tabs.
      */
     internal val stationLines =
-        TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines") { it.isNotEmpty() }
+        TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines", keep = { it.isNotEmpty() })
 
     /**
      * Countries of the railway stations by coordinates (the same station in two feeds); not cached when unknown (a
      * transient MOTIS failure).
      */
-    private val countryCache = TtlCache<Pair<Double, Double>, String>(maxSize = 1000, ttl = 24.hours, timeSource, name = "country") { it.isNotEmpty() }
+    private val countryCache =
+        TtlCache<Pair<Double, Double>, String>(
+            maxSize = 1000,
+            ttl = 24.hours,
+            timeSource,
+            name = "country",
+            keep = { it.isNotEmpty() },
+            // shared 30 days: the coordinates of stations
+            shared = SharedTier(sharedCache, ttl = { 30.days }, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }),
+        )
 
     /**
      * Country (ISO 3166-1 alpha-2) of the place at [lat], [lon], from the geocoding of its coordinates: null when unknown,

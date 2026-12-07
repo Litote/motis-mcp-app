@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import org.litote.motis.mcp.cache.SharedTier
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -16,8 +17,11 @@ import kotlin.time.TimeSource
  * Failures are not cached (the exception of [getOrPut] loader propagates), nor the values rejected by [keep].
  * Concurrent misses of a key share a single load, e.g. the lines of a station asked by several clients (5 MOTIS calls).
  *
+ * With a [shared] tier, a miss reads the shared cache (DynamoDB on AWS) before loading the value, and a value loaded is
+ * written to it by the call that loaded it, once the calls waiting for it got it, when [keep] keeps it.
+ *
  * With a [name], the lookups are counted in the measures of the tool call ([CallStats]): a hit when the value is cached
- * or loaded by another call, a miss when this call loads it.
+ * or loaded by another call, a miss when this call loads it; those of the [shared] tier as `<name>-shared`.
  */
 internal class TtlCache<K : Any, V : Any>(
     private val maxSize: Int,
@@ -27,6 +31,7 @@ internal class TtlCache<K : Any, V : Any>(
     private val maxWeight: Long = Long.MAX_VALUE,
     private val weight: (V) -> Long = { 0 },
     private val keep: (V) -> Boolean = { true },
+    private val shared: SharedTier<K, V>? = null,
 ) {
     private class Entry<V>(val value: V, val expiry: TimeMark, val weight: Long)
 
@@ -43,18 +48,27 @@ internal class TtlCache<K : Any, V : Any>(
         entries.remove(key)?.let { totalWeight -= it.weight }
     }
 
-    /** Keeps [value] under [key], evicting the least recently used entries beyond [maxSize] or [maxWeight]. */
-    private fun put(key: K, value: V) {
+    /**
+     * Keeps [value] under [key] for [ttl] at most (a value of the [shared] tier, as long as it is still kept there),
+     * evicting the least recently used entries beyond [maxSize] or [maxWeight].
+     */
+    private fun put(key: K, value: V, maxTtl: Duration = ttl) {
         val valueWeight = weight(value)
         remove(key)
         if (valueWeight > maxWeight) return
-        entries[key] = Entry(value, timeSource.markNow() + ttl, valueWeight)
+        entries[key] = Entry(value, timeSource.markNow() + minOf(ttl, maxTtl), valueWeight)
         totalWeight += valueWeight
         val eldest = entries.entries.iterator()
         while (entries.size > maxSize || totalWeight > maxWeight) {
             totalWeight -= eldest.next().value.weight
             eldest.remove()
         }
+    }
+
+    /** The value of [key] in the [shared] tier, null without one. */
+    private suspend fun readShared(key: K): SharedTier.Shared<V>? {
+        val tier = shared?.takeIf { it.shares(key) } ?: return null
+        return tier.read(key).also { value -> name?.let { recordCacheLookup("$it-shared", hit = value != null) } }
     }
 
     /** Loads in progress, guarded by [entries]. */
@@ -90,18 +104,29 @@ internal class TtlCache<K : Any, V : Any>(
                 getOrPut(key, load)
             }
         }
+        return loadFor(key, pending, load)
+    }
+
+    /** Loads the value of [key] for the calls waiting for [pending]: from the [shared] tier, else by [load]. */
+    private suspend fun loadFor(key: K, pending: CompletableDeferred<V>, load: suspend () -> V): V {
+        val fromShared: SharedTier.Shared<V>?
+        val value: V
         try {
-            val value = load()
+            fromShared = readShared(key)
+            value = fromShared?.value ?: load()
             synchronized(entries) {
-                if (keep(value)) put(key, value)
+                // a value of the shared tier kept in memory no longer than there (e.g. until the next data import)
+                if (keep(value)) put(key, value, fromShared?.ttl ?: shared?.ttl() ?: ttl)
                 loads.remove(key)
             }
             pending.complete(value)
-            return value
         } catch (e: Throwable) {
-            synchronized(entries) { loads.remove(key) }
+            synchronized(entries) { if (loads[key] === pending) loads.remove(key) }
             pending.completeExceptionally(e)
             throw e
         }
+        // after the calls waiting for it got the value, by this call (not in the background: see SharedTier)
+        if (fromShared == null && keep(value)) shared?.write(key, value)
+        return value
     }
 }

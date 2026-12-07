@@ -1,5 +1,9 @@
 package org.litote.motis.mcp
 
+import org.litote.motis.mcp.cache.DataUpdate
+import org.litote.motis.mcp.cache.DynamoDbSharedCache
+import org.litote.motis.mcp.cache.NoSharedCache
+import org.litote.motis.mcp.cache.SharedCache
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineFactory
@@ -106,7 +110,10 @@ internal const val MAX_REQUESTS_PER_HOST = 16
  * [org.litote.motis.mcp.dto.LegGeometry].
  *
  * [cityStationsTable] is the DynamoDB table of the stations of the journeys between cities (in [awsRegion]), null to
- * keep them in memory, see [CityJourneys]. [dynamoDbEndpoint] replaces the endpoint of the region, e.g. DynamoDB Local.
+ * keep them in memory, see [CityJourneys]. [responseCacheTable] is the DynamoDB table of the responses of MOTIS shared
+ * by the processes (in [awsRegion]), null for none, see [DynamoDbSharedCache]; [dataUpdate] is the daily switch of the
+ * MOTIS server to the data it imported, until which its geocodings are kept (that of Transitous by default with it). [dynamoDbEndpoint] replaces the endpoint
+ * of the region, e.g. DynamoDB Local.
  *
  * [identity] is the title and the website of the instance shown by the MCP clients.
  *
@@ -126,6 +133,8 @@ data class MotisMcpConfig(
     val sncfRealtime: Boolean = true,
     val repairShapes: Boolean = true,
     val cityStationsTable: String? = null,
+    val responseCacheTable: String? = null,
+    val dataUpdate: DataUpdate? = null,
     val awsRegion: String? = null,
     val dynamoDbEndpoint: String? = null,
     val identity: ServerIdentity = ServerIdentity(),
@@ -136,6 +145,9 @@ data class MotisMcpConfig(
     val publicUrl: String? = null,
 ) {
     init {
+        // checked here, with the other settings: a usage error rather than a failure of the first tool call
+        require(cityStationsTable == null || awsRegion != null) { "AWS_REGION is required with MOTIS_CITY_STATIONS_TABLE" }
+        require(responseCacheTable == null || awsRegion != null) { "AWS_REGION is required with MOTIS_RESPONSE_CACHE_TABLE" }
         require(contact != null || !isTransitous(baseUrl)) {
             "MOTIS_APP_CONTACT is required with Transitous (e-mail address or website URL, sent in the User-Agent)"
         }
@@ -180,6 +192,20 @@ data class MotisMcpConfig(
                 dynamoDbEndpoint,
             )
         } ?: InMemoryCityStationsStore()
+
+    /** Second level of the caches of the responses of MOTIS ([responseCacheTable]): created once, shared by the server instances. */
+    fun sharedCache(): SharedCache = sharedCacheInstance
+
+    private val sharedCacheInstance: SharedCache by lazy {
+        responseCacheTable?.let { table ->
+            DynamoDbSharedCache.create(
+                table,
+                namespace = baseUrl,
+                region = requireNotNull(awsRegion) { "AWS_REGION is required with MOTIS_RESPONSE_CACHE_TABLE" },
+                endpoint = dynamoDbEndpoint,
+            )
+        } ?: NoSharedCache
+    }
 
     /** Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
     fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<RealtimeOverlay> =
@@ -273,6 +299,10 @@ data class MotisMcpConfig(
                 sncfRealtime = env.boolean("MOTIS_SNCF_REALTIME") ?: true,
                 repairShapes = env.boolean("MOTIS_REPAIR_SHAPES") ?: true,
                 cityStationsTable = env["MOTIS_CITY_STATIONS_TABLE"]?.takeIf { it.isNotBlank() },
+                responseCacheTable = env["MOTIS_RESPONSE_CACHE_TABLE"]?.takeIf { it.isNotBlank() },
+                dataUpdate =
+                    env["MOTIS_DATA_UPDATE_TIME"]?.takeIf { it.isNotBlank() }?.let(DataUpdate::parse)
+                        ?: DataUpdate.TRANSITOUS.takeIf { isTransitous(env["MOTIS_BASE_URL"]?.takeIf { it.isNotBlank() } ?: DEFAULT_BASE_URL) },
                 awsRegion = (env["AWS_REGION"] ?: env["AWS_DEFAULT_REGION"])?.takeIf { it.isNotBlank() },
                 dynamoDbEndpoint = env["AWS_ENDPOINT_URL_DYNAMODB"]?.takeIf { it.isNotBlank() },
                 identity =

@@ -400,7 +400,7 @@ class SncfFeedsTest {
             val alerts = SncfAlerts(client(), "tests", store = store, clock = clock, backgroundScope = refreshes)
             val gateway = MotisGateway(MotisMcpConfig(contact = "https://example.org/tests").clientConfiguration(), overlays = listOf(overlay()), alertSources = listOf(alerts))
 
-            gateway.prefetchFeeds()
+            gateway.warmUp()
             awaitRefreshes()
 
             assertEquals(3, store.reads)

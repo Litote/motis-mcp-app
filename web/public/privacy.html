@@ -19,7 +19,7 @@
 
       <section id="en" lang="en">
         <h1>Privacy policy</h1>
-        <p class="updated">Last updated: 3 December 2026</p>
+        <p class="updated">Last updated: 7 December 2026</p>
 
         <p>
           Errance is a free, non-commercial service that answers questions about public transport: an MCP
@@ -42,7 +42,7 @@
         <ul>
           <li>
             The arguments are processed in memory for the duration of the request and are <strong>not stored</strong>,
-            except in the logs below, when they are enabled.
+            except in the logs below, when they are enabled, and in the search cache below.
           </li>
           <li>
             <strong>Logs</strong>: to help fix a problem, the requests <strong>may</strong> be logged, one line per
@@ -68,6 +68,12 @@
             <strong>Station cache</strong>: for journeys between two cities, the stations found (e.g. “Paris – Nantes:
             Paris Montparnasse, Massy TGV”) are cached in a database to answer faster, for 30 days. This cache is
             shared by all users and is not linked to any of them.
+          </li>
+          <li>
+            <strong>Search cache</strong>: the places found by searching a stop, a station, a city or a point of
+            interest are cached in a database until the next nightly update of the timetables (at most a day), keyed by a hash of the search (which can reveal it), to answer
+            faster; never a search containing a number or finding an address, nor a search around a position. The countries of the stations
+            are cached for 30 days. This cache is shared by all users and is not linked to any of them.
           </li>
           <li>
             Transitous receives the parameters of the query from the server (places, coordinates, times), never your IP
@@ -167,7 +173,7 @@
 
       <section id="fr" lang="fr">
         <h1>Politique de confidentialité</h1>
-        <p class="updated">Dernière mise à jour : 3 décembre 2026</p>
+        <p class="updated">Dernière mise à jour : 7 décembre 2026</p>
 
         <p>
           Errance est un service gratuit et non commercial qui répond à des questions sur les transports en
@@ -190,7 +196,7 @@
         <ul>
           <li>
             Les arguments sont traités en mémoire le temps de la requête et ne sont <strong>pas conservés</strong>,
-            sauf dans les journaux ci-dessous, quand ils sont activés.
+            sauf dans les journaux ci-dessous, quand ils sont activés, et dans le cache des recherches ci-dessous.
           </li>
           <li>
             <strong>Journaux</strong> : pour aider à corriger un problème, les requêtes <strong>peuvent</strong> être
@@ -218,6 +224,12 @@
             <strong>Cache des gares</strong> : pour les trajets entre deux villes, les gares trouvées (par exemple
             « Paris – Nantes : Paris Montparnasse, Massy TGV ») sont gardées 30 jours dans une base de données, pour
             répondre plus vite. Ce cache est commun à tous les utilisateurs et n'est lié à aucun d'eux.
+          </li>
+          <li>
+            <strong>Cache des recherches</strong> : les lieux trouvés en cherchant un arrêt, une gare, une ville ou un
+            lieu public sont gardés dans une base de données jusqu'à la prochaine mise à jour nocturne des horaires (au plus un jour), sous un hachage de la recherche (qui permet de la retrouver), pour répondre plus vite ; jamais une recherche qui contient un numéro ou trouve une adresse, ni une recherche autour d'une
+            position. Les pays des gares sont gardés 30 jours. Ce cache est commun à tous les utilisateurs et n'est lié
+            à aucun d'eux.
           </li>
           <li>
             Transitous reçoit du serveur les paramètres de la recherche (lieux, coordonnées, heures), jamais votre

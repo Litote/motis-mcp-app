@@ -115,7 +115,11 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
         overlays = config.realtimeOverlays(motis.userAgent),
         alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
+        sharedCache = config.sharedCache(),
+        dataUpdate = config.dataUpdate,
     )
+    // the connection to the shared cache opened before the first tool call; the feeds by a long-running HTTP server only
+    gateway.warmUp(feeds = options.http)
     val views = loadViews(config.tiles, config.publicUrl)
     val cityStations = config.cityStationsStore()
     val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, views, cityStations, viewDomain, host = host) }
