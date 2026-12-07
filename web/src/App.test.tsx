@@ -68,7 +68,8 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Errance" })).toBeDefined();
-    expect(document.title).toBe("Errance");
+    // the title of the page is set by an effect, after the render of the heading
+    await waitFor(() => expect(document.title).toBe("Errance"));
     expect(screen.getByText("Privacy").getAttribute("href")).toBe("/privacy.html");
     expect(screen.getByText("Terms of use").getAttribute("href")).toBe("/terms.html");
   });
