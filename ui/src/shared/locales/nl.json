@@ -63,6 +63,7 @@
   "itinerary.nonstop": "zonder tussenstops",
   "itinerary.otherDepartures": "Andere vertrekken naar {stop}",
   "itinerary.noOtherDeparture": "Geen ander vertrek",
+  "itinerary.fullBoard": "Volledig vertrekbord",
   "itinerary.options": "Opties",
   "itinerary.start": "Vertrek",
   "itinerary.end": "Bestemming",

@@ -48,6 +48,15 @@ class AppResourcesTest {
     }
 
     @Test
+    fun `the public origin of the web app is given to the views when configured, to share them`() {
+        val load = { view: UiView -> "<html><head></head><body>${view.name}</body></html>" }
+
+        val shared = loadViews(MapTiles(), "https://errance.example.org", load)[UiView.DEPARTURES].html
+        assertTrue(shared.contains("</script><script type=\"application/json\" id=\"motis-site\">{\"publicUrl\":\"https://errance.example.org\"}</script></head>"), shared)
+        assertTrue("motis-site" !in loadViews(MapTiles(), load = load)[UiView.DEPARTURES].html)
+    }
+
+    @Test
     fun `the URI of a view changes with its HTML only`() {
         val html = "<html><head></head><body>A</body></html>"
         val view = AppView(UiView.EXPLORER, html)

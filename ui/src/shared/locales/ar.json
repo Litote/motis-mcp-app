@@ -71,6 +71,7 @@
   "itinerary.nonstop": "بدون توقف",
   "itinerary.otherDepartures": "رحلات أخرى إلى {stop}",
   "itinerary.noOtherDeparture": "لا توجد رحلات أخرى",
+  "itinerary.fullBoard": "لوحة المغادرة الكاملة",
   "itinerary.options": "خيارات",
   "itinerary.start": "الانطلاق",
   "itinerary.end": "الوجهة",

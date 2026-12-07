@@ -24,7 +24,7 @@ export class FakeApp {
     styles: { variables: { "--color-text-primary": "#000" }, css: { fonts: "@font-face {}" } },
     safeAreaInsets: { top: 1, right: 2, bottom: 3, left: 4 },
   };
-  hostCapabilities: Record<string, unknown> | undefined = { serverTools: {}, updateModelContext: { text: {} } };
+  hostCapabilities: Record<string, unknown> | undefined = { serverTools: {}, updateModelContext: { text: {} }, openLinks: {} };
   connect = vi.fn(async () => undefined);
   callServerTool = vi.fn();
   updateModelContext = vi.fn(async (_params: { content: Array<{ type: string; text: string }> }) => ({}));
@@ -73,10 +73,13 @@ export function fixture<T = Record<string, unknown>>(name: string): T {
   return JSON.parse(readFileSync(resolve("src/test", `${name}.json`), "utf8")) as T;
 }
 
-/** Loads the body of src/<view>.html, then runs the script of the view: returns its host. */
-export async function loadView(view: string): Promise<FakeApp> {
+/**
+ * Loads the body of src/<view>.html, then runs the script of the view: returns its host. With [site], the public origin of
+ * the web app given by the server, to share the view.
+ */
+export async function loadView(view: string, site?: string): Promise<FakeApp> {
   const html = readFileSync(resolve("src", `${view}.html`), "utf8");
-  document.head.innerHTML = "";
+  document.head.innerHTML = site ? `<script type="application/json" id="motis-site">${JSON.stringify({ publicUrl: site })}</script>` : "";
   document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.indexOf("</body>"));
   vi.resetModules();
   await import(`../${view}.ts`);

@@ -61,6 +61,7 @@
   "itinerary.nonstop": "무정차",
   "itinerary.otherDepartures": "{stop} 방면 다른 출발편",
   "itinerary.noOtherDeparture": "다른 출발편 없음",
+  "itinerary.fullBoard": "전체 출발 안내판",
   "itinerary.options": "옵션",
   "itinerary.start": "출발지",
   "itinerary.end": "도착지",

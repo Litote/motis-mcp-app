@@ -63,6 +63,7 @@
   "itinerary.nonstop": "χωρίς στάσεις",
   "itinerary.otherDepartures": "Άλλες αναχωρήσεις προς {stop}",
   "itinerary.noOtherDeparture": "Καμία άλλη αναχώρηση",
+  "itinerary.fullBoard": "Πλήρης πίνακας αναχωρήσεων",
   "itinerary.options": "Επιλογές",
   "itinerary.start": "Αφετηρία",
   "itinerary.end": "Προορισμός",

@@ -67,6 +67,7 @@
   "itinerary.nonstop": "без остановок",
   "itinerary.otherDepartures": "Другие отправления до {stop}",
   "itinerary.noOtherDeparture": "Других отправлений нет",
+  "itinerary.fullBoard": "Всё табло отправлений",
   "itinerary.options": "Параметры",
   "itinerary.start": "Откуда",
   "itinerary.end": "Куда",

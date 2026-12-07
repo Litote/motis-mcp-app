@@ -63,6 +63,7 @@
   "itinerary.nonstop": "ara durak yok",
   "itinerary.otherDepartures": "{stop} yönüne diğer kalkışlar",
   "itinerary.noOtherDeparture": "Başka kalkış yok",
+  "itinerary.fullBoard": "Tüm kalkış panosu",
   "itinerary.options": "Seçenekler",
   "itinerary.start": "Nereden",
   "itinerary.end": "Nereye",

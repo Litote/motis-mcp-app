@@ -63,6 +63,7 @@
   "itinerary.nonstop": "utan uppehåll",
   "itinerary.otherDepartures": "Andra avgångar till {stop}",
   "itinerary.noOtherDeparture": "Inga andra avgångar",
+  "itinerary.fullBoard": "Hela avgångstavlan",
   "itinerary.options": "Alternativ",
   "itinerary.start": "Från",
   "itinerary.end": "Till",

@@ -63,6 +63,7 @@
   "itinerary.nonstop": "uten stopp",
   "itinerary.otherDepartures": "Andre avganger til {stop}",
   "itinerary.noOtherDeparture": "Ingen andre avganger",
+  "itinerary.fullBoard": "Hele avgangstavlen",
   "itinerary.options": "Alternativer",
   "itinerary.start": "Fra",
   "itinerary.end": "Til",

@@ -63,6 +63,7 @@
   "itinerary.nonstop": "sem paradas",
   "itinerary.otherDepartures": "Outras partidas para {stop}",
   "itinerary.noOtherDeparture": "Nenhuma outra partida",
+  "itinerary.fullBoard": "Painel de partidas completo",
   "itinerary.options": "Opções",
   "itinerary.start": "Origem",
   "itinerary.end": "Destino",

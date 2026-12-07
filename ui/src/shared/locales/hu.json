@@ -63,6 +63,7 @@
   "itinerary.nonstop": "megállás nélkül",
   "itinerary.otherDepartures": "További indulások ide: {stop}",
   "itinerary.noOtherDeparture": "Nincs más indulás",
+  "itinerary.fullBoard": "Teljes indulási tábla",
   "itinerary.options": "Beállítások",
   "itinerary.start": "Honnan",
   "itinerary.end": "Hová",

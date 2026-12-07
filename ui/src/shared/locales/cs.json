@@ -65,6 +65,7 @@
   "itinerary.nonstop": "bez zastávek",
   "itinerary.otherDepartures": "Další odjezdy do {stop}",
   "itinerary.noOtherDeparture": "Žádný další odjezd",
+  "itinerary.fullBoard": "Celá odjezdová tabule",
   "itinerary.options": "Možnosti",
   "itinerary.start": "Odkud",
   "itinerary.end": "Kam",

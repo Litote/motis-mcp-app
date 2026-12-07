@@ -63,6 +63,7 @@
   "itinerary.nonstop": "nonstop",
   "itinerary.otherDepartures": "Other departures to {stop}",
   "itinerary.noOtherDeparture": "No other departure",
+  "itinerary.fullBoard": "Full departure board",
   "itinerary.options": "Options",
   "itinerary.start": "Start",
   "itinerary.end": "Destination",

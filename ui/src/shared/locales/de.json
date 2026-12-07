@@ -63,6 +63,7 @@
   "itinerary.nonstop": "ohne Halt",
   "itinerary.otherDepartures": "Weitere Abfahrten nach {stop}",
   "itinerary.noOtherDeparture": "Keine weitere Abfahrt",
+  "itinerary.fullBoard": "Ganze Abfahrtstafel",
   "itinerary.options": "Optionen",
   "itinerary.start": "Start",
   "itinerary.end": "Ziel",

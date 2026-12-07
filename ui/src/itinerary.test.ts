@@ -459,6 +459,39 @@ describe("itinerary view", () => {
     expect(items("#legs .other-departures li")).toEqual(["No other departure"]);
   });
 
+  it("links the other departures to the whole board of the stop at their time, when the host opens the links", async () => {
+    const app = await loadView("itinerary", "https://errance.example.org");
+    await app.toolResult({}, journey());
+    app.answer(fixture("departures"));
+    const others = $<HTMLDetailsElement>("#legs li[data-leg='1'] details.departures");
+    others.open = true;
+    others.dispatchEvent(new Event("toggle"));
+    await flush();
+
+    expect(items("#legs .other-departures li").at(-1)).toBe("Full departure board");
+    $("#legs .full-board button").click();
+    // the local time of the stop, read by the board in its time zone
+    expect(app.openLink).toHaveBeenCalledWith({
+      url: "https://errance.example.org/v/departures?stop=Part-Dieu+Jules+Favre&stopId=fr-lyon-tcl_47118&time=2026-10-12T23%3A17&lang=en",
+    });
+    // the map stays where it is
+    expect($("#status").hidden).toBe(true);
+  });
+
+  it("does not link the other departures to the board when the host does not open the links", async () => {
+    const app = await loadView("itinerary", "https://errance.example.org");
+    app.hostCapabilities = { serverTools: {} };
+    await app.toolResult({}, journey());
+    app.answer(fixture("departures"));
+    const others = $<HTMLDetailsElement>("#legs li[data-leg='1'] details.departures");
+    others.open = true;
+    others.dispatchEvent(new Event("toggle"));
+    await flush();
+
+    expect(document.querySelectorAll("#legs .other-departures li")).toHaveLength(3);
+    expect(document.querySelector("#legs .full-board")).toBeNull();
+  });
+
   it("shows the other departures of a boarding stop clicked on the map, and the failure to load them", async () => {
     const clicks: (() => void)[] = [];
     const on = vi.spyOn(L.Layer.prototype, "on").mockImplementation(function (this: L.Layer, type: unknown, handler?: unknown) {

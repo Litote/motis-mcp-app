@@ -67,6 +67,7 @@
   "itinerary.nonstop": "bez przystanków",
   "itinerary.otherDepartures": "Inne odjazdy do {stop}",
   "itinerary.noOtherDeparture": "Brak innych odjazdów",
+  "itinerary.fullBoard": "Pełna tablica odjazdów",
   "itinerary.options": "Opcje",
   "itinerary.start": "Start",
   "itinerary.end": "Cel",

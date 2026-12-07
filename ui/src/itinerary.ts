@@ -6,6 +6,7 @@ import { route, t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
+import { canOpenShared, openShared } from "./shared/share";
 import { legDirection, trainLogo } from "./shared/sncf";
 import type { DeparturesResult, ItineraryDto, JourneyResult, LegDto, PlaceDto } from "./shared/types";
 
@@ -306,7 +307,10 @@ async function loadOtherDepartures(leg: LegDto): Promise<string> {
   return rows.join("") || `<li class="muted">${t("itinerary.noOtherDeparture")}</li>`;
 }
 
-/** Fills the [list] with the other departures of [leg], a message while loading or on failure. */
+/**
+ * Fills the [list] with the other departures of [leg], a message while loading or on failure; then a link to the whole
+ * board of the stop at that time, on the web app, when the host opens it.
+ */
 async function showOtherDepartures(list: HTMLElement, leg: LegDto): Promise<void> {
   list.innerHTML = `<li class="muted">${t("explorer.loadingDepartures")}</li>`;
   try {
@@ -314,6 +318,21 @@ async function showOtherDepartures(list: HTMLElement, leg: LegDto): Promise<void
   } catch (e) {
     list.innerHTML = `<li class="muted">${esc(e instanceof Error ? e.message : String(e))}</li>`;
   }
+  if (!canOpenShared(app)) return;
+  const item = list.appendChild(document.createElement("li"));
+  item.className = "full-board";
+  item.innerHTML = `<button type="button">${esc(t("itinerary.fullBoard"))}${chevronRight}</button>`;
+  item.querySelector("button")!.addEventListener("click", () => openShared(app, { view: "departures", args: boardArgs(leg) }));
+}
+
+/**
+ * Arguments of the board of the boarding stop of [leg] from the time of its other departures: the local time of the
+ * stop (the board reads a time without offset in it), else an instant.
+ */
+function boardArgs(leg: LegDto): Args {
+  const from = new Date(Date.parse(leg.scheduledStartTime ?? leg.startTime) - OTHER_DEPARTURES_BEFORE_MS).toISOString();
+  const tz = validTimeZone(leg.from.tz ?? undefined);
+  return { stop: leg.from.name, stopId: leg.from.stopId, time: tz ? localDateTime(from, tz) : from };
 }
 
 /** Leg [index] of the itinerary shown. */
@@ -735,7 +754,10 @@ style.textContent = `
   .other-departures { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 8px; align-items: center;
     list-style: none; margin: 6px 0 0; padding: 0; font-size: var(--font-text-sm-size); font-variant-numeric: tabular-nums; }
   .other-departures li { display: contents; }
-  .other-departures li.muted { display: block; grid-column: 1 / -1; }
+  .other-departures li.muted, .other-departures li.full-board { display: block; grid-column: 1 / -1; }
+  .other-departures .full-board button { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none;
+    color: var(--color-text-primary); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .other-departures .full-board .icon { width: 14px; height: 14px; }
   .other-departures .time { min-width: 0; white-space: nowrap; }
   .other-departures li.current > span { font-weight: 600; color: var(--color-text-primary); }
   .other-departures li.cancelled > span:not(:nth-child(2)) { text-decoration: line-through; color: var(--color-text-secondary); }

@@ -61,6 +61,7 @@
   "itinerary.nonstop": "不停站",
   "itinerary.otherDepartures": "前往{stop}的其他班次",
   "itinerary.noOtherDeparture": "沒有其他班次",
+  "itinerary.fullBoard": "完整發車時刻表",
   "itinerary.options": "選項",
   "itinerary.start": "起點",
   "itinerary.end": "目的地",

@@ -65,6 +65,7 @@
   "itinerary.nonstop": "fără opriri",
   "itinerary.otherDepartures": "Alte plecări spre {stop}",
   "itinerary.noOtherDeparture": "Nicio altă plecare",
+  "itinerary.fullBoard": "Panoul complet al plecărilor",
   "itinerary.options": "Opțiuni",
   "itinerary.start": "Plecare",
   "itinerary.end": "Destinație",
