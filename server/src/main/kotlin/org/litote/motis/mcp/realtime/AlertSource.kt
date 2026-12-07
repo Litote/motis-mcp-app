@@ -15,5 +15,7 @@ interface AlertSource {
     suspend fun addToItineraries(itineraries: List<Itinerary>, language: List<String>?): List<Itinerary>
 
     /** Starts loading its data in the background, e.g. when a Lambda instance starts, without waiting for it. */
-    fun prefetch() {}
+    fun prefetch() {
+        // nothing to load by default: a source without data of its own, or loading them only when called
+    }
 }

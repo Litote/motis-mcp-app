@@ -17,6 +17,8 @@ import kotlinx.serialization.json.Json
 import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.FEED_ENGINE
+import org.litote.motis.mcp.MotisGateway
+import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.client.model.Itinerary
 import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.InMemoryFeedStore
@@ -386,6 +388,32 @@ class SncfFeedsTest {
             alerts.addToItineraries(emptyList<Itinerary>(), null)
 
             assertEquals(1, store.reads)
+            assertEquals(emptyList(), requests)
+        }
+
+    @Test
+    fun `the gateway prefetches the stored feeds of its overlays and alert sources`() =
+        runBlocking {
+            stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, SncfFeed.ALERTS)
+            val alerts = SncfAlerts(client(), "tests", store = store, clock = clock, backgroundScope = refreshes)
+            val gateway = MotisGateway(MotisMcpConfig(contact = "https://example.org/tests").clientConfiguration(), overlays = listOf(overlay()), alertSources = listOf(alerts))
+
+            gateway.prefetchFeeds()
+            awaitRefreshes()
+
+            assertEquals(3, store.reads)
+            alerts.addToStopTimes(stopTimes, null)
+            assertEquals(3, store.reads)
+            assertEquals(emptyList(), requests)
+        }
+
+    @Test
+    fun `without a store, a prefetch downloads nothing`() =
+        runBlocking {
+            SncfRealtimeOverlay(client(), "tests", backgroundScope = refreshes).prefetch()
+            SncfAlerts(client(), "tests", backgroundScope = refreshes).prefetch()
+            awaitRefreshes()
+
             assertEquals(emptyList(), requests)
         }
 }
