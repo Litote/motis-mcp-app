@@ -207,8 +207,18 @@ private fun polylines(
         .toList()
 }
 
-/** Display of an area: [clip] clips the route polylines (null: not clipped). */
-private class AreaFrame(val kind: String, val title: String, val bbox: BoundingBox, val zoom: Double, val clip: BoundingBox?)
+/**
+ * Display of an area: [clip] clips the route polylines (null: not clipped). [drawnOnly]: only the routes that one of the
+ * polylines draws, see [MapClient.RoutesResponseBody.toAreaResult].
+ */
+private class AreaFrame(
+    val kind: String,
+    val title: String,
+    val bbox: BoundingBox,
+    val zoom: Double,
+    val clip: BoundingBox?,
+    val drawnOnly: Boolean = false,
+)
 
 /**
  * [keepMode] filters the stops (one of their modes), the routes and their polylines (their mode), null: all of them.
@@ -222,7 +232,9 @@ private fun areaResult(
     zoomFiltered: Boolean,
     keepMode: ((Mode) -> Boolean)? = null,
 ): AreaResult {
-    val kept = routes.filter { keepMode?.invoke(it.mode) ?: true }
+    val drawn = if (frame.drawnOnly) polylines.flatMapTo(HashSet()) { it.routeIndexes } else null
+    val kept =
+        routes.filterIndexed { i, route -> (drawn == null || i.toLong() in drawn) && keepMode?.invoke(route.mode) ?: true }
     val keptStops = if (keepMode == null) stops else stops.filter { it.modes?.any(keepMode) == true }
     val (routeDtos, representative) = groupRoutes(kept)
     return AreaResult(
@@ -246,7 +258,16 @@ fun MapClient.RoutesResponseBody.toAreaResult(
     stops: List<Place>,
     modes: List<Mode>? = null,
 ): AreaResult =
-    areaResult(AreaFrame("area", title, bbox, zoom, clip = bbox.expand(1.3)), stops, routes, polylines, zoomFiltered, routeModeFilter(modes))
+    // MOTIS gives the routes whose bounding box meets the area, with the polylines of those that go through it: the RER A,
+    // from Cergy to Boissy-Saint-Léger, in Versailles where it does not go, without any polyline there
+    areaResult(
+        AreaFrame("area", title, bbox, zoom, clip = bbox.expand(1.3), drawnOnly = true),
+        stops,
+        routes,
+        polylines,
+        zoomFiltered,
+        routeModeFilter(modes),
+    )
 
 fun MapClient.RouteDetailsResponseBody.toAreaResult(title: String): AreaResult {
     val lats = stops.map { it.lat }

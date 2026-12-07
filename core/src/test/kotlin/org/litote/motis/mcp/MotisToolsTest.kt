@@ -342,8 +342,10 @@ class MotisToolsTest {
             assertEquals(12, area.totalStops)
             // the main stops first
             assertEquals("Lyon-Part-Dieu", area.stops.first().name)
-            // the two AVE INT variants are grouped under the longest one; the routes without names come last
+            // the two AVE INT variants are grouped under the longest one; the routes without names come last; the RER A,
+            // whose bounding box only meets the area, is not drawn there by any polyline: not one of its routes
             assertEquals(4, area.totalRoutes)
+            assertTrue(area.routes.none { it.routeIdx == 1019386L }, area.routes.toString())
             val ave = area.routes.single { it.names == listOf("AVE INT") }
             assertEquals(803145, ave.routeIdx)
             assertEquals(2, ave.variants)
