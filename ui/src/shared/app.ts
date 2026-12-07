@@ -147,6 +147,7 @@ function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
   if (ctx.displayMode) setDisplayMode(ctx.displayMode, handlers);
   if (PAGE_CONTEXT_KEY in ctx) onPage = ctx[PAGE_CONTEXT_KEY] === true;
   updateShare();
+  sendShared();
 }
 
 /** Current theme of the document (set by the host, or by the system preference). */
@@ -168,6 +169,13 @@ const shareButton = () => document.getElementById("share") as HTMLButtonElement 
  */
 export const PAGE_CONTEXT_KEY = "errance/page";
 
+/**
+ * Key of the structured content of `ui/update-model-context` giving the tool call of what the view shows (`{ tool, args,
+ * initial }`), sent on its page only: the page follows in its URL and its share panel what the user changes. `initial`: the
+ * call of the page as the view shows it before the user acts in it (with what it resolved: a stop id, the tab of a station…).
+ */
+export const SHARED_CONTEXT_KEY = "errance/shared";
+
 /** The tool of each kind of result with a page. */
 const TOOL_OF_KIND: Record<string, string> = {
   departures: "departures",
@@ -182,6 +190,12 @@ const TOOL_OF_KIND: Record<string, string> = {
 /** The tool call of what the view shows, shared by its share button: the one of the host, then those of the view. */
 let sharedCall: { tool?: string; args: Args } = { args: {} };
 let onPage = false;
+/** The App of the view, connected to its host: undefined before. */
+let connectedApp: App | undefined;
+/** The call last sent to the page, as JSON: the same one is not sent again. */
+let sentShared: string | undefined;
+/** The user acted in the view (a click, a key, a choice): what it shows from then on is changed by them. */
+let userActed = false;
 
 /** Shows the share button when the server gives its public origin, the view is not on its page and it shows a tool call with a page. */
 function updateShare(): void {
@@ -198,6 +212,19 @@ function updateShare(): void {
 export function setShared(tool: string, args: Args): void {
   sharedCall = { tool, args };
   updateShare();
+  sendShared();
+}
+
+/** On its page, the view tells it what it shows, which the page follows (its URL, its share panel). */
+function sendShared(): void {
+  if (!onPage || !connectedApp || !sharedCall.tool) return;
+  const shared = { tool: sharedCall.tool, args: sharedCall.args, initial: !userActed };
+  const json = JSON.stringify(shared);
+  if (json === sentShared) return;
+  sentShared = json;
+  connectedApp.updateModelContext({ structuredContent: { [SHARED_CONTEXT_KEY]: shared } }).catch(() => {
+    // refused by the host: the page keeps the call it made
+  });
 }
 
 /** Last tool call of the view, by the host or by the view itself: sent with a problem report. */
@@ -284,6 +311,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
     event.stopPropagation();
     app.openLink({ url: link.href }).catch(() => window.open(link.href, "_blank", "noopener"));
   });
+  for (const type of ["pointerdown", "keydown", "change"]) document.addEventListener(type, () => (userActed = true), { capture: true });
   // Escape leaves fullscreen: the keyboard focus is in the view, the host does not receive the key
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && isFullscreen()) {
@@ -294,6 +322,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
   app
     .connect()
     .then(() => {
+      connectedApp = app;
       const ctx = app.getHostContext();
       if (ctx) applyContext(ctx, handlers);
       enableReport(app);

@@ -57,8 +57,10 @@ function frame(): HTMLIFrameElement {
 }
 
 /** Renders the view and plays the sandbox handshake. */
-async function renderView(onMessage = vi.fn()): Promise<FakeBridge> {
-  render(<McpAppView toolCallId="call-1" toolName="departures" args={{ stop: "Lyon" }} result={RESULT} onMessage={onMessage} />);
+async function renderView(onMessage = vi.fn(), page?: { onShared: (tool: string, args: Record<string, unknown>, initial: boolean) => void }): Promise<FakeBridge> {
+  render(
+    <McpAppView toolCallId="call-1" toolName="departures" args={{ stop: "Lyon" }} result={RESULT} onMessage={onMessage} page={!!page} onShared={page?.onShared} />,
+  );
   await waitFor(() => expect(frame().src).not.toBe(""));
   window.dispatchEvent(new MessageEvent("message", { source: frame().contentWindow, data: { method: "ui/notifications/sandbox-proxy-ready" } }));
   await waitFor(() => expect(mocks.bridges.at(-1)?.sendToolResult).toHaveBeenCalled());
@@ -130,6 +132,27 @@ describe("McpAppView", () => {
     mocks.resizeCallbacks.forEach((callback) => callback());
     // jsdom has no layout: width 0, nothing sent
     expect(bridge.sendHostContextChange).not.toHaveBeenCalled();
+  });
+
+  it("gives its page the call shown by the view, checked, and not as a context of a model", async () => {
+    const onShared = vi.fn();
+    const bridge = await renderView(vi.fn(), { onShared });
+
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/shared": { tool: "departures", args: { stop: "Lyon", stopId: "s1" }, initial: true } } });
+    expect(onShared).toHaveBeenCalledWith("departures", { stop: "Lyon", stopId: "s1" }, true);
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/shared": { tool: "departures", args: { stop: "Lyon", via: "Grenoble" } } } });
+    expect(onShared).toHaveBeenLastCalledWith("departures", { stop: "Lyon", via: "Grenoble" }, false);
+    // a view is not trusted
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/shared": { tool: 1, args: {} } } });
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/shared": { tool: "departures", args: ["Lyon"] } } });
+    expect(onShared).toHaveBeenCalledTimes(2);
+    expect(mocks.setViewContext).not.toHaveBeenCalled();
+  });
+
+  it("ignores the call shown by a view out of its page", async () => {
+    const bridge = await renderView();
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/shared": { tool: "departures", args: { stop: "Lyon" } } } });
+    expect(mocks.setViewContext).not.toHaveBeenCalled();
   });
 
   it("switches to fullscreen on request of the view, and back with Close or Escape", async () => {

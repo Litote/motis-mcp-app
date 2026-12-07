@@ -45,6 +45,12 @@ the arguments of its tool call but the position of the user (`position`, any pla
 an area), not shared. The button is shown when the server knows the public address of the web app (`MOTIS_PUBLIC_URL`),
 not on the page itself, nor for a call without arguments left to share.
 
+On its page, the view has no **Share** button: it tells the page what it shows (`ui/update-model-context`, structured
+content `errance/shared`: `{ tool, args, initial }`), and the page follows what the user changes in it, without calling
+the tool again. What the view resolves before the user acts (a stop id, the tab of a station…) is not in the URL. Another
+destination or tab of a board, providers hidden: the URL and the form of the page, and its **Share** panel. A trip or a
+line opened from the view: the **Share** panel only, the page staying the same view.
+
 ## Share
 
 The **Share** panel of a page gives its link, the code to embed it and, for a departures board or a journey, its images

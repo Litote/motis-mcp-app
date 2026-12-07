@@ -10,7 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
-import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, replacedField, subject, toolArguments, viewName, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, query, replacedField, shareableArguments, subject, toolArguments, viewName, viewOfTool, withQuery, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -31,6 +31,39 @@ interface Call {
   view: string;
   args: Record<string, unknown>;
   result: CallToolResult;
+}
+
+/** What the view of a call shows now, told by the view (another destination, a line opened…): the page shares it. */
+interface Shown {
+  callId: string;
+  view: string;
+  args: Record<string, unknown>;
+}
+
+/** Text of the argument [name] of [args] in a URL; undefined when not in it. */
+const argumentText = (args: Record<string, unknown>, name: string): string | undefined => query({ [name]: args[name] }).get(name) ?? undefined;
+
+/**
+ * The arguments [args] of the page with the changes of the user in its view: the arguments of [now] different from those
+ * of [initial], the call of the page as the view first showed it (with what it resolved: a stop id, the modes of a
+ * station…, left out of the URL). The position of the user is not taken from the view (the bounds of a map moved…).
+ */
+export function withChanges(args: Record<string, unknown>, initialArgs: Record<string, unknown>, nowArgs: Record<string, unknown>): Record<string, unknown> {
+  const changed = { ...args };
+  const initial = shareableArguments(initialArgs);
+  const now = shareableArguments(nowArgs);
+  for (const name of new Set([...Object.keys(initial), ...Object.keys(now)])) {
+    if (argumentText(initial, name) === argumentText(now, name)) continue;
+    if (argumentText(now, name) === undefined) delete changed[name];
+    else changed[name] = now[name];
+  }
+  return changed;
+}
+
+/** True when [a] and [b] have the same URL, in any order (an argument undefined or false by default is not in it). */
+function sameArguments(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const text = (args: Record<string, unknown>) => [...query(args)].map(([name, value]) => `${name}=${value}`).sort().join("&");
+  return text(a) === text(b);
 }
 
 /** Suggestions already searched, by text: each search is a tool call, counted by the rate limit of the server. */
@@ -265,12 +298,23 @@ export function Viewer() {
   // the call in progress: aborted by the next one, so that its result is not shown in another view
   const current = useRef<AbortController | null>(null);
   const calls = useRef(0);
+  const [lastShown, setShown] = useState<Shown | null>(null);
+  const shown = lastShown && lastShown.callId === call?.id ? lastShown : null;
+  // the URL written for what the view shows: its call is not made again
+  const followed = useRef<string | null>(null);
+  // the call of the page as its view first showed it: what the user changes after
+  const initial = useRef<{ callId: string; args: Record<string, unknown> } | null>(null);
+  const state = useRef({ call, name, params, mcp });
+  state.current = { call, name, params, mcp };
   useParentResize(embedded);
 
   useEffect(() => {
     loadConfig().then((config) => setTitle(config.title?.trim() || DEFAULT_TITLE), () => {});
     connectMcp().then(setMcp, (e: unknown) => setError(t("viewer.unavailable", { error: e instanceof Error ? e.message : String(e) })));
-    const onPop = () => setLocation({ pathname: window.location.pathname, search: window.location.search });
+    const onPop = () => {
+      followed.current = null;
+      setLocation({ pathname: window.location.pathname, search: window.location.search });
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -312,8 +356,42 @@ export function Viewer() {
   }, [view, params]);
 
   useEffect(() => {
-    if (view && mcp) void run(mcp, name, view, params);
+    if (view && mcp && params.toString() !== followed.current) void run(mcp, name, view, params);
   }, [mcp, name, view, params, run]);
+
+  /**
+   * The view shows the result of [tool] called with [args]: the share panel shares what the user changed in it and, in the
+   * same view, the URL and the form follow it, without calling the tool again. [isInitial]: the call of the page as the view
+   * shows it before the user acts, which the changes are compared to.
+   */
+  const follow = useCallback((tool: string, args: Record<string, unknown>, isInitial: boolean) => {
+    const { call: current, name: currentView, params: currentParams, mcp: server } = state.current;
+    const target = viewOfTool(tool);
+    if (!current || !target) return;
+    // the language given to the tool by the page, not asked by its URL; a page of results, valid only at its time
+    const shownArgs = Object.fromEntries(
+      Object.entries(args).filter(([key]) => key !== "pageCursor" && (key !== "language" || currentParams.has("language"))),
+    );
+    if (isInitial) {
+      initial.current = { callId: current.id, args: shownArgs };
+      setShown(null);
+      return;
+    }
+    if (target !== currentView) {
+      setShown({ callId: current.id, view: target, args: shownArgs });
+      return;
+    }
+    const changed = withChanges(current.args, initial.current?.callId === current.id ? initial.current.args : current.args, shownArgs);
+    setShown({ callId: current.id, view: target, args: changed });
+    const definition = server?.tools.get(tool);
+    if (!definition || sameArguments(toolArguments(definition, currentParams), changed)) return;
+    const next = query(changed, currentParams.get("lang") ?? undefined);
+    const theme = currentParams.get("theme");
+    if (theme) next.set("theme", theme);
+    followed.current = next.toString();
+    window.history.replaceState(null, "", pageUrl(currentView, next));
+    setLocation({ pathname: window.location.pathname, search: window.location.search });
+  }, []);
 
   if (!view) return <p className="message-error">{t("viewer.unknown", { view: name })}</p>;
 
@@ -337,11 +415,13 @@ export function Viewer() {
       if (mcp) void run(mcp, name, view, next);
       return;
     }
+    followed.current = null;
     window.history.pushState(null, "", pageUrl(name, next));
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
 
   const navigate = (target: string) => {
+    followed.current = null;
     window.history.pushState(null, "", pageUrl(target, new URLSearchParams(params.get("lang") ? { lang: params.get("lang")! } : {})));
     setLastCall(null);
     setLocation({ pathname: window.location.pathname, search: window.location.search });
@@ -367,6 +447,7 @@ export function Viewer() {
             onMessage={() => undefined}
             // embedded in another site, the view shares its page
             page={!embedded}
+            onShared={follow}
           />
         </Suspense>
       )}
@@ -428,7 +509,14 @@ export function Viewer() {
         </form>
       )}
       {!call && !loading && !error && view.fields.length > 0 && <p className="viewer-hint">{t("viewer.hint")}</p>}
-      {call && !call.result.isError && <SharePanel name={name} view={view} args={call.args} initiallyOpen={params.get("share") === "1"} />}
+      {call && !call.result.isError && (
+        <SharePanel
+          name={shown?.view ?? name}
+          view={VIEWS[shown?.view ?? name]}
+          args={shown?.args ?? call.args}
+          initiallyOpen={params.get("share") === "1"}
+        />
+      )}
       {viewPart}
       <p className="viewer-assistant">
         <a href="/">{t("viewer.assistant", { title })}</a>
