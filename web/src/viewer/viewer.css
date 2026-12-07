@@ -24,3 +24,12 @@
 .viewer-ambiguous p { margin: 0.3rem 0; }
 .viewer-ambiguous ul { list-style: none; margin: 0.3rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .viewer-ambiguous button { cursor: pointer; }
+.place-input { position: relative; display: flex; flex-direction: column; }
+.place-suggestions { position: absolute; top: 100%; inset-inline: 0; z-index: 10; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 12px rgb(0 0 0 / 15%); font-size: 0.95rem; }
+.place-suggestions[hidden] { display: none; }
+.place-suggestions li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; }
+.place-suggestions li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.place-icon { flex: none; display: inline-flex; width: 16px; height: 16px; color: var(--muted); }
+.place-name, .place-area { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-name { flex: 0 1 auto; }
+.place-area { flex: 0 2 auto; margin-inline-start: auto; padding-inline-start: 8px; color: var(--muted); font-size: 0.85rem; }
