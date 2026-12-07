@@ -150,3 +150,18 @@ tasks.test {
     // when both are asked (./gradlew :core:buildResvg check): with the library just built
     mustRunAfter("buildResvg")
 }
+
+// Used by the Dockerfile, through :docker:resolveInstallDistDependencies: downloads, in a layer of its own, what the
+// compilation of core needs for installDist (not the tests nor the tools)
+tasks.register("resolveInstallDistDependencies") {
+    notCompatibleWithConfigurationCache("resolves configurations")
+    doLast {
+        listOf(
+            "compileClasspath",
+            "runtimeClasspath",
+            "kotlinCompilerClasspath",
+            "kotlinCompilerPluginClasspathMain",
+            "kotlinBuildToolsApiClasspath",
+        ).forEach { configurations.getByName(it).resolve() }
+    }
+}

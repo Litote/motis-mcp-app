@@ -24,7 +24,7 @@ interface ToolResultLike {
 type Legs = { legs?: Array<Record<string, unknown>> };
 
 /**
- * Paths of the legs of a result, in its `_meta` (see server/.../dto/Dtos.kt LegPolylines): not in the structured
+ * Paths of the legs of a result, in its `_meta` (see core/.../dto/Dtos.kt LegPolylines): not in the structured
  * content, which some hosts give to the model. Same shape as the result: by itinerary then leg, or by leg for `itinerary`.
  */
 interface LegPolylines {
@@ -39,7 +39,7 @@ function putPolylines(itinerary: Legs | undefined, polylines: unknown[] | undefi
 }
 
 /**
- * [value] with the [patch] of `_meta.viewPatch` put back (see server/.../ToolSupport.kt ToolOutput.split): the same
+ * [value] with the [patch] of `_meta.viewPatch` put back (see core/.../ToolSupport.kt ToolOutput.split): the same
  * shape, with only the fields for the view (the trains, the board), null in an array for an element without them.
  */
 export function mergePatch(value: unknown, patch: unknown): unknown {
@@ -54,7 +54,7 @@ export function mergePatch(value: unknown, patch: unknown): unknown {
 }
 
 /**
- * Structured content of [result] with the data for the view only put back from its `_meta` (see server/.../ToolSupport.kt
+ * Structured content of [result] with the data for the view only put back from its `_meta` (see core/.../ToolSupport.kt
  * ToolOutput): the top-level fields of `_meta.view` (e.g. the stops with their coordinates, in place of those without
  * given to the model), the fields of `_meta.viewPatch` at any depth (the trains, the board), and the paths of the legs.
  */

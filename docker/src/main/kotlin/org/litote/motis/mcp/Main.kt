@@ -102,8 +102,21 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
         } catch (e: IllegalArgumentException) {
             usageError(e.message ?: "invalid arguments")
         }
+    ignoredLambdaSettings(env).takeIf { it.isNotEmpty() }?.let { ignored ->
+        logger.warn {
+            "${ignored.joinToString()} ignored: read by the AWS Lambda only (docs/AWS-DEPLOYMENT.md), this server keeps " +
+                "everything in memory or in its logs"
+        }
+    }
     serve(options, config, input, output)
 }
+
+/** Settings of the storage of the AWS Lambda, not read by this server (see `AwsConfig` in lambda/). */
+private val LAMBDA_SETTINGS =
+    listOf("MOTIS_CITY_STATIONS_TABLE", "MOTIS_RESPONSE_CACHE_TABLE", "MOTIS_SNCF_FEEDS_BUCKET", "MOTIS_REPORTS_BUCKET")
+
+/** The settings of the Lambda set in [env]: ignored, a self-hosted server set up before they were Lambda only. */
+internal fun ignoredLambdaSettings(env: Map<String, String>): List<String> = LAMBDA_SETTINGS.filter { !env[it].isNullOrBlank() }
 
 /**
  * Serves the MCP server of [config], over HTTP or on [input]/[output] (stdio), until it stops. What outlives a tool call

@@ -31,4 +31,13 @@ class CommandLineTest {
         assertEquals("--port requires a value", assertFailsWith<UsageException> { parseArguments(arrayOf("--http", "--port")) }.message)
         assertEquals("--host requires a value", assertFailsWith<UsageException> { parseArguments(arrayOf("--host", "--http")) }.message)
     }
+
+    @Test
+    fun `the storage settings of the Lambda are reported as ignored`() {
+        assertEquals(emptyList(), ignoredLambdaSettings(mapOf("MOTIS_APP_CONTACT" to "you@example.org", "MOTIS_REPORTS_BUCKET" to " ")))
+        assertEquals(
+            listOf("MOTIS_RESPONSE_CACHE_TABLE", "MOTIS_REPORTS_BUCKET"),
+            ignoredLambdaSettings(mapOf("MOTIS_REPORTS_BUCKET" to "reports", "MOTIS_RESPONSE_CACHE_TABLE" to "cache")),
+        )
+    }
 }

@@ -4,7 +4,7 @@ import { language, t } from "./i18n";
 import { callTool, connectMcp } from "./mcp";
 import { reportImage } from "./reportImage";
 
-/** Bounds of the fields, those of the server tool (server/.../tools/ReportTools.kt). */
+/** Bounds of the fields, those of the server tool (core/.../tools/ReportTools.kt). */
 const MAX_DESCRIPTION_LENGTH = 4000;
 const MAX_CONTEXT_LENGTH = 8000;
 const MAX_CONTACT_LENGTH = 200;

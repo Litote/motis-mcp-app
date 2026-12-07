@@ -44,9 +44,10 @@ tasks.test {
 }
 
 // Used by the Dockerfile: downloads, in a layer of its own, only what installDist needs (not the tests nor the tools,
-// unlike resolveAllDependencies)
+// unlike resolveAllDependencies), that of core included (its compiler plugins)
 tasks.register("resolveInstallDistDependencies") {
     notCompatibleWithConfigurationCache("resolves configurations")
+    dependsOn(":core:resolveInstallDistDependencies")
     doLast {
         listOf(
             "compileClasspath",

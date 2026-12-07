@@ -1,5 +1,5 @@
 // Entry of the views without an assistant (/v/<view>, see Viewer.tsx): built apart from the chat, at a stable path
-// (/viewer/viewer.js), loaded by the pages written by the server (server/…/render/ViewPages.kt).
+// (/viewer/viewer.js), loaded by the pages written by the server (core/…/render/ViewPages.kt).
 import "../zod-config";
 import { createRoot } from "react-dom/client";
 import { applyLanguage, loadLanguage, showLanguage } from "../i18n";

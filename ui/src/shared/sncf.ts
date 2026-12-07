@@ -1,5 +1,5 @@
 // SNCF pictograms: logos of the train brands and pictograms of the Île-de-France lines (see sncf/README.md), drawn from
-// the train of a departure or a leg as the server describes it (TrainDto, server/…/dto/Trains.kt).
+// the train of a departure or a leg as the server describes it (TrainDto, core/…/dto/Trains.kt).
 import eurostar from "./sncf/eurostar.svg?raw";
 import frecciarossa from "./sncf/frecciarossa.svg?raw";
 import inoui from "./sncf/inoui.svg?raw";

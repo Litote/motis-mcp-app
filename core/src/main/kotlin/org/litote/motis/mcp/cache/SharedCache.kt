@@ -4,11 +4,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Instant
 
 /** A value of a [SharedCache], and how long it is still to be kept: an in-memory copy is not kept longer. */
 class SharedValue(val bytes: ByteArray, val ttl: Duration)
@@ -37,28 +33,6 @@ object NoSharedCache : SharedCache {
     override suspend fun get(key: String): SharedValue? = null
 
     override suspend fun put(key: String, value: ByteArray, ttl: Duration) = Unit
-}
-
-/** Shared cache of the process: tests, and a process without another one. */
-class InMemorySharedCache(private val clock: Clock = Clock.System) : SharedCache {
-    private class Entry(val value: ByteArray, val expiresAt: Instant)
-
-    private val entries = ConcurrentHashMap<String, Entry>()
-
-    /** Keys written, in order: tests. */
-    val writes: MutableList<String> = Collections.synchronizedList(mutableListOf())
-
-    /** Lifetime of the values written, by key: tests. */
-    val ttls: MutableMap<String, Duration> = ConcurrentHashMap()
-
-    override suspend fun get(key: String): SharedValue? =
-        entries[key]?.let { entry -> (entry.expiresAt - clock.now()).takeIf { it.isPositive() }?.let { SharedValue(entry.value, it) } }
-
-    override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
-        writes += key
-        ttls[key] = ttl
-        entries[key] = Entry(value, clock.now() + ttl)
-    }
 }
 
 /** Requests to the shared cache, ending out of the tool calls that stopped waiting for them. */

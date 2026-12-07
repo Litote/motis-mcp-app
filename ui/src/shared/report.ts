@@ -4,7 +4,7 @@ import type { App } from "@modelcontextprotocol/ext-apps";
 import { language, t } from "./i18n";
 import { captureNode } from "./screenshot";
 
-/** Bounds of the fields, those of the server tool (server/.../tools/ReportTools.kt). */
+/** Bounds of the fields, those of the server tool (core/.../tools/ReportTools.kt). */
 export const MAX_DESCRIPTION_LENGTH = 4000;
 export const MAX_CONTEXT_LENGTH = 8000;
 const MAX_CONTACT_LENGTH = 200;
