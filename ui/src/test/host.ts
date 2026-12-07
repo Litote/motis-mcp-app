@@ -12,6 +12,8 @@ export class FakeApp {
   static failNextConnection = false;
   /** Locale of the host of the next view. */
   static nextLocale = "en-GB";
+  /** The next view is on its own page (/v of the web app). */
+  static nextOnPage = false;
   ontoolinput?: Handler;
   ontoolresult?: Handler;
   ontoolcancelled?: () => void;
@@ -23,17 +25,19 @@ export class FakeApp {
     displayMode: "inline",
     styles: { variables: { "--color-text-primary": "#000" }, css: { fonts: "@font-face {}" } },
     safeAreaInsets: { top: 1, right: 2, bottom: 3, left: 4 },
+    ...(FakeApp.nextOnPage ? { "errance/page": true } : {}),
   };
-  hostCapabilities: Record<string, unknown> | undefined = { serverTools: {}, updateModelContext: { text: {} } };
+  hostCapabilities: Record<string, unknown> | undefined = { serverTools: {}, updateModelContext: { text: {}, structuredContent: {} } };
   connect = vi.fn(async () => undefined);
   callServerTool = vi.fn();
-  updateModelContext = vi.fn(async (_params: { content: Array<{ type: string; text: string }> }) => ({}));
+  updateModelContext = vi.fn(async (_params: { content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown> }) => ({}));
   requestDisplayMode = vi.fn(async ({ mode }: { mode: string }) => ({ mode }));
   openLink = vi.fn(async (_params: { url: string }) => ({}));
 
   constructor() {
     FakeApp.last = this;
     FakeApp.nextLocale = "en-GB";
+    FakeApp.nextOnPage = false;
     if (FakeApp.failNextConnection) {
       FakeApp.failNextConnection = false;
       this.connect.mockRejectedValue(new Error("no host"));

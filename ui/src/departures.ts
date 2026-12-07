@@ -19,6 +19,10 @@ const history: BoardData[] = [];
 let current: BoardData | null = null;
 /** Arguments of the departures call, reused for paging and the arrivals toggle. */
 let boardArgs: Args = {};
+/** Arguments of the call of the host: the stop it gave (its name, its id) is shared, not the one the view fills in. */
+let hostArgs: Args = {};
+/** The modes of the board are those of its later pages (its trains only), not chosen by the user: not shared. */
+let pagingModes = false;
 /** Tabs of the board of a railway station (none for the other stops), and the one shown. */
 let tabs: StationTab[] = [];
 let activeTab: StationTab | null = null;
@@ -62,24 +66,26 @@ const app = startView("MOTIS departures", {
     closeTripPanel();
     if (data.kind !== "departures") {
       tripArgs = args;
-      show(data as unknown as BoardData, false);
+      show(data as unknown as BoardData, false, true);
       return;
     }
     const departures = data as unknown as DeparturesResult;
     const rendering = ++lastRender;
     boardArgs = { ...args, pageCursor: undefined };
+    hostArgs = args;
+    pagingModes = false;
     tabs = stationTabs(departures.stationLines ?? []);
     if (stringsOf(args.modes) || stringsOf(args.lines)) {
       // the departures asked by the model (e.g. the metro line 14) as they are, among the tabs of the whole station
       activeTab = tabOf(tabs, departures.stationLines ?? [], stringsOf(args.modes), stringsOf(args.lines)) ?? null;
-      show(departures, false);
+      show(departures, false, true);
       void loadOpposite();
       if (!tabs.length) void loadStationTabs(departures, args, rendering);
       return;
     }
     activeTab = tabs[0] ?? null;
     if (!activeTab) {
-      show(departures, false);
+      show(departures, false, true);
       void loadOpposite();
       return;
     }
@@ -89,8 +95,12 @@ const app = startView("MOTIS departures", {
     const inResult: DeparturesResult = { ...departures, stopTimes: departures.stopTimes.filter((st) => inTab(activeTab!, st)) };
     current = inResult;
     destinationsByTab.set(tabKey(), stationsOf(inResult));
-    void selectTab(activeTab).then((shown) => {
-      if (!shown && rendering === lastRender && current === inResult) show(inResult, false);
+    // the tab chosen for the board of the host: not a change of the user
+    const tabShown = selectTab(activeTab, {}, true);
+    const reloads = lastReload;
+    void tabShown.then((shown) => {
+      // the departures of the result: still the call of the host, unless the user asked another board meanwhile
+      if (!shown && rendering === lastRender && current === inResult) show(inResult, false, lastReload === reloads);
     });
   },
   displayModeChanged: () => {
@@ -138,6 +148,8 @@ function stringsOf(value: unknown): string[] | undefined {
 async function loadStationTabs(board: DeparturesResult, args: Args, rendering: number): Promise<void> {
   if (!board.stop.stopId) return;
   const { modes, lines, via: _via, pageCursor: _cursor, count: _count, ...rest } = args;
+  // a board asked by the user meanwhile: what is shown is no longer the call of the host
+  const reloads = lastReload;
   try {
     const whole = await callTool<DeparturesResult>(
       app,
@@ -148,7 +160,7 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
     if (rendering !== lastRender || !whole.stationLines) return;
     tabs = stationTabs(whole.stationLines);
     activeTab = tabOf(tabs, whole.stationLines, stringsOf(modes), stringsOf(lines)) ?? null;
-    if (current?.kind === "departures") show(current, false);
+    if (current?.kind === "departures") show(current, false, lastReload === reloads);
   } catch {
     // the board stays without tabs
   }
@@ -156,11 +168,12 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
 
 /**
  * Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any); false when
- * they could not be loaded.
+ * they could not be loaded. [resolved]: the tab chosen by the view for the board of the host, not by the user.
  */
-function selectTab(tab: StationTab, changes: Args = {}): Promise<boolean> {
+function selectTab(tab: StationTab, changes: Args = {}, resolved = false): Promise<boolean> {
   activeTab = tab;
-  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel());
+  pagingModes = false;
+  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel(), resolved);
   void loadOpposite();
   return board;
 }
@@ -289,15 +302,30 @@ function tabBar(): string {
   return `<div class="tabs" role="tablist" aria-label="${t("departures.tabs")}">${buttons}</div>`;
 }
 
-function show(data: BoardData, push: boolean): void {
+/** Shows [data]; [resolved]: the call of the host completed by the view (its tab), not a change of the user. */
+function show(data: BoardData, push: boolean, resolved = false): void {
   if (push && current) history.push(current);
   current = data;
   if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
   // the board of its tab and direction, or the trip in its place
-  if (data.kind === "trip") setShared("trip_details", tripArgs);
-  else setShared("departures", boardArgs);
+  if (data.kind === "trip") setShared("trip_details", tripArgs, resolved);
+  else setShared("departures", sharedBoardArgs(), resolved);
+}
+
+/**
+ * The arguments of the board for its page: without what the view adds for itself, the stop it fills in (its id may change
+ * with the feed) and the trains of the later pages.
+ */
+function sharedBoardArgs(): Args {
+  const { stopId, stop, modes, ...rest } = boardArgs;
+  return {
+    ...rest,
+    ...(hostArgs.stop === undefined ? {} : { stop }),
+    ...(hostArgs.stopId === undefined ? {} : { stopId }),
+    ...(pagingModes ? {} : { modes }),
+  };
 }
 
 /**
@@ -579,8 +607,10 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
       if (action === "previous") void reload({ pageCursor: data.previousPageCursor }, false, tabPanel());
       // later departures of a station with a board of its country and other lines (buses, metros): its trains only,
       // to fill the board
-      else if (action === "next" && !activeTab && fillsBoard(data))
+      else if (action === "next" && !activeTab && fillsBoard(data)) {
+        pagingModes = true;
         void reload({ pageCursor: data.nextPageCursor, modes: TRAIN_MODES }, false, tabPanel());
+      }
       else if (action === "next") void reload({ pageCursor: data.nextPageCursor }, false, tabPanel());
       else {
         // the station chosen for the departures is not where the arrivals come from: chosen again among theirs
@@ -618,9 +648,9 @@ const cacheKey = (args: Args) =>
 /**
  * Shows the board of the arguments of the board with [changes]: the one loaded less than [BOARD_CACHE_MS] ago, unless
  * [fresh]; false when it could not be loaded. Loading, the board is shown busy in [loadingIn] if given, else in the status
- * bar.
+ * bar. [resolved]: the board of the call of the host, completed by the view (its tab), not a change of the user.
  */
-async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null): Promise<boolean> {
+async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null, resolved = false): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
   const stop = current?.kind === "departures" ? current.stop : undefined;
   // 'stop' is required by the schema of departures: a host may check the arguments of the calls of the views
@@ -630,14 +660,14 @@ async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | nul
   const key = cacheKey(args);
   const cached = boardCache.get(key);
   if (!fresh && cached && Date.now() - cached.at < BOARD_CACHE_MS) {
-    show(cached.data, false);
+    show(cached.data, false, resolved);
     return true;
   }
   loadingIn?.setAttribute("aria-busy", "true");
   try {
     const data = await callTool<DeparturesResult>(app, "departures", args, { quiet: !!loadingIn });
     boardCache.set(key, { data, at: Date.now() });
-    if (request === lastReload) show(data, false);
+    if (request === lastReload) show(data, false, resolved);
     return true;
   } catch {
     // reported in the status bar

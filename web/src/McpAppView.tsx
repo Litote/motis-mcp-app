@@ -28,10 +28,26 @@ export interface McpAppViewProps {
   onMessage(text: string): void;
   /** The view is on its own page (/v), which has its share panel: the view hides its share button. */
   page?: boolean;
+  /**
+   * On its page, the view now shows the result of [tool] called with [args]: changed by the user (another destination, a
+   * line opened…), or [initial], the call of the page before the user acts (with what the view resolved: a stop id…).
+   */
+  onShared?(tool: string, args: Record<string, unknown>, initial: boolean): void;
 }
 
 /** Host context key of a view on its own page (PAGE_CONTEXT_KEY of ui/src/shared/app.ts). */
 const PAGE_CONTEXT_KEY = "errance/page";
+
+/** Key of the call shown by a view in its `ui/update-model-context` (SHARED_CONTEXT_KEY of ui/src/shared/app.ts). */
+const SHARED_CONTEXT_KEY = "errance/shared";
+
+/** The tool call `{ tool, args }` given by a view: it is not trusted (sandbox), checked. */
+function sharedCall(value: unknown): { tool: string; args: Record<string, unknown>; initial: boolean } | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { tool, args, initial } = value as { tool?: unknown; args?: unknown; initial?: unknown };
+  if (typeof tool !== "string" || typeof args !== "object" || args === null || Array.isArray(args)) return undefined;
+  return { tool, args: args as Record<string, unknown>, initial: initial === true };
+}
 
 /** Loads sandbox.html (CSP of the view as query parameter) and resolves when the sandbox is ready. */
 async function loadSandbox(iframe: HTMLIFrameElement, view: ViewResource): Promise<void> {
@@ -90,7 +106,8 @@ function createBridge(
       openLinks: {},
       serverTools: capabilities?.tools,
       serverResources: capabilities?.resources,
-      updateModelContext: { text: {} },
+      // structured on its page only: the call shown by the view (errance/shared), not a context of a model
+      updateModelContext: props.page ? { text: {}, structuredContent: {} } : { text: {} },
     },
     {
       hostContext: {
@@ -118,7 +135,13 @@ function createBridge(
     window.open(url, "_blank", "noopener,noreferrer");
     return Promise.resolve({});
   };
-  bridge.onupdatemodelcontext = ({ content }) => {
+  bridge.onupdatemodelcontext = ({ content, structuredContent }) => {
+    // the call shown by the view on its page: not a context for a model
+    if (structuredContent && SHARED_CONTEXT_KEY in structuredContent) {
+      const shared = sharedCall(structuredContent[SHARED_CONTEXT_KEY]);
+      if (shared && props.page) props.onShared?.(shared.tool, shared.args, shared.initial);
+      return Promise.resolve({});
+    }
     const text = (content ?? [])
       .map((part) => (part.type === "text" ? part.text : ""))
       .join("\n")

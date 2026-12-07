@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { $, fixture, flush, loadView } from "./test/host";
+import { $, FakeApp, fixture, flush, loadView } from "./test/host";
 import type { RentalsResult } from "./shared/types";
 
 const providers = () => [...document.querySelectorAll("#content label")].map((el) => el.textContent!.replace(/\s+/g, " ").trim());
@@ -77,6 +77,49 @@ describe("rentals view", () => {
     checkbox.dispatchEvent(new Event("change", { bubbles: true }));
     $("#share").click();
     expect(app.openLink).toHaveBeenLastCalledWith({ url: "https://errance.example.org/v/rentals?place=Ch%C3%A2telet&radiusKm=1&lang=en&share=1" });
+  });
+
+  it("tells its page the area shown, with the providers left shown, instead of a share button", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("rentals", "https://errance.example.org");
+    await app.toolResult({ place: "Châtelet", radiusKm: 1 }, fixture("rentals"));
+    await flush();
+    expect($("#share").hidden).toBe(true);
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"]);
+    expect(shared()).toEqual([{ tool: "rentals", args: { place: "Châtelet", radiusKm: 1 }, initial: true }]);
+
+    const checkbox = document.querySelector<HTMLInputElement>("input[data-provider='fr-gbfs-paris-1']")!;
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(shared().at(-1)).toEqual({
+      tool: "rentals",
+      args: { place: "Châtelet", radiusKm: 1, providers: ["fr-velib-velos-et-bornes-disponibilite-temps-reel"] },
+      initial: false,
+    });
+
+    // the same call is not sent again
+    checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(shared()).toHaveLength(2);
+  });
+
+  it("keeps the call told to its page when every provider is hidden", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("rentals", "https://errance.example.org");
+    await app.toolResult({ place: "Châtelet", radiusKm: 1 }, fixture("rentals"));
+    await flush();
+    for (const checkbox of document.querySelectorAll<HTMLInputElement>("input[data-provider]")) {
+      checkbox.checked = false;
+      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const shared = app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown> });
+    expect(shared.at(-1)?.args).toEqual({ place: "Châtelet", radiusKm: 1, providers: ["fr-velib-velos-et-bornes-disponibilite-temps-reel"] });
+  });
+
+  it("does not tell the host what it shows out of its page", async () => {
+    const app = await loadView("rentals", "https://errance.example.org");
+    await app.toolResult({ place: "Châtelet", radiusKm: 1 }, fixture("rentals"));
+    await flush();
+    expect(app.updateModelContext).not.toHaveBeenCalled();
   });
 
   it("keeps the providers and the selected item when a provider is hidden", async () => {
