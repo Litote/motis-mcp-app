@@ -1,7 +1,8 @@
 /**
  * Questions of the fine-tuning data and the tool calls expected for them, written from templates (no teacher model):
  * the calls the small models miss (arriveBy, until over a day, an ambiguous place the question tells) and the common
- * ones, in several languages. The places and the names are not those of the scenarios of the evaluation (its test set).
+ * ones (a journey now, wheelchair, a mode at a stop: else the model learns to always add arriveBy or until), in several
+ * languages, the language of the question independent of the country of the places. The places and the names are not those of the scenarios of the evaluation (its test set).
  */
 
 export type Lang = "fr" | "en" | "de" | "es" | "it" | "nl" | "pt";
@@ -13,7 +14,17 @@ export interface ExpectedCall {
 
 export interface Case {
   id: string;
-  kind: "arrive_by" | "depart_at" | "whole_day" | "last_evening" | "departures" | "ambiguous_city" | "ambiguous_ask";
+  kind:
+    | "arrive_by"
+    | "depart_at"
+    | "journey"
+    | "wheelchair"
+    | "whole_day"
+    | "last_evening"
+    | "departures"
+    | "departures_mode"
+    | "ambiguous_city"
+    | "ambiguous_ask";
   lang: Lang;
   prompt: string;
   /** Current date and time given to the model (system prompt). */
@@ -43,7 +54,7 @@ const pick = <T>(rnd: () => number, values: readonly T[]): T => values[Math.floo
 /** Journeys: origin and destination as a user would name them, and the time zone of the places. */
 const JOURNEYS: { from: string; to: string; tz: string }[] = [
   { from: "Lyon Perrache", to: "Saint-Étienne Châteaucreux", tz: "Europe/Paris" },
-  { from: "Paris Gare de Lyon", to: "Dijon", tz: "Europe/Paris" },
+  { from: "Paris Bercy", to: "Nevers", tz: "Europe/Paris" },
   { from: "Marseille Saint-Charles", to: "Nice Ville", tz: "Europe/Paris" },
   { from: "Bordeaux Saint-Jean", to: "Toulouse Matabiau", tz: "Europe/Paris" },
   { from: "Lille Flandres", to: "Arras", tz: "Europe/Paris" },
@@ -65,15 +76,35 @@ const JOURNEYS: { from: string; to: string; tz: string }[] = [
   { from: "Bologna Centrale", to: "Firenze Santa Maria Novella", tz: "Europe/Rome" },
   { from: "Gent-Sint-Pieters", to: "Brugge", tz: "Europe/Brussels" },
   { from: "Porto Campanhã", to: "Braga", tz: "Europe/Lisbon" },
+  { from: "Bruxelles-Central", to: "Namur", tz: "Europe/Brussels" },
+  { from: "Liège-Guillemins", to: "Maastricht", tz: "Europe/Brussels" },
+  { from: "Zürich HB", to: "Luzern", tz: "Europe/Zurich" },
+  { from: "Genève Cornavin", to: "Annecy", tz: "Europe/Zurich" },
+  { from: "Luxembourg Gare Centrale", to: "Metz", tz: "Europe/Luxembourg" },
+  { from: "München Hbf", to: "Salzburg Hbf", tz: "Europe/Berlin" },
+  { from: "Wien Hauptbahnhof", to: "Graz Hauptbahnhof", tz: "Europe/Vienna" },
+  { from: "Milano Centrale", to: "Torino Porta Nuova", tz: "Europe/Rome" },
 ];
 
 /** Stations for their departures. */
 const STATIONS = [
   "Lyon Perrache", "Paris Gare du Nord", "Paris Montparnasse", "Marseille Saint-Charles", "Bordeaux Saint-Jean",
-  "Toulouse Matabiau", "Lille Flandres", "Nantes", "Strasbourg", "Grenoble", "Berlin Hbf", "Hamburg Hbf",
-  "Köln Hbf", "Frankfurt (Main) Hbf", "Rotterdam Centraal", "Amsterdam Zuid", "Bern", "Basel SBB", "Barcelona Sants",
+  "Toulouse Matabiau", "Lille Flandres", "Gare de Nantes", "Gare de Strasbourg", "Gare de Grenoble", "Berlin Hbf", "Hamburg Hbf",
+  "Köln Hbf", "Frankfurt (Main) Hbf", "Rotterdam Centraal", "Amsterdam Zuid", "Bern Bahnhof", "Basel SBB", "Barcelona Sants",
   "Roma Termini", "Milano Porta Garibaldi", "Gent-Sint-Pieters", "Porto Campanhã", "Antwerpen-Centraal",
+  "Bruxelles-Central", "Liège-Guillemins", "Zürich HB", "Genève Cornavin", "Luxembourg Gare Centrale", "München Hbf",
+  "Wien Hauptbahnhof", "Lisboa Oriente",
 ];
+
+/** Transit modes asked at a stop, and stops served by them. */
+const MODE_STOPS: Record<"SUBWAY" | "TRAM" | "BUS", string[]> = {
+  SUBWAY: ["Lille Flandres", "Marseille Saint-Charles", "Toulouse Matabiau", "Barcelona Sants", "Roma Termini",
+    "Milano Centrale", "Berlin Alexanderplatz", "Lisboa Oriente", "Wien Hauptbahnhof", "Rotterdam Centraal"],
+  TRAM: ["Strasbourg Homme de Fer", "Gare de Grenoble", "Bordeaux Saint-Jean", "Montpellier Comédie", "Nantes Commerce",
+    "Amsterdam Centraal", "Basel Barfüsserplatz", "Zürich HB", "Den Haag Centraal", "Porto Trindade"],
+  BUS: ["Rennes République", "Tours Jean Jaurès", "Dijon Darcy", "Brugge Station", "Genève Cornavin",
+    "Luxembourg Hamilius", "Orléans Gare", "Gare du Mans"],
+};
 
 /** Stop names of several cities: ambiguous without the city. */
 const AMBIGUOUS = ["Victor Hugo", "République", "Hôtel de Ville", "Jean Jaurès", "Gambetta", "Liberté", "Gare Centrale", "Rathaus", "Bahnhof", "Saint-Charles"];
@@ -142,6 +173,37 @@ const LAST_EVENING: Record<Lang, string> = {
   pt: "Qual é o último comboio amanhã à noite de {from} para {to}?",
 };
 
+const JOURNEY: Record<Lang, string[]> = {
+  fr: ["Comment aller de {from} à {to} ?", "Je veux aller à {to} depuis {from}", "Trajet {from} {to}"],
+  en: ["How do I get from {from} to {to}?", "Route from {from} to {to}", "I want to go to {to} from {from}"],
+  de: ["Wie komme ich von {from} nach {to}?", "Verbindung von {from} nach {to}"],
+  es: ["¿Cómo voy de {from} a {to}?", "Quiero ir de {from} a {to}"],
+  it: ["Come vado da {from} a {to}?", "Percorso da {from} a {to}"],
+  nl: ["Hoe kom ik van {from} naar {to}?", "Reis van {from} naar {to}"],
+  pt: ["Como vou de {from} para {to}?", "Quero ir de {from} para {to}"],
+};
+
+const WHEELCHAIR: Record<Lang, string[]> = {
+  fr: ["Itinéraire accessible en fauteuil roulant de {from} à {to}", "Je suis en fauteuil : comment aller de {from} à {to} ?"],
+  en: ["Wheelchair accessible route from {from} to {to}", "I use a wheelchair: how do I get from {from} to {to}?"],
+  de: ["Rollstuhlgerechte Verbindung von {from} nach {to}"],
+  es: ["Ruta accesible en silla de ruedas de {from} a {to}"],
+  it: ["Percorso accessibile in sedia a rotelle da {from} a {to}"],
+  nl: ["Rolstoeltoegankelijke route van {from} naar {to}"],
+  pt: ["Percurso acessível em cadeira de rodas de {from} para {to}"],
+};
+
+/** "the next trams at {stop}", by mode. */
+const DEPARTURES_MODE: Record<Lang, Record<keyof typeof MODE_STOPS, string>> = {
+  fr: { SUBWAY: "Prochains métros à {stop}", TRAM: "Prochains trams à {stop}", BUS: "Prochains bus à {stop}" },
+  en: { SUBWAY: "Next metros at {stop}", TRAM: "Next trams at {stop}", BUS: "Next buses at {stop}" },
+  de: { SUBWAY: "Nächste U-Bahnen ab {stop}", TRAM: "Nächste Straßenbahnen ab {stop}", BUS: "Nächste Busse ab {stop}" },
+  es: { SUBWAY: "Próximos metros en {stop}", TRAM: "Próximos tranvías en {stop}", BUS: "Próximos autobuses en {stop}" },
+  it: { SUBWAY: "Prossime metro a {stop}", TRAM: "Prossimi tram a {stop}", BUS: "Prossimi autobus a {stop}" },
+  nl: { SUBWAY: "Volgende metro's bij {stop}", TRAM: "Volgende trams bij {stop}", BUS: "Volgende bussen bij {stop}" },
+  pt: { SUBWAY: "Próximos metros em {stop}", TRAM: "Próximos elétricos em {stop}", BUS: "Próximos autocarros em {stop}" },
+};
+
 const DEPARTURES: Record<Lang, string[]> = {
   fr: ["Prochains départs à {stop}", "Quels trains partent bientôt de {stop} ?"],
   en: ["Next departures from {stop}", "What leaves {stop} soon?"],
@@ -193,13 +255,16 @@ const LANGS: Lang[] = ["fr", "fr", "fr", "en", "en", "de", "es", "it", "nl", "pt
 export function cases(count: number, seed: number, start: Date = new Date()): Case[] {
   const rnd = random(seed);
   const kinds: [Case["kind"], number][] = [
-    ["arrive_by", 0.2],
-    ["whole_day", 0.12],
-    ["last_evening", 0.08],
-    ["depart_at", 0.15],
-    ["departures", 0.15],
-    ["ambiguous_city", 0.2],
-    ["ambiguous_ask", 0.1],
+    ["arrive_by", 0.12],
+    ["depart_at", 0.14],
+    ["journey", 0.12],
+    ["wheelchair", 0.06],
+    ["whole_day", 0.1],
+    ["last_evening", 0.06],
+    ["departures", 0.12],
+    ["departures_mode", 0.08],
+    ["ambiguous_city", 0.12],
+    ["ambiguous_ask", 0.08],
   ];
   const kindOf = () => {
     let r = rnd();
@@ -227,6 +292,10 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         return { id, kind, lang, now, prompt: fill(pick(rnd, ARRIVE_BY[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00`, arriveBy: true } } };
       case "depart_at":
         return { id, kind, lang, now, prompt: fill(pick(rnd, DEPART_AT[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00` } } };
+      case "journey":
+        return { id, kind, lang, now, prompt: fill(pick(rnd, JOURNEY[lang]), values), call: { tool: "plan_journey", args: journeyArgs } };
+      case "wheelchair":
+        return { id, kind, lang, now, prompt: fill(pick(rnd, WHEELCHAIR[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, wheelchair: true } } };
       case "whole_day":
         return { id, kind, lang, now, prompt: fill(pick(rnd, WHOLE_DAY[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T04:00`, until: `${dayIso}T23:59` } } };
       case "last_evening": {
@@ -236,6 +305,12 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "departures": {
         const stop = pick(rnd, STATIONS);
         return { id, kind, lang, now: start, prompt: fill(pick(rnd, DEPARTURES[lang]), { stop }), call: { tool: "departures", args: { stop, language: lang } } };
+      }
+      case "departures_mode": {
+        const mode = pick(rnd, ["SUBWAY", "TRAM", "BUS"] as const);
+        const stop = pick(rnd, MODE_STOPS[mode]);
+        const prompt = fill(DEPARTURES_MODE[lang][mode], { stop });
+        return { id, kind, lang, now: start, prompt, call: { tool: "departures", args: { stop, modes: [mode], language: lang } } };
       }
       case "ambiguous_city":
       case "ambiguous_ask": {

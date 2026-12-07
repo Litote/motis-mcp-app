@@ -85,27 +85,29 @@ export function liteTools(tools: ChatTool[], options: LiteOptions): ChatTool[] {
     });
 }
 
+/** Characters of a line kept at most (a long alert, a long list of stops). */
+const LINE_CHARS = 200;
+
 /**
- * [text] cut to [LiteOptions.resultChars], by whole lines: its beginning (the summary, the first items) and its end (the
- * last items, e.g. the last train of the evening, and the lines after the list, e.g. `Fastest: 4, 9 (122 min).`).
+ * [text] cut to [LiteOptions.resultChars], by whole lines, the most useful first: its first line (the summary), the
+ * items (`1. A → B: 18:17 → 19:13, …`) and the lines after them (`Fastest: 12 (140 min).`), then the other top-level
+ * lines (alerts, departures), then the indented details of the items. The lines kept in their order, each one cut to
+ * 200 characters: the model sees every itinerary of a whole day, the last one of the evening and the fastest.
  */
 export function liteResult(text: string, options: LiteOptions): string {
   if (text.length <= options.resultChars) return text;
-  const lines = text.split("\n");
-  const head: string[] = [];
-  const tail: string[] = [];
-  let headChars = 0;
-  let tailChars = 0;
-  for (const line of lines) {
-    if (headChars + line.length + 1 > options.resultChars * 0.6) break;
-    head.push(line);
-    headChars += line.length + 1;
+  const lines = text.split("\n").map((line) => (line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line));
+  const rank = (line: string, index: number) =>
+    index === 0 || /^\d+\. /.test(line) || /^[A-Z][a-z]+: /.test(line) ? 0 : /^\S/.test(line) ? 1 : 2;
+  const order = lines.map((line, index) => ({ index, rank: rank(line, index) })).sort((a, b) => a.rank - b.rank || a.index - b.index);
+  const kept = new Set<number>();
+  let chars = 0;
+  for (const { index } of order) {
+    const length = lines[index].length + 1;
+    if (chars + length > options.resultChars) continue;
+    kept.add(index);
+    chars += length;
   }
-  for (const line of lines.slice(head.length).reverse()) {
-    if (tailChars + line.length + 1 > options.resultChars * 0.4) break;
-    tail.unshift(line);
-    tailChars += line.length + 1;
-  }
-  const left = lines.length - head.length - tail.length;
-  return [...head, `[… ${left} lines left out …]`, ...tail].join("\n");
+  const left = lines.length - kept.size;
+  return [...lines.filter((_, index) => kept.has(index)), `[… ${left} lines left out]`].join("\n");
 }
