@@ -198,9 +198,10 @@ class MotisGateway(
     )
 
     /**
-     * Geocodings, shared a day (Transitous imports its data every night: the ids of the stops may change): only those of
-     * public places, never a query near a position (that of a user), starting with a house number or finding an address
-     * (that of a user), nor one finding nothing (a stop added since).
+     * Geocodings, shared 6 hours (Transitous imports its data every night, the ids of its stops may change, and MOTIS gives
+     * no version of its data to put in the key): only those of public places, never a query near a position (that of a
+     * user), with a number (a house number, before or after the street) or finding an address (that of a user), nor one
+     * finding nothing (a stop added since).
      */
     private val geocodeCache =
         TtlCache<GeocodeKey, List<Match>>(
@@ -211,10 +212,10 @@ class MotisGateway(
             shared =
                 SharedTier(
                     sharedCache,
-                    ttl = 1.days,
+                    ttl = 6.hours,
                     ListSerializer(Match.serializer()),
                     key = { key ->
-                        key.takeIf { it.near == null && it.text.trimStart().firstOrNull()?.isDigit() != true }?.let {
+                        key.takeIf { it.near == null && it.text.none(Char::isDigit) }?.let {
                             listOf(it.text, it.types?.joinToString(","), it.numResults, it.language?.joinToString(","))
                                 .joinToString(SHARED_KEY_SEPARATOR, prefix = "geocode:v1:")
                         }

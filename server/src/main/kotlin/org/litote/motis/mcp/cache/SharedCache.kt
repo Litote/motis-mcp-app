@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -79,10 +80,22 @@ class DynamoDbSharedCache(
     private val readTimeout: Duration = READ_TIMEOUT,
     private val maxBytes: Int = MAX_BYTES,
     private val clock: Clock = Clock.System,
+    private val writeTimeout: Duration = WRITE_TIMEOUT,
+    private val scope: CoroutineScope = SHARED_CACHE_SCOPE,
 ) : SharedCache {
+    /**
+     * The result of [request], run in [scope] and waited for at most [bound]: beyond it, the request is not cancelled
+     * (cut in the middle, its HTTP connection would be closed, the next request opening another one, slower than the
+     * bound of a read), its result is lost.
+     */
+    private suspend fun <R> bounded(bound: Duration, request: suspend () -> R): R? {
+        val call = scope.async { request() }
+        return withTimeoutOrNull(bound) { call.await() }
+    }
+
     override suspend fun get(key: String): ByteArray? =
         try {
-            withTimeoutOrNull(readTimeout) {
+            bounded(readTimeout) {
                 client
                     .getItem {
                         tableName = table
@@ -100,7 +113,7 @@ class DynamoDbSharedCache(
 
     override suspend fun warmUp() {
         try {
-            withTimeoutOrNull(WARM_UP_TIMEOUT) {
+            bounded(WARM_UP_TIMEOUT) {
                 client.getItem {
                     tableName = table
                     this.key = mapOf(K to AttributeValue.S("warm-up"))
@@ -116,14 +129,16 @@ class DynamoDbSharedCache(
     override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
         if (value.size > maxBytes) return
         try {
-            client.putItem {
-                tableName = table
-                item =
-                    mapOf(
-                        K to AttributeValue.S(hash(key)),
-                        V to AttributeValue.B(value),
-                        EXPIRES_AT to AttributeValue.N((clock.now() + ttl).epochSeconds.toString()),
-                    )
+            bounded(writeTimeout) {
+                client.putItem {
+                    tableName = table
+                    item =
+                        mapOf(
+                            K to AttributeValue.S(hash(key)),
+                            V to AttributeValue.B(value),
+                            EXPIRES_AT to AttributeValue.N((clock.now() + ttl).epochSeconds.toString()),
+                        )
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -145,6 +160,9 @@ class DynamoDbSharedCache(
 
         /** Bound of a read, in the region: about 10 ms when warm, beyond it the data source is called instead. */
         val READ_TIMEOUT: Duration = 150.milliseconds
+
+        /** Bound of a write, in the region: about 10 ms when warm. */
+        val WRITE_TIMEOUT: Duration = 300.milliseconds
 
         /** Bound of the first read of a new client, opening its connection. */
         val WARM_UP_TIMEOUT: Duration = 3.seconds
@@ -168,5 +186,5 @@ class DynamoDbSharedCache(
     }
 }
 
-/** Warm-up of the shared cache, out of the tool calls. */
+/** Requests to the shared cache, ending out of the tool calls that stopped waiting for them. */
 internal val SHARED_CACHE_SCOPE = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("shared cache"))

@@ -2,6 +2,7 @@ package org.litote.motis.mcp
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -12,6 +13,7 @@ import org.litote.motis.mcp.cache.SharedTier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
@@ -74,6 +76,34 @@ class TtlCacheTest {
             shared.put("test:a", "not gzip".encodeToByteArray(), 1.days)
 
             assertEquals("a1", sharedCache().get("a"))
+        }
+
+    @Test
+    fun `the calls waiting for a value do not wait for its write to the shared cache`() =
+        runBlocking {
+            val writing = CompletableDeferred<Unit>()
+            val slow =
+                object : SharedCache {
+                    override suspend fun get(key: String): ByteArray? = null
+
+                    override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
+                        writing.complete(Unit)
+                        awaitCancellation()
+                    }
+                }
+            val cache = sharedCache(slow)
+            val loaded = CompletableDeferred<Unit>()
+
+            val first = async { cache.getOrPut("a") { loaded.await(); "a1" } }
+            yield()
+            val second = async { cache.getOrPut("a") { "a2" } }
+            yield()
+            loaded.complete(Unit)
+            writing.await()
+
+            assertTrue(second.isCompleted)
+            assertEquals("a1", second.await())
+            assertEquals("a1", first.await())
         }
 
     @Test

@@ -18,7 +18,7 @@ import kotlin.time.TimeSource
  * Concurrent misses of a key share a single load, e.g. the lines of a station asked by several clients (5 MOTIS calls).
  *
  * With a [shared] tier, a miss reads the shared cache (DynamoDB on AWS) before loading the value, and a value loaded is
- * written to it (in the background), when [keep] keeps it.
+ * written to it by the call that loaded it, once the calls waiting for it got it, when [keep] keeps it.
  *
  * With a [name], the lookups are counted in the measures of the tool call ([CallStats]): a hit when the value is cached
  * or loaded by another call, a miss when this call loads it; those of the [shared] tier as `<name>-shared`.
@@ -107,12 +107,15 @@ internal class TtlCache<K : Any, V : Any>(
     /** Loads the value of [key] for the calls waiting for [pending]: from the [shared] tier, else by [load]. */
     private suspend fun loadFor(key: K, pending: CompletableDeferred<V>, load: suspend () -> V): V {
         try {
-            val value = readShared(key) ?: load().also { if (keep(it)) shared?.write(key, it) }
+            val fromShared = readShared(key)
+            val value = fromShared ?: load()
             synchronized(entries) {
                 if (keep(value)) put(key, value)
                 loads.remove(key)
             }
             pending.complete(value)
+            // after the calls waiting for it got the value, by this call (not in the background: see SharedTier)
+            if (fromShared == null && keep(value)) shared?.write(key, value)
             return value
         } catch (e: Throwable) {
             synchronized(entries) { loads.remove(key) }

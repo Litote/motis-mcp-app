@@ -56,10 +56,10 @@ class MotisGatewaySharedCacheTest {
         }
 
     @Test
-    fun `a geocoding starting with a house number is not shared, even without an address found`() =
+    fun `a geocoding with a number is not shared, even without an address found`() =
         runBlocking {
-            instance().geocode("8 Part-Dieu")
-            instance().geocode("8 Part-Dieu")
+            instance().geocode("Hauptstraße 12", listOf(LocationType.STOP))
+            instance().geocode("Hauptstraße 12", listOf(LocationType.STOP))
 
             assertEquals(emptyList(), shared.writes)
             assertEquals(2, motis.requests.size)
