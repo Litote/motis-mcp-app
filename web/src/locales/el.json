@@ -142,5 +142,7 @@
   "viewer.copyAltText": "Αντιγραφή κειμένου",
   "viewer.embed": "Κώδικας ενσωμάτωσης",
   "viewer.copyEmbed": "Αντιγραφή κώδικα",
+  "viewer.ambiguous": "Πολλά μέρη ονομάζονται «{place}»: ποιο;",
+  "viewer.ambiguousHint": "Μπορείτε επίσης να το διευκρινίσετε στη φόρμα, π.χ. «{example}».",
   "viewer.assistant": "Ρωτήστε το bot {title}"
 }

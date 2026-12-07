@@ -141,5 +141,7 @@
   "viewer.copyAltText": "テキストをコピー",
   "viewer.embed": "埋め込みコード",
   "viewer.copyEmbed": "コードをコピー",
+  "viewer.ambiguous": "「{place}」という場所が複数あります：どれですか？",
+  "viewer.ambiguousHint": "フォームでより詳しく指定することもできます（例：「{example}」）。",
   "viewer.assistant": "{title} ボットに聞く"
 }

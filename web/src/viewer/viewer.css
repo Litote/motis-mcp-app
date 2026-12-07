@@ -19,3 +19,8 @@
 .viewer-share-row input, .viewer-share-row textarea { flex: 1; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--bg); color: var(--fg); font-size: 0.85rem; }
 .viewer-share-row textarea { font-family: ui-monospace, monospace; resize: vertical; }
 .viewer-share-images { margin: 8px 0 0; }
+
+/* the candidates of an ambiguous place, to choose from */
+.viewer-ambiguous p { margin: 0.3rem 0; }
+.viewer-ambiguous ul { list-style: none; margin: 0.3rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.viewer-ambiguous button { cursor: pointer; }

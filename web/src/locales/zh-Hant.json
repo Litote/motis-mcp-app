@@ -141,5 +141,7 @@
   "viewer.copyAltText": "複製文字",
   "viewer.embed": "嵌入程式碼",
   "viewer.copyEmbed": "複製程式碼",
+  "viewer.ambiguous": "有多個地點名為「{place}」：是哪一個？",
+  "viewer.ambiguousHint": "也可以在表單中更具體地填寫，例如「{example}」。",
   "viewer.assistant": "詢問 {title} 機器人"
 }

@@ -144,5 +144,7 @@
   "viewer.copyAltText": "Копіювати текст",
   "viewer.embed": "Код для вбудовування",
   "viewer.copyEmbed": "Копіювати код",
+  "viewer.ambiguous": "Кілька місць називаються «{place}»: яке?",
+  "viewer.ambiguousHint": "Можна також уточнити його у формі, наприклад «{example}».",
   "viewer.assistant": "Запитати бота {title}"
 }

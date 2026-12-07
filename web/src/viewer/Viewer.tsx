@@ -83,24 +83,45 @@ function sameArguments(a: Record<string, unknown>, b: Record<string, unknown>): 
   return text(a) === text(b);
 }
 
+/** A suggestion of a place field: [value], the text put in the field, and [label], the area of the place. */
+export interface Suggestion {
+  value: string;
+  label?: string;
+}
+
+/**
+ * Suggestions of the [matches] of search_places: a place is suggested by its name, or by its name and its area when other
+ * places have the same name (Versailles, Île-de-France and Versailles, Kentucky), the geocoder then telling them apart.
+ */
+export function suggestions(matches: { name: string; area?: string }[]): Suggestion[] {
+  const count = new Map<string, number>();
+  matches.forEach((match) => count.set(match.name, (count.get(match.name) ?? 0) + 1));
+  const found = new Map<string, Suggestion>();
+  for (const { name, area } of matches) {
+    const value = (count.get(name) ?? 0) > 1 && area && area !== name ? `${name}, ${area}` : name;
+    if (!found.has(value)) found.set(value, { value, label: area && area !== name && value === name ? area : undefined });
+  }
+  return [...found.values()];
+}
+
 /** Suggestions already searched, by text: each search is a tool call, counted by the rate limit of the server. */
-const suggestionCache = new Map<string, string[]>();
+const suggestionCache = new Map<string, Suggestion[]>();
 
 /**
  * Places matching [text] (search_places), for the suggestions of a place field: only for a text typed in it, not for the
  * value of the URL (each search is a call to the server, counted by its rate limit, as the call of the view).
  */
-function usePlaceSuggestions(mcp: McpServer | null, text: string | null): string[] {
-  const [names, setNames] = useState<string[]>([]);
+function usePlaceSuggestions(mcp: McpServer | null, text: string | null): Suggestion[] {
+  const [found, setFound] = useState<Suggestion[]>([]);
   useEffect(() => {
     const key = `${language()}:${text?.trim().toLowerCase()}`;
     if (!mcp || text === null || text.trim().length < 3) {
-      setNames([]);
+      setFound([]);
       return;
     }
     const cached = suggestionCache.get(key);
     if (cached) {
-      setNames(cached);
+      setFound(cached);
       return;
     }
     let active = true;
@@ -108,9 +129,9 @@ function usePlaceSuggestions(mcp: McpServer | null, text: string | null): string
       void callTool(mcp, "search_places", { text, limit: 6, language: language() }).then((result) => {
         if (result.isError) return;
         const matches = (result.structuredContent as { matches?: { name: string; area?: string }[] } | undefined)?.matches ?? [];
-        const found = [...new Set(matches.map((match) => match.name))];
-        suggestionCache.set(key, found);
-        if (active) setNames(found);
+        const places = suggestions(matches);
+        suggestionCache.set(key, places);
+        if (active) setFound(places);
       });
     }, 500);
     return () => {
@@ -118,7 +139,39 @@ function usePlaceSuggestions(mcp: McpServer | null, text: string | null): string
       clearTimeout(timer);
     };
   }, [mcp, text]);
-  return names;
+  return found;
+}
+
+/** The candidates of a place given in [argument] ([input]), when the server found several (`_meta.ambiguous`). */
+interface Ambiguity {
+  input: string;
+  argument: string;
+  candidates: { name: string; area?: string; text: string }[];
+}
+
+/** The candidates of the error [result] of an ambiguous place; null for another result. */
+export function ambiguity(result: CallToolResult): Ambiguity | null {
+  const value = (result._meta as { ambiguous?: Ambiguity } | undefined)?.ambiguous;
+  return result.isError && value && Array.isArray(value.candidates) && value.candidates.length > 0 ? value : null;
+}
+
+/** The error of an ambiguous place, in the language of the page: its candidates to choose from. */
+function AmbiguousPlace({ value, onChoose }: Readonly<{ value: Ambiguity; onChoose(argument: string, text: string): void }>) {
+  return (
+    <div className="tool-error viewer-ambiguous">
+      <p>{t("viewer.ambiguous", { place: value.input })}</p>
+      <ul>
+        {value.candidates.map((candidate) => (
+          <li key={candidate.text}>
+            <button type="button" onClick={() => onChoose(value.argument, candidate.text)}>
+              {candidate.text}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p>{t("viewer.ambiguousHint", { example: value.candidates[0].text })}</p>
+    </div>
+  );
 }
 
 /** Type of the input of a field (a checkbox has its own input). */
@@ -163,8 +216,8 @@ function FieldInput({
       />
       {field.type === "place" && (
         <datalist id={`${id}-list`}>
-          {suggestions.map((name) => (
-            <option key={name} value={name} />
+          {suggestions.map((suggestion) => (
+            <option key={suggestion.value} value={suggestion.value} label={suggestion.label} />
           ))}
         </datalist>
       )}
@@ -463,6 +516,17 @@ export function Viewer() {
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
 
+  /** The candidate [text] of an ambiguous place chosen for [argument]: the view of that place. */
+  const choose = (argument: string, text: string) => {
+    const next = new URLSearchParams(params);
+    next.set(argument, text);
+    view.fields.find((field) => field.name === argument)?.alternatives?.flat().forEach((name) => next.delete(name));
+    next.delete("pageCursor");
+    followed.current = null;
+    window.history.pushState(null, "", pageUrl(name, next));
+    setLocation({ pathname: window.location.pathname, search: window.location.search });
+  };
+
   const navigate = (target: string) => {
     followed.current = null;
     window.history.pushState(null, "", pageUrl(target, new URLSearchParams(params.get("lang") ? { lang: params.get("lang")! } : {})));
@@ -478,7 +542,11 @@ export function Viewer() {
     <>
       {error && <p className="message-error">{error}</p>}
       {loading && loader}
-      {call?.result.isError && <div className="tool-error">{resultText(call.result)}</div>}
+      {call?.result.isError &&
+        (() => {
+          const ambiguous = ambiguity(call.result);
+          return ambiguous ? <AmbiguousPlace value={ambiguous} onChoose={choose} /> : <div className="tool-error">{resultText(call.result)}</div>;
+        })()}
       {call && !call.result.isError && (
         <Suspense fallback={loader}>
           <McpAppView

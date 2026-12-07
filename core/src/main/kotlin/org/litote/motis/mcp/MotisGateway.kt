@@ -88,6 +88,13 @@ enum class ToolErrorKind {
 /** Error reported by the MOTIS API, or invalid user input: returned to the caller as a tool error. */
 open class MotisToolException(message: String, val kind: ToolErrorKind = ToolErrorKind.INVALID) : RuntimeException(message)
 
+/** A candidate of an [AmbiguousPlaceException]: [text], its name and area, to give instead of the ambiguous one. */
+data class PlaceCandidate(val name: String, val area: String?, val text: String)
+
+/** The place given in [argument] ([input]) has several [candidates]. */
+class AmbiguousPlaceException(message: String, val input: String, val argument: String, val candidates: List<PlaceCandidate>) :
+    MotisToolException(message)
+
 /** Id of an address or point of interest of the geocoder (OpenStreetMap), e.g. `node/26692491`: no lookup in MOTIS. */
 private val GEOCODER_ID = Regex("""(node|way|relation)/\d+""")
 
@@ -391,7 +398,7 @@ class MotisGateway(
         val candidates =
             (listOf(best) + matches.drop(1).filter { it.isRivalOf(best) && (!bestIsCity || it.isCityIn(matches)) }).closeTo(near)
         if (candidates.size > 1) {
-            throw MotisToolException(
+            throw AmbiguousPlaceException(
                 candidates.joinToString(
                     "\n",
                     "\"$input\" ('$argument') is ambiguous, candidates:\n",
@@ -402,6 +409,12 @@ class MotisGateway(
                     // a place other than a stop keeps its name: a city is still a city (journeys from/to its stations)
                     val retry = if (m.type == LocationType.STOP) "$stopArgument=\"${m.id}\"" else "$argument=\"${m.name}@${latLon(m.lat, m.lon)}\""
                     "- ${dto.name}${dto.area?.let { " — $it" } ?: ""} (${latLon(m.lat, m.lon)}): $retry"
+                },
+                input,
+                argument,
+                candidates.map { m ->
+                    val dto = m.toDto()
+                    PlaceCandidate(dto.name, dto.area, listOfNotNull(dto.name, dto.area?.takeIf { it != dto.name }).joinToString(", "))
                 },
             )
         }

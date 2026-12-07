@@ -21,6 +21,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -32,6 +33,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.CallStats
+import org.litote.motis.mcp.AmbiguousPlaceException
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.apps.AppView
@@ -367,7 +369,7 @@ fun Server.motisTool(
             outcome = "error"
             currentCoroutineContext()[ToolErrorRecorder]?.kind = e.kind
             logger.info { "Tool $name(${arguments.forLog()}) failed in ${start.elapsedNow().inWholeMilliseconds} ms: ${e.message}" }
-            CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true)
+            CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true, meta = e.errorMeta())
         } catch (e: CancellationException) {
             outcome = "cancelled"
             throw e
@@ -382,6 +384,32 @@ fun Server.motisTool(
         }
     }
 }
+
+/**
+ * `_meta` of the error [this]: the candidates of an ambiguous place (`ambiguous`), for the pages of the views to offer
+ * them in their language.
+ */
+private fun MotisToolException.errorMeta(): JsonObject? =
+    (this as? AmbiguousPlaceException)?.let { e ->
+        buildJsonObject {
+            putJsonObject(AMBIGUOUS_META) {
+                put("input", e.input)
+                put("argument", e.argument)
+                putJsonArray("candidates") {
+                    e.candidates.forEach { c ->
+                        addJsonObject {
+                            put("name", c.name)
+                            c.area?.let { put("area", it) }
+                            put("text", c.text)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+/** Key of the candidates of an ambiguous place in the `_meta` of an error (see [errorMeta]). */
+const val AMBIGUOUS_META = "ambiguous"
 
 /** Longest argument value, or first line of a result, in the logs. */
 private const val LOGGED_LENGTH = 100

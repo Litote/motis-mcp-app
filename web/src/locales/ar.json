@@ -146,5 +146,7 @@
   "viewer.copyAltText": "نسخ النص",
   "viewer.embed": "رمز التضمين",
   "viewer.copyEmbed": "نسخ الرمز",
+  "viewer.ambiguous": "عدة أماكن تحمل اسم «{place}»: أيها؟",
+  "viewer.ambiguousHint": "يمكنك أيضًا تحديده بدقة أكبر في النموذج، مثلًا «{example}».",
   "viewer.assistant": "اسأل روبوت {title}"
 }
