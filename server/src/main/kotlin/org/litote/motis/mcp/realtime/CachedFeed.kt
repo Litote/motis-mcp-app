@@ -27,18 +27,19 @@ private val logger = KotlinLogging.logger {}
  *
  * When a load fails or does not end within [timeout]:
  * - without a value to serve, the feed is not used for [retryDelay] ([get] returns null);
- * - in the background, the stale value is kept, and loaded again after [backgroundRetryDelay] at the earliest, or by the
- *   next call after a timeout: on a Lambda, a background load frozen with the instance after its response times out as
- *   soon as the instance is called again, without the feed being slow.
+ * - in the background, the stale value is kept, and loaded again after [backgroundRetryDelay] at the earliest.
+ *
+ * A background load (a refresh or a [prefetch]) is frozen with a Lambda instance after its response, and its timeout
+ * fires as soon as the instance is called again, long after [timeout]: such a timeout, telling nothing of the feed, is
+ * not a failure (neither a delay nor a disabled feed), the next call loads the feed again.
  *
  * A load may change the [ttl] of the value it returns ([LoadScope.ttl]), e.g. shorter for a value read from a store than
- * for one downloaded.
+ * for one downloaded, or skip a [prefetch] ([LoadScope.skip]).
  *
- * Concurrent calls share a single load, started once: those waiting for a call's load that fails get null, without
- * loading the feed again (only the cancellation of the call loading it makes another one load it); those waiting for a
- * background load that fails look the feed up again, the stale value being too old to be served. The background loads
- * run in [backgroundScope], outside the call that started them (on a Lambda, an instance frozen after its response
- * finishes them when it is called again).
+ * Concurrent calls share a single load, started once. Those waiting for a load that fails look the feed up again: after
+ * a call's load or a prefetch that failed, the feed is disabled and they get null without loading it again; after a
+ * background refresh, the stale value is too old to be served and they load it. The background loads run in
+ * [backgroundScope], outside the call that started them.
  */
 internal class CachedFeed<T : Any>(
     private val name: String,
@@ -51,8 +52,17 @@ internal class CachedFeed<T : Any>(
     private val backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
     private val load: suspend LoadScope.() -> T,
 ) {
-    /** Scope of a load: the [ttl] of the value it returns, [CachedFeed.ttl] unless the load changes it. */
-    class LoadScope(var ttl: Duration)
+    /**
+     * Scope of a load: the [ttl] of the value it returns, [CachedFeed.ttl] unless the load changes it, and whether it is a
+     * [prefetch].
+     */
+    class LoadScope(var ttl: Duration, val prefetch: Boolean = false) {
+        /** Gives up a [prefetch] (e.g. a feed it would have to download), without failing: the next call loads the feed. */
+        fun skip(): Nothing = throw SkippedLoad()
+    }
+
+    /** A [LoadScope.skip]: not a failure. */
+    private class SkippedLoad : Exception("prefetch skipped")
 
     private class Loaded<T>(val value: T, val at: TimeMark, val ttl: Duration)
 
@@ -63,8 +73,8 @@ internal class CachedFeed<T : Any>(
 
         data object Disabled : Lookup<Nothing>
 
-        /** Waits for the load in progress, a background one if [inBackground]. */
-        class Wait<T>(val pending: CompletableDeferred<T>, val inBackground: Boolean) : Lookup<T>
+        /** Waits for the load in progress. */
+        class Wait<T>(val pending: CompletableDeferred<T>) : Lookup<T>
 
         /** Loads the feed, [pending] being already in [loading]. */
         class Load<T>(val pending: CompletableDeferred<T>) : Lookup<T>
@@ -76,13 +86,10 @@ internal class CachedFeed<T : Any>(
     /** Name in the measures of the calls, e.g. `sncf-gtfs-rt-alerts` (one word in a log line). */
     private val slug = name.lowercase().replace(NOT_IN_SLUG, "-")
 
-    /** Guards [loaded], [loading], [loadingInBackground], [disabledUntil] and [nextBackgroundLoad]. */
+    /** Guards [loaded], [loading], [disabledUntil] and [nextBackgroundLoad]. */
     private val lock = Any()
     private var loaded: Loaded<T>? = null
     private var loading: CompletableDeferred<T>? = null
-
-    /** True when [loading] is a background load. */
-    private var loadingInBackground = false
     private var disabledUntil: TimeMark? = null
     private var nextBackgroundLoad: TimeMark? = null
 
@@ -112,17 +119,13 @@ internal class CachedFeed<T : Any>(
      * Starts a background load when the feed has no value and none is loading, e.g. when a Lambda instance starts: the
      * first call waits for it rather than loading the feed itself, or gets it already loaded. It fails as a call's load:
      * the calls waiting for it get null, and the feed is not used for [retryDelay] (a call does not wait for a second
-     * timeout after the one of the prefetch).
+     * timeout after the one of the prefetch); skipped or frozen, the next call loads the feed.
      */
     fun prefetch() {
         val pending =
             synchronized(lock) {
                 if (loaded != null || loading != null || disabledUntil?.hasNotPassedNow() == true) return
-                CompletableDeferred<T>().also {
-                    loading = it
-                    // waited for as a call's load
-                    loadingInBackground = false
-                }
+                CompletableDeferred<T>().also { loading = it }
             }
         startInBackground(pending, prefetch = true)
     }
@@ -139,24 +142,15 @@ internal class CachedFeed<T : Any>(
                     // the background load is started here, under the lock: a single one for the concurrent calls
                     val refresh =
                         if (inProgress == null && nextBackgroundLoad?.hasNotPassedNow() != true) {
-                            CompletableDeferred<T>().also {
-                                loading = it
-                                loadingInBackground = true
-                            }
+                            CompletableDeferred<T>().also { loading = it }
                         } else {
                             null
                         }
                     Lookup.Serve(current.value, refresh)
                 }
                 disabledUntil?.hasNotPassedNow() == true -> Lookup.Disabled
-                inProgress != null -> Lookup.Wait(inProgress, loadingInBackground)
-                else ->
-                    Lookup.Load(
-                        CompletableDeferred<T>().also {
-                            loading = it
-                            loadingInBackground = false
-                        },
-                    )
+                inProgress != null -> Lookup.Wait(inProgress)
+                else -> Lookup.Load(CompletableDeferred<T>().also { loading = it })
             }
         }
 
@@ -171,9 +165,8 @@ internal class CachedFeed<T : Any>(
             currentCoroutineContext().ensureActive()
             get()
         } catch (e: Exception) {
-            // failed load, already reported by its loader: a call's one is not loaded again by its waiting
-            // calls, a background one (which does not disable the feed) is
-            if (lookup.inBackground) get() else null
+            // failed load, already reported by its loader: looked up again, null when it disabled the feed
+            get()
         } finally {
             recordUpstream("$slug-wait", start.elapsedNow())
         }
@@ -190,6 +183,8 @@ internal class CachedFeed<T : Any>(
                     loadFor(pending, inBackground = true, prefetch = prefetch)
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: SkippedLoad) {
+                    logger.debug { "$name not prefetched" }
                 } catch (e: Exception) {
                     // a failed prefetch is logged by release, disabling the feed
                     if (!prefetch) logger.warn { "$name not refreshed ($e): stale value kept" }
@@ -210,8 +205,9 @@ internal class CachedFeed<T : Any>(
         prefetch: Boolean = false,
     ): T {
         val start = TimeSource.Monotonic.markNow()
+        val started = timeSource.markNow()
         try {
-            val scope = LoadScope(ttl)
+            val scope = LoadScope(ttl, prefetch)
             val value =
                 withTimeoutOrNull(timeout) { scope.load() } ?: throw FeedTimeoutException(timeout)
             synchronized(lock) {
@@ -221,11 +217,13 @@ internal class CachedFeed<T : Any>(
             pending.complete(value)
             return value
         } catch (e: Throwable) {
-            // a failed load delays the next one (a background refresh, unless it timed out) or disables the feed (a call's
-            // load or a prefetch), under the lock releasing it: no call starts another before
-            val failed = e !is CancellationException
+            // a failed load delays the next one (a background refresh) or disables the feed (a call's load or a prefetch),
+            // under the lock releasing it: no call starts another before. Not a failure: a skipped prefetch, and a
+            // timeout fired long after its time (frozen with a Lambda instance)
+            val frozen = e is FeedTimeoutException && started.elapsedNow() > timeout * 2
+            val failed = e !is CancellationException && e !is SkippedLoad && !frozen
             val refresh = inBackground && !prefetch
-            release(pending, e, retryInBackground = refresh && failed && e !is FeedTimeoutException, disable = !refresh && failed)
+            release(pending, e, retryInBackground = refresh && failed, disable = !refresh && failed)
             throw e
         } finally {
             // the whole load (download and parsing, unlike its request), in the measures of the call waiting for it

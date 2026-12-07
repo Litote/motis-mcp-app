@@ -83,6 +83,8 @@ class SncfRealtimeOverlay(
         ) {
             TrainIndex(
                 reader.read(SncfFeed.TRIP_UPDATES, ::logged, FeedMessage::feedTime) {
+                    // a prefetch only reads the store: not a download by every instance
+                    if (prefetch) skip()
                     ttl = 1.minutes
                     fetch()
                 },
@@ -98,12 +100,16 @@ class SncfRealtimeOverlay(
             backgroundScope = backgroundScope,
         ) {
             reader.read(SncfFeed.TRACKS, TrackIndex::decode, TrackIndex::time) {
+                if (prefetch) skip()
                 ttl = 3.minutes
                 readSncfTracks(httpClient, tracksUrl, userAgent, ioDispatcher)
             }
         }
 
-    /** Reads the feeds from the [store], without one does nothing: not a download of the feeds by every instance. */
+    /**
+     * Reads the feeds from the [store], without downloading them (without a store, or a stored feed missing or too old):
+     * not a download of the feeds by every instance.
+     */
     override fun prefetch() {
         if (!reader.fromStore) return
         tripUpdates.prefetch()

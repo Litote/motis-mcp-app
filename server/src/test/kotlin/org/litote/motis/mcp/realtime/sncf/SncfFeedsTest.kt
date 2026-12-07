@@ -408,6 +408,20 @@ class SncfFeedsTest {
         }
 
     @Test
+    fun `a prefetch does not download the stored feeds too old, left to the calls`() =
+        runBlocking {
+            stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, age = 20.minutes)
+            val overlay = overlay()
+
+            overlay.prefetch()
+            awaitRefreshes()
+            assertEquals(emptyList(), requests)
+
+            overlay.patch(stopTimes)
+            assertEquals(setOf(SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRACKS.url()), requests.toSet())
+        }
+
+    @Test
     fun `without a store, a prefetch downloads nothing`() =
         runBlocking {
             SncfRealtimeOverlay(client(), "tests", backgroundScope = refreshes).prefetch()

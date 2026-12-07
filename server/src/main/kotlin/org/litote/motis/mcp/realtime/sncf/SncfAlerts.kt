@@ -71,13 +71,18 @@ class SncfAlerts(
         ) {
             SncfAlertIndex(
                 reader.read(SncfFeed.ALERTS, ::logged, FeedMessage::feedTime) {
+                    // a prefetch only reads the store: not a download by every instance
+                    if (prefetch) skip()
                     ttl = 2.minutes
                     logged(downloadSncfFeed(httpClient, url, userAgent))
                 },
             )
         }
 
-    /** Reads the feed from the [store], without one does nothing: not a download of the feed by every instance. */
+    /**
+     * Reads the feed from the [store], without downloading it (without a store, or a stored feed missing or too old): not
+     * a download of the feed by every instance.
+     */
     override fun prefetch() {
         if (reader.fromStore) feed.prefetch()
     }

@@ -84,13 +84,51 @@ class CachedFeedTest {
         }
 
     @Test
-    fun `a background refresh that fails is started again after the retry delay, after a timeout by the next call`() =
+    fun `a prefetch frozen with a Lambda instance does not disable the feed, loaded by the call waiting for it`() =
+        runBlocking {
+            val feed = feed(timeout = 300.milliseconds) {
+                if (it == 1) {
+                    time += 1.seconds
+                    awaitCancellation()
+                } else {
+                    42
+                }
+            }
+
+            feed.prefetch()
+
+            assertEquals(42, feed.get())
+            assertEquals(2, loads.get())
+        }
+
+    @Test
+    fun `a skipped prefetch leaves the load to the next call`() =
+        runBlocking {
+            val feed =
+                CachedFeed("test", ttl = 1.minutes, timeout = 5.seconds, time, backgroundScope = refreshes) {
+                    if (prefetch) skip()
+                    loads.incrementAndGet()
+                }
+
+            feed.prefetch()
+            awaitRefreshes()
+
+            assertEquals(0, loads.get())
+            assertEquals(1, feed.get())
+        }
+
+    @Test
+    fun `a background refresh that fails is started again after the retry delay, frozen by the next call`() =
         runBlocking {
             val feed = feed(timeout = 300.milliseconds) {
                 when (it) {
                     1 -> 1
                     2 -> error("unavailable")
-                    3 -> awaitCancellation()
+                    3 -> {
+                        // frozen with a Lambda instance: its timeout fires long after its time
+                        time += 1.seconds
+                        awaitCancellation()
+                    }
                     else -> it
                 }
             }
@@ -108,7 +146,7 @@ class CachedFeedTest {
             assertEquals(1, feed.get())
             awaitRefreshes()
             assertEquals(3, loads.get())
-            // timed out (e.g. frozen with a Lambda instance): started again by the next call
+            // frozen: started again by the next call
             assertEquals(1, feed.get())
             awaitRefreshes()
             assertEquals(4, loads.get())
@@ -141,7 +179,10 @@ class CachedFeedTest {
 
             assertEquals(List(8) { 1 }, results)
             assertEquals(2, loads.get())
+            // not loaded again before the retry delay
             assertEquals(1, feed.get())
+            awaitRefreshes()
+            assertEquals(2, loads.get())
         }
 
     @Test
