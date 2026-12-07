@@ -1,0 +1,243 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
+package org.litote.motis.mcp.realtime.sncf
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.protobuf.ProtoBuf
+import org.litote.motis.client.client.TimetableClient
+import org.litote.motis.mcp.realtime.EntitySelector
+import org.litote.motis.mcp.realtime.FeedEntity
+import org.litote.motis.mcp.realtime.FeedMessage
+import org.litote.motis.mcp.realtime.GtfsAlert
+import org.litote.motis.mcp.realtime.InMemoryFeedStore
+import org.litote.motis.mcp.realtime.StoredFeed
+import org.litote.motis.mcp.realtime.TripDescriptor
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+class SncfTrainStoreTest {
+    private fun resource(path: String): ByteArray = SncfTrainStoreTest::class.java.getResource(path)!!.readBytes()
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val recordedFeed = decodeGtfsRt(resource("/realtime/sncf-trip-updates.pb"))
+    private val tracks = TrackIndex.parse(resource("/realtime/sncf-siri-et.xml").inputStream())
+    private val stopTimes = json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf.json").decodeToString()).stopTimes
+    private val tracksStopTimes =
+        json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()).stopTimes
+
+    private val clock =
+        object : Clock {
+            var now = Instant.parse("2026-12-08T10:00:00Z")
+
+            override fun now(): Instant = now
+        }
+
+    private val feeds = InMemoryFeedStore(clock)
+    private val trains = InMemorySncfTrainStore()
+
+    private fun attribute(number: String, attribute: String) = SncfTrainAttribute(SncfTrainItems.trainKey(number), attribute)
+
+    private fun alert(vararg numbers: String) = GtfsAlert(informedEntity = numbers.map { EntitySelector(trip = TripDescriptor(tripId = "OCESN${it}F")) })
+
+    @Test
+    fun `the trip updates of a train alone patch its stop times as the whole feed does`() {
+        val whole = TrainIndex(recordedFeed)
+        val items = SncfTrainItems.tripUpdates(recordedFeed)
+
+        val patched =
+            stopTimes.map { st ->
+                SncfTrains.number(st.tripShortName)?.let { items[attribute(it, SncfTrainItems.TRIP_UPDATES)] }?.let { TrainIndex(decodeGtfsRt(it)).patch(st) }
+            }
+
+        assertEquals(stopTimes.map(whole::patch), patched)
+        assertTrue(patched.any { it != null })
+        assertTrue(items.values.sumOf { it.size } < resource("/realtime/sncf-trip-updates.pb").size)
+    }
+
+    @Test
+    fun `the tracks of a train alone patch its stop times as the whole index does, a train without any track known not written`() {
+        val items = SncfTrainItems.tracks(tracks)
+
+        val patched =
+            tracksStopTimes.map { st ->
+                SncfTrains.number(st.tripShortName)?.let { items[attribute(it, SncfTrainItems.TRACKS)] }?.let { TrackIndex.decode(it).patch(st) }
+            }
+
+        assertEquals(tracksStopTimes.map(tracks::patch), patched)
+        assertTrue(patched.any { it != null })
+
+        val time = Instant.parse("2026-12-08T10:00:00Z")
+        val unknown = TrackIndex(mapOf("1" to listOf(TrackIndex.Journey(mapOf(time to null), emptyMap())), "2" to listOf(TrackIndex.Journey(mapOf(time to "B"), emptyMap()))))
+        assertEquals(setOf(attribute("2", SncfTrainItems.TRACKS)), SncfTrainItems.tracks(unknown).keys)
+    }
+
+    @Test
+    fun `the same feed gives the same attributes, whatever the order of its entities`() {
+        val reversed = recordedFeed.copy(entity = recordedFeed.entity.reversed())
+
+        assertEquals(
+            SncfTrainItems.tripUpdates(recordedFeed).mapValues { it.value.toList() },
+            SncfTrainItems.tripUpdates(reversed).mapValues { it.value.toList() },
+        )
+    }
+
+    @Test
+    fun `an alert is written once by its id, the ids of their alerts in each train, an alert without id skipped`() {
+        val feed =
+            FeedMessage(
+                entity =
+                    listOf(
+                        FeedEntity(id = "a1", alert = alert("6201", "886865")),
+                        FeedEntity(id = "a2", alert = alert("6201")),
+                        FeedEntity(id = "", alert = alert("1234")),
+                    ),
+            )
+
+        val items = SncfTrainItems.alerts(feed)
+
+        assertEquals(
+            setOf(
+                SncfTrainAttribute(SncfTrainItems.alertKey("a1"), SncfTrainItems.ALERT),
+                SncfTrainAttribute(SncfTrainItems.alertKey("a2"), SncfTrainItems.ALERT),
+                attribute("6201", SncfTrainItems.ALERT_IDS),
+                attribute("886865", SncfTrainItems.ALERT_IDS),
+            ),
+            items.keys,
+        )
+        val ids = ProtoBuf.decodeFromByteArray(SncfTrainItems.AlertIds.serializer(), items.getValue(attribute("6201", SncfTrainItems.ALERT_IDS))).ids
+        assertEquals(listOf("a1", "a2"), ids)
+        assertEquals(alert("6201"), ProtoBuf.decodeFromByteArray(GtfsAlert.serializer(), items.getValue(SncfTrainAttribute("alert#a2", SncfTrainItems.ALERT))))
+    }
+
+    private fun items(vararg values: Pair<String, String>) = values.associate { (number, value) -> attribute(number, SncfTrainItems.TRIP_UPDATES) to value.encodeToByteArray() }
+
+    private fun stored() = trains.attributes.mapValues { it.value.decodeToString() }
+
+    @Test
+    fun `only the attributes changed or removed since the last refresh are written, then the time of the feed`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock)
+            val feedTime = Instant.parse("2026-12-08T09:59:30Z")
+
+            val first = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b", "3" to "c"), feedTime)
+            assertTrue(first.startsWith("3 attributes, 3 set, 0 removed, 0 failed"), first)
+
+            val second = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "B"), feedTime + 1.minutes)
+            assertTrue(second.startsWith("2 attributes, 1 set, 1 removed, 0 failed"), second)
+            assertEquals(mapOf(attribute("1", "tu") to "a", attribute("2", "tu") to "B"), stored())
+            assertEquals(feedTime + 1.minutes, trains.feedTimes["tuAt"])
+
+            val third = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "B"), feedTime + 2.minutes)
+            assertTrue(third.startsWith("2 attributes, 0 set, 0 removed"), third)
+        }
+
+    @Test
+    fun `an attribute not written is written again by the next refresh`() =
+        runBlocking {
+            var failing = setOf(attribute("2", "tu"))
+            val flaky =
+                object : SncfTrainStore by trains {
+                    override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
+                        trains.write(set - failing, removed - failing, expiresAt)
+                        return SncfTrainWrite(failed = failing.intersect(set.keys + removed), error = "throttled")
+                    }
+                }
+            val publisher = SncfTrainPublisher(flaky, feeds, clock)
+
+            val first = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
+            assertTrue(first.contains("1 failed") && first.endsWith("(throttled)"), first)
+            assertEquals(mapOf(attribute("1", "tu") to "a"), stored())
+
+            failing = emptySet()
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
+            assertEquals(mapOf(attribute("1", "tu") to "a", attribute("2", "tu") to "b"), stored())
+        }
+
+    @Test
+    fun `the writes beyond the limit of a refresh are left to the next ones`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock, maxWrites = 2)
+            val all = items("1" to "a", "2" to "b", "3" to "c")
+
+            val first = publisher.publish(SncfFeed.TRIP_UPDATES, all, clock.now())
+            assertTrue(first.contains("2 set") && first.contains("1 deferred"), first)
+            assertEquals(2, trains.attributes.size)
+
+            publisher.publish(SncfFeed.TRIP_UPDATES, all, clock.now())
+            assertEquals(3, trains.attributes.size)
+        }
+
+    @Test
+    fun `an attribute not changed is written again before the TTL of its item ends`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock, ttl = 24.hours, rewriteAfter = 12.hours)
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+
+            clock.now += 11.hours
+            assertTrue(publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now()).contains("0 set"))
+            clock.now += 2.hours
+            assertTrue(publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now()).contains("1 set"))
+        }
+
+    @Test
+    fun `the attributes written unknown, all are written again`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock)
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+            feeds.put(SncfTrainPublisher.writtenKey(SncfFeed.TRIP_UPDATES), StoredFeed(byteArrayOf(-1, -1, -1), clock.now()))
+
+            assertTrue(publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now()).contains("1 set"))
+        }
+
+    @Test
+    fun `the feeds are written apart, each one in its own attribute of the trains`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock)
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+
+            publisher.publish(SncfFeed.TRACKS, mapOf(attribute("1", SncfTrainItems.TRACKS) to "t".encodeToByteArray()), clock.now())
+
+            assertEquals(mapOf(attribute("1", "tu") to "a", attribute("1", "tr") to "t"), stored())
+            assertEquals(setOf("tuAt", "trAt"), trains.feedTimes.keys)
+        }
+
+    @Test
+    fun `the refresh writes the trains of each feed after it, a failure of the trains not failing it`() =
+        runBlocking {
+            val feedTime = recordedFeed.feedTime()
+            val refreshClock = object : Clock {
+                override fun now(): Instant = feedTime + 1.minutes
+            }
+            val client = HttpClient(MockEngine { request ->
+                if (request.url.toString() == SncfFeed.TRIP_UPDATES.url()) respond(resource("/realtime/sncf-trip-updates.pb")) else respond("", HttpStatusCode.NotFound)
+            })
+            val refresher = SncfFeedRefresher(client, "tests", feeds, clock = refreshClock, trains = SncfTrainPublisher(trains, feeds, refreshClock))
+
+            refresher.refresh(SncfFeed.TRIP_UPDATES)
+
+            assertEquals(SncfTrainItems.tripUpdates(recordedFeed).keys, trains.attributes.keys)
+            assertEquals(feedTime, trains.feedTimes["tuAt"])
+            assertNotNull(feeds.read(SncfTrainPublisher.writtenKey(SncfFeed.TRIP_UPDATES)))
+
+            val broken =
+                object : SncfTrainStore by trains {
+                    override suspend fun writeFeedTime(attribute: String, time: Instant) = error("no table")
+                }
+            val failing = SncfFeedRefresher(client, "tests", feeds, clock = refreshClock, trains = SncfTrainPublisher(broken, feeds, refreshClock))
+            assertTrue(failing.refresh(SncfFeed.TRIP_UPDATES) > 0)
+            assertFalse(trains.attributes.isEmpty())
+        }
+}

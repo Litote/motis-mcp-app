@@ -125,6 +125,29 @@ resource "aws_dynamodb_table" "response_cache" {
   }
 }
 
+# Real time of the SNCF train by train, written by the refresh of the feeds (feeds.tf) with each feed, only the trains
+# changed: a tool call reads its trains rather than a whole feed. Provisioned: its writes are steady (every minute, with
+# or without users), and 25 WCU + 25 RCU are in the Always Free tier of DynamoDB (per payer account and region; the
+# organization runs nothing else). A request beyond them is throttled: retried by the refresh, a call without real
+# time (alarms in feeds.tf). Items not written again for a day are deleted by the TTL.
+resource "aws_dynamodb_table" "sncf_trains" {
+  name           = "${var.name}-sncf-trains"
+  billing_mode   = "PROVISIONED"
+  read_capacity  = 25
+  write_capacity = 25
+  hash_key       = "k"
+
+  attribute {
+    name = "k"
+    type = "S"
+  }
+
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+}
+
 # ─── Origin secret ────────────────────────────────────────────────────────────
 
 # Sent by CloudFront to the function URL (custom origin header, web.tf) and checked by the Lambda: the function URL

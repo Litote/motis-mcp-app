@@ -24,6 +24,15 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
 
     val size: Int get() = journeys.values.sumOf { it.size }
 
+    /**
+     * The journeys of each train number with a track known in one of them, as indexes of their own, without time (the
+     * items of a [SncfTrainStore]): all the journeys of such a number are kept, a stop time matching only one of them.
+     */
+    fun byTrain(): Map<String, TrackIndex> =
+        journeys
+            .filterValues { list -> list.any { j -> j.departures.values.any { it != null } || j.arrivals.values.any { it != null } } }
+            .mapValues { (number, list) -> TrackIndex(mapOf(number to list.sortedBy { j -> (j.departures.keys + j.arrivals.keys).minOrNull() })) }
+
     /** [stopTime] with the track of its journey, null when it has one or when no journey, or more than one, matches. */
     fun patch(stopTime: StopTime): StopTime? {
         if (stopTime.place.track != null || stopTime.place.scheduledTrack != null) return null
@@ -54,7 +63,7 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
             ),
         )
 
-    private fun Map<Instant, String?>.encoded(): List<EncodedCall> = map { (time, track) -> EncodedCall(time.epochSeconds, track) }
+    private fun Map<Instant, String?>.encoded(): List<EncodedCall> = entries.sortedBy { it.key }.map { (time, track) -> EncodedCall(time.epochSeconds, track) }
 
     /** Format of [encode]: a new format gets a new key in the store (see [SncfFeed.TRACKS]). */
     @Serializable

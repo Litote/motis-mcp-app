@@ -1,0 +1,95 @@
+package org.litote.motis.mcp.lambda.aws
+
+import aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider
+import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
+import aws.sdk.kotlin.services.dynamodb.createTable
+import aws.sdk.kotlin.services.dynamodb.getItem
+import aws.sdk.kotlin.services.dynamodb.model.AttributeDefinition
+import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
+import aws.sdk.kotlin.services.dynamodb.model.BillingMode
+import aws.sdk.kotlin.services.dynamodb.model.KeySchemaElement
+import aws.sdk.kotlin.services.dynamodb.model.KeyType
+import aws.sdk.kotlin.services.dynamodb.model.ResourceInUseException
+import aws.sdk.kotlin.services.dynamodb.model.ScalarAttributeType
+import aws.smithy.kotlin.runtime.auth.awscredentials.Credentials
+import aws.smithy.kotlin.runtime.net.url.Url
+import kotlinx.coroutines.runBlocking
+import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+/**
+ * Against DynamoDB Local, when `DYNAMODB_LOCAL_ENDPOINT` is set (e.g. `docker run -p 8000:8000 amazon/dynamodb-local`
+ * and `DYNAMODB_LOCAL_ENDPOINT=http://localhost:8000`): skipped otherwise.
+ */
+class DynamoDbSncfTrainStoreTest {
+    private val endpoint: String? = System.getenv("DYNAMODB_LOCAL_ENDPOINT")?.takeIf { it.isNotBlank() }
+
+    private fun withStore(block: suspend (DynamoDbSncfTrainStore, DynamoDbClient) -> Unit) {
+        val endpoint = endpoint ?: return
+        runBlocking {
+            DynamoDbClient {
+                region = "eu-west-3"
+                endpointUrl = Url.parse(endpoint)
+                credentialsProvider = StaticCredentialsProvider(Credentials("local", "local"))
+            }.use { client ->
+                try {
+                    client.createTable {
+                        tableName = TABLE
+                        billingMode = BillingMode.PayPerRequest
+                        attributeDefinitions = listOf(AttributeDefinition { attributeName = "k"; attributeType = ScalarAttributeType.S })
+                        keySchema = listOf(KeySchemaElement { attributeName = "k"; keyType = KeyType.Hash })
+                    }
+                } catch (_: ResourceInUseException) {
+                    // created by a previous run
+                }
+                block(DynamoDbSncfTrainStore(client, TABLE), client)
+            }
+        }
+    }
+
+    private suspend fun DynamoDbClient.item(key: String): Map<String, AttributeValue>? = getItem { tableName = TABLE; this.key = mapOf("k" to AttributeValue.S(key)) }.item
+
+    @Test
+    fun `the attributes of the feeds are written apart in the item of a train, removed alone, and the time of a feed in meta`() =
+        withStore { store, client ->
+            val train = "train#${System.nanoTime()}"
+            val expiresAt = Instant.fromEpochSeconds(1_800_000_000)
+
+            val written =
+                store.write(
+                    mapOf(SncfTrainAttribute(train, "tu") to byteArrayOf(1), SncfTrainAttribute(train, "tr") to byteArrayOf(2)),
+                    emptySet(),
+                    expiresAt,
+                )
+            assertTrue(written.failed.isEmpty(), written.error)
+            assertTrue(written.units > 0)
+
+            store.write(emptyMap(), setOf(SncfTrainAttribute(train, "tu")), expiresAt)
+            val item = client.item(train)!!
+            assertNull(item["tu"])
+            assertEquals(listOf<Byte>(2), item.getValue("tr").asB().toList())
+            assertEquals("1800000000", item.getValue("expiresAt").asN())
+
+            store.writeFeedTime("trAt", Instant.fromEpochSeconds(1_799_999_990))
+            assertEquals("1799999990", client.item("meta")!!.getValue("trAt").asN())
+        }
+
+    @Test
+    fun `an attribute removed from a missing item does not create it`() =
+        withStore { store, client ->
+            val train = "train#${System.nanoTime()}"
+
+            val removed = store.write(emptyMap(), setOf(SncfTrainAttribute(train, "tu")), Instant.fromEpochSeconds(1_800_000_000))
+
+            assertTrue(removed.failed.isEmpty(), removed.error)
+            assertNull(client.item(train))
+        }
+
+    private companion object {
+        const val TABLE = "sncf-trains-test"
+    }
+}

@@ -100,10 +100,21 @@ resource "aws_iam_role" "feeds" {
   permissions_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.feeds_name}-boundary"
 }
 
+# GetObject and ListBucket: the trains written of each feed, read back (a state not written yet then a 404)
 data "aws_iam_policy_document" "feeds" {
   statement {
-    actions   = ["s3:PutObject"]
+    actions   = ["s3:PutObject", "s3:GetObject"]
     resources = ["${aws_s3_bucket.feeds.arn}/sncf/*"]
+  }
+
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.feeds.arn]
+  }
+
+  statement {
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.sncf_trains.arn]
   }
 
   statement {
@@ -136,6 +147,7 @@ resource "aws_lambda_function" "feeds" {
     variables = {
       MOTIS_APP_CONTACT       = var.motis_app_contact
       MOTIS_SNCF_FEEDS_BUCKET = aws_s3_bucket.feeds.id
+      MOTIS_SNCF_TRAINS_TABLE = aws_dynamodb_table.sncf_trains.name
       # AWS_REGION is set by Lambda
     }
   }
@@ -234,6 +246,26 @@ resource "aws_cloudwatch_metric_alarm" "feeds_errors" {
   period              = 900
   evaluation_periods  = 1
   threshold           = 3
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+# Writes of the trains throttled for 15 minutes beyond the capacity of the table and its reserve of 5 minutes: the
+# refresh retries them (a train written late), but the capacity no longer suffices. A full write of the trains (a first
+# refresh, a state lost) is throttled for a minute or two at most, under the threshold.
+resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
+  alarm_name        = "${var.name}-sncf-trains-write-throttles"
+  alarm_description = "Writes of the SNCF trains throttled: raise the write capacity of ${aws_dynamodb_table.sncf_trains.name}."
+
+  namespace           = "AWS/DynamoDB"
+  metric_name         = "WriteThrottleEvents"
+  dimensions          = { TableName = aws_dynamodb_table.sncf_trains.name }
+  statistic           = "Sum"
+  period              = 900
+  evaluation_periods  = 1
+  threshold           = 100
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
 

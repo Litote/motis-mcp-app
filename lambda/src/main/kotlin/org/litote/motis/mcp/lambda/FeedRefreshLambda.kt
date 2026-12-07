@@ -40,10 +40,14 @@ class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
     }
 }
 
-/** Refresh of the feeds, configured from the environment (`MOTIS_SNCF_FEEDS_BUCKET`, `MOTIS_APP_CONTACT`). */
+/**
+ * Refresh of the feeds, configured from the environment (`MOTIS_SNCF_FEEDS_BUCKET`, `MOTIS_APP_CONTACT`), and of the
+ * trains with `MOTIS_SNCF_TRAINS_TABLE`.
+ */
 fun createFeedRefreshLambda(): FeedRefreshLambda {
     val config = MotisMcpConfig.fromEnv()
+    val aws = AwsConfig.fromEnv()
     // the store checked before the client of the feeds is created (and kept)
-    val store = requireNotNull(AwsConfig.fromEnv().sncfFeedStore()) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" }
-    return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent(), store))
+    val store = requireNotNull(aws.sncfFeedStore()) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" }
+    return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent(), store, aws.sncfTrainStore()))
 }
