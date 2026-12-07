@@ -32,7 +32,7 @@ internal class NationalRailBoard(image: DeparturesImage) :
         val expected =
             when {
                 st.cancelled -> t("departures.cancelled") to TextStyle(u, AMBER, bold = true)
-                delay > 0 -> time(st.time) to TextStyle(u, AMBER, bold = true)
+                delay > 0 -> (time(st.time) ?: "--:--") to TextStyle(u, AMBER, bold = true)
                 st.realTime -> t("departures.onTime") to TextStyle(u, AMBER, bold = true)
                 theoretical(st) -> t("departures.theoretical") to TextStyle(u * 0.7, DIM)
                 else -> null

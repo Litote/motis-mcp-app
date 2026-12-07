@@ -94,7 +94,8 @@ internal abstract class CountryBoardImage(
     /** Scheduled time of a departure (its expected one without it), the time of the boards. */
     protected fun scheduled(st: StopTimeDto) = hhmm(st.scheduledTime ?: st.time, tz)
 
-    protected fun time(iso: String?) = hhmm(iso, tz)
+    /** A time of the data ([hhmm]); null for a time that is not an ISO instant, left out rather than failing the image. */
+    protected fun time(iso: String?): String? = runCatching { hhmm(iso, tz) }.getOrNull()
 
     protected fun delay(st: StopTimeDto) = image.delay(st)
 
@@ -108,7 +109,9 @@ internal abstract class CountryBoardImage(
     protected fun tripEnd(st: StopTimeDto): TripEnd {
         val stops = st.stops.orEmpty()
         val end = if (arriveBy) stops.firstOrNull() else stops.lastOrNull()
-        return TripEnd(image.label(st), end?.time, if (arriveBy) stops.drop(1) else stops.dropLast(1))
+        // the stops of a blank name (a feed without them) left out: no empty line of stops under the destination
+        val via = (if (arriveBy) stops.drop(1) else stops.dropLast(1)).filter { it.name.isNotBlank() }
+        return TripEnd(image.label(st), end?.time, via)
     }
 
     /** Category and number of a train: "ICE" and "546" for the line "ICE 546" (TrainDto, computed by the server). */

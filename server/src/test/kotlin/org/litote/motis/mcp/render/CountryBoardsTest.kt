@@ -122,6 +122,9 @@ private val STATIONS = listOf(KOELN to "db", ZUERICH to "sbb", BRUXELLES to "snc
 private fun svg(result: DeparturesResult, layout: Layout = Layout.FULL, language: String = "en") =
     DeparturesImage(result, layout, Messages.of(language), AT, "Errance", "Transitous").svg().content
 
+/** The color of the paper of a board: the fill of its first rect, its background. */
+private fun paper(svg: String): String? = Regex("""<rect [^>]*fill="([^"]+)"""").find(svg)?.groupValues?.get(1)
+
 class CountryBoardsTest {
     private val resvg: Resvg? by lazy { Resvg.load() }
 
@@ -151,7 +154,8 @@ class CountryBoardsTest {
         assertTrue(svg.contains(">+7 min</text>"), svg)
         // the S-Bahn in the color of its line
         assertTrue(svg.contains("""fill="#c3007a""""), svg)
-        assertTrue(svg(KOELN.copy(arriveBy = true)).contains("""fill="#ffffff""""), "white for the arrivals")
+        assertEquals("#ffdc00", paper(svg), "yellow for the departures")
+        assertEquals("#ffffff", paper(svg(KOELN.copy(arriveBy = true))), "white for the arrivals")
     }
 
     @Test
@@ -211,6 +215,12 @@ class CountryBoardsTest {
         // only a blank stop between the station and the destination: no line of stops under the destination
         val blank = LONDON.copy(stopTimes = listOf(departure("13:12", 6, "REGIONAL_RAIL", "GN", "Great Northern", listOf(" ", "Cambridge"), track = "10")))
         assertTrue(svg(blank).contains(">Cambridge</text>"))
+        val dutch = AMSTERDAM.copy(stopTimes = listOf(departure("13:15", 0, "REGIONAL_RAIL", "Sprinter", "", listOf(" ", "Hilversum"), "5745", track = "11a")))
+        assertFalse(svg(dutch).contains("></text>"), "no empty line of stops nor operator")
+        // a time of a stop that is not an ISO instant: left out, the board drawn
+        val koeln = KOELN.stopTimes.first()
+        val badTime = KOELN.copy(stopTimes = listOf(koeln.copy(stops = koeln.stops!!.mapIndexed { i, stop -> if (i == 0) stop.copy(time = "soon") else stop })))
+        assertTrue(svg(badTime).contains(">Frankfurt(Main) Flughafen – Mannheim Hbf 15:00</text>"))
         // the number of the train without its leading zeros, as on the image
         val alt = DeparturesImage(KOELN, Layout.FULL, Messages.of("en"), AT, null, null).altText()
         assertTrue(alt.contains("ICE 546") && !alt.contains("0546"), alt)

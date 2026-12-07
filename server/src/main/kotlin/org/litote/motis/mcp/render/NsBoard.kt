@@ -29,9 +29,10 @@ internal class NsBoard(image: DeparturesImage) :
 
         // the type of train ("Intercity", "Sprinter", "ICE") and its operator, at the right
         val trein = right - u * 5
-        val (type, agency) = twoLines(top, u * 0.78, u * 0.68)
+        // without an operator, the type alone centered in the row
+        val (type, agency) = if (st.agency.isBlank()) middle(top, u * 0.78) to null else twoLines(top, u * 0.78, u * 0.68)
         text(trein, type, category(st) ?: st.line, TextStyle(u * 0.78, WHITE, bold = true), maxWidth = u * 5)
-        text(trein, agency, st.agency, TextStyle(u * 0.68, PALE), maxWidth = u * 5)
+        agency?.let { text(trein, it, st.agency, TextStyle(u * 0.68, PALE), maxWidth = u * 5) }
 
         // the track on yellow before it
         val spoor = trein - u * 0.5

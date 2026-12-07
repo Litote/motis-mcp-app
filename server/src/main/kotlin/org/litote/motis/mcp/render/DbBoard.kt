@@ -57,7 +57,7 @@ internal class DbBoard(image: DeparturesImage) :
         val delay = delay(st)
         val marks =
             listOfNotNull(
-                trip.time?.let { Mark(time(it), TextStyle(u, INK)) },
+                trip.time?.let(::time)?.let { Mark(it, TextStyle(u, INK)) },
                 when {
                     st.cancelled -> Mark(t("departures.cancelled"), TextStyle(u * 0.75, WHITE, bold = true), fill = RED)
                     delay > 0 -> Mark(t("departures.delay", "minutes" to delay), TextStyle(u * 0.75, RED, bold = true))
