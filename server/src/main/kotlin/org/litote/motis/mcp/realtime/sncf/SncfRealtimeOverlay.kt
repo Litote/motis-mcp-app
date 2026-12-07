@@ -52,7 +52,7 @@ private val logger = KotlinLogging.logger {}
  * reads and their decoding took 0.4 to 0.8 s of the tool calls in December 2026). A background read frozen with the
  * Lambda instance after its response ends when the instance is called again; failed or too slow, the stale value is
  * kept. A feed not refreshed is downloaded as without a store (see [SncfFeedReader]), and kept as long (1 or 3 minutes).
- * [prefetch] reads both feeds when an instance starts.
+ * [prefetch] reads both feeds from the store when an instance starts.
  */
 class SncfRealtimeOverlay(
     private val httpClient: HttpClient,
@@ -103,7 +103,9 @@ class SncfRealtimeOverlay(
             }
         }
 
+    /** Reads the feeds from the [store], without one does nothing: not a download of the feeds by every instance. */
     override fun prefetch() {
+        if (!reader.fromStore) return
         tripUpdates.prefetch()
         tracks.prefetch()
     }

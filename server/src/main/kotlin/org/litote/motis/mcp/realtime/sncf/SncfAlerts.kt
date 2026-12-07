@@ -44,8 +44,8 @@ private val logger = KotlinLogging.logger {}
  *
  * With a [store] (on AWS), the feed is read from it, refreshed out of the tool calls (see [SncfFeedRefresher]), kept 1
  * minute, then served stale while it is read again in the background, up to 10 minutes after its read; not refreshed,
- * it is downloaded as without a store (see [SncfFeedReader]), and kept 2 minutes. [prefetch] reads it when an instance
- * starts.
+ * it is downloaded as without a store (see [SncfFeedReader]), and kept 2 minutes. [prefetch] reads it from the store
+ * when an instance starts.
  */
 class SncfAlerts(
     private val httpClient: HttpClient,
@@ -77,7 +77,10 @@ class SncfAlerts(
             )
         }
 
-    override fun prefetch() = feed.prefetch()
+    /** Reads the feed from the [store], without one does nothing: not a download of the feed by every instance. */
+    override fun prefetch() {
+        if (reader.fromStore) feed.prefetch()
+    }
 
     /** [stopTimes] with the alerts of their SNCF trains added to those of their place. Never fails: unchanged instead. */
     override suspend fun addToStopTimes(stopTimes: List<StopTime>, language: List<String>?): List<StopTime> {

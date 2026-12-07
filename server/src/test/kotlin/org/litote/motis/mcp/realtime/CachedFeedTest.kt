@@ -69,15 +69,50 @@ class CachedFeedTest {
         }
 
     @Test
-    fun `a failed prefetch does not disable the feed`() =
+    fun `a prefetch that times out fails as a call's load, its waiting call not loading the feed again`() =
         runBlocking {
-            val feed = feed { if (it == 1) error("unavailable") else 42 }
+            val feed = feed(timeout = 300.milliseconds) { if (it == 1) awaitCancellation() else 42 }
 
             feed.prefetch()
-            awaitRefreshes()
 
+            assertEquals(null, feed.get())
+            assertEquals(1, loads.get())
+            // disabled, as after a call's load
+            assertEquals(null, feed.get())
+            time += 5.minutes
             assertEquals(42, feed.get())
+        }
+
+    @Test
+    fun `a background refresh that fails is started again after the retry delay, after a timeout by the next call`() =
+        runBlocking {
+            val feed = feed(timeout = 300.milliseconds) {
+                when (it) {
+                    1 -> 1
+                    2 -> error("unavailable")
+                    3 -> awaitCancellation()
+                    else -> it
+                }
+            }
+            feed.get()
+            time += 1.minutes
+
+            assertEquals(1, feed.get())
+            awaitRefreshes()
             assertEquals(2, loads.get())
+            // failed: not before 30 s
+            assertEquals(1, feed.get())
+            awaitRefreshes()
+            assertEquals(2, loads.get())
+            time += 30.seconds
+            assertEquals(1, feed.get())
+            awaitRefreshes()
+            assertEquals(3, loads.get())
+            // timed out (e.g. frozen with a Lambda instance): started again by the next call
+            assertEquals(1, feed.get())
+            awaitRefreshes()
+            assertEquals(4, loads.get())
+            assertEquals(4, feed.get())
         }
 
     @Test
@@ -95,7 +130,7 @@ class CachedFeedTest {
         }
 
     @Test
-    fun `the concurrent calls on a stale feed start a single background load, kept when it times out`() =
+    fun `the concurrent calls on a stale feed start a single background load, the stale value kept when it times out`() =
         runBlocking {
             val feed = feed(timeout = 300.milliseconds) { if (it == 1) 1 else awaitCancellation() }
             feed.get()
@@ -107,8 +142,6 @@ class CachedFeedTest {
             assertEquals(List(8) { 1 }, results)
             assertEquals(2, loads.get())
             assertEquals(1, feed.get())
-            awaitRefreshes()
-            assertEquals(2, loads.get())
         }
 
     @Test

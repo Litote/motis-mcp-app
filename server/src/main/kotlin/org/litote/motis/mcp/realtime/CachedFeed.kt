@@ -27,7 +27,9 @@ private val logger = KotlinLogging.logger {}
  *
  * When a load fails or does not end within [timeout]:
  * - without a value to serve, the feed is not used for [retryDelay] ([get] returns null);
- * - in the background, the stale value is kept, and loaded again after [backgroundRetryDelay] at the earliest.
+ * - in the background, the stale value is kept, and loaded again after [backgroundRetryDelay] at the earliest, or by the
+ *   next call after a timeout: on a Lambda, a background load frozen with the instance after its response times out as
+ *   soon as the instance is called again, without the feed being slow.
  *
  * A load may change the [ttl] of the value it returns ([LoadScope.ttl]), e.g. shorter for a value read from a store than
  * for one downloaded.
@@ -108,8 +110,9 @@ internal class CachedFeed<T : Any>(
 
     /**
      * Starts a background load when the feed has no value and none is loading, e.g. when a Lambda instance starts: the
-     * first call waits for it rather than loading the feed itself, or gets it already loaded. Its failure does not
-     * disable the feed: the next call loads it.
+     * first call waits for it rather than loading the feed itself, or gets it already loaded. It fails as a call's load:
+     * the calls waiting for it get null, and the feed is not used for [retryDelay] (a call does not wait for a second
+     * timeout after the one of the prefetch).
      */
     fun prefetch() {
         val pending =
@@ -117,10 +120,11 @@ internal class CachedFeed<T : Any>(
                 if (loaded != null || loading != null || disabledUntil?.hasNotPassedNow() == true) return
                 CompletableDeferred<T>().also {
                     loading = it
-                    loadingInBackground = true
+                    // waited for as a call's load
+                    loadingInBackground = false
                 }
             }
-        startInBackground(pending)
+        startInBackground(pending, prefetch = true)
     }
 
     /** What a call does, chosen under the lock: a background load or a call's one started at most once. */
@@ -175,15 +179,20 @@ internal class CachedFeed<T : Any>(
         }
     }
 
-    private fun startInBackground(pending: CompletableDeferred<T>) {
+    /** Loads the feed in [backgroundScope]: a [prefetch] (failing as a call's load), or a refresh of a stale value. */
+    private fun startInBackground(
+        pending: CompletableDeferred<T>,
+        prefetch: Boolean = false,
+    ) {
         backgroundScope
             .launch {
                 try {
-                    loadFor(pending, inBackground = true)
+                    loadFor(pending, inBackground = true, prefetch = prefetch)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    logger.warn { "$name not refreshed ($e): stale value kept, loaded again in $backgroundRetryDelay at the earliest" }
+                    // a failed prefetch is logged by release, disabling the feed
+                    if (!prefetch) logger.warn { "$name not refreshed ($e): stale value kept" }
                 }
             }.invokeOnCompletion { cause ->
                 // cancelled before it started: the load is released
@@ -198,6 +207,7 @@ internal class CachedFeed<T : Any>(
     private suspend fun loadFor(
         pending: CompletableDeferred<T>,
         inBackground: Boolean,
+        prefetch: Boolean = false,
     ): T {
         val start = TimeSource.Monotonic.markNow()
         try {
@@ -211,10 +221,11 @@ internal class CachedFeed<T : Any>(
             pending.complete(value)
             return value
         } catch (e: Throwable) {
-            // a failed load delays the next one (a background load) or disables the feed (a call's load), under the lock
-            // releasing it: no call starts another before
+            // a failed load delays the next one (a background refresh, unless it timed out) or disables the feed (a call's
+            // load or a prefetch), under the lock releasing it: no call starts another before
             val failed = e !is CancellationException
-            release(pending, e, retryInBackground = inBackground && failed, disable = !inBackground && failed)
+            val refresh = inBackground && !prefetch
+            release(pending, e, retryInBackground = refresh && failed && e !is FeedTimeoutException, disable = !refresh && failed)
             throw e
         } finally {
             // the whole load (download and parsing, unlike its request), in the measures of the call waiting for it
