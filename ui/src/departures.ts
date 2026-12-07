@@ -1,5 +1,5 @@
 // Departures board (departures) and trip timeline (trip_details).
-import { callTool, isFullscreen, setShared, startView, type Args } from "./shared/app";
+import { callTool, isFullscreen, setShared, startView, whileResolving, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
@@ -74,7 +74,7 @@ const app = startView("MOTIS departures", {
       activeTab = tabOf(tabs, departures.stationLines ?? [], stringsOf(args.modes), stringsOf(args.lines)) ?? null;
       show(departures, false);
       void loadOpposite();
-      if (!tabs.length) void loadStationTabs(departures, args, rendering);
+      if (!tabs.length) void whileResolving(loadStationTabs(departures, args, rendering));
       return;
     }
     activeTab = tabs[0] ?? null;
@@ -89,7 +89,8 @@ const app = startView("MOTIS departures", {
     const inResult: DeparturesResult = { ...departures, stopTimes: departures.stopTimes.filter((st) => inTab(activeTab!, st)) };
     current = inResult;
     destinationsByTab.set(tabKey(), stationsOf(inResult));
-    void selectTab(activeTab).then((shown) => {
+    // the tab chosen for the board of the host: not a change of the user
+    void whileResolving(selectTab(activeTab)).then((shown) => {
       if (!shown && rendering === lastRender && current === inResult) show(inResult, false);
     });
   },

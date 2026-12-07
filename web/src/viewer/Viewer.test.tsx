@@ -136,7 +136,89 @@ describe("Viewer", () => {
     expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "departures", { stop: "Lyon", via: "Grenoble", language: "en" }, expect.any(AbortSignal));
   });
 
+  it("shares a view opened from the view without the position of the user, and the page when nothing is left", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en&share=1");
+    await screen.findByText(/view of departures/);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+
+    act(() => mocks.onShared!("trip_details", { tripId: "t1", position: "45.76,4.86", minLat: 45 }, false));
+    expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/trip?tripId=t1&lang=en`);
+    act(() => mocks.onShared!("trip_details", { position: "45.76,4.86" }, false));
+    expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/departures?stop=Lyon&lang=en`);
+  });
+
+  it("takes the first call told by the view as the one of the page, the resolved arguments out of the URL", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+
+    act(() => mocks.onShared!("departures", { stop: "Lyon", stopId: "s1", modes: ["RAIL"] }, false));
+    expect(window.location.search).toBe("?stop=Lyon&lang=en");
+    act(() => mocks.onShared!("departures", { stop: "Lyon", stopId: "s1", modes: ["RAIL"], via: "Grenoble" }, false));
+    await waitFor(() => expect(window.location.search).toBe("?stop=Lyon&via=Grenoble&lang=en"));
+  });
+
+  it("keeps what the user typed in the form, not submitted, when the URL follows the view", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Grenoble" } });
+    act(() => mocks.onShared!("departures", { stop: "Lyon", arriveBy: true }, false));
+    await waitFor(() => expect(window.location.search).toBe("?stop=Lyon&arriveBy=true&lang=en"));
+    expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Grenoble");
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Arrivals" }).checked).toBe(true);
+  });
+
+  it("does not follow the view of a call no longer asked, while the next one is loading", async () => {
+    mocks.callTool.mockResolvedValueOnce(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+
+    let answer: (value: CallToolResult) => void = () => undefined;
+    mocks.callTool.mockReturnValueOnce(new Promise<CallToolResult>((resolve) => (answer = resolve)));
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Grenoble" } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
+    expect(window.location.search).toBe("?stop=Grenoble&lang=en");
+
+    // a destination chosen in the board of Lyon, still shown
+    act(() => mocks.onShared!("departures", { stop: "Lyon", via: "Marseille" }, false));
+    expect(window.location.search).toBe("?stop=Grenoble&lang=en");
+    await act(async () => answer(result("2 departures")));
+    expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Grenoble");
+  });
+
+  it("follows the view on the dev server without calling the tool again", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/viewer.html?view=departures&stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+
+    act(() => mocks.onShared!("departures", { stop: "Lyon", via: "Grenoble" }, false));
+    await waitFor(() => expect(window.location.search).toBe("?stop=Lyon&via=Grenoble&lang=en&view=departures"));
+    expect(mocks.callTool).toHaveBeenCalledOnce();
+  });
+
+  it("asks the text of the image again only when the link of the panel changes", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en&share=1");
+    await screen.findByText(/view of departures/);
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+
+    act(() => mocks.onShared!("departures", { stop: "Lyon", stopId: "s1" }, true));
+    act(() => mocks.onShared!("departures", { stop: "Lyon", stopId: "s1", position: "45.7,4.8" }, false));
+    act(() => mocks.onShared!("departures", { stop: "Lyon", stopId: "s1", via: "Grenoble" }, false));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(fetch).mock.calls[1][0].toString()).toContain("via=Grenoble");
+  });
+
   it("applies the changes of the user to the arguments of the page", () => {
+    // a place chosen as coordinates (a point of a map): the page keeps its own
+    expect(withChanges({ place: "Paris" }, { place: "Paris" }, { place: "48.85,2.35" })).toEqual({ place: "Paris" });
     expect(withChanges({ stop: "Lyon" }, { stop: "Lyon", stopId: "s1" }, { stop: "Lyon", stopId: "s1", via: "Grenoble" })).toEqual({ stop: "Lyon", via: "Grenoble" });
     expect(withChanges({ stop: "Lyon", via: "Grenoble" }, { stop: "Lyon", via: "Grenoble" }, { stop: "Lyon", via: undefined })).toEqual({ stop: "Lyon" });
     // the bounds of a map moved: not shared

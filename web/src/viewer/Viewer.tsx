@@ -31,6 +31,8 @@ interface Call {
   view: string;
   args: Record<string, unknown>;
   result: CallToolResult;
+  /** The query of the URL the call was made from. */
+  params: string;
 }
 
 /** What the view of a call shows now, told by the view (another destination, a line opened…): the page shares it. */
@@ -46,13 +48,16 @@ const argumentText = (args: Record<string, unknown>, name: string): string | und
 /**
  * The arguments [args] of the page with the changes of the user in its view: the arguments of [now] different from those
  * of [initial], the call of the page as the view first showed it (with what it resolved: a stop id, the modes of a
- * station…, left out of the URL). The position of the user is not taken from the view (the bounds of a map moved…).
+ * station…, left out of the URL). The position of the user is not taken from the view (the bounds of a map moved, a place
+ * given as coordinates…): the page keeps its own value.
  */
 export function withChanges(args: Record<string, unknown>, initialArgs: Record<string, unknown>, nowArgs: Record<string, unknown>): Record<string, unknown> {
   const changed = { ...args };
   const initial = shareableArguments(initialArgs);
   const now = shareableArguments(nowArgs);
   for (const name of new Set([...Object.keys(initial), ...Object.keys(now)])) {
+    // a value of the view left out of the URL (a place given as coordinates): the page keeps its own
+    if (nowArgs[name] !== undefined && !(name in now)) continue;
     if (argumentText(initial, name) === argumentText(now, name)) continue;
     if (argumentText(now, name) === undefined) delete changed[name];
     else changed[name] = now[name];
@@ -196,12 +201,14 @@ function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string
   useEffect(() => {
     if (initiallyOpen) panel.current?.scrollIntoView?.({ block: "nearest" });
   }, [initiallyOpen]);
+  // the text of the image of this page: asked again only when its URL changes, not for each change of the view
+  const textUrl = view.image ? imageUrl(origin, name, args, "full", lang, "txt") : null;
   useEffect(() => {
     setAltText(null);
-    if (!view.image || !open) return;
+    if (!textUrl || !open) return;
     let active = true;
-    // the text of the image of this page, at its own origin
-    const url = new URL(imageUrl(origin, name, args, "full", lang, "txt"));
+    // at its own origin
+    const url = new URL(textUrl);
     if (url.origin !== window.location.origin) return;
     fetch(url)
       .then((response) => (response.ok ? response.text() : null))
@@ -210,7 +217,7 @@ function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string
     return () => {
       active = false;
     };
-  }, [origin, name, args, lang, view.image, open]);
+  }, [textUrl, open]);
   return (
     <details ref={panel} className="viewer-share" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{t("viewer.share")}</summary>
@@ -345,14 +352,15 @@ export function Viewer() {
       if (controller.signal.aborted) return;
       setRunning(false);
       calls.current += 1;
-      setLastCall({ id: `viewer-${calls.current}`, view: callView, args, result });
+      setLastCall({ id: `viewer-${calls.current}`, view: callView, args, result, params: urlParams.toString() });
     },
     [],
   );
 
   // the form of the URL: not when the server connects, which would erase what was typed meanwhile
+  // nor when the URL follows the view: only the fields it changed (in follow), what was typed in the others kept
   useEffect(() => {
-    if (view) setValues(formValues(view, params));
+    if (view && params.toString() !== followed.current) setValues(formValues(view, params));
   }, [view, params]);
 
   useEffect(() => {
@@ -368,17 +376,23 @@ export function Viewer() {
     const { call: current, name: currentView, params: currentParams, mcp: server } = state.current;
     const target = viewOfTool(tool);
     if (!current || !target) return;
+    // a view of a call no longer asked by the URL (a form submitted, a page back, still loading): not followed
+    const pageQuery = currentParams.toString();
+    if (pageQuery !== current.params && pageQuery !== followed.current) return;
     // the language given to the tool by the page, not asked by its URL; a page of results, valid only at its time
     const shownArgs = Object.fromEntries(
       Object.entries(args).filter(([key]) => key !== "pageCursor" && (key !== "language" || currentParams.has("language"))),
     );
-    if (isInitial) {
+    // the first call told by the view is the one of the page as it shows it, whatever it says
+    if (isInitial || initial.current?.callId !== current.id) {
       initial.current = { callId: current.id, args: shownArgs };
       setShown(null);
       return;
     }
     if (target !== currentView) {
-      setShown({ callId: current.id, view: target, args: shownArgs });
+      // without the position of the user; nothing left to share: the page itself
+      const shareable = shareableArguments(shownArgs);
+      setShown(query(shareable).toString() ? { callId: current.id, view: target, args: shareable } : null);
       return;
     }
     const changed = withChanges(current.args, initial.current?.callId === current.id ? initial.current.args : current.args, shownArgs);
@@ -388,8 +402,14 @@ export function Viewer() {
     const next = query(changed, currentParams.get("lang") ?? undefined);
     const theme = currentParams.get("theme");
     if (theme) next.set("theme", theme);
-    followed.current = next.toString();
     window.history.replaceState(null, "", pageUrl(currentView, next));
+    // the query as written (with the view of the dev server, viewer.html?view=…)
+    const written = new URLSearchParams(window.location.search);
+    followed.current = written.toString();
+    // the fields changed by the view, what the user typed in the others kept
+    const before = formValues(VIEWS[currentView], currentParams);
+    const changedFields = Object.entries(formValues(VIEWS[currentView], written)).filter(([field, value]) => before[field] !== value);
+    if (changedFields.length > 0) setValues((values) => ({ ...values, ...Object.fromEntries(changedFields) }));
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   }, []);
 

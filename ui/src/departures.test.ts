@@ -111,6 +111,40 @@ describe("departures view", () => {
     await flush();
   });
 
+  it("tells its page the tab it chose as the call of the page, even if the user touches the view meanwhile", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("departures", "https://errance.example.org");
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown>; initial: boolean });
+    let answer: () => void = () => undefined;
+    app.callServerTool.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve({ content: [], structuredContent: sncfBoard() }))),
+    );
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
+
+    // a touch to scroll while the tab is loading
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    answer();
+    await flush();
+    expect(shared().at(-1)).toMatchObject({ args: { stopId: "IDFM:73626", station: true, lines: ["TGV INOUI"] }, initial: true });
+
+    // a tab chosen by the user
+    app.answer(sncfBoard());
+    tabs()[2].click();
+    await flush();
+    expect(shared().at(-1)).toMatchObject({ args: { modes: ["BUS", "COACH"] }, initial: false });
+  });
+
+  it("tells nothing to its page when the host does not take a context", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("departures", "https://errance.example.org");
+    app.hostCapabilities = { serverTools: {} };
+    app.answer(sncfBoard());
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
+    expect(app.updateModelContext).not.toHaveBeenCalled();
+  });
+
   it("shows the departures asked by the model with modes, among the tabs of the whole station", async () => {
     const app = await loadView("departures");
     const metro = sncfBoard();

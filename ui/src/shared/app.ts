@@ -196,6 +196,8 @@ let connectedApp: App | undefined;
 let sentShared: string | undefined;
 /** The user acted in the view (a click, a key, a choice): what it shows from then on is changed by them. */
 let userActed = false;
+/** Works of the view completing the call of the host by itself (the tab of a station…): what they show is still initial. */
+let resolving = 0;
 
 /** Shows the share button when the server gives its public origin, the view is not on its page and it shows a tool call with a page. */
 function updateShare(): void {
@@ -215,10 +217,21 @@ export function setShared(tool: string, args: Args): void {
   sendShared();
 }
 
+/**
+ * The view completes by itself the call of the host with [work] (the tab of a station, loaded after the result): what it
+ * shows meanwhile is still the call of the host, even if the user acts in the view (a touch to scroll) before it ends.
+ */
+export function whileResolving<T>(work: Promise<T>): Promise<T> {
+  resolving++;
+  return work.finally(() => {
+    resolving--;
+  });
+}
+
 /** On its page, the view tells it what it shows, which the page follows (its URL, its share panel). */
 function sendShared(): void {
-  if (!onPage || !connectedApp || !sharedCall.tool) return;
-  const shared = { tool: sharedCall.tool, args: sharedCall.args, initial: !userActed };
+  if (!onPage || !connectedApp?.getHostCapabilities()?.updateModelContext || !sharedCall.tool) return;
+  const shared = { tool: sharedCall.tool, args: sharedCall.args, initial: !userActed || resolving > 0 };
   const json = JSON.stringify(shared);
   if (json === sentShared) return;
   sentShared = json;
@@ -263,6 +276,8 @@ export function startView(name: string, handlers: ViewHandlers): App {
       setStatus("");
       // before the rendering: a view may hide it for what it shows
       if (handlers.refresh) showRefresh(true);
+      // a new call of the host: what the view shows is its call again, until the user acts
+      userActed = false;
       // a host without the tool in its context: the tool of the kind of its result
       setShared(sharedCall.tool ?? TOOL_OF_KIND[r.structuredContent.kind] ?? "", lastArgs);
       handlers.render(structuredData(r) as { kind: string }, lastArgs);
