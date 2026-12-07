@@ -16,7 +16,7 @@ The checks bear on the tool calls rather than on the facts of the answer, which 
 
 ```bash
 # MCP server (or EVAL_MCP_URL=<deployed endpoint>)
-MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --http --port 3001
+MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-mcp-app --http --port 3001
 
 cd web
 OPENROUTER_API_KEY=sk-or-... npm run eval

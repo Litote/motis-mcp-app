@@ -28,7 +28,7 @@ DOCKER_GRADLE = docker run --rm \
 	$(IMAGE) \
 	-c
 GRADLE := ./gradlew --no-daemon --console=plain -Dmaven.repo.local=/m2/repository \
-	-Pkotlin.compiler.execution.strategy=in-process -x :server:npmInstall -x :server:buildUi
+	-Pkotlin.compiler.execution.strategy=in-process -x :core:npmInstall -x :core:buildUi
 
 # ─── Build ────────────────────────────────────────────────────────────────────
 
@@ -66,7 +66,7 @@ trace: ui gradle-permissions
 
 .PHONY: ui
 ui:
-	cd $(ROOT) && ./gradlew --console=plain :server:buildUi
+	cd $(ROOT) && ./gradlew --console=plain :core:buildUi
 
 # The cache volume is created by Docker as root
 .PHONY: gradle-permissions

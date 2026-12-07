@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'server/**'
+      - 'core/**'
       - 'lambda/**'
       - 'native/**'
       - 'ui/**'
@@ -23,7 +23,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'server/**'
+      - 'core/**'
       - 'lambda/**'
       - 'native/**'
       - 'ui/**'

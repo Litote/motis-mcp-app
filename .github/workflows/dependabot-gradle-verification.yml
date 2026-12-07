@@ -24,7 +24,7 @@ jobs:
     uses: Litote/ci/.github/workflows/gradle-verification.yml@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
     with:
       # no test run: the shared workflow has neither DynamoDB Local nor GraalVM, and the views are built by npm
-      gradle-tasks: resolveAllDependencies :lambda:collectReachabilityMetadata :server:compileTestKotlin :lambda:compileTestKotlin -x :server:npmInstall -x :server:buildUi
+      gradle-tasks: resolveAllDependencies :lambda:collectReachabilityMetadata :core:compileTestKotlin :docker:compileTestKotlin :lambda:compileTestKotlin -x :core:npmInstall -x :core:buildUi
     secrets:
       RELEASE_PLEASE_APP_ID: ${{ secrets.RELEASE_PLEASE_APP_ID }}
       RELEASE_PLEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}

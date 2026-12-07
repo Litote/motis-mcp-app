@@ -44,28 +44,30 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e1
 WORKDIR /build
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle gradle
-COPY server/build.gradle.kts server/
+COPY core/build.gradle.kts core/
+COPY docker/build.gradle.kts docker/
 # included by settings.gradle.kts: their build file is enough
 COPY lambda/build.gradle.kts lambda/
 COPY tools/station-names/build.gradle.kts tools/station-names/
 # the Gradle distribution and the dependencies of the server in a layer of their own, which only the build files
 # change: reused from the cache of the CI (ci.yml) when only the sources change
-RUN ./gradlew --no-daemon --console=plain :server:resolveInstallDistDependencies
-COPY server server
-# the texts of the views, also those of the images (server/build.gradle.kts)
+RUN ./gradlew --no-daemon --console=plain :docker:resolveInstallDistDependencies
+COPY core core
+COPY docker/src docker/src
+# the texts of the views, also those of the images (core/build.gradle.kts)
 COPY ui/src/shared/locales ui/src/shared/locales
-# the pictograms of the SNCF boards, also drawn by the images (server/build.gradle.kts)
+# the pictograms of the SNCF boards, also drawn by the images (core/build.gradle.kts)
 COPY ui/src/shared/sncf ui/src/shared/sncf
 COPY web/public/logo.svg web/public/logo-128.png web/public/
-# the titles of the pages /v: the texts of the web viewer (server/build.gradle.kts)
+# the titles of the pages /v: the texts of the web viewer (core/build.gradle.kts)
 COPY web/src/locales web/src/locales
 COPY --from=ui /build/ui/dist ui/dist
 ARG VERSION_NAME=main-SNAPSHOT
 # the views are bundled by the ui stage: no npm in this stage
-RUN ./gradlew --no-daemon --console=plain :server:installDist -x :server:npmInstall -x :server:buildUi \
+RUN ./gradlew --no-daemon --console=plain :docker:installDist -x :core:npmInstall -x :core:buildUi \
     -PVERSION_NAME="$VERSION_NAME"
 # readable by the unprivileged user of the runtime image
-RUN chmod -R a+rX server/build/install/server
+RUN chmod -R a+rX docker/build/install/motis-mcp-app
 
 # ─── Java runtime (jlink) ─────────────────────────────────────────────────────
 # Only the modules of the JDK used by the server (jdeps): a runtime of ~70 MB instead of the full JRE. Temurin ships no
@@ -94,7 +96,7 @@ LABEL org.opencontainers.image.title="motis-mcp-app" \
 ENV JAVA_HOME=/opt/java
 ENV PATH="$JAVA_HOME/bin:$PATH"
 COPY --from=jre /opt/jre /opt/java
-COPY --from=server /build/server/build/install/server /opt/motis-mcp-app
+COPY --from=server /build/docker/build/install/motis-mcp-app /opt/motis-mcp-app
 COPY --from=resvg /build/target/release/libresvg.so /opt/motis-mcp-app/lib/libresvg.so
 ENV MOTIS_RESVG_LIBRARY=/opt/motis-mcp-app/lib/libresvg.so
 # AOT cache (JEP 483, 514, 515): the classes loaded and linked, and the profiles of a training run, at the start of the
@@ -102,10 +104,10 @@ ENV MOTIS_RESVG_LIBRARY=/opt/motis-mcp-app/lib/libresvg.so
 # change after.
 COPY docker/aot-training.jsonl /tmp/aot-training.jsonl
 RUN MOTIS_APP_CONTACT=aot-training JAVA_OPTS="-XX:AOTCacheOutput=/opt/motis-mcp-app/server.aot" \
-      /opt/motis-mcp-app/bin/server --stdio < /tmp/aot-training.jsonl > /dev/null \
+      /opt/motis-mcp-app/bin/motis-mcp-app --stdio < /tmp/aot-training.jsonl > /dev/null \
     && rm /tmp/aot-training.jsonl && chmod a+r /opt/motis-mcp-app/server.aot
 ENV JAVA_OPTS="-XX:AOTCache=/opt/motis-mcp-app/server.aot"
 USER nobody
 EXPOSE 3001
-ENTRYPOINT ["/opt/motis-mcp-app/bin/server"]
+ENTRYPOINT ["/opt/motis-mcp-app/bin/motis-mcp-app"]
 CMD ["--stdio"]

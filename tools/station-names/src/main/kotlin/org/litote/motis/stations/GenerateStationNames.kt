@@ -1,5 +1,5 @@
 /**
- * Generates server/src/main/resources/stations/stations.tsv: the railway stations with their name in each language.
+ * Generates core/src/main/resources/stations/stations.tsv: the railway stations with their name in each language.
  *
  * Sources:
  *  * Trainline stations (https://github.com/trainline-eu/stations, ODbL): UIC code, coordinates and local name;
@@ -7,7 +7,7 @@
  *    city part of the name ("Girona" -> "Gérone", "Barcelona Sants" -> "Barcelone Sants").
  *
  * Usage: `./gradlew :tools:station-names:run [-Pcsv=stations.csv]` (downloaded when no file is given).
- * The result is derived from Trainline data: it is published under the ODbL (see server/src/main/resources/stations/README.md).
+ * The result is derived from Trainline data: it is published under the ODbL (see core/src/main/resources/stations/README.md).
  */
 package org.litote.motis.stations
 
@@ -303,7 +303,7 @@ private fun writeStations(out: File, rows: List<Map<String, String>>, labels: Ma
 
 /** Arguments: the generated file, then the Trainline CSV (downloaded when not given). */
 fun main(args: Array<String>) {
-    val out = File(args.getOrElse(0) { "server/src/main/resources/stations/stations.tsv" })
+    val out = File(args.getOrElse(0) { "core/src/main/resources/stations/stations.tsv" })
     val text = args.getOrNull(1)?.let { File(it).readText() } ?: run {
         val request = HttpRequest.newBuilder(URI(CSV_URL)).header("User-Agent", USER_AGENT).timeout(Duration.ofSeconds(120)).build()
         http.send(request, HttpResponse.BodyHandlers.ofString()).body()

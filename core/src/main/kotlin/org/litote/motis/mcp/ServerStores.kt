@@ -1,0 +1,30 @@
+package org.litote.motis.mcp
+
+import org.litote.motis.mcp.cache.NoSharedCache
+import org.litote.motis.mcp.cache.SharedCache
+import org.litote.motis.mcp.cities.CityStationsStore
+import org.litote.motis.mcp.cities.InMemoryCityStationsStore
+import org.litote.motis.mcp.realtime.FeedStore
+import org.litote.motis.mcp.reports.LogReportSink
+import org.litote.motis.mcp.reports.ProblemReports
+import org.litote.motis.mcp.reports.ReportSink
+
+/**
+ * Where the server keeps what outlives a tool call, given by the deliverable that runs it: by default in the process
+ * (memory, logs), as a self-hosted server; the Lambda gives its own (DynamoDB, S3). Created once, shared by the server
+ * instances of the process.
+ *
+ * [sharedCache] is the second level of the caches of the responses of MOTIS (see [MotisGateway]), [cityStations] the
+ * stations of the journeys between cities (see [org.litote.motis.mcp.cities.CityJourneys]), [sncfFeeds] the feeds of
+ * the SNCF refreshed out of the tool calls, null to download them in the tool calls (see
+ * [org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay]), and [reports] where the problems reported are kept.
+ */
+class ServerStores(
+    val sharedCache: SharedCache = NoSharedCache,
+    val cityStations: CityStationsStore = InMemoryCityStationsStore(),
+    val sncfFeeds: FeedStore? = null,
+    reports: ReportSink = LogReportSink,
+) {
+    /** The problems reported, kept by the sink given: one per process, which bounds the reports an hour. */
+    val problemReports: ProblemReports = ProblemReports(reports)
+}

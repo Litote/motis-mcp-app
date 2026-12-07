@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import org.litote.motis.mcp.MotisMcpConfig
+import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
 
@@ -42,5 +43,7 @@ class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
 /** Refresh of the feeds, configured from the environment (`MOTIS_SNCF_FEEDS_BUCKET`, `MOTIS_APP_CONTACT`). */
 fun createFeedRefreshLambda(): FeedRefreshLambda {
     val config = MotisMcpConfig.fromEnv()
-    return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent()))
+    // the store checked before the client of the feeds is created (and kept)
+    val store = requireNotNull(AwsConfig.fromEnv().sncfFeedStore()) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" }
+    return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent(), store))
 }
