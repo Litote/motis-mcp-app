@@ -31,7 +31,8 @@ vi.mock("../McpAppView", () => ({
   },
 }));
 
-const { Viewer, parentOrigin, suggestions, withChanges } = await import("./Viewer");
+const { Viewer, parentOrigin, withChanges } = await import("./Viewer");
+const { suggestions, typeName } = await import("./PlaceInput");
 
 const tool = (name: string, properties: Tool["inputSchema"]["properties"], required?: string[]): Tool => ({
   name,
@@ -46,6 +47,9 @@ const TOOLS = new Map<string, Tool>([
 ]);
 
 const result = (text: string): CallToolResult => ({ content: [{ type: "text", text }], structuredContent: {} });
+
+/** The suggestions of the stop field: the other options of the page are those of its language picker. */
+const suggested = () => [...document.querySelectorAll("#field-stop-list [role=option]")];
 
 function open(url: string) {
   window.history.replaceState(null, "", url);
@@ -362,18 +366,42 @@ describe("Viewer", () => {
 
   it("suggests the places matching a typed text", async () => {
     mocks.callTool.mockImplementation((_mcp, name: string) =>
-      Promise.resolve(name === "search_places" ? { content: [], structuredContent: { matches: [{ name: "Lyon Part-Dieu" }, { name: "Lyon Perrache" }] } } : result("x")),
+      Promise.resolve(name === "search_places" ? { content: [], structuredContent: { matches: [{ name: "Lyon Part-Dieu", type: "STOP", modes: ["SUBWAY", "BUS"] }, { name: "Lyon", type: "PLACE" }] } } : result("x")),
     );
     const { container } = open("/v/departures");
     await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
 
     fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Lyo" } });
-    await waitFor(() => expect(container.querySelectorAll("datalist option")).toHaveLength(2), { timeout: 2000 });
+    await waitFor(() => expect(suggested()).toHaveLength(2), { timeout: 2000 });
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "search_places", { text: "Lyo", limit: 6, language: "en" });
+    // the type of each place by its icon, in its tooltip and the name of its option
+    expect(screen.getByRole("option", { name: "Lyon Part-Dieu, Stop · Metro, Bus" }).querySelector("[title]")?.getAttribute("title")).toBe("Stop · Metro, Bus");
+    expect(screen.getByRole("option", { name: "Lyon, City or place" })).toBeTruthy();
 
     // too short: no suggestion
     fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Ly" } });
-    await waitFor(() => expect(container.querySelectorAll("datalist option")).toHaveLength(0));
+    await waitFor(() => expect(suggested()).toHaveLength(0));
+    expect(container.querySelector("datalist")).toBeNull();
+  });
+
+  it("chooses a suggested place by the keyboard, not submitting the form", async () => {
+    mocks.callTool.mockImplementation((_mcp, name: string) =>
+      Promise.resolve(name === "search_places" ? { content: [], structuredContent: { matches: [{ name: "Lyon Part-Dieu" }, { name: "Lyon Perrache" }] } } : result("x")),
+    );
+    open("/v/departures");
+    await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
+    const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Stop or station" });
+
+    fireEvent.change(input, { target: { value: "Lyon P" } });
+    await waitFor(() => expect(suggested()).toHaveLength(2), { timeout: 2000 });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input.getAttribute("aria-activedescendant")).toBe("field-stop-option-1");
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(input.value).toBe("Lyon Perrache");
+    expect(suggested()).toHaveLength(0);
+    expect(window.location.search).toBe("");
   });
 
   it("does not show the result of a call replaced by the opening of another view", async () => {
@@ -534,5 +562,18 @@ describe("suggestions", () => {
       { value: "Versailles Chantiers", label: "Versailles" },
       { value: "Lyon", label: undefined },
     ]);
+  });
+
+  it("keeps the type and the modes of the places", () => {
+    expect(suggestions([{ name: "Versailles", area: "Nozay", type: "STOP", modes: ["BUS"] }, { name: "Paris", type: "PLACE", modes: [] }])).toEqual([
+      { value: "Versailles", label: "Nozay", type: "STOP", modes: ["BUS"] },
+      { value: "Paris", type: "PLACE" },
+    ]);
+  });
+
+  it("names the type of a place, with the modes of a stop", () => {
+    expect(typeName({ value: "Gare", type: "STOP", modes: ["REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "BUS"] })).toBe("Stop · Regional, Bus");
+    expect(typeName({ value: "Rue", type: "ADDRESS" })).toBe("Address");
+    expect(typeName({ value: "?" })).toBeUndefined();
   });
 });

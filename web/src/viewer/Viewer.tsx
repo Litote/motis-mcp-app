@@ -10,6 +10,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
+import { PlaceInput } from "./PlaceInput";
 import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
@@ -83,65 +84,6 @@ function sameArguments(a: Record<string, unknown>, b: Record<string, unknown>): 
   return text(a) === text(b);
 }
 
-/** A suggestion of a place field: [value], the text put in the field, and [label], the area of the place. */
-export interface Suggestion {
-  value: string;
-  label?: string;
-}
-
-/**
- * Suggestions of the [matches] of search_places: a place is suggested by its name, or by its name and its area when other
- * places have the same name (Versailles, Île-de-France and Versailles, Kentucky), the geocoder then telling them apart.
- */
-export function suggestions(matches: { name: string; area?: string }[]): Suggestion[] {
-  const count = new Map<string, number>();
-  matches.forEach((match) => count.set(match.name, (count.get(match.name) ?? 0) + 1));
-  const found = new Map<string, Suggestion>();
-  for (const { name, area } of matches) {
-    const value = (count.get(name) ?? 0) > 1 && area && area !== name ? `${name}, ${area}` : name;
-    if (!found.has(value)) found.set(value, { value, label: area && area !== name && value === name ? area : undefined });
-  }
-  return [...found.values()];
-}
-
-/** Suggestions already searched, by text: each search is a tool call, counted by the rate limit of the server. */
-const suggestionCache = new Map<string, Suggestion[]>();
-
-/**
- * Places matching [text] (search_places), for the suggestions of a place field: only for a text typed in it, not for the
- * value of the URL (each search is a call to the server, counted by its rate limit, as the call of the view).
- */
-function usePlaceSuggestions(mcp: McpServer | null, text: string | null): Suggestion[] {
-  const [found, setFound] = useState<Suggestion[]>([]);
-  useEffect(() => {
-    const key = `${language()}:${text?.trim().toLowerCase()}`;
-    if (!mcp || text === null || text.trim().length < 3) {
-      setFound([]);
-      return;
-    }
-    const cached = suggestionCache.get(key);
-    if (cached) {
-      setFound(cached);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      void callTool(mcp, "search_places", { text, limit: 6, language: language() }).then((result) => {
-        if (result.isError) return;
-        const matches = (result.structuredContent as { matches?: { name: string; area?: string }[] } | undefined)?.matches ?? [];
-        const places = suggestions(matches);
-        suggestionCache.set(key, places);
-        if (active) setFound(places);
-      });
-    }, 500);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [mcp, text]);
-  return found;
-}
-
 /** The candidates of a place given in [argument] ([input]), when the server found several (`_meta.ambiguous`). */
 interface Ambiguity {
   input: string;
@@ -174,8 +116,8 @@ function AmbiguousPlace({ value, onChoose }: Readonly<{ value: Ambiguity; onChoo
   );
 }
 
-/** Type of the input of a field (a checkbox has its own input). */
-const INPUT_TYPES: Record<Exclude<FieldType, "checkbox">, string> = { place: "text", number: "number", datetime: "datetime-local" };
+/** Type of the input of a field (a checkbox and a place have their own input). */
+const INPUT_TYPES: Record<Exclude<FieldType, "checkbox" | "place">, string> = { number: "number", datetime: "datetime-local" };
 
 function FieldInput({
   field,
@@ -184,8 +126,6 @@ function FieldInput({
   mcp,
   replaced,
 }: Readonly<{ field: Field; value: string; onChange(value: string): void; mcp: McpServer | null; replaced: boolean }>) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const suggestions = usePlaceSuggestions(field.type === "place" ? mcp : null, typed);
   const id = `field-${field.name}`;
   if (field.type === "checkbox") {
     return (
@@ -195,6 +135,16 @@ function FieldInput({
       </label>
     );
   }
+  const required = Boolean(field.required) && !replaced;
+  if (field.type === "place") {
+    // the suggestions out of the label: their text is not the name of the field
+    return (
+      <div className="viewer-field">
+        <label htmlFor={id}>{t(field.label)}</label>
+        <PlaceInput id={id} name={field.name} required={required} value={value} onChange={onChange} mcp={mcp} />
+      </div>
+    );
+  }
   return (
     <label className="viewer-field" htmlFor={id}>
       <span>{t(field.label)}</span>
@@ -202,25 +152,13 @@ function FieldInput({
         id={id}
         name={field.name}
         type={INPUT_TYPES[field.type]}
-        required={field.required && !replaced}
+        required={required}
         min={field.min}
         max={field.max}
         step={field.step}
         value={value}
-        list={field.type === "place" ? `${id}-list` : undefined}
-        autoComplete="off"
-        onChange={(event) => {
-          setTyped(event.target.value);
-          onChange(event.target.value);
-        }}
+        onChange={(event) => onChange(event.target.value)}
       />
-      {field.type === "place" && (
-        <datalist id={`${id}-list`}>
-          {suggestions.map((suggestion) => (
-            <option key={suggestion.value} value={suggestion.value} label={suggestion.label} />
-          ))}
-        </datalist>
-      )}
     </label>
   );
 }
