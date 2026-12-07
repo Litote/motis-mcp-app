@@ -50,6 +50,7 @@ EVAL_BASE_URL=http://localhost:8080/v1 EVAL_MODELS=gemma-4-E2B-it-Q4_K_M npm run
 |-------------------------|---------|---------------------------------------------------------------------------------------|
 | `EVAL_BASE_URL`         | —       | server answering the chat completions instead of OpenRouter: no key nor fallbacks     |
 | `EVAL_LITE`             | —       | `1`: a lighter prompt (below), the tools of the server unchanged                      |
+| `EVAL_LITE_PROFILE`     | —       | `browser`: the profile of the models in the browser (below, and the fine-tuning data) |
 | `EVAL_LITE_TOOLS`       | all     | comma-separated tools given to the model                                              |
 | `EVAL_LITE_TOOL_CHARS`  | `200`   | descriptions of the tools cut to their first sentence, at most these characters       |
 | `EVAL_LITE_PARAM_CHARS` | `100`   | same for the descriptions of the parameters                                           |

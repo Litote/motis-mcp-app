@@ -60,6 +60,7 @@ infra/bootstrap/*.tfstate.*
 web/node_modules/
 web/dist/
 web/eval/results/
+web/eval/finetune/out/
 *.tsbuildinfo
 
 ### Test coverage ###
