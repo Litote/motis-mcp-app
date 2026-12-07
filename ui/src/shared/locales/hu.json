@@ -48,6 +48,8 @@
   "departures.allOrigins": "Minden kiinduló állomás",
   "departures.destination": "Célállomás",
   "departures.noneVia": "Nincs vonat {station} érintésével a következő indulások között.",
+  "departures.headingVia": "{station} érintésével",
+  "departures.headingFrom": "honnan: {station}",
   "departures.backToBoard": "Vissza a táblához",
   "departures.trainHere": "A vonat jelenlegi helyzete",
   "departures.otherLines": "Egyéb vonalak",

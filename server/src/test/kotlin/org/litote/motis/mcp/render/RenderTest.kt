@@ -131,6 +131,16 @@ class RenderTest {
     }
 
     @Test
+    fun `the station chosen in the view is written under the name of the stop`() {
+        val image = DeparturesImage(SAMPLE_DEPARTURES, Layout.CARD, Messages.of("fr"), AT, null, null, via = "Lyon Part-Dieu")
+        assertTrue(image.heading.startsWith("Départs · vers Lyon Part-Dieu · "), image.heading)
+        assertTrue(image.altText().lines()[0].contains(" · vers Lyon Part-Dieu · "), image.altText())
+        assertTrue("vers Lyon Part-Dieu" in image.svg().content)
+        val arrivals = DeparturesImage(SAMPLE_DEPARTURES.copy(arriveBy = true), Layout.CARD, Messages.of("en"), AT, null, null, via = "Lyon Part-Dieu")
+        assertTrue(arrivals.heading.startsWith("Arrivals · from Lyon Part-Dieu · "), arrivals.heading)
+    }
+
+    @Test
     fun `an empty board says no departure, or no arrival`() {
         val empty = SAMPLE_DEPARTURES.copy(stopTimes = emptyList())
         assertTrue(DeparturesImage(empty, Layout.CARD, Messages.of("en"), AT, null, null).altText().endsWith("\nNo departure in this period."))

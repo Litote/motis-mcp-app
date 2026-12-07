@@ -73,7 +73,7 @@ class ViewPages(
                 PageView(
                     "viewer.view.journey",
                     { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") },
-                    imageArguments = setOf("from", "position", "to", "arriveBy", "modes") + SharedImages.JOURNEY_OPTIONS,
+                    imageArguments = setOf("from", "position", "to", "arriveBy", "modes", "itinerary") + SharedImages.JOURNEY_OPTIONS,
                     // both places (the position of the user without 'from'), whose names the fonts of the images can draw
                     hasImage = { p ->
                         val drawable = { name: String -> p[name]?.takeIf(String::isNotBlank)?.let(DeparturesImage::drawable) == true }

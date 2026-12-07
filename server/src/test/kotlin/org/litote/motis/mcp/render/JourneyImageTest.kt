@@ -170,6 +170,22 @@ class JourneyImageTest {
     }
 
     @Test
+    fun `the itinerary chosen in the view is highlighted and detailed, by its scheduled departure`() {
+        val chosen = Instant.parse("2026-12-05T08:07:00Z")
+        val full = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = chosen)
+        // the legs of the second itinerary in the text, not those of the first
+        assertTrue(full.altText().contains("\n09:07 Paris Est · track 3 · TGV INOUI"), full.altText())
+        assertFalse(full.altText().contains("ICE 9553 · "), full.altText())
+        assertTrue(full.svg().content.contains("#e4e9fe"), "the row of the itinerary chosen")
+        assertEquals(chosen, JourneyImage.departure(PARIS_FRANKFURT.itineraries[1]))
+
+        // not in the result: the image of the journey, the first one detailed and no row highlighted
+        val missing = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = Instant.parse("2026-12-05T05:00:00Z"))
+        assertFalse(missing.svg().content.contains("#e4e9fe"))
+        assertEquals(JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null).altText(), missing.altText())
+    }
+
+    @Test
     fun `a train number is left out only when the line has it as a word`() {
         val leg = leg("REGIONAL_RAIL", STRASBOURG, KARLSRUHE, "2026-12-05T10:08:00Z", "2026-12-05T11:20:00Z", "RE 12", "DB Regio", "Karlsruhe Hbf", "1", 6)
         val journey = PARIS_FRANKFURT.copy(itineraries = listOf(itinerary(leg))).withTrains()

@@ -48,6 +48,8 @@
   "departures.allOrigins": "Alle herkomsten",
   "departures.destination": "Bestemming",
   "departures.noneVia": "Geen trein via {station} in de volgende vertrekken.",
+  "departures.headingVia": "via {station}",
+  "departures.headingFrom": "uit {station}",
   "departures.backToBoard": "Terug naar het vertrekbord",
   "departures.trainHere": "Huidige positie van de trein",
   "departures.otherLines": "Andere lijnen",

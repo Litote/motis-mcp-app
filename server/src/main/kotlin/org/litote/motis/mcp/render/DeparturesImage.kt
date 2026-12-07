@@ -94,6 +94,8 @@ class DeparturesImage(
     internal val site: String?,
     internal val source: String?,
     maxRows: Int? = null,
+    /** The station the trains go through (come from for the arrivals), chosen in the view: the board shows only them. */
+    private val via: String? = null,
 ) : SharedImage {
     private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
     private val maxRows = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
@@ -147,10 +149,18 @@ class DeparturesImage(
     private val boardDay = at.atZone(zone).toLocalDate()
 
     /**
-     * Under the name of the stop: departures or arrivals, the day and the time of the data, e.g. "Departures · Sat, Dec
-     * 5 · 14:05" ("Départs · sam. 5 déc. · 14:05"): a link preview stays for days on the Mastodon servers.
+     * Under the name of the stop: departures or arrivals, the station chosen in the view, the day and the time of the
+     * data, e.g. "Departures · via Lyon Part-Dieu · Sat, Dec 5 · 14:05" ("Départs · vers Lyon Part-Dieu · sam. 5 déc. ·
+     * 14:05"): a link preview stays for days on the Mastodon servers.
      */
-    internal val heading: String get() = "$title · $day · ${hhmm(at.toString(), tz)}"
+    internal val heading: String
+        get() =
+            listOfNotNull(
+                title,
+                via?.let { messages.t(if (result.arriveBy) "departures.headingFrom" else "departures.headingVia", "station" to it) },
+                day,
+                hhmm(at.toString(), tz),
+            ).joinToString(" · ")
 
     /** The day of the board in the language of the image, e.g. "Sat, Dec 5". */
     private val day: String
@@ -248,7 +258,7 @@ class DeparturesImage(
     /** Text alternative of the image: the same rows, one a line. */
     override fun altText(): String =
         buildString {
-            append(title).append(" · ").append(result.stop.name).append(" · ").append(day).append(" · ").append(hhmm(at.toString(), tz))
+            append(title).append(" · ").append(result.stop.name).append(" · ").append(heading.removePrefix("$title · "))
             if (rows.isEmpty()) append('\n').append(none)
             rows.forEach { st ->
                 val line =

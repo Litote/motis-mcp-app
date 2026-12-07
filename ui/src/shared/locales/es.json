@@ -48,6 +48,8 @@
   "departures.allOrigins": "Todos los orígenes",
   "departures.destination": "Destino",
   "departures.noneVia": "Ningún tren por {station} en las próximas salidas.",
+  "departures.headingVia": "por {station}",
+  "departures.headingFrom": "desde {station}",
   "departures.backToBoard": "Volver al panel",
   "departures.trainHere": "Posición actual del tren",
   "departures.otherLines": "Otras líneas",

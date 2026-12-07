@@ -159,6 +159,29 @@ describe("Viewer", () => {
     await waitFor(() => expect(window.location.search).toBe("?stop=Lyon&via=Grenoble&lang=en"));
   });
 
+  it("shares the itinerary chosen in a journey, in its URL and its images, given to the view and not to the tool", async () => {
+    mocks.callTool.mockResolvedValue(result("journeys"));
+    open("/v/journey?from=Paris&to=Avignon&lang=en");
+    await screen.findByText(/view of plan_journey/);
+
+    act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon" }, true));
+    // the third itinerary chosen by the user
+    act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon", itinerary: "2026-12-07T10:07:00Z" }, false));
+    await waitFor(() => expect(window.location.search).toBe("?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z&lang=en"));
+    fireEvent.click(screen.getByText("Share"));
+    expect(screen.getByText("Image (whole board)").getAttribute("href")).toBe(
+      `${window.location.origin}/img/journey.png?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z&lang=en&layout=full`,
+    );
+    expect(mocks.callTool).toHaveBeenCalledOnce();
+
+    // the link opened: the view selects it, the tool is called without it
+    cleanup();
+    mocks.callTool.mockClear();
+    open("/v/journey?from=Paris&to=Avignon&itinerary=2026-12-07T10:07:00+01:00");
+    expect(await screen.findByText(/view of plan_journey .*"itinerary":"2026-12-07T10:07:00\+01:00"/)).toBeDefined();
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "plan_journey", { from: "Paris", to: "Avignon" }, expect.any(AbortSignal));
+  });
+
   it("keeps what the user typed in the form, not submitted, when the URL follows the view", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     open("/v/departures?stop=Lyon&lang=en");

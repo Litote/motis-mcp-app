@@ -50,6 +50,8 @@
   "departures.allOrigins": "Wszystkie stacje początkowe",
   "departures.destination": "Kierunek",
   "departures.noneVia": "Brak pociągu przez {station} w najbliższych odjazdach.",
+  "departures.headingVia": "przez {station}",
+  "departures.headingFrom": "z {station}",
   "departures.backToBoard": "Powrót do tablicy",
   "departures.trainHere": "Aktualne położenie pociągu",
   "departures.otherLines": "Inne linie",

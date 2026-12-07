@@ -617,4 +617,39 @@ describe("itinerary view", () => {
     $("#legs .alert a").click();
     expect(app.openLink).toHaveBeenCalledWith({ url });
   });
+
+  it("selects the itinerary of its link, without giving it to the tool", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("itinerary", "https://errance.example.org");
+    await app.toolResult({ from: "A", to: "B", itinerary: "2026-10-12T21:18:00Z" }, journey());
+
+    expect($("#itineraries li.selected").dataset.index).toBe("2");
+    // the options of the view call the tool without it
+    app.answer(journey());
+    $<HTMLButtonElement>("#later").click();
+    await flush();
+    expect(app.callServerTool.mock.calls.at(-1)?.[0].arguments).not.toHaveProperty("itinerary");
+  });
+
+  it("selects the first itinerary when the one of its link is not in the result", async () => {
+    const app = await loadView("itinerary");
+    await app.toolResult({ itinerary: "2026-10-12T05:00:00Z" }, journey());
+
+    expect($("#itineraries li.selected").dataset.index).toBe("0");
+  });
+
+  it("tells its page the itinerary chosen by the user, by its scheduled departure", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("itinerary", "https://errance.example.org");
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown>; initial: boolean });
+    await app.toolResult({ from: "A", to: "B" }, journey());
+    await flush();
+    expect(shared().at(-1)?.args).toEqual({ from: "A", to: "B" });
+
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    $<HTMLElement>('#itineraries li[data-index="1"]').click();
+    await flush();
+    // the bus of the second one is late: its scheduled departure names it
+    expect(shared().at(-1)).toMatchObject({ args: { from: "A", to: "B", itinerary: "2026-10-12T21:14:00Z" }, initial: false });
+  });
 });

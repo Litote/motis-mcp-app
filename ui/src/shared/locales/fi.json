@@ -48,6 +48,8 @@
   "departures.allOrigins": "Kaikki lähtöpaikat",
   "departures.destination": "Määränpää",
   "departures.noneVia": "Ei junaa kautta {station} seuraavissa lähdöissä.",
+  "departures.headingVia": "kautta {station}",
+  "departures.headingFrom": "lähtöasema {station}",
   "departures.backToBoard": "Takaisin taululle",
   "departures.trainHere": "Junan nykyinen sijainti",
   "departures.otherLines": "Muut linjat",

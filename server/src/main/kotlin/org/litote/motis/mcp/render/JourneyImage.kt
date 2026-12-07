@@ -25,6 +25,10 @@ private object JourneyColors {
     const val SECONDARY = "#5c6370"
     const val BORDER = "#d0d4da"
     const val MAP = "#eef1f4"
+
+    /** The itinerary chosen in the view: its accent (--accent of the views), and its row (--accent-soft on white). */
+    const val ACCENT = "#4c6ef5"
+    const val SELECTED = "#e4e9fe"
 }
 
 /** Sizes of a [Layout] of the journey image, in pixels. */
@@ -79,7 +83,9 @@ private object Detail {
  * view (times, duration, transfers, the badges of their lines); the full image adds the detail of the first one, its stops
  * and legs beside their paths ([polylines], from the `_meta` of the result, the map without its background).
  *
- * [at] is the time asked, written on the image: a link preview stays for days on the Mastodon servers.
+ * [at] is the time asked, written on the image: a link preview stays for days on the Mastodon servers. [selected] is the
+ * departure of the itinerary chosen in the view (the `itinerary` of its link, see [departure]): its row is highlighted,
+ * and it is the one detailed in the full image; none found, the image is the one of the journey.
  */
 class JourneyImage(
     private val result: JourneyResult,
@@ -90,15 +96,20 @@ class JourneyImage(
     private val site: String?,
     private val source: String?,
     maxRows: Int? = null,
+    selected: Instant? = null,
 ) : SharedImage {
     private val m = if (layout == Layout.CARD) CARD_JOURNEY else FULL_JOURNEY
 
-    /** The itineraries by public transport, then the direct ones (walk, bike…), as in the view. */
-    private val itineraries: List<Pair<ItineraryDto, List<Polyline>?>> =
-        (
-            result.itineraries.mapIndexed { i, it -> it to polylines?.itineraries?.getOrNull(i) } +
-                result.direct.mapIndexed { i, it -> it to polylines?.direct?.getOrNull(i) }
-        ).take(minOf(maxRows ?: m.maxRows, m.maxRows))
+    /** All the itineraries of the result: by public transport, then the direct ones (walk, bike…), as in the view. */
+    private val all: List<Pair<ItineraryDto, List<Polyline>?>> =
+        result.itineraries.mapIndexed { i, it -> it to polylines?.itineraries?.getOrNull(i) } +
+            result.direct.mapIndexed { i, it -> it to polylines?.direct?.getOrNull(i) }
+
+    /** The itineraries drawn in the list. */
+    private val itineraries = all.take(minOf(maxRows ?: m.maxRows, m.maxRows))
+
+    /** The itinerary chosen in the view, if in the result: perhaps after the rows drawn, still detailed. */
+    private val chosen: Pair<ItineraryDto, List<Polyline>?>? = selected?.let { at -> all.firstOrNull { (itinerary, _) -> departure(itinerary) == at } }
 
     /** Time zones of the origin and of the destination: of the legs for an address or a position, which have none. */
     private val tz = originTimeZone(result)
@@ -131,8 +142,8 @@ class JourneyImage(
 
     private val none get() = messages.t("itinerary.none")
 
-    /** The detail of the first itinerary, in the full image only. */
-    private val detail: Pair<ItineraryDto, List<Polyline>?>? = itineraries.firstOrNull()?.takeIf { layout == Layout.FULL }
+    /** The detail of the itinerary chosen in the view, else of the first one, in the full image only. */
+    private val detail: Pair<ItineraryDto, List<Polyline>?>? = (chosen ?: itineraries.firstOrNull())?.takeIf { layout == Layout.FULL }
 
     /**
      * The name of a place: "Start" or "Destination" for a position, that MOTIS names START or END (placeName of the
@@ -221,7 +232,12 @@ class JourneyImage(
     /** An itinerary of the list: its times and summary, then the badges of its lines, as many as fit. */
     private fun SvgBuilder.row(top: Double, index: Int, itinerary: ItineraryDto) {
         val right = m.width - m.padding
-        if (index % 2 == 1) rect(0.0, top, m.width.toDouble(), m.rowHeight, JourneyColors.STRIPE)
+        if (itinerary == chosen?.first) {
+            rect(0.0, top, m.width.toDouble(), m.rowHeight, JourneyColors.SELECTED)
+            rect(0.0, top, m.padding / 3, m.rowHeight, JourneyColors.ACCENT)
+        } else if (index % 2 == 1) {
+            rect(0.0, top, m.width.toDouble(), m.rowHeight, JourneyColors.STRIPE)
+        }
         val first = top + m.rowHeight * 0.42
         val x = m.padding + text(m.padding, first, times(itinerary), TextStyle(m.time, JourneyColors.TEXT, bold = true)) + m.info
         text(x, first, summary(itinerary), TextStyle(m.info, JourneyColors.SECONDARY), maxWidth = right - x)
@@ -453,6 +469,13 @@ class JourneyImage(
         private const val DASH = " – "
 
         private val WORD_SEPARATOR = Regex("""[\s\-_/]+""")
+
+        /**
+         * The departure that names an itinerary in a link (its `itinerary`, as the view, ui/src/itinerary.ts): the
+         * scheduled one of its first leg, which a delay does not change; else its departure.
+         */
+        fun departure(itinerary: ItineraryDto): Instant? =
+            (itinerary.legs.firstOrNull()?.scheduledStartTime ?: itinerary.startTime).let { iso -> runCatching { parseInstant(iso) }.getOrNull() }
 
         /**
          * Time zone of the origin of [result]: for an address or a position (MOTIS gives a time zone to the stops only),

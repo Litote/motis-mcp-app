@@ -48,6 +48,8 @@
   "departures.allOrigins": "Alla avgångsorter",
   "departures.destination": "Destination",
   "departures.noneVia": "Inget tåg via {station} bland nästa avgångar.",
+  "departures.headingVia": "via {station}",
+  "departures.headingFrom": "från {station}",
   "departures.backToBoard": "Tillbaka till tavlan",
   "departures.trainHere": "Tågets nuvarande position",
   "departures.otherLines": "Andra linjer",

@@ -48,6 +48,8 @@
   "departures.allOrigins": "All origins",
   "departures.destination": "Destination",
   "departures.noneVia": "No train via {station} in the next departures.",
+  "departures.headingVia": "via {station}",
+  "departures.headingFrom": "from {station}",
   "departures.backToBoard": "Back to the board",
   "departures.trainHere": "Current position of the train",
   "departures.otherLines": "Other lines",
