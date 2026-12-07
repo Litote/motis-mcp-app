@@ -101,6 +101,11 @@ internal class TtlCache<K : Any, V : Any>(
                 getOrPut(key, load)
             }
         }
+        return loadFor(key, pending, load)
+    }
+
+    /** Loads the value of [key] for the calls waiting for [pending]: from the [shared] tier, else by [load]. */
+    private suspend fun loadFor(key: K, pending: CompletableDeferred<V>, load: suspend () -> V): V {
         try {
             val value = readShared(key) ?: load().also { if (keep(it)) shared?.write(key, it) }
             synchronized(entries) {

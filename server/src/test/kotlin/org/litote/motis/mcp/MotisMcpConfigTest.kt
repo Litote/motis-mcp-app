@@ -2,6 +2,8 @@ package org.litote.motis.mcp
 
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.logging.LogLevel
+import org.litote.motis.mcp.cache.DynamoDbSharedCache
+import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cities.DynamoDbCityStationsStore
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
@@ -190,6 +192,20 @@ class MotisMcpConfigTest {
 
         val error = assertFailsWith<IllegalArgumentException> { MotisMcpConfig.fromEnv(mapOf(contact, table)).cityStationsStore() }
         assertEquals("AWS_REGION is required with MOTIS_CITY_STATIONS_TABLE", error.message)
+    }
+
+    @Test
+    fun `the responses of MOTIS are shared by the instances only with a DynamoDB table`() {
+        val contact = "MOTIS_APP_CONTACT" to "you@example.org"
+        assertSame(NoSharedCache, MotisMcpConfig.fromEnv(mapOf(contact)).sharedCache())
+
+        val table = "MOTIS_RESPONSE_CACHE_TABLE" to "motis-mcp-app-response-cache"
+        val inRegion = MotisMcpConfig.fromEnv(mapOf(contact, table, "AWS_REGION" to "eu-west-3"))
+        assertEquals("motis-mcp-app-response-cache", inRegion.responseCacheTable)
+        assertTrue(inRegion.sharedCache() is DynamoDbSharedCache)
+
+        val error = assertFailsWith<IllegalArgumentException> { MotisMcpConfig.fromEnv(mapOf(contact, table)).sharedCache() }
+        assertEquals("AWS_REGION is required with MOTIS_RESPONSE_CACHE_TABLE", error.message)
     }
 
     @Test

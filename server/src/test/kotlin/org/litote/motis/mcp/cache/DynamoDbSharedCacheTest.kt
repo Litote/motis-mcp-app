@@ -87,6 +87,28 @@ class DynamoDbSharedCacheTest {
             assertNull(cache(client).get(key))
         }
 
+    @Test
+    fun `an unreachable DynamoDB is a miss, its writes lost without failing`() =
+        runBlocking {
+            DynamoDbClient {
+                region = "eu-west-3"
+                endpointUrl = Url.parse("http://127.0.0.1:1")
+                credentialsProvider = StaticCredentialsProvider(Credentials("local", "local"))
+            }.use { client ->
+                val cache = cache(client)
+
+                cache.put("geocode:a", byteArrayOf(1), 7.days)
+                assertNull(cache.get("geocode:a"))
+            }
+        }
+
+    @Test
+    fun `without a shared cache, nothing is kept`() =
+        runBlocking {
+            NoSharedCache.put("geocode:a", byteArrayOf(1), 7.days)
+            assertNull(NoSharedCache.get("geocode:a"))
+        }
+
     private companion object {
         const val TABLE = "response-cache-test"
     }
