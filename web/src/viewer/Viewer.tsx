@@ -349,7 +349,7 @@ export function Viewer() {
 
   // the call of the view, running or awaiting the connection to the server
   const loading = !call && !error && (running || (!mcp && expectsCall(view, params)));
-  const loader = <div className="view view-loading" role="status" aria-label={t("viewer.running")} />;
+  const loader = <output className="view view-loading" aria-label={t("viewer.running")} />;
 
   const viewPart = (
     <>
