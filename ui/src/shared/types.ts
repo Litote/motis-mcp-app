@@ -1,4 +1,4 @@
-// structuredContent of the tools (see server/.../dto/Dtos.kt).
+// structuredContent of the tools (see core/.../dto/Dtos.kt).
 import type { Bbox, Polyline } from "./map";
 
 /** Service alert active during a leg or at a stop time (plain text); [effect] and [cause] are GTFS-RT values. */
@@ -35,7 +35,7 @@ export interface PlaceDto {
 
 /**
  * What the views show of a train or of an Île-de-France line, as at the stations, computed by the server
- * (server/…/dto/Trains.kt): [logo] and [pictogram] name the pictograms of ./sncf (`<logo>.svg`, `line-<pictogram>.svg`).
+ * (core/…/dto/Trains.kt): [logo] and [pictogram] name the pictograms of ./sncf (`<logo>.svg`, `line-<pictogram>.svg`).
  */
 export interface TrainDto {
   /** Brand or category: "TGV INOUI", "TER", "ICE". */

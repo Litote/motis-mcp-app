@@ -100,7 +100,7 @@ resvg is a native library, `libresvg.so`, built from its release archive by [nat
 (Docker, for the platform of the build):
 
 ```shell
-./gradlew :server:buildResvg        # native/build/<arch>/libresvg.so, used by the tests
+./gradlew :core:buildResvg        # native/build/<arch>/libresvg.so, used by the tests
 make -C infra resvg                 # the same, for the architecture of the Lambda
 ```
 

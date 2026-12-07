@@ -1,4 +1,4 @@
-// What the server adds to the results of the tools for the views (server/…/dto/Trains.kt): the train of the departures
+// What the server adds to the results of the tools for the views (core/…/dto/Trains.kt): the train of the departures
 // and legs, the board of a station. The fixtures of the tests get it here, as from the server; trains.test.ts checks this
 // copy against the cases computed by the server (trains.json, written by TrainsTest).
 import type { AreaResult, DeparturesResult, ItineraryDto, JourneyResult, TrainDto, TripResult } from "../shared/types";

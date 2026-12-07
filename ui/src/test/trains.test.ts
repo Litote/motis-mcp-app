@@ -16,7 +16,7 @@ interface Case {
 
 describe("trains of the fixtures", () => {
   it("are those of the server", () => {
-    // written by TrainsTest (server/…/dto/TrainsTest.kt)
+    // written by TrainsTest (core/…/dto/TrainsTest.kt)
     const cases = JSON.parse(readFileSync(resolve("src/test/trains.json"), "utf8")) as Case[];
     expect(cases.length).toBeGreaterThan(10);
     for (const c of cases) {

@@ -33,7 +33,7 @@ const COUNTRIES: Record<string, { country: string; tz: string }> = {
  * Board of the station of [data] like the ones of its country, if any: the one chosen by the server
  * (DeparturesResult.board), only with trains among the departures shown (not on the bus tab of a railway station). A
  * result without it (stored before the server chose it) gets the board of its country, else of its time zone, as the
- * server chooses it (server/…/dto/Trains.kt).
+ * server chooses it (core/…/dto/Trains.kt).
  */
 export function countryBoard(data: DeparturesResult): CountryBoard | undefined {
   if (!data.stopTimes.some((st) => RAIL_MODES.has(st.mode))) return undefined;

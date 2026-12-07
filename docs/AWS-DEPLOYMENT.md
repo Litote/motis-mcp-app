@@ -22,7 +22,7 @@ make logs
 ```
 
 `make apply` deploys the zip in `lambda/build/libs/` as it is: it refuses a zip older than the last commit of the server
-(`server/`, `lambda/`, `ui/`, Gradle files), which would replace the function deployed by CI with an old one. Run
+(`core/`, `lambda/`, `ui/`, Gradle files), which would replace the function deployed by CI with an old one. Run
 `make build` first, or `ALLOW_STALE_ZIP=1 make apply` to deploy it anyway.
 
 `bootstrap/` keeps a local state (gitignored): keep `infra/bootstrap/terraform.tfstate`. It reuses the GitHub OIDC
@@ -46,7 +46,7 @@ The Lambda runs on **arm64** (Graviton, cheaper than x86_64) by default, Terrafo
 
 ### Continuous deployment
 
-`.github/workflows/deploy-lambda.yml` (paths `server/`, `lambda/`, `ui/`, `web/`, `infra/`, Gradle files):
+`.github/workflows/deploy-lambda.yml` (paths `core/`, `lambda/`, `ui/`, `web/`, `infra/`, Gradle files):
 
 | Event            | Jobs                                                                                    |
 |------------------|-----------------------------------------------------------------------------------------|
@@ -98,6 +98,24 @@ The endpoint has no authentication: bound the load on MOTIS and the cost with `r
 [kill switch](#budget-and-kill-switch), and configure a tile provider (`tile_url`) for a public use. The railway overlay
 (`rail_overlay`, default `ign`: the railways of France below zoom 12 over the vector maps) is described in the
 [MCP server reference](MCP-SERVER.md#usage).
+
+### Storage of the function
+
+What outlives a tool call is kept in AWS, the resources created by Terraform (`infra/main.tf`, `infra/feeds.tf`) and given
+to the function in its environment. These settings are read by the Lambda only (`lambda/…/aws/AwsConfig.kt`): the
+[MCP server](MCP-SERVER.md) run as a process (Docker image, from source) keeps everything in memory or in its logs.
+
+| Variable                     | Without it                       |                                              |
+|------------------------------|----------------------------------|----------------------------------------------|
+| `MOTIS_RESPONSE_CACHE_TABLE` | no shared cache                  | DynamoDB table of the responses of MOTIS shared by the instances, read after a miss of their in-memory cache (partition key `k`, string; TTL attribute `expiresAt`): the geocodings of public places (until the next switch of the server to its newly imported data, see `MOTIS_DATA_UPDATE_TIME`; never one with a number or finding an address, nor one near a position) and the countries of the stations (30 days) |
+| `MOTIS_DATA_UPDATE_TIME`     | `05:30 Europe/Berlin` with Transitous, else none | daily time at which the MOTIS server switches to the data it imported, `HH:mm <time zone>`: the geocodings in `MOTIS_RESPONSE_CACHE_TABLE` are kept until the next one (the ids of the stops may change then), 6 hours when none. Transitous: 05:00 Europe/Berlin (`motis_update_time` in its `ansible/hosts`), plus half an hour for the restart |
+| `MOTIS_CITY_STATIONS_TABLE`  | in memory                        | DynamoDB table of the stations of the journeys between cities (partition key `pair`, string; TTL attribute `expiresAt`) |
+| `MOTIS_SNCF_FEEDS_BUCKET`    | downloaded by the tool calls     | S3 bucket of the SNCF feeds refreshed out of the tool calls (see [SNCF real-time feeds](#sncf-real-time-feeds)): the SIRI feed as a compact index of ~430 kB; a feed missing, unreadable within a second, or older than 3, 10 and 30 minutes (since it was written or by its own time) is downloaded |
+| `MOTIS_REPORTS_BUCKET`       | in the logs                      | S3 bucket of the problems reported from the views and the web chat: `reports/yyyy/MM/dd/<id>.json`, its image next to it as `<id>.jpg` (see the [MCP server reference](MCP-SERVER.md#usage)) |
+| `AWS_REGION`                 | —                                | region of the tables and buckets (or `AWS_DEFAULT_REGION`), required with any of them; set by the Lambda runtime |
+| `AWS_ENDPOINT_URL_DYNAMODB`, `AWS_ENDPOINT_URL_S3` | the endpoints of the region | other endpoints, e.g. DynamoDB Local or a mock of S3 (path style) for the tests |
+
+They are accessed with the credentials of the role of the function.
 
 ### Map tiles
 

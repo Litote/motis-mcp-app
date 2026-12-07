@@ -10,7 +10,7 @@ import org.litote.motis.mcp.claudeViewDomain
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
-import org.litote.motis.mcp.cities.InMemoryCityStationsStore
+import org.litote.motis.mcp.ServerStores
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.render.SharedImages
@@ -32,7 +32,7 @@ class McpLambdaTest {
                     MotisGateway(config.clientConfiguration()),
                     config,
                     AppViews(UiView.entries.associateWith { "<html><head></head><body>${it.name}</body></html>" }),
-                    InMemoryCityStationsStore(),
+                    ServerStores(),
                     viewDomain(config),
                     host = mcpHost(),
                 )
@@ -75,7 +75,7 @@ class McpLambdaTest {
                 MotisGateway(config.clientConfiguration()),
                 config,
                 AppViews(UiView.entries.associateWith { "<html></html>" }),
-                InMemoryCityStationsStore(),
+                ServerStores(),
             )
         val lambda = McpLambda(null, SharedImages(server, null, "Errance", "Transitous")) { server }
         val request = { method: String -> lambdaJson.decodeFromString<FunctionUrlResponse>(lambda.handle(event(method, path = "/img/departures.txt"))) }

@@ -1,0 +1,221 @@
+package org.litote.motis.mcp.render
+
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.parametersOf
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import org.litote.motis.mcp.FIXTURES
+import org.litote.motis.mcp.MockMotis
+import org.litote.motis.mcp.MotisGateway
+import org.litote.motis.mcp.MotisMcpConfig
+import org.litote.motis.mcp.TEST_APP_VIEWS
+import org.litote.motis.mcp.ServerStores
+import org.litote.motis.mcp.createMotisMcpServer
+import org.litote.motis.mcp.fixture
+import org.litote.motis.mcp.respondJson
+import org.litote.motis.mcp.transitous
+import java.time.Instant
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SharedImagesTest {
+    private val now = Instant.parse("2026-10-12T08:00:00Z")
+
+    private fun images(motis: MockMotis = transitous(), resvg: Resvg? = null): SharedImages {
+        val config = MotisMcpConfig(contact = "https://example.org/tests")
+        val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEWS, ServerStores())
+        return SharedImages(server, resvg, "Errance", "Transitous") { now }
+    }
+
+    private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { (name, value) -> name to listOf(value) })
+
+    @Test
+    fun `the text alternative of a departures board comes from the departures tool, in the language asked`() =
+        runBlocking {
+            val motis = transitous()
+            val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "lang" to "fr", "at" to "2026-10-12T08:00:00Z"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+            assertTrue(answer.text.startsWith("Départs · "), answer.text)
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, answer.cacheSeconds)
+            // the time of the board is the instant of the URL, the count the rows of a card
+            val stopTimes = motis.requests.first { it.url.encodedPath == "/api/v6/stoptimes" }.url.parameters
+            assertEquals("2026-10-12T08:00:00Z", stopTimes["time"])
+            assertTrue(answer.text.lines().size <= 1 + SharedImages.CARD_ROWS)
+        }
+
+    @Test
+    fun `the board of a railway stop served by many buses asks its trains only, to fill the image`() =
+        runBlocking {
+            val motis = MockMotis { request -> respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") busyStop(request.url.parameters) else fixture(FIXTURES.getValue(request.url.encodedPath))) }
+            val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "at" to "2026-10-12T08:00:00Z"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+            // a train every 15 minutes, among buses every 2 minutes: 2 trains in the first 15 departures
+            assertEquals(SharedImages.CARD_ROWS, answer.text.lines().count { "Train" in it }, answer.text)
+            val modes = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["radius"] == null }.map { it.url.parameters["mode"] }
+            assertEquals(2, modes.size)
+            assertNull(modes.first())
+            assertTrue(modes.last()!!.split(",").containsAll(listOf("REGIONAL_RAIL", "TRAM")), modes.last())
+        }
+
+    @Test
+    fun `a board with enough trains, or with the modes of the URL, is asked once`() =
+        runBlocking {
+            val motis = MockMotis { request -> respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") busyStop(request.url.parameters) else fixture(FIXTURES.getValue(request.url.encodedPath))) }
+            images(motis).answer("departures", "txt", parameters("stopId" to "stop", "modes" to "BUS,REGIONAL_RAIL"))
+            images(motis).answer("departures", "txt", parameters("stopId" to "stop", "count" to "1"))
+            assertEquals(2, motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["radius"] == null })
+        }
+
+    /**
+     * The n next stop times of a RER stop of [parameters]: a train ("Train <i>") every 15 minutes, among buses every 2
+     * minutes ("Bus <i>"); the trains only when a mode is asked.
+     */
+    private fun busyStop(parameters: io.ktor.http.Parameters): String {
+        val fixture = Json.parseToJsonElement(fixture("stoptimes")).jsonObject
+        val template = fixture.getValue("stopTimes").jsonArray.first().jsonObject
+        val n = parameters["n"]!!.toInt()
+        val trainsOnly = parameters["mode"] != null
+        val start = Instant.parse("2026-10-12T08:00:00Z")
+        val trains = (0 until n).map { i -> Triple("Train $i", "REGIONAL_RAIL", start.plusSeconds(i * 900L + 60)) }
+        val buses = if (trainsOnly) emptyList() else (0 until n).map { i -> Triple("Bus $i", "BUS", start.plusSeconds(i * 120L)) }
+        val stopTimes =
+            (trains + buses).sortedBy { it.third }.take(n).map { (name, mode, time) ->
+                val place = template.getValue("place").jsonObject
+                JsonObject(
+                    template + mapOf(
+                        "mode" to JsonPrimitive(mode),
+                        "headsign" to JsonPrimitive(name),
+                        "tripId" to JsonPrimitive(name),
+                        "routeShortName" to JsonPrimitive(if (mode == "BUS") "171" else "C"),
+                        "place" to JsonObject(place + mapOf("departure" to JsonPrimitive(time.toString()), "scheduledDeparture" to JsonPrimitive(time.toString()))),
+                    ),
+                )
+            }
+        return JsonObject(fixture + ("stopTimes" to JsonArray(stopTimes))).toString()
+    }
+
+    @Test
+    fun `without a time, the board of now is cached a minute, in English without a language`() =
+        runBlocking {
+            val answer = images().answer("departures", "txt", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+            assertTrue(answer.text.startsWith("Departures · "), answer.text)
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, answer.cacheSeconds)
+        }
+
+    @Test
+    fun `invalid requests are rejected without calling MOTIS`() =
+        runBlocking {
+            val motis = transitous()
+            val images = images(motis)
+            assertEquals(HttpStatusCode.NotFound, images.answer("unknown", "png", parameters()).status)
+            assertEquals(HttpStatusCode.NotFound, images.answer("departures", "gif", parameters("stop" to "Lyon")).status)
+            assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters()).status)
+            assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters("stop" to "Lyon", "at" to "tomorrow")).status)
+            assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters("stop" to "Lyon", "layout" to "huge")).status)
+            assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters("stop" to "Lyon", "count" to "1000")).status)
+            assertTrue(motis.requests.isEmpty())
+        }
+
+    @Test
+    fun `without resvg, the text alternatives work and the images are unavailable`() =
+        runBlocking {
+            assertEquals(HttpStatusCode.ServiceUnavailable, images().answer("departures", "png", parameters("stopId" to "stop")).status)
+        }
+
+    @Test
+    fun `the images of a server are signed with its title and the source of its data`() =
+        runBlocking {
+            assertEquals("Transitous", SharedImages.sourceOf(MotisMcpConfig.DEFAULT_BASE_URL))
+            assertEquals("motis.example.org", SharedImages.sourceOf("http://motis.example.org:8080/api"))
+            assertNull(SharedImages.sourceOf("motis.example.org"))
+            val config = MotisMcpConfig(contact = "https://example.org/tests")
+            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(transitous().engine)), config, TEST_APP_VIEWS, ServerStores())
+            val answer = SharedImages.of(server, null, config).answer("departures", "txt", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+        }
+
+    @Test
+    fun `an invalid argument of the tool is a 400, a failure of MOTIS a 5xx not cached`() =
+        runBlocking {
+            val invalid = images().answer("departures", "txt", parameters("stopId" to "stop", "modes" to "FOO"))
+            assertEquals(HttpStatusCode.BadRequest, invalid.status, invalid.text)
+            assertTrue(invalid.text.startsWith("Invalid argument"), invalid.text)
+            assertEquals(60, invalid.cacheSeconds)
+            val unavailable = images(MockMotis { respondJson("", HttpStatusCode.ServiceUnavailable) }).answer("departures", "txt", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.ServiceUnavailable, unavailable.status, unavailable.text)
+            assertNull(unavailable.cacheSeconds)
+            val failed = images(MockMotis { respondJson("", HttpStatusCode.NotImplemented) }).answer("departures", "txt", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.BadGateway, failed.status, failed.text)
+            assertNull(failed.cacheSeconds)
+        }
+
+    @Test
+    fun `an unknown stop id is a 404, cached a minute`() =
+        runBlocking {
+            val motis = MockMotis { respondJson("""{"error":"no radius: stop_found=false, center_parsed=false"}""", HttpStatusCode.BadRequest) }
+            val answer = images(motis).answer("departures", "txt", parameters("stopId" to "fr-horaires-sncf_XXX"))
+            assertEquals(HttpStatusCode.NotFound, answer.status, answer.text)
+            assertTrue(answer.text.startsWith("Unknown stop id"), answer.text)
+            assertEquals(60, answer.cacheSeconds)
+        }
+
+    @Test
+    fun `an instant with an offset is read with the + of the URL decoded as a space`() =
+        runBlocking {
+            val answer = images().answer("departures", "txt", parameters("stopId" to "stop", "at" to "2026-10-12T10:00:00 02:00"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+        }
+
+    @Test
+    fun `an unknown place is a 404 with the message of the tool`() =
+        runBlocking {
+            // no place of this name, nor stop of this id
+            val motis =
+                MockMotis { request ->
+                    if (request.url.encodedPath == "/api/v6/stoptimes") respondJson("""{"error":"stop not found"}""", HttpStatusCode.NotFound) else respondJson("[]")
+                }
+            val answer = images(motis).answer("departures", "txt", parameters("stop" to "Nowhere"))
+            assertEquals(HttpStatusCode.NotFound, answer.status)
+            assertTrue(answer.text.startsWith("No place found"), answer.text)
+            assertEquals(60, answer.cacheSeconds)
+        }
+
+    @Test
+    fun `the image of a departures board is a PNG of the layout asked`() =
+        runBlocking {
+            val resvg = Resvg.load()
+            assumeTrue(resvg != null, "libresvg.so not built (./gradlew :core:buildResvg)")
+            val card = images(resvg = resvg).answer("departures", "png", parameters("stopId" to "stop"))
+            assertEquals(HttpStatusCode.OK, card.status, card.text)
+            assertEquals(ContentType.Image.PNG, card.contentType)
+            assertEquals(1200, ImageIO.read(card.body.inputStream()).width)
+            val full = images(resvg = resvg).answer("departures", "png", parameters("stopId" to "stop", "layout" to "full"))
+            assertEquals(1280, ImageIO.read(full.body.inputStream()).width)
+            // a name in letters the fonts do not have: refused rather than drawn blank, its text alternative still works
+            val tokyo =
+                MockMotis { request ->
+                    val stopTimes = request.url.encodedPath == "/api/v6/stoptimes"
+                    respondJson(if (stopTimes) fixture("stoptimes").replace("\"Lyon Part Dieu\"", "\"東京駅\"") else error("unexpected ${request.url}"))
+                }
+            // a link preview (layout=card, as the pages /v ask it): the image of the site
+            val preview = images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop", "layout" to "card"))
+            assertEquals(HttpStatusCode.Found, preview.status, preview.text)
+            assertEquals(SharedImages.SITE_PREVIEW, preview.location)
+            assertEquals(HttpStatusCode.UnprocessableEntity, images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop")).status)
+            val refused = images(tokyo, resvg).answer("departures", "png", parameters("stopId" to "stop", "layout" to "full"))
+            assertEquals(HttpStatusCode.UnprocessableEntity, refused.status, refused.text)
+            assertTrue("東京駅" in refused.text, refused.text)
+            assertEquals(HttpStatusCode.OK, images(tokyo, resvg).answer("departures", "txt", parameters("stopId" to "stop")).status)
+        }
+}

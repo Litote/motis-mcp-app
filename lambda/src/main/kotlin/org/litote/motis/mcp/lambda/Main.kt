@@ -13,6 +13,7 @@ import org.litote.motis.mcp.MCP_ROUTE
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.createMotisMcpServer
+import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
@@ -101,22 +102,22 @@ class McpLambda internal constructor(
 /** MCP server of the Lambda, configured from the environment (see the README). */
 fun createMcpLambda(): McpLambda {
     val config = MotisMcpConfig.fromEnv()
+    val stores = AwsConfig.fromEnv().stores(config.baseUrl)
     val motis = config.clientConfiguration()
     val gateway = MotisGateway(
         motis,
-        overlays = config.realtimeOverlays(motis.userAgent),
-        alertSources = config.alertSources(motis.userAgent),
+        overlays = config.realtimeOverlays(motis.userAgent, stores.sncfFeeds),
+        alertSources = config.alertSources(motis.userAgent, stores.sncfFeeds),
         repairShapes = config.repairShapes,
-        sharedCache = config.sharedCache(),
-        dataUpdate = config.dataUpdate,
+        sharedCache = stores.sharedCache,
+        dataUpdate = stores.dataUpdate,
     )
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.warmUp()
     val views = loadViews(config.tiles, config.publicUrl)
-    val cityStations = config.cityStationsStore()
-    val images = SharedImages.of(createMotisMcpServer(gateway, config, views, cityStations), Resvg.load(), config)
+    val images = SharedImages.of(createMotisMcpServer(gateway, config, views, stores), Resvg.load(), config)
     return McpLambda(RequestGuard.fromEnv(System.getenv()), images, ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl)) {
-        createMotisMcpServer(gateway, config, views, cityStations, viewDomain(config), host = mcpHost())
+        createMotisMcpServer(gateway, config, views, stores, viewDomain(config), host = mcpHost())
     }
 }
 

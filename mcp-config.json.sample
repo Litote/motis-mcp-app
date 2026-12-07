@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "errance": {
-      "command": "/path/to/motis-mcp-app/server/build/install/server/bin/server",
+      "command": "/path/to/motis-mcp-app/docker/build/install/motis-mcp-app/bin/motis-mcp-app",
       "args": ["--stdio"],
       "env": {
         "MOTIS_APP_CONTACT": "https://github.com/Litote/motis-mcp-app"

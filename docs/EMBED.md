@@ -110,7 +110,7 @@ be embedded by any site (`frame-ancestors *`); the chat itself cannot be embedde
 
 ## How it works
 
-The page `/v/<view>` is written by the MCP server (`server/…/render/ViewPages.kt`): its title and its link preview
+The page `/v/<view>` is written by the MCP server (`core/…/render/ViewPages.kt`): its title and its link preview
 (`og:*` tags) come from the arguments of the URL, without calling the tool, and its script is the viewer of the web app
 (`web/src/viewer/`, built at the stable path `/viewer/viewer.js`). The viewer connects to the MCP endpoint, calls the
 tool, and shows its view in the sandbox of the chat (`McpAppView`).

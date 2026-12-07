@@ -29,7 +29,7 @@ locals {
     "frame-ancestors 'none'",
   ])
 
-  # Pages of the views without an assistant (/v/<view>, server/…/render/ViewPages.kt): embeddable by any site, no model
+  # Pages of the views without an assistant (/v/<view>, core/…/render/ViewPages.kt): embeddable by any site, no model
   # called from them (the chat stays not embeddable)
   views_csp = join("; ", [
     "default-src 'self'",

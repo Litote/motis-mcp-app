@@ -10,6 +10,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "motis-mcp-app"
 
-include(":server")
+include(":core")
+include(":docker")
 include(":lambda")
 include(":tools:station-names")

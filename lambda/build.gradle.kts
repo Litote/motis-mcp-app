@@ -6,27 +6,20 @@ plugins {
 }
 
 dependencies {
-    implementation(project(":server"))
+    implementation(project(":core"))
     implementation(libs.mcp.server)
     implementation(libs.motis.client)
     implementation(libs.ktor.server.core)
     implementation(libs.serialization.json)
     implementation(libs.kotlin.logging)
     implementation(libs.lambda.runtime)
+    implementation(libs.aws.dynamodb)
+    implementation(libs.aws.s3)
     // logback (reflection, XML configuration) replaced by slf4j-simple, logging to stderr (CloudWatch)
     runtimeOnly(libs.slf4j.simple)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.client.mock)
-}
-
-configurations.all {
-    // Lambda: no socket server, CORS handled by the function URL
-    exclude(group = "io.ktor", module = "ktor-server-cio")
-    exclude(group = "io.ktor", module = "ktor-server-cio-jvm")
-    exclude(group = "io.ktor", module = "ktor-server-cors")
-    exclude(group = "io.ktor", module = "ktor-server-cors-jvm")
-    exclude(group = "ch.qos.logback")
 }
 
 kotlin {
@@ -90,12 +83,12 @@ val tracing by tasks.registering(JavaExec::class) {
 /** Architecture of the build, named as the Lambda architectures: native-image compiles for the platform it runs on. */
 val nativeArch: String = if (System.getProperty("os.arch") in setOf("aarch64", "arm64")) "arm64" else "x86_64"
 
-/** The resvg library of the images (native/resvg), built for [nativeArch] by `./gradlew :server:buildResvg` or `make resvg`. */
+/** The resvg library of the images (native/resvg), built for [nativeArch] by `./gradlew :core:buildResvg` or `make resvg`. */
 val resvgLibrary = rootProject.layout.projectDirectory.file("native/build/$nativeArch/libresvg.so")
 
 val packageNative by tasks.registering(Zip::class) {
     // when both are asked: the zip with the library just built
-    mustRunAfter(":server:buildResvg")
+    mustRunAfter(":core:buildResvg")
     group = "build"
     description = "Packages the native executable as a provided.al2023 Lambda zip, with the resvg library in lib/."
     dependsOn("nativeCompile")
@@ -109,7 +102,7 @@ val packageNative by tasks.registering(Zip::class) {
     from(resvgLibrary) { into("lib") }
     val library = resvgLibrary.asFile
     doFirst {
-        check(library.isFile) { "$library not found: build it first (./gradlew :server:buildResvg, or make resvg in infra/)" }
+        check(library.isFile) { "$library not found: build it first (./gradlew :core:buildResvg, or make resvg in infra/)" }
     }
 }
 
@@ -128,4 +121,7 @@ jacoco {
 
 tasks.test {
     useJUnitPlatform()
+    // the DynamoDB tests (aws/) run against DynamoDB Local when set (CI service): an input, not to reuse the results of a
+    // run without it
+    inputs.property("dynamodbLocalEndpoint", providers.environmentVariable("DYNAMODB_LOCAL_ENDPOINT").orElse(""))
 }

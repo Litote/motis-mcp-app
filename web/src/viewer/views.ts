@@ -1,7 +1,7 @@
 /**
  * Views without an assistant (`/v/<view>?<arguments>`): each one calls a tool of the server with the arguments of the URL
  * and shows its view, as the chat does after a tool call of the model. Same names as the pages of the server
- * (server/…/render/ViewPages.kt).
+ * (core/…/render/ViewPages.kt).
  */
 import type { Tool } from "@modelcontextprotocol/client";
 import type { MessageKey } from "../i18n";

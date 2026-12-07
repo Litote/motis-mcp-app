@@ -19,12 +19,12 @@ allprojects {
 }
 
 val sonarProjectKey = "Litote_motis-mcp-app"
-val coveredProjects = listOf("server", "lambda")
+val coveredProjects = listOf("core", "docker", "lambda")
 
-// Coverage of the Kotlin modules (tests of server and lambda), used by SonarCloud
+// Coverage of the Kotlin modules (tests of core, docker and lambda), used by SonarCloud
 val jacocoAggregatedReport by tasks.registering(JacocoReport::class) {
     group = "verification"
-    description = "Generates the JaCoCo coverage report of the server and lambda tests, used by SonarCloud."
+    description = "Generates the JaCoCo coverage report of the core, docker and lambda tests, used by SonarCloud."
     dependsOn(coveredProjects.map { ":$it:test" })
     executionData.setFrom(
         files(coveredProjects.map { "$it/build/jacoco/test.exec" }).filter { it.exists() },
@@ -52,7 +52,7 @@ sonar {
             layout.buildDirectory.file("reports/jacoco/jacocoAggregatedReport/jacocoAggregatedReport.xml").get().asFile.absolutePath,
         )
         // Root module: the views (ui/), the web chat (web/) and the Terraform (infra/), without the vitest tests and
-        // their fixtures. The Kotlin modules (server, lambda) are analysed from their Gradle source sets.
+        // their fixtures. The Kotlin modules (core, docker, lambda) are analysed from their Gradle source sets.
         property("sonar.sources", "ui/src,web/src,infra")
         // web/src/DevHost.tsx, dev.tsx: dev host of the views (dev.html), served by the Vite dev server only, not deployed
         property(

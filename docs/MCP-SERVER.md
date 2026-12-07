@@ -45,7 +45,7 @@ Between two places geocoded as cities (e.g. "Paris" to "Nantes", not an address 
 long-distance itineraries go from station to station, without the local legs to/from the city centers. The stations of
 a pair of cities are discovered from a first search between the city centers (the first station of each long-distance
 itinerary in the city of departure, the last one in the city of arrival, within 25 km of the center, or a known
-outer station such as Marne-la-Vallée – Chessy for Paris: e.g. Paris Montparnasse and Massy TGV to Nantes), kept (`MOTIS_CITY_STATIONS_TABLE`), then searched from each station to
+outer station such as Marne-la-Vallée – Chessy for Paris: e.g. Paris Montparnasse and Massy TGV to Nantes), kept (in memory; on AWS, shared by the instances in DynamoDB, see [AWS deployment](AWS-DEPLOYMENT.md#storage-of-the-function)), then searched from each station to
 each station (at most 4 pairs) and merged. The search between the centers is done again after 7 days, and for one
 journey in 100: the stations it finds are added to the known ones, first; the page cursor gathers the cursors of every pair. With one city only, the
 itineraries are only cut at its stations. Its options, set by the model
@@ -108,8 +108,8 @@ Requirements: Docker only (the image includes the Java runtime).
 Requirements: JDK 25, Node.js 26+ (npm on the `PATH`, or `-Pnpm=/path/to/npm`).
 
 ```bash
-./gradlew :server:installDist    # bundles the views (ui/) and builds server/build/install/server
-./gradlew :server:shadowJar      # single jar: server/build/libs/server-main-SNAPSHOT-all.jar
+./gradlew :docker:installDist    # bundles the views (ui/) and builds docker/build/install/motis-mcp-app
+./gradlew :docker:shadowJar      # single jar: docker/build/libs/docker-main-SNAPSHOT-all.jar
 ```
 
 ## Usage
@@ -127,13 +127,13 @@ docker run --rm -p 127.0.0.1:3001:3001 -e MOTIS_APP_CONTACT=you@example.org ghcr
   --http --host 0.0.0.0
 ```
 
-From source, the same options apply to `server/build/install/server/bin/server`:
+From source, the same options apply to `docker/build/install/motis-mcp-app/bin/motis-mcp-app`:
 
 ```bash
-MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --stdio
+MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-mcp-app --stdio
 
 # Streamable HTTP, endpoint http://127.0.0.1:3001/mcp
-MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --http --port 3001
+MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-mcp-app --http --port 3001
 ```
 
 | Variable                 | Default                                          |                                              |
@@ -151,13 +151,8 @@ MOTIS_APP_CONTACT=you@example.org server/build/install/server/bin/server --http 
 | `MOTIS_VIEW_DOMAIN_<HOST>` | default sandbox origin of the host             | dedicated origin of the views (see below)    |
 | `MCP_ALLOWED_HOSTS`      | localhost only                                   | host names accepted in HTTP mode             |
 | `MOTIS_SNCF_REALTIME`    | `true`                                           | SNCF real time overlay and alerts (see below) |
-| `MOTIS_SNCF_FEEDS_BUCKET` | downloaded                                      | S3 bucket of the SNCF feeds refreshed out of the tool calls, in `AWS_REGION` (or at `AWS_ENDPOINT_URL_S3`, path style), read with the default AWS credentials (see below) |
 | `MOTIS_SNCF_FEED_BASE_URL` | `https://proxy.transport.data.gouv.fr/resource/` | base URL of the SNCF feeds (a mirror, tests) |
 | `MOTIS_REPAIR_SHAPES`    | `true`                                           | repair of the detours of the shapes of the journeys (see below) |
-| `MOTIS_CITY_STATIONS_TABLE` | in memory                                     | DynamoDB table of the stations of the journeys between cities (partition key `pair`, string; TTL attribute `expiresAt`), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_DYNAMODB`, e.g. DynamoDB Local), with the default AWS credentials |
-| `MOTIS_DATA_UPDATE_TIME` | `05:30 Europe/Berlin` with Transitous, else none | Daily time at which the MOTIS server switches to the data it imported, `HH:mm <time zone>`: the geocodings in `MOTIS_RESPONSE_CACHE_TABLE` are kept until the next one (the ids of the stops may change then), 6 hours when none. Transitous: 05:00 Europe/Berlin (`motis_update_time` in its `ansible/hosts`), plus half an hour for the restart |
-| `MOTIS_RESPONSE_CACHE_TABLE` | none | DynamoDB table of the responses of MOTIS shared by the instances, read after a miss of their in-memory cache (partition key `k`, string; TTL attribute `expiresAt`): the geocodings of public places (until the next switch of the server to its newly imported data, see `MOTIS_DATA_UPDATE_TIME`; never one with a number or finding an address, nor one near a position) and the countries of the stations (30 days), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_DYNAMODB`), with the default AWS credentials |
-| `MOTIS_REPORTS_BUCKET`   | in the logs                                      | S3 bucket of the problems reported from the views and the web chat (see below), in `AWS_REGION` (or at `AWS_ENDPOINT_URL_S3`), written with the default AWS credentials |
 | `MOTIS_RESVG_LIBRARY`    | `libresvg.so` in the library path                | resvg library rendering the [images of the results](IMAGES.md) (`/img`); without it, no image |
 | `MOTIS_PUBLIC_URL`       | the host of the request (or its `X-Forwarded-Host`) | public origin of the web app, in the links of the [pages of the views](EMBED.md) (`/v`); without it, the views have no Share button |
 
@@ -167,9 +162,9 @@ the host, the browser). A view attaches an image of itself (its DOM drawn by `mo
 user may uncheck it), the chat an image chosen or pasted by the user: a JPEG of at most 300 kB (the server takes JPEG,
 PNG or WebP up to 500 kB). It calls the tool `report_problem`, reserved to the views (`_meta.ui.visibility` `["app"]`, not
 offered to the model), which adds the version of the server, the MOTIS server and the time. The views show the button only
-when the host lets them call the tools of the server (capability `serverTools`). The report is written to
-`MOTIS_REPORTS_BUCKET` (`reports/yyyy/MM/dd/<id>.json`, its image next to it as `<id>.jpg`), else logged (one JSON
-line at the WARN level, without the image). Each report also
+when the host lets them call the tools of the server (capability `serverTools`). The report is logged (one
+JSON line at the WARN level, without the image); on AWS, it is written to an S3 bucket instead, with its image (see
+[AWS deployment](AWS-DEPLOYMENT.md#storage-of-the-function)). Each report also
 logs a `PROBLEM_REPORT` line without its content, for an alarm. At most 30 reports an hour are kept by a process, and on
 AWS 5 an hour by client (`RequestGuard`).
 
@@ -179,11 +174,9 @@ times from the open [SNCF GTFS-RT trip updates](https://transport.data.gouv.fr/d
 from the SIRI Lite estimated timetable of the SNCF, matched by train number and scheduled time (`realTimeSource` of the
 stop times). The feeds are downloaded at most once a minute (GTFS-RT, ~1 MB) and every 3 minutes (SIRI, ~14 MB), only
 when a departures board has such trains; then, until 3 and 10 minutes old, they are served while downloaded again in the
-background, so that a departures board waits for them only after a while without calls. With
-`MOTIS_SNCF_FEEDS_BUCKET`, the feeds and the alerts are read from this S3 bucket instead, where they are refreshed out
-of the tool calls (on AWS, see [AWS deployment](AWS-DEPLOYMENT.md#sncf-real-time-feeds)): the SIRI feed as a compact index of
-~430 kB; a feed missing, unreadable within a second, or older than 3, 10 and 30 minutes (since it was written or by its own
-time) is downloaded. They cover the trains of the next hour or so, and the tracks are only known
+background, so that a departures board waits for them only after a while without calls. On AWS,
+the feeds and the alerts are read from an S3 bucket instead, where they are refreshed out of the tool calls (see
+[AWS deployment](AWS-DEPLOYMENT.md#sncf-real-time-feeds)). They cover the trains of the next hour or so, and the tracks are only known
 shortly before the departure.
 
 Transitous has no service alerts for the SNCF trains: they are taken from the open

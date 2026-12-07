@@ -16,13 +16,16 @@ the model and structured data rendered by interactive views (maps, departure boa
 ## Structure
 
 ```
-server/   Kotlin MCP server
+core/     Kotlin MCP server, shared by the two deliverables: no AWS, no HTTP engine
   MotisGateway        MOTIS clients, place resolution, error mapping
+  ServerStores        what outlives a tool call (caches, stores, reports), given by the deliverable
   tools/              tool definitions (schemas, summaries)
   dto/                compact structured content for the views, polyline clipping
   apps/AppResources   ui:// resources (text/html;profile=mcp-app), CSP, tool _meta.ui
+docker/   the server as a process (stdio, Streamable HTTP on Ktor CIO): the Docker image (Dockerfile), installDist
 ui/       views (TypeScript, Vite, Leaflet), each bundled in a single HTML file
 lambda/   AWS Lambda entry point (GraalVM native): function URL events run through a Ktor engine without socket
+  aws/                the stores of the Lambda in DynamoDB and S3, configured from the environment (AwsConfig)
   smoke-test/         smoke test of the native executable (`:lambda:smokeTest`, MOTIS mocked by MockMotisServer.kt)
 infra/    Terraform (Lambda, function URL, web chat on S3 + CloudFront) and Makefile (native build in Docker, deploy)
 web/      web chat (OpenRouter, assistant-ui): agent loop in the browser, views in a sandbox
@@ -86,8 +89,8 @@ chore/update-motis-client
 
 No test needs network access:
 
-- `server/`: the MCP tools against a mocked MOTIS API (Ktor `MockEngine`), with answers recorded from Transitous
-  (`server/src/test/resources/motis`);
+- `core/`, `docker/`, `lambda/`: the MCP tools against a mocked MOTIS API (Ktor `MockEngine`), with answers recorded from Transitous
+  (`core/src/test/resources/motis`);
 - `ui/` (vitest, jsdom): the views, loaded with a fake MCP Apps host, rendering results of the server
   (`ui/src/test/*.json`);
 - `web/` (vitest, jsdom and Testing Library): the agent loop, the OpenRouter and MCP clients, the sandbox and the React
@@ -129,7 +132,7 @@ GitHub Actions, Terraform providers, Docker base images) are updated by Dependab
 Gradle checks the dependencies against `gradle/verification-metadata.xml`. `dependabot-gradle-verification.yml` updates it on the Dependabot pull requests. After another dependency change:
 
 ```bash
-./gradlew --write-verification-metadata sha256 --no-configuration-cache resolveAllDependencies :lambda:collectReachabilityMetadata :server:compileTestKotlin :lambda:compileTestKotlin -x :server:npmInstall -x :server:buildUi
+./gradlew --write-verification-metadata sha256 --no-configuration-cache resolveAllDependencies :lambda:collectReachabilityMetadata :core:compileTestKotlin :docker:compileTestKotlin :lambda:compileTestKotlin -x :core:npmInstall -x :core:buildUi
 ```
 
 ## Before opening a PR
