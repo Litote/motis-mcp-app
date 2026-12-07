@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private val logger = KotlinLogging.logger {}
@@ -32,6 +33,12 @@ interface SharedCache {
 
     /** Keeps [value] under [key] for [ttl]. */
     suspend fun put(key: String, value: ByteArray, ttl: Duration)
+
+    /**
+     * Opens its connection, e.g. when a Lambda instance starts: the first read of a new client (DNS, TLS) would be slower
+     * than the bound of a read, a miss.
+     */
+    suspend fun warmUp() = Unit
 }
 
 /** No shared cache: the in-memory caches only. */
@@ -91,6 +98,21 @@ class DynamoDbSharedCache(
             null
         }
 
+    override suspend fun warmUp() {
+        try {
+            withTimeoutOrNull(WARM_UP_TIMEOUT) {
+                client.getItem {
+                    tableName = table
+                    this.key = mapOf(K to AttributeValue.S("warm-up"))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.debug(e) { "Shared cache not warmed up: $e" }
+        }
+    }
+
     override suspend fun put(key: String, value: ByteArray, ttl: Duration) {
         if (value.size > maxBytes) return
         try {
@@ -124,6 +146,9 @@ class DynamoDbSharedCache(
         /** Bound of a read, in the region: about 10 ms when warm, beyond it the data source is called instead. */
         val READ_TIMEOUT: Duration = 150.milliseconds
 
+        /** Bound of the first read of a new client, opening its connection. */
+        val WARM_UP_TIMEOUT: Duration = 3.seconds
+
         /** Largest value written, compressed. */
         const val MAX_BYTES: Int = 100_000
 
@@ -143,5 +168,5 @@ class DynamoDbSharedCache(
     }
 }
 
-/** Writes to the shared cache, out of the tool calls: a failure does not cancel the others. */
-internal val SHARED_CACHE_WRITE_SCOPE = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("shared cache writes"))
+/** Warm-up of the shared cache, out of the tool calls. */
+internal val SHARED_CACHE_SCOPE = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("shared cache"))

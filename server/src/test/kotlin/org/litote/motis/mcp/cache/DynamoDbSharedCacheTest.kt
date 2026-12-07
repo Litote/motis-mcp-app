@@ -67,6 +67,7 @@ class DynamoDbSharedCacheTest {
             val key = "geocode:${System.nanoTime()}"
             val value = byteArrayOf(1, 2, 3)
 
+            cache(client).warmUp()
             assertNull(cache(client).get(key))
             cache(client).put(key, value, 7.days)
 
@@ -97,6 +98,7 @@ class DynamoDbSharedCacheTest {
             }.use { client ->
                 val cache = cache(client)
 
+                cache.warmUp()
                 cache.put("geocode:a", byteArrayOf(1), 7.days)
                 assertNull(cache.get("geocode:a"))
             }

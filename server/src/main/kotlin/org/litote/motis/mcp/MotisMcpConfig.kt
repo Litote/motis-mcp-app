@@ -188,7 +188,9 @@ data class MotisMcpConfig(
         } ?: InMemoryCityStationsStore()
 
     /** Second level of the caches of the responses of MOTIS ([responseCacheTable]): created once, shared by the server instances. */
-    fun sharedCache(): SharedCache =
+    fun sharedCache(): SharedCache = sharedCacheInstance
+
+    private val sharedCacheInstance: SharedCache by lazy {
         responseCacheTable?.let { table ->
             DynamoDbSharedCache.create(
                 table,
@@ -197,6 +199,7 @@ data class MotisMcpConfig(
                 endpoint = dynamoDbEndpoint,
             )
         } ?: NoSharedCache
+    }
 
     /** Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients. */
     fun realtimeOverlays(userAgent: String?, engine: HttpClientEngineFactory<*> = FEED_ENGINE): List<RealtimeOverlay> =

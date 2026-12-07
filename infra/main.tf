@@ -108,7 +108,7 @@ resource "aws_dynamodb_table" "city_stations" {
 
 # Responses of MOTIS that do not depend on real time (geocodings of public places, countries of stations), shared by
 # the instances: a cold instance gets what another one loaded. A cache, rebuilt when lost (no backup). Items deleted by
-# the TTL at the end of their life (7 or 30 days), their expiry also checked when read (DynamoDB deletes them late).
+# the TTL at the end of their life (1 or 30 days), their expiry also checked when read (DynamoDB deletes them late).
 resource "aws_dynamodb_table" "response_cache" {
   name         = "${var.name}-response-cache"
   billing_mode = "PAY_PER_REQUEST"

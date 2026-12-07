@@ -1,11 +1,6 @@
 package org.litote.motis.mcp
 
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -14,7 +9,6 @@ import kotlinx.serialization.builtins.serializer
 import org.litote.motis.mcp.cache.InMemorySharedCache
 import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.cache.SharedTier
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -28,13 +22,6 @@ class TtlCacheTest {
     private var loads = 0
 
     private suspend fun TtlCache<String, String>.get(key: String): String = getOrPut(key) { "$key${++loads}" }
-
-    private val writes = CoroutineScope(SupervisorJob())
-
-    @AfterTest
-    fun cancelWrites() = writes.cancel()
-
-    private suspend fun awaitWrites() = writes.coroutineContext.job.children.toList().joinAll()
 
     private val shared = InMemorySharedCache()
 
@@ -51,7 +38,6 @@ class TtlCacheTest {
                     String.serializer(),
                     key = { key -> key.takeUnless { it.startsWith("private") }?.let { "test:$it" } },
                     share = { !it.contains("x") },
-                    writeScope = writes,
                 ),
         )
 
@@ -59,7 +45,6 @@ class TtlCacheTest {
     fun `a value loaded by an instance is read from the shared cache by another one`() =
         runBlocking {
             assertEquals("a1", sharedCache().get("a"))
-            awaitWrites()
 
             assertEquals("a1", sharedCache().get("a"))
             assertEquals(1, loads)
@@ -69,7 +54,6 @@ class TtlCacheTest {
     fun `a key not shared is neither read nor written`() =
         runBlocking {
             sharedCache().get("private")
-            awaitWrites()
 
             assertEquals("private2", sharedCache().get("private"))
             assertEquals(emptyList(), shared.writes)
@@ -79,7 +63,6 @@ class TtlCacheTest {
     fun `a value not shared is not written`() =
         runBlocking {
             sharedCache().get("x")
-            awaitWrites()
 
             assertEquals("x2", sharedCache().get("x"))
             assertEquals(emptyList(), shared.writes)
@@ -104,7 +87,6 @@ class TtlCacheTest {
                 }
 
             assertEquals("a1", sharedCache(failing).get("a"))
-            awaitWrites()
             assertEquals("a2", sharedCache(failing).get("a"))
         }
 

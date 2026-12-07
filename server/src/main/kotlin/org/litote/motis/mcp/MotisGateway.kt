@@ -1,10 +1,10 @@
 package org.litote.motis.mcp
 
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import org.litote.motis.mcp.cache.NoSharedCache
-import org.litote.motis.mcp.cache.SHARED_CACHE_WRITE_SCOPE
+import org.litote.motis.mcp.cache.SHARED_CACHE_SCOPE
 import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.cache.SharedTier
 import kotlin.time.Duration.Companion.days
@@ -181,8 +181,7 @@ class MotisGateway(
     private val repairShapes: Boolean = true,
     private val logShapeRepair: (String) -> Unit = { message -> logger.warn { message } },
     /** Second level of the caches of the static responses, shared by the processes (DynamoDB on AWS). */
-    sharedCache: SharedCache = NoSharedCache,
-    sharedWriteScope: CoroutineScope = SHARED_CACHE_WRITE_SCOPE,
+    private val sharedCache: SharedCache = NoSharedCache,
 ) {
     private val client = Client(configuration)
     private val geocodeClient = GeocodeClient(configuration)
@@ -199,9 +198,9 @@ class MotisGateway(
     )
 
     /**
-     * Geocodings, shared 7 days (a place is renamed or added rarely, Transitous imports its data every night): only those
-     * of public places, never a query near a position (that of a user) nor one finding an address (that of a user), nor
-     * one finding nothing (a stop added since).
+     * Geocodings, shared a day (Transitous imports its data every night: the ids of the stops may change): only those of
+     * public places, never a query near a position (that of a user), starting with a house number or finding an address
+     * (that of a user), nor one finding nothing (a stop added since).
      */
     private val geocodeCache =
         TtlCache<GeocodeKey, List<Match>>(
@@ -212,16 +211,15 @@ class MotisGateway(
             shared =
                 SharedTier(
                     sharedCache,
-                    ttl = 7.days,
+                    ttl = 1.days,
                     ListSerializer(Match.serializer()),
                     key = { key ->
-                        key.takeIf { it.near == null }?.let {
+                        key.takeIf { it.near == null && it.text.trimStart().firstOrNull()?.isDigit() != true }?.let {
                             listOf(it.text, it.types?.joinToString(","), it.numResults, it.language?.joinToString(","))
                                 .joinToString(SHARED_KEY_SEPARATOR, prefix = "geocode:v1:")
                         }
                     },
                     share = { matches -> matches.isNotEmpty() && matches.none { it.type == LocationType.ADDRESS } },
-                    writeScope = sharedWriteScope,
                 ),
         )
     private val healthCache = TtlCache<Unit, HealthResponse>(maxSize = 1, ttl = 1.minutes, timeSource, name = "health")
@@ -231,12 +229,14 @@ class MotisGateway(
     private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
 
     /**
-     * Starts loading the feeds of the [overlays] and [alertSources] in the background, without waiting for them: called
-     * when a Lambda instance starts, its first tool calls do not load them (0.4 to 0.8 s each in December 2026).
+     * Starts loading the feeds of the [overlays] and [alertSources], and opening the connection of the [sharedCache], in
+     * the background, without waiting for them: called when a Lambda instance starts, its first tool calls do not load
+     * the feeds (0.4 to 0.8 s each in December 2026) nor miss the shared cache while connecting to it.
      */
-    fun prefetchFeeds() {
+    fun warmUp() {
         overlays.forEach(RealtimeOverlay::prefetch)
         alertSources.forEach(AlertSource::prefetch)
+        if (sharedCache !== NoSharedCache) SHARED_CACHE_SCOPE.launch { sharedCache.warmUp() }
     }
 
     /**
@@ -280,7 +280,7 @@ class MotisGateway(
             name = "country",
             keep = { it.isNotEmpty() },
             // shared 30 days: the coordinates of stations
-            shared = SharedTier(sharedCache, ttl = 30.days, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }, writeScope = sharedWriteScope),
+            shared = SharedTier(sharedCache, ttl = 30.days, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }),
         )
 
     /**

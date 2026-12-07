@@ -1,14 +1,8 @@
 package org.litote.motis.mcp
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import org.litote.motis.client.model.LocationType
 import org.litote.motis.mcp.cache.InMemorySharedCache
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -26,7 +20,6 @@ private const val REVERSE_FR =
 
 class MotisGatewaySharedCacheTest {
     private val shared = InMemorySharedCache()
-    private val writes = CoroutineScope(SupervisorJob())
     private val motis =
         MockMotis { request ->
             when {
@@ -36,24 +29,17 @@ class MotisGatewaySharedCacheTest {
             }
         }
 
-    @AfterTest
-    fun cancelWrites() = writes.cancel()
-
-    private suspend fun awaitWrites() = writes.coroutineContext.job.children.toList().joinAll()
-
     /** A gateway of a new instance: its in-memory caches empty, its shared cache [shared]. */
     private fun instance() =
         MotisGateway(
             MotisMcpConfig(contact = "https://example.org/tests").clientConfiguration(motis.engine),
             sharedCache = shared,
-            sharedWriteScope = writes,
         )
 
     @Test
     fun `the geocoding of a public place is shared by the instances`() =
         runBlocking {
             instance().geocode("Part-Dieu", listOf(LocationType.STOP))
-            awaitWrites()
 
             assertEquals("Gare Part-Dieu V.Merle", instance().geocode("Part-Dieu", listOf(LocationType.STOP)).single().name)
             assertEquals(1, motis.requests.size)
@@ -63,8 +49,17 @@ class MotisGatewaySharedCacheTest {
     fun `a geocoding finding an address is not shared`() =
         runBlocking {
             instance().geocode("12 rue de la République")
-            awaitWrites()
             instance().geocode("12 rue de la République")
+
+            assertEquals(emptyList(), shared.writes)
+            assertEquals(2, motis.requests.size)
+        }
+
+    @Test
+    fun `a geocoding starting with a house number is not shared, even without an address found`() =
+        runBlocking {
+            instance().geocode("8 Part-Dieu")
+            instance().geocode("8 Part-Dieu")
 
             assertEquals(emptyList(), shared.writes)
             assertEquals(2, motis.requests.size)
@@ -74,7 +69,6 @@ class MotisGatewaySharedCacheTest {
     fun `a geocoding near a position is not shared`() =
         runBlocking {
             instance().geocode("Part-Dieu", near = "45.76,4.83")
-            awaitWrites()
             instance().geocode("Part-Dieu", near = "45.76,4.83")
 
             assertEquals(emptyList(), shared.writes)
@@ -85,7 +79,6 @@ class MotisGatewaySharedCacheTest {
     fun `the country of a station is shared by the instances`() =
         runBlocking {
             assertEquals("FR", instance().country(45.76, 4.83))
-            awaitWrites()
 
             assertEquals("FR", instance().country(45.76, 4.83))
             assertEquals(1, motis.requests.size)
