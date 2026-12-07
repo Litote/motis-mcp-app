@@ -106,6 +106,23 @@ internal class CachedFeed<T : Any>(
             }
         }
 
+    /**
+     * Starts a background load when the feed has no value and none is loading, e.g. when a Lambda instance starts: the
+     * first call waits for it rather than loading the feed itself, or gets it already loaded. Its failure does not
+     * disable the feed: the next call loads it.
+     */
+    fun prefetch() {
+        val pending =
+            synchronized(lock) {
+                if (loaded != null || loading != null || disabledUntil?.hasNotPassedNow() == true) return
+                CompletableDeferred<T>().also {
+                    loading = it
+                    loadingInBackground = true
+                }
+            }
+        startInBackground(pending)
+    }
+
     /** What a call does, chosen under the lock: a background load or a call's one started at most once. */
     private fun lookup(): Lookup<T> =
         synchronized(lock) {

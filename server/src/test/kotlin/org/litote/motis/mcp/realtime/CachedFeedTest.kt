@@ -41,6 +41,46 @@ class CachedFeedTest {
     private suspend fun awaitRefreshes() = refreshes.coroutineContext.job.children.toList().joinAll()
 
     @Test
+    fun `a prefetch loads the feed in the background, served to the calls without loading it again`() =
+        runBlocking {
+            val feed = feed { 42 }
+
+            feed.prefetch()
+            feed.prefetch()
+            awaitRefreshes()
+
+            assertEquals(42, feed.get())
+            assertEquals(1, loads.get())
+            // loaded already: no other load
+            feed.prefetch()
+            awaitRefreshes()
+            assertEquals(1, loads.get())
+        }
+
+    @Test
+    fun `a call during a prefetch waits for it`() =
+        runBlocking {
+            val feed = feed { delay(200); 42 }
+
+            feed.prefetch()
+
+            assertEquals(42, feed.get())
+            assertEquals(1, loads.get())
+        }
+
+    @Test
+    fun `a failed prefetch does not disable the feed`() =
+        runBlocking {
+            val feed = feed { if (it == 1) error("unavailable") else 42 }
+
+            feed.prefetch()
+            awaitRefreshes()
+
+            assertEquals(42, feed.get())
+            assertEquals(2, loads.get())
+        }
+
+    @Test
     fun `the calls waiting for a load that times out get null, without loading the feed again`() =
         runBlocking {
             val feed = feed(timeout = 300.milliseconds) { awaitCancellation() }

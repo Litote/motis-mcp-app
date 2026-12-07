@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -73,9 +74,11 @@ class SncfFeedsTest {
 
     /** Store counting its reads. */
     private class CountingStore(private val store: InMemoryFeedStore) : FeedStore by store {
-        var reads = 0
+        // atomic: the feeds are read concurrently (two feeds, background reads)
+        private val readCount = AtomicInteger()
+        val reads: Int get() = readCount.get()
 
-        override suspend fun read(key: String): StoredFeed? = store.read(key).also { reads++ }
+        override suspend fun read(key: String): StoredFeed? = store.read(key).also { readCount.incrementAndGet() }
     }
 
     private val memory = InMemoryFeedStore(clock)
@@ -290,7 +293,7 @@ class SncfFeedsTest {
         }
 
     @Test
-    fun `the stored trip updates are read again after 30 seconds, the tracks after a minute, not served stale`() =
+    fun `the stored trip updates are read again after 30 seconds, the tracks after a minute, in the background while served stale`() =
         runBlocking {
             stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS)
             val time = TestTimeSource()
@@ -299,11 +302,32 @@ class SncfFeedsTest {
             overlay.patch(stopTimes)
             assertEquals(2, store.reads)
             time += 31.seconds
-            overlay.patch(stopTimes)
+            assertEquals(sncfStopTimes, overlay.patch(stopTimes).keys)
+            awaitRefreshes()
             assertEquals(3, store.reads)
             time += 30.seconds
             overlay.patch(stopTimes)
+            awaitRefreshes()
             assertEquals(5, store.reads)
+            // too old to be served stale: read by the call
+            time += 6.minutes
+            overlay.patch(stopTimes)
+            assertEquals(7, store.reads)
+            assertEquals(emptyList(), requests)
+        }
+
+    @Test
+    fun `a prefetch reads the stored feeds before the first call`() =
+        runBlocking {
+            stored(SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS)
+            val overlay = overlay()
+
+            overlay.prefetch()
+            awaitRefreshes()
+            assertEquals(2, store.reads)
+
+            assertEquals(sncfStopTimes, overlay.patch(stopTimes).keys)
+            assertEquals(2, store.reads)
             assertEquals(emptyList(), requests)
         }
 

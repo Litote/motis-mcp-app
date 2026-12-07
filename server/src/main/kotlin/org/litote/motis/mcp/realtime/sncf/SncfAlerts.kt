@@ -21,7 +21,6 @@ import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.GtfsAlert
 import org.litote.motis.mcp.realtime.TranslatedString
 import kotlin.time.Clock
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -44,8 +43,9 @@ private val logger = KotlinLogging.logger {}
  * alerts change slowly); when it fails or is too slow without a value to serve, it is not used for 5 minutes.
  *
  * With a [store] (on AWS), the feed is read from it, refreshed out of the tool calls (see [SncfFeedRefresher]), kept 1
- * minute without serving it stale; not refreshed, it is downloaded as without a store (see [SncfFeedReader]), and kept 2
- * minutes.
+ * minute, then served stale while it is read again in the background, up to 10 minutes after its read; not refreshed,
+ * it is downloaded as without a store (see [SncfFeedReader]), and kept 2 minutes. [prefetch] reads it when an instance
+ * starts.
  */
 class SncfAlerts(
     private val httpClient: HttpClient,
@@ -66,7 +66,7 @@ class SncfAlerts(
             ttl = if (reader.fromStore) 1.minutes else 2.minutes,
             timeout = 3.seconds,
             timeSource,
-            staleFor = if (reader.fromStore) Duration.ZERO else 28.minutes,
+            staleFor = if (reader.fromStore) 9.minutes else 28.minutes,
             backgroundScope = backgroundScope,
         ) {
             SncfAlertIndex(
@@ -76,6 +76,8 @@ class SncfAlerts(
                 },
             )
         }
+
+    override fun prefetch() = feed.prefetch()
 
     /** [stopTimes] with the alerts of their SNCF trains added to those of their place. Never fails: unchanged instead. */
     override suspend fun addToStopTimes(stopTimes: List<StopTime>, language: List<String>?): List<StopTime> {

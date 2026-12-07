@@ -105,6 +105,8 @@ fun createMcpLambda(): McpLambda {
         alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
     )
+    // during the init of the instance and its first request: most instances serve only a few tool calls
+    gateway.prefetchFeeds()
     val views = loadViews(config.tiles, config.publicUrl)
     val cityStations = config.cityStationsStore()
     val images = SharedImages.of(createMotisMcpServer(gateway, config, views, cityStations), Resvg.load(), config)
