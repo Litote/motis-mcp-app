@@ -1,17 +1,22 @@
 {
   "home.tagline": "Il trasporto pubblico di tutto il mondo: orari, itinerari, linee e mobilità condivisa.",
-  "home.intro.before": "Dai dati aperti delle reti di trasporto di tutto il mondo, tempo reale compreso, raccolti da ",
-  "home.intro.after": ". Consultali direttamente o chiedi a un assistente.",
+  "home.intro.before": "Dai dati aperti (open data) delle reti di trasporto di tutto il mondo, tempo reale compreso, raccolti dai progetti open source ",
+  "home.intro.and": " e ",
+  "home.intro.after": ". Consultali direttamente o chiedi a un bot.",
+  "home.quick.title": "Esempi:",
   "home.views.title": "Consulta direttamente",
   "home.views.intro": "Scegli una vista e compila il suo modulo, senza account. Ogni vista ha il suo indirizzo: salvalo nei preferiti, condividilo o incorporalo in un sito.",
   "home.views.example": "Esempio:",
+  "home.views.more": "Tutte le viste",
   "home.view.departures": "Le prossime partenze o arrivi di una fermata, nello stile dei tabelloni del suo paese.",
   "home.view.journey": "Gli itinerari tra due luoghi.",
   "home.view.area": "Le fermate e le linee intorno a un luogo, su una mappa.",
   "home.view.reach": "Fin dove si arriva con i mezzi pubblici in un tempo dato.",
   "home.view.rentals": "Bici, monopattini e auto in condivisione disponibili intorno a un luogo.",
-  "home.assistant.title": "Chiedere a un assistente",
-  "home.assistant.intro": "Fai le tue domande in linguaggio naturale: un assistente IA le consulta per te e risponde con le stesse viste. Per esempio:",
+  "home.assistant.title": "Chiedi a un bot",
+  "home.assistant.intro": "Fai le tue domande in linguaggio naturale: un bot le consulta per te e risponde con le stesse viste.",
+  "home.assistant.more": "Come funziona",
+  "home.assistant.forExample": "Per esempio:",
   "home.example.departures": "«Prossime partenze da Lyon Part-Dieu»",
   "home.example.journey": "«Come andare da Parigi Gare de Lyon ad Avignon TGV?»",
   "home.example.reachable": "«Dove posso arrivare in 30 minuti da Bellecour?»",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Copia il testo",
   "viewer.embed": "Codice da incorporare",
   "viewer.copyEmbed": "Copia il codice",
-  "viewer.assistant": "Chiedi all'assistente {title}"
+  "viewer.assistant": "Chiedi al bot {title}"
 }

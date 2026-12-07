@@ -1,17 +1,22 @@
 {
   "home.tagline": "Openbaar vervoer wereldwijd: dienstregelingen, reisadviezen, lijnen en deelmobiliteit.",
-  "home.intro.before": "Uit de open data van vervoersnetten wereldwijd, realtime inbegrepen, verzameld door ",
-  "home.intro.after": ". Raadpleeg ze direct of vraag het een assistent.",
+  "home.intro.before": "Uit de open data van vervoersnetten wereldwijd, realtime inbegrepen, verzameld door de opensourceprojecten ",
+  "home.intro.and": " en ",
+  "home.intro.after": ". Raadpleeg ze direct of vraag het een bot.",
+  "home.quick.title": "Voorbeelden:",
   "home.views.title": "Direct raadplegen",
   "home.views.intro": "Kies een weergave en vul het formulier in, zonder account. Elke weergave heeft een eigen adres: bewaar het als bladwijzer, deel het of sluit het in op een website.",
   "home.views.example": "Voorbeeld:",
+  "home.views.more": "Alle weergaven",
   "home.view.departures": "De volgende vertrekken of aankomsten van een halte, in de stijl van de borden van het land.",
   "home.view.journey": "De reisadviezen tussen twee plaatsen.",
   "home.view.area": "De haltes en lijnen rond een plaats, op een kaart.",
   "home.view.reach": "Hoe ver je met het openbaar vervoer komt in een bepaalde tijd.",
   "home.view.rentals": "Deelfietsen, -steps en -auto's beschikbaar rond een plaats.",
-  "home.assistant.title": "Vraag het een assistent",
-  "home.assistant.intro": "Stel je vragen in gewone taal: een AI-assistent zoekt ze voor je op en antwoordt met dezelfde weergaven. Bijvoorbeeld:",
+  "home.assistant.title": "Een bot vragen",
+  "home.assistant.intro": "Stel je vragen in natuurlijke taal: een bot zoekt ze voor je op en antwoordt met dezelfde weergaven.",
+  "home.assistant.more": "Zo werkt het",
+  "home.assistant.forExample": "Bijvoorbeeld:",
   "home.example.departures": "‘Volgende vertrekken in Lyon Part-Dieu’",
   "home.example.journey": "‘Hoe kom ik van Paris Gare de Lyon naar Avignon TGV?’",
   "home.example.reachable": "‘Waar kan ik in 30 minuten komen vanaf Bellecour?’",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Tekst kopiëren",
   "viewer.embed": "Insluitcode",
   "viewer.copyEmbed": "Code kopiëren",
-  "viewer.assistant": "De assistent {title} vragen"
+  "viewer.assistant": "De bot {title} vragen"
 }

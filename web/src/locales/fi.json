@@ -1,17 +1,22 @@
 {
   "home.tagline": "Joukkoliikenne kaikkialla maailmassa: aikataulut, reitit, linjat ja yhteiskäyttöliikkuminen.",
-  "home.intro.before": "Maailman liikenneverkkojen avoimista tiedoista, reaaliaika mukaan lukien, jotka kokoaa ",
-  "home.intro.after": ". Katso ne suoraan tai kysy avustajalta.",
+  "home.intro.before": "Maailman liikenneverkkojen avoimista tiedoista (open data), reaaliaika mukaan lukien, jotka kokoavat avoimen lähdekoodin projektit ",
+  "home.intro.and": " ja ",
+  "home.intro.after": ". Katso ne suoraan tai kysy botilta.",
+  "home.quick.title": "Esimerkkejä:",
   "home.views.title": "Katso suoraan",
   "home.views.intro": "Valitse näkymä ja täytä sen lomake, ilman tiliä. Jokaisella näkymällä on oma osoitteensa: tallenna se kirjanmerkkeihin, jaa se tai upota se sivustolle.",
   "home.views.example": "Esimerkki:",
+  "home.views.more": "Kaikki näkymät",
   "home.view.departures": "Pysäkin seuraavat lähdöt tai saapumiset, sen maan näyttötaulujen tyyliin.",
   "home.view.journey": "Reitit kahden paikan välillä.",
   "home.view.area": "Pysäkit ja linjat paikan ympärillä, kartalla.",
   "home.view.reach": "Kuinka pitkälle joukkoliikenteellä pääsee annetussa ajassa.",
   "home.view.rentals": "Kaupunkipyörät, sähköpotkulaudat ja yhteiskäyttöautot paikan ympärillä.",
-  "home.assistant.title": "Kysy avustajalta",
-  "home.assistant.intro": "Kysy tavallisella kielellä: tekoälyavustaja etsii vastaukset puolestasi ja vastaa samoilla näkymillä. Esimerkiksi:",
+  "home.assistant.title": "Kysy botilta",
+  "home.assistant.intro": "Kysy luonnollisella kielellä: botti etsii vastaukset puolestasi ja vastaa samoilla näkymillä.",
+  "home.assistant.more": "Näin se toimii",
+  "home.assistant.forExample": "Esimerkiksi:",
   "home.example.departures": "”Seuraavat lähdöt Lyon Part-Dieusta”",
   "home.example.journey": "”Miten pääsen Paris Gare de Lyonilta Avignon TGV:lle?”",
   "home.example.reachable": "”Minne pääsen 30 minuutissa Bellecourista?”",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Kopioi teksti",
   "viewer.embed": "Upotuskoodi",
   "viewer.copyEmbed": "Kopioi koodi",
-  "viewer.assistant": "Kysy avustajalta {title}"
+  "viewer.assistant": "Kysy botilta {title}"
 }

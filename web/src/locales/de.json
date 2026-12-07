@@ -1,17 +1,22 @@
 {
   "home.tagline": "Öffentlicher Verkehr weltweit: Fahrpläne, Verbindungen, Linien und Sharing-Angebote.",
-  "home.intro.before": "Aus den offenen Daten der Verkehrsnetze weltweit, inklusive Echtzeit, gesammelt von ",
-  "home.intro.after": ". Direkt abrufen oder einen Assistenten fragen.",
+  "home.intro.before": "Aus den offenen Daten (Open Data) der Verkehrsnetze weltweit, inklusive Echtzeit, gesammelt von den Open-Source-Projekten ",
+  "home.intro.and": " und ",
+  "home.intro.after": ". Direkt abrufen oder einen Bot fragen.",
+  "home.quick.title": "Beispiele:",
   "home.views.title": "Direkt abrufen",
   "home.views.intro": "Wählen Sie eine Ansicht und füllen Sie ihr Formular aus, ohne Konto. Jede Ansicht hat ihre eigene Adresse: als Lesezeichen speichern, teilen oder in eine Website einbetten.",
   "home.views.example": "Beispiel:",
+  "home.views.more": "Alle Ansichten",
   "home.view.departures": "Die nächsten Abfahrten oder Ankünfte einer Haltestelle, im Stil der Anzeigetafeln ihres Landes.",
   "home.view.journey": "Die Verbindungen zwischen zwei Orten.",
   "home.view.area": "Die Haltestellen und Linien rund um einen Ort, auf einer Karte.",
   "home.view.reach": "Wie weit man mit öffentlichen Verkehrsmitteln in einer bestimmten Zeit kommt.",
   "home.view.rentals": "Leihräder, E-Scooter und Carsharing-Autos rund um einen Ort.",
-  "home.assistant.title": "Einen Assistenten fragen",
-  "home.assistant.intro": "Stellen Sie Ihre Fragen in normaler Sprache: ein KI-Assistent schlägt für Sie nach und antwortet mit denselben Ansichten. Zum Beispiel:",
+  "home.assistant.title": "Einen Bot fragen",
+  "home.assistant.intro": "Stellen Sie Ihre Fragen in natürlicher Sprache: ein Bot schlägt für Sie nach und antwortet mit denselben Ansichten.",
+  "home.assistant.more": "So funktioniert es",
+  "home.assistant.forExample": "Zum Beispiel:",
   "home.example.departures": "„Nächste Abfahrten in Lyon Part-Dieu“",
   "home.example.journey": "„Wie komme ich von Paris Gare de Lyon nach Avignon TGV?“",
   "home.example.reachable": "„Wohin komme ich in 30 Minuten ab Bellecour?“",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Text kopieren",
   "viewer.embed": "Einbettungscode",
   "viewer.copyEmbed": "Code kopieren",
-  "viewer.assistant": "Den Assistenten {title} fragen"
+  "viewer.assistant": "Den Bot {title} fragen"
 }

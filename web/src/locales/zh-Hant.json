@@ -1,17 +1,22 @@
 {
   "home.tagline": "全球大眾運輸：時刻表、路線規劃、路線與共享運具。",
-  "home.intro.before": "根據全球交通網路的開放資料（含即時資料），由 ",
-  "home.intro.after": " 彙整。可以直接查詢，也可以詢問助理。",
+  "home.intro.before": "根據全球交通網路的開放資料（open data，含即時資料），由開源專案 ",
+  "home.intro.and": " 和 ",
+  "home.intro.after": " 彙整。可以直接查詢，也可以詢問機器人。",
+  "home.quick.title": "範例：",
   "home.views.title": "直接查詢",
   "home.views.intro": "選擇一個檢視並填寫表單，不需要帳號。每個檢視都有自己的網址：可以加入書籤、分享或嵌入網站。",
   "home.views.example": "範例：",
+  "home.views.more": "全部檢視",
   "home.view.departures": "某個站點接下來的出發或抵達，採用其所在國家的看板樣式。",
   "home.view.journey": "兩地之間的路線。",
   "home.view.area": "某地周圍的站點與路線，顯示在地圖上。",
   "home.view.reach": "在指定時間內搭大眾運輸能到多遠。",
   "home.view.rentals": "某地周圍可用的共享單車、滑板車與汽車。",
-  "home.assistant.title": "詢問助理",
-  "home.assistant.intro": "用日常語言提問：AI 助理會為你查詢，並用同樣的檢視回答。例如：",
+  "home.assistant.title": "問機器人",
+  "home.assistant.intro": "用自然語言提問：機器人會為你查詢，並用同樣的檢視回答。",
+  "home.assistant.more": "使用方法",
+  "home.assistant.forExample": "例如：",
   "home.example.departures": "「Lyon Part-Dieu 接下來的出發班次」",
   "home.example.journey": "「從 Paris Gare de Lyon 怎麼去 Avignon TGV？」",
   "home.example.reachable": "「從 Bellecour 出發 30 分鐘內能到哪裡？」",
@@ -136,5 +141,5 @@
   "viewer.copyAltText": "複製文字",
   "viewer.embed": "嵌入程式碼",
   "viewer.copyEmbed": "複製程式碼",
-  "viewer.assistant": "詢問 {title} 助理"
+  "viewer.assistant": "詢問 {title} 機器人"
 }

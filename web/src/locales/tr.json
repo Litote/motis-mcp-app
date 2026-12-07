@@ -1,17 +1,22 @@
 {
   "home.tagline": "Dünyanın her yerinden toplu taşıma: tarifeler, güzergâhlar, hatlar ve paylaşımlı ulaşım.",
-  "home.intro.before": "Dünyanın her yerindeki ulaşım ağlarının, gerçek zamanlı veriler dahil, açık verilerinden; toplayan: ",
-  "home.intro.after": ". Doğrudan bakın ya da bir asistana sorun.",
+  "home.intro.before": "Dünyanın her yerindeki ulaşım ağlarının, gerçek zamanlı veriler dahil, açık verilerinden (open data); bunları toplayan açık kaynak projeler: ",
+  "home.intro.and": " ve ",
+  "home.intro.after": ". Doğrudan bakın ya da bir bota sorun.",
+  "home.quick.title": "Örnekler:",
   "home.views.title": "Doğrudan bakın",
   "home.views.intro": "Bir görünüm seçin ve formunu doldurun, hesap gerekmez. Her görünümün kendi adresi vardır: yer imlerine ekleyin, paylaşın ya da bir siteye yerleştirin.",
   "home.views.example": "Örnek:",
+  "home.views.more": "Tüm görünümler",
   "home.view.departures": "Bir durağın sıradaki kalkışları veya varışları, ülkesinin tabelaları tarzında.",
   "home.view.journey": "İki yer arasındaki güzergâhlar.",
   "home.view.area": "Bir yerin çevresindeki duraklar ve hatlar, harita üzerinde.",
   "home.view.reach": "Belirli bir sürede toplu taşımayla ne kadar uzağa gidilebileceği.",
   "home.view.rentals": "Bir yerin çevresindeki paylaşımlı bisikletler, scooterlar ve araçlar.",
-  "home.assistant.title": "Bir asistana sorun",
-  "home.assistant.intro": "Sorularınızı günlük dille sorun: bir yapay zekâ asistanı sizin için bakar ve aynı görünümlerle yanıtlar. Örneğin:",
+  "home.assistant.title": "Bir bota sorun",
+  "home.assistant.intro": "Sorularınızı doğal dille sorun: bir bot sizin için bakar ve aynı görünümlerle yanıtlar.",
+  "home.assistant.more": "Nasıl çalışır",
+  "home.assistant.forExample": "Örneğin:",
   "home.example.departures": "“Lyon Part-Dieu’dan sonraki kalkışlar”",
   "home.example.journey": "“Paris Gare de Lyon’dan Avignon TGV’ye nasıl giderim?”",
   "home.example.reachable": "“Bellecour’dan 30 dakikada nereye gidebilirim?”",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Metni kopyala",
   "viewer.embed": "Yerleştirme kodu",
   "viewer.copyEmbed": "Kodu kopyala",
-  "viewer.assistant": "{title} asistanına sor"
+  "viewer.assistant": "{title} botuna sor"
 }

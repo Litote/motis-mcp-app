@@ -1,17 +1,22 @@
 {
   "home.tagline": "النقل العام في العالم كله: المواعيد والرحلات والخطوط والتنقل المشترك.",
-  "home.intro.before": "من البيانات المفتوحة لشبكات النقل في العالم كله، بما فيها البيانات الآنية، التي يجمعها ",
-  "home.intro.after": ". اطّلع عليها مباشرة، أو اسأل مساعدًا.",
+  "home.intro.before": "من البيانات المفتوحة (open data) لشبكات النقل في العالم كله، بما فيها البيانات الآنية، التي يجمعها المشروعان مفتوحا المصدر ",
+  "home.intro.and": " و",
+  "home.intro.after": ". اطّلع عليها مباشرة، أو اسأل روبوت محادثة.",
+  "home.quick.title": "أمثلة:",
   "home.views.title": "الاطلاع مباشرة",
   "home.views.intro": "اختر عرضًا واملأ نموذجه، دون حساب. لكل عرض عنوانه: احفظه في المفضلة أو شاركه أو ضمّنه في موقع.",
   "home.views.example": "مثال:",
+  "home.views.more": "كل العروض",
   "home.view.departures": "المغادرات أو الوصولات التالية لمحطة، على طراز لوحات بلدها.",
   "home.view.journey": "الرحلات بين مكانين.",
   "home.view.area": "المحطات والخطوط حول مكان، على خريطة.",
   "home.view.reach": "إلى أي مدى يمكن الذهاب بالنقل العام في وقت محدد.",
   "home.view.rentals": "الدراجات والسكوترات والسيارات المشتركة المتاحة حول مكان.",
-  "home.assistant.title": "اسأل مساعدًا",
-  "home.assistant.intro": "اطرح أسئلتك بلغة عادية: يبحث عنها مساعد ذكاء اصطناعي ويجيب بالعروض نفسها. مثلًا:",
+  "home.assistant.title": "اسأل روبوت محادثة",
+  "home.assistant.intro": "اطرح أسئلتك بلغة طبيعية: يبحث عنها روبوت محادثة ويجيب بالعروض نفسها.",
+  "home.assistant.more": "كيف يعمل",
+  "home.assistant.forExample": "مثلًا:",
   "home.example.departures": "«المغادرات القادمة من Lyon Part-Dieu»",
   "home.example.journey": "«كيف أذهب من Paris Gare de Lyon إلى Avignon TGV؟»",
   "home.example.reachable": "«إلى أين يمكنني الوصول خلال 30 دقيقة من Bellecour؟»",
@@ -141,5 +146,5 @@
   "viewer.copyAltText": "نسخ النص",
   "viewer.embed": "رمز التضمين",
   "viewer.copyEmbed": "نسخ الرمز",
-  "viewer.assistant": "اسأل المساعد {title}"
+  "viewer.assistant": "اسأل روبوت {title}"
 }

@@ -1,17 +1,22 @@
 {
   "home.tagline": "Public transport worldwide: timetables, journeys, lines and shared mobility.",
-  "home.intro.before": "From the open data of transport networks worldwide, real time included, gathered by ",
-  "home.intro.after": ". Look them up directly, or ask an assistant.",
+  "home.intro.before": "From the open data of transport networks worldwide, real time included, gathered by the open-source projects ",
+  "home.intro.and": " and ",
+  "home.intro.after": ". Look them up directly, or ask a bot.",
+  "home.quick.title": "Examples:",
   "home.views.title": "Look it up directly",
   "home.views.intro": "Choose a view and fill in its form, no account needed. Each view has its own address: bookmark it, share it or embed it in a website.",
   "home.views.example": "Example:",
+  "home.views.more": "All the views",
   "home.view.departures": "The next departures or arrivals of a stop, in the style of the boards of its country.",
   "home.view.journey": "The itineraries between two places.",
   "home.view.area": "The stops and lines around a place, on a map.",
   "home.view.reach": "How far you can go by public transport in a given time.",
   "home.view.rentals": "Shared bikes, scooters and cars available around a place.",
-  "home.assistant.title": "Ask an assistant",
-  "home.assistant.intro": "Ask your questions in plain language: an AI assistant looks them up and answers with the same views. For example:",
+  "home.assistant.title": "Ask a bot",
+  "home.assistant.intro": "Ask your questions in natural language: a bot looks them up and answers with the same views.",
+  "home.assistant.more": "How it works",
+  "home.assistant.forExample": "For example:",
   "home.example.departures": "“Next departures at Lyon Part-Dieu”",
   "home.example.journey": "“How to go from Paris Gare de Lyon to Avignon TGV?”",
   "home.example.reachable": "“Where can I go in 30 minutes from Bellecour?”",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Copy the text",
   "viewer.embed": "Embed code",
   "viewer.copyEmbed": "Copy the code",
-  "viewer.assistant": "Ask the {title} assistant"
+  "viewer.assistant": "Ask the {title} bot"
 }

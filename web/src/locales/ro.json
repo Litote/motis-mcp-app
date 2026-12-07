@@ -1,17 +1,22 @@
 {
   "home.tagline": "Transportul public din toată lumea: orare, itinerare, linii și mobilitate partajată.",
-  "home.intro.before": "Din datele deschise ale rețelelor de transport din toată lumea, inclusiv în timp real, adunate de ",
-  "home.intro.after": ". Consultați-le direct sau întrebați un asistent.",
+  "home.intro.before": "Din datele deschise (open data) ale rețelelor de transport din toată lumea, inclusiv în timp real, adunate de proiectele open-source ",
+  "home.intro.and": " și ",
+  "home.intro.after": ". Consultați-le direct sau întrebați un bot.",
+  "home.quick.title": "Exemple:",
   "home.views.title": "Consultare directă",
   "home.views.intro": "Alegeți o vizualizare și completați formularul ei, fără cont. Fiecare vizualizare are adresa ei: salvați-o la favorite, distribuiți-o sau încorporați-o într-un site.",
   "home.views.example": "Exemplu:",
+  "home.views.more": "Toate vizualizările",
   "home.view.departures": "Următoarele plecări sau sosiri ale unei stații, în stilul panourilor din țara ei.",
   "home.view.journey": "Itinerarele dintre două locuri.",
   "home.view.area": "Stațiile și liniile din jurul unui loc, pe o hartă.",
   "home.view.reach": "Cât de departe se poate ajunge cu transportul public într-un timp dat.",
   "home.view.rentals": "Biciclete, trotinete și mașini partajate disponibile în jurul unui loc.",
-  "home.assistant.title": "Întrebați un asistent",
-  "home.assistant.intro": "Puneți întrebări în limbaj obișnuit: un asistent AI le caută pentru dvs. și răspunde cu aceleași vizualizări. De exemplu:",
+  "home.assistant.title": "Întrebați un bot",
+  "home.assistant.intro": "Puneți întrebări în limbaj natural: un bot le caută pentru dvs. și răspunde cu aceleași vizualizări.",
+  "home.assistant.more": "Cum funcționează",
+  "home.assistant.forExample": "De exemplu:",
   "home.example.departures": "„Următoarele plecări din Lyon Part-Dieu”",
   "home.example.journey": "„Cum ajung de la Paris Gare de Lyon la Avignon TGV?”",
   "home.example.reachable": "„Unde pot ajunge în 30 de minute din Bellecour?”",
@@ -138,5 +143,5 @@
   "viewer.copyAltText": "Copiază textul",
   "viewer.embed": "Cod de încorporare",
   "viewer.copyEmbed": "Copiază codul",
-  "viewer.assistant": "Întrebați asistentul {title}"
+  "viewer.assistant": "Întrebați botul {title}"
 }

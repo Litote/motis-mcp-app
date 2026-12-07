@@ -96,18 +96,21 @@ describe("App", () => {
     expect(screen.getByRole("img").getAttribute("src")).toBe("/home-journey.png");
   });
 
-  it("opens the views first, without an account: their forms and an example each", () => {
+  it("opens the views first, without an account: an example each, then their forms", () => {
     mocks.completeLogin.mockResolvedValue(false);
     render(<App />);
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Look it up directly", "Ask an assistant"]);
+    expect(headings).toEqual(["Look it up directly", "Ask a bot"]);
     // vitest runs as the dev server: the links of its viewer
-    expect(screen.getByText("Departures").getAttribute("href")).toBe(`${window.location.origin}/viewer.html?view=departures&lang=en`);
-    expect(screen.getByText("London Kings Cross → Edinburgh").getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Departures" }).getAttribute("href")).toBe(`${window.location.origin}/viewer.html?view=departures&lang=en`);
+    // the examples first, then in the folded cards of the views
+    const journeys = screen.getAllByText("London Kings Cross → Edinburgh");
+    expect(journeys).toHaveLength(2);
+    expect(journeys[0].getAttribute("href")).toBe(
       `${window.location.origin}/viewer.html?view=journey&from=London+Kings+Cross&to=Edinburgh&lang=en`,
     );
-    expect(screen.getByText("London Waterloo, 30 min").getAttribute("href")).toContain("maxTravelTimeMinutes=30");
+    expect(screen.getAllByText("London Waterloo, 30 min")[0].getAttribute("href")).toContain("maxTravelTimeMinutes=30");
   });
 
   it("gives examples in a country of the language of the page, none for a view without data there", async () => {
@@ -115,9 +118,11 @@ describe("App", () => {
     render(<App />);
 
     await act(() => chooseLanguage("de"));
-    expect(screen.getByText("Berlin Hbf → München Hbf")).toBeDefined();
+    expect(screen.getByText("Beispiele:")).toBeDefined();
+    expect(screen.getAllByText("Berlin Hbf → München Hbf")).toHaveLength(2);
     await act(() => chooseLanguage("ar"));
-    // shared mobility: no example
+    // only departures and journeys in Morocco
+    expect(document.querySelectorAll(".home-quick li")).toHaveLength(2);
     expect(screen.getAllByText("مثال:")).toHaveLength(2);
     await act(() => chooseLanguage(undefined));
   });
@@ -132,11 +137,22 @@ describe("App", () => {
     await act(() => chooseLanguage(undefined));
   });
 
-  it("shows the login errors", async () => {
+  it("folds the views and the login of the assistant", () => {
+    mocks.completeLogin.mockResolvedValue(false);
+    render(<App />);
+
+    const folded = [...document.querySelectorAll("details")];
+    expect(folded.map((d) => d.querySelector("summary")?.textContent)).toEqual(["All the views", "How it works"]);
+    expect(folded.every((d) => !d.open)).toBe(true);
+    expect(screen.getByText("Log in with OpenRouter").closest("details")).toBe(folded[1]);
+  });
+
+  it("shows the login errors, unfolded", async () => {
     mocks.completeLogin.mockRejectedValue(new Error("Login expired: please try again."));
     render(<App />);
 
-    expect(await screen.findByText("Login expired: please try again.")).toBeDefined();
+    const error = await screen.findByText("Login expired: please try again.");
+    expect(error.closest("details")?.open).toBe(true);
   });
 
   it("opens the chat with a stored key", async () => {

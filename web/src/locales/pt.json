@@ -1,17 +1,22 @@
 {
   "home.tagline": "O transporte público do mundo inteiro: horários, itinerários, linhas e mobilidade compartilhada.",
-  "home.intro.before": "A partir dos dados abertos das redes de transporte do mundo inteiro, tempo real incluído, reunidos pelo ",
-  "home.intro.after": ". Consulte-os diretamente ou pergunte a um assistente.",
+  "home.intro.before": "A partir dos dados abertos (open data) das redes de transporte do mundo inteiro, tempo real incluído, reunidos pelos projetos de código aberto ",
+  "home.intro.and": " e ",
+  "home.intro.after": ". Consulte-os diretamente ou pergunte a um bot.",
+  "home.quick.title": "Exemplos:",
   "home.views.title": "Consultar diretamente",
   "home.views.intro": "Escolha uma visualização e preencha o formulário, sem conta. Cada visualização tem seu endereço: salve nos favoritos, compartilhe ou incorpore em um site.",
   "home.views.example": "Exemplo:",
+  "home.views.more": "Todas as visualizações",
   "home.view.departures": "As próximas partidas ou chegadas de uma parada, no estilo dos painéis do seu país.",
   "home.view.journey": "Os itinerários entre dois lugares.",
   "home.view.area": "As paradas e linhas ao redor de um lugar, em um mapa.",
   "home.view.reach": "Até onde se pode ir de transporte público em um tempo dado.",
   "home.view.rentals": "Bicicletas, patinetes e carros compartilhados disponíveis ao redor de um lugar.",
-  "home.assistant.title": "Perguntar a um assistente",
-  "home.assistant.intro": "Faça suas perguntas em linguagem natural: um assistente de IA as consulta para você e responde com as mesmas visualizações. Por exemplo:",
+  "home.assistant.title": "Perguntar a um bot",
+  "home.assistant.intro": "Faça suas perguntas em linguagem natural: um bot as consulta para você e responde com as mesmas visualizações.",
+  "home.assistant.more": "Como funciona",
+  "home.assistant.forExample": "Por exemplo:",
   "home.example.departures": "“Próximas partidas em Lyon Part-Dieu”",
   "home.example.journey": "“Como ir de Paris Gare de Lyon até Avignon TGV?”",
   "home.example.reachable": "“Aonde posso chegar em 30 minutos a partir de Bellecour?”",
@@ -137,5 +142,5 @@
   "viewer.copyAltText": "Copiar o texto",
   "viewer.embed": "Código para incorporar",
   "viewer.copyEmbed": "Copiar o código",
-  "viewer.assistant": "Perguntar ao assistente {title}"
+  "viewer.assistant": "Perguntar ao bot {title}"
 }
