@@ -14,6 +14,9 @@ private val LEADING_ZEROS = Regex("^0+(?=\\d)")
 /** The number of a German train without its leading zeros ("546" for "0546"), as on the boards of the Deutsche Bahn. */
 internal fun dbTrainNumber(number: String): String = number.replace(LEADING_ZEROS, "")
 
+/** A category alone ("ICE", "IC"), named by the train number, as in the view: ASCII letters only. */
+private val BARE_CATEGORY = Regex("^[A-Za-z]+$")
+
 private val CATEGORY_AND_LINE = Regex("^([A-Za-zÄÖÜäöü]+)(\\d+)$")
 
 /**
@@ -84,7 +87,7 @@ internal class DbBoard(image: DeparturesImage) :
             else -> {
                 val number = number(st)?.let(::dbTrainNumber)
                 // a bare category ("ICE"): named by the train number
-                if (number != null && category.all { it.isLetter() }) {
+                if (number != null && BARE_CATEGORY.matches(category)) {
                     text(x, first, "$category $number", style, maxWidth = width)
                 } else {
                     text(x, first, category.replace(CATEGORY_AND_LINE, "$1 $2"), style, maxWidth = width)

@@ -117,9 +117,15 @@ class DeparturesImage(
 
     /**
      * Marks the theoretical times (without real time) on a board mixing them with real ones: they cannot be told from
-     * the times on time otherwise. Not when none has real time (a feed without it), as in the view.
+     * the times on time otherwise. Not when none has real time (a feed without it), as in the view. On the board of a
+     * country, among its trains only: the image does not show the other departures (the view lists them below).
      */
-    internal val markTheoretical: Boolean = result.stopTimes.any { !it.cancelled && !it.realTime } && result.stopTimes.any { it.realTime }
+    internal val markTheoretical: Boolean =
+        (board?.let { board -> result.stopTimes.filter { onBoard(board, it) } } ?: result.stopTimes)
+            .let { shown -> shown.any { !it.cancelled && !it.realTime } && shown.any { it.realTime } }
+
+    /** Scheduled time of a departure (its expected one without it), "--:--" for a time that is not an ISO instant. */
+    internal fun scheduledTime(st: StopTimeDto): String = runCatching { hhmm(st.scheduledTime ?: st.time, tz) }.getOrDefault("--:--")
 
     /** Width of the badges column: the widest badge of the rows, so that their destinations are aligned. */
     private val badgeColumn: Double = rows.maxOfOrNull { badgeWidth(badgeText(it)) } ?: 0.0
@@ -192,7 +198,7 @@ class DeparturesImage(
         if (index % 2 == 1) rect(0.0, top, m.width.toDouble(), m.rowHeight, Colors.STRIPE)
         val baseline = top + m.rowHeight / 2 + m.label * 0.35
         val center = top + m.rowHeight / 2
-        val scheduled = hhmm(st.scheduledTime ?: st.time, tz)
+        val scheduled = scheduledTime(st)
         text(m.padding, top + m.rowHeight / 2 + m.time * 0.36, scheduled, TextStyle(m.time, if (st.cancelled) Colors.DANGER else Colors.TEXT, bold = true))
 
         // line badge, in the colors of the line
@@ -246,7 +252,7 @@ class DeparturesImage(
             rows.forEach { st ->
                 val line =
                     listOfNotNull(
-                        hhmm(st.scheduledTime ?: st.time, tz),
+                        scheduledTime(st),
                         dayShift(st),
                         lineText(st),
                         label(st),
@@ -272,8 +278,8 @@ class DeparturesImage(
      */
     internal fun label(st: StopTimeDto): String =
         when {
-            result.arriveBy -> st.stops?.firstOrNull()?.name ?: st.headsign
-            board != null -> st.stops?.lastOrNull()?.name ?: st.headsign
+            result.arriveBy -> st.stops?.firstOrNull()?.name?.takeIf { it.isNotBlank() } ?: st.headsign
+            board != null -> st.stops?.lastOrNull()?.name?.takeIf { it.isNotBlank() } ?: st.headsign
             else -> st.headsign
         }
 

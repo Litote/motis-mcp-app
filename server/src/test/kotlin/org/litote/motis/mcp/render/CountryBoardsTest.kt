@@ -5,6 +5,7 @@ import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.StopCallDto
 import org.litote.motis.mcp.dto.StopTimeDto
+import org.litote.motis.mcp.dto.TrainDto
 import org.litote.motis.mcp.dto.withTrains
 import java.io.File
 import java.time.Instant
@@ -228,6 +229,24 @@ class CountryBoardsTest {
         val unknown = svg(KOELN.copy(board = "oebb"))
         assertFalse(unknown.contains("#ffdc00"), unknown)
         assertTrue(unknown.contains(">Nachtbus</text>") || unknown.contains(">N10</text>"), unknown)
+    }
+
+    @Test
+    fun `a last stop of a blank name, the theoretical times among the trains, a category with an umlaut, a time not ISO`() {
+        // the destination from the headsign when the last stop has no name
+        val ice = departure("13:20", 0, "HIGHSPEED_RAIL", "ICE", "DB Fernverkehr", listOf(" ", " "), "0546", track = "4").copy(headsign = "Basel SBB")
+        assertTrue(svg(KOELN.copy(stopTimes = listOf(ice))).contains(">Basel SBB</text>"))
+        // trains without real time, a bus with it: the image shows no real time, no train marked theoretical
+        val scheduled = Messages.of("en").t("departures.theoretical")
+        val noRealTime = LONDON.copy(stopTimes = LONDON.stopTimes.map { it.copy(realTime = false, cancelled = false) } + BUS.copy(realTime = true))
+        assertFalse(svg(noRealTime).contains(">$scheduled</text>", ignoreCase = true))
+        // a category of letters other than ASCII: the category, the number below it, as in the view
+        val oebb = departure("13:20", 0, "LONG_DISTANCE", "ÖBB", "ÖBB", listOf("Wien Hbf"), "0123", track = "4").copy(train = TrainDto(brand = "ÖBB", number = "0123"))
+        val umlaut = svg(KOELN.copy(stopTimes = listOf(oebb)))
+        assertTrue(umlaut.contains(">ÖBB</text>") && umlaut.contains(">123</text>") && !umlaut.contains(">ÖBB 123</text>"), umlaut)
+        // a scheduled time that is not an ISO instant: "--:--", the image drawn
+        val badTime = KOELN.copy(stopTimes = listOf(ice.copy(scheduledTime = "2026-12-05 13:20", stops = KOELN.stopTimes.first().stops)))
+        assertTrue(svg(badTime).contains(">--:--</text>"))
     }
 
     @Test

@@ -92,7 +92,7 @@ internal abstract class CountryBoardImage(
     protected fun t(key: String, vararg params: Pair<String, Any>) = image.messages.t(key, *params)
 
     /** Scheduled time of a departure (its expected one without it), the time of the boards. */
-    protected fun scheduled(st: StopTimeDto) = hhmm(st.scheduledTime ?: st.time, tz)
+    protected fun scheduled(st: StopTimeDto) = image.scheduledTime(st)
 
     /** A time of the data ([hhmm]); null for a time that is not an ISO instant, left out rather than failing the image. */
     protected fun time(iso: String?): String? = runCatching { hhmm(iso, tz) }.getOrNull()
