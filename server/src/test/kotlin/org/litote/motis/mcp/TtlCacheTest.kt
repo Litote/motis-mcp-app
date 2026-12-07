@@ -132,7 +132,7 @@ class TtlCacheTest {
         runBlocking {
             val failing =
                 object : SharedCache {
-                    override suspend fun get(key: String): SharedValue? = null
+                    override suspend fun get(key: String): SharedValue? = error("unavailable")
 
                     override suspend fun put(key: String, value: ByteArray, ttl: Duration) = error("unavailable")
                 }

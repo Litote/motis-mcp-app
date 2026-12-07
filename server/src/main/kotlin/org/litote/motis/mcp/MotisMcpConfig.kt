@@ -142,6 +142,9 @@ data class MotisMcpConfig(
     val publicUrl: String? = null,
 ) {
     init {
+        // checked here, with the other settings: a usage error rather than a failure of the first tool call
+        require(cityStationsTable == null || awsRegion != null) { "AWS_REGION is required with MOTIS_CITY_STATIONS_TABLE" }
+        require(responseCacheTable == null || awsRegion != null) { "AWS_REGION is required with MOTIS_RESPONSE_CACHE_TABLE" }
         require(contact != null || !isTransitous(baseUrl)) {
             "MOTIS_APP_CONTACT is required with Transitous (e-mail address or website URL, sent in the User-Agent)"
         }

@@ -5,11 +5,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import org.litote.motis.mcp.recordUpstream
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 private val logger = KotlinLogging.logger {}
 
@@ -38,8 +40,10 @@ internal class SharedTier<K, V>(
     /** The value of [key] in the shared cache, null when missing or not readable (another format). */
     suspend fun read(key: K): Shared<V>? {
         val sharedKey = key(key) ?: return null
-        val stored = cache.get(sharedKey) ?: return null
         return try {
+            // a failure of the shared cache is a miss: the data source is called instead
+            val start = TimeSource.Monotonic.markNow()
+            val stored = cache.get(sharedKey).also { recordUpstream("shared-read", start.elapsedNow()) } ?: return null
             val json = GZIPInputStream(stored.bytes.inputStream()).use { it.readBytes() }.decodeToString()
             Shared(JSON.decodeFromString(serializer, json), stored.ttl)
         } catch (e: CancellationException) {
@@ -52,6 +56,7 @@ internal class SharedTier<K, V>(
 
     /** Writes [value] of [key], when shared: a failure, or no answer within [writeTimeout], is ignored. */
     suspend fun write(key: K, value: V) {
+        if (cache === NoSharedCache) return
         val sharedKey = key(key) ?: return
         if (!share(value)) return
         try {
@@ -59,7 +64,9 @@ internal class SharedTier<K, V>(
                 ByteArrayOutputStream().also { out ->
                     GZIPOutputStream(out).use { it.write(JSON.encodeToString(serializer, value).encodeToByteArray()) }
                 }.toByteArray()
+            val start = TimeSource.Monotonic.markNow()
             withTimeoutOrNull(writeTimeout) { cache.put(sharedKey, bytes, ttl) }
+            recordUpstream("shared-write", start.elapsedNow())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
