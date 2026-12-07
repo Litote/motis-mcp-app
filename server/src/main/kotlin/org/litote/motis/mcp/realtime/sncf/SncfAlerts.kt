@@ -44,8 +44,8 @@ private val logger = KotlinLogging.logger {}
  *
  * With a [store] (on AWS), the feed is read from it, refreshed out of the tool calls (see [SncfFeedRefresher]), kept 1
  * minute, then served stale while it is read again in the background, up to 10 minutes after its read; not refreshed,
- * it is downloaded as without a store (see [SncfFeedReader]), and kept 2 minutes. [prefetch] reads it from the store
- * when an instance starts.
+ * it is downloaded as without a store (see [SncfFeedReader]), only by a call, and kept 2 minutes. [prefetch] reads it
+ * from the store when an instance starts.
  */
 class SncfAlerts(
     private val httpClient: HttpClient,
@@ -71,8 +71,8 @@ class SncfAlerts(
         ) {
             SncfAlertIndex(
                 reader.read(SncfFeed.ALERTS, ::logged, FeedMessage::feedTime) {
-                    // a prefetch only reads the store: not a download by every instance
-                    if (prefetch) skip()
+                    // in the background (a refresh or a prefetch), only the store: not a download by every instance
+                    if (inBackground && reader.fromStore) skip()
                     ttl = 2.minutes
                     logged(downloadSncfFeed(httpClient, url, userAgent))
                 },

@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.lambda
 
+import org.litote.motis.mcp.realtime.InstanceFreezes
 import com.asyncant.aws.lambda.runtime.runLambda
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.engine.EmbeddedServer
@@ -91,6 +92,8 @@ class McpLambda internal constructor(
                 logger.error(e) { "Technical error: ${e.message}" }
                 FunctionUrlResponse(statusCode = 500)
             }
+        // the instance may be frozen once the response is returned, until its next invocation
+        InstanceFreezes.responded()
         return lambdaJson.encodeToString(response)
     }
 }

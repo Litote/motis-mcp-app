@@ -356,26 +356,28 @@ class SncfFeedsTest {
         }
 
     @Test
-    fun `a feed downloaded rather than read from the store is kept as without a store, 1 and 3 minutes`() =
+    fun `a feed downloaded rather than read from the store is kept 1 and 3 minutes, downloaded again by a call only`() =
         runBlocking {
             val time = TestTimeSource()
             val overlay = overlay(time)
 
             overlay.patch(stopTimes)
-            awaitRefreshes()
             assertEquals(2, requests.size)
-            time += 59.seconds
+            time += 61.seconds
+            // stale trip updates: read again from the store in the background, not downloaded
             overlay.patch(stopTimes)
             awaitRefreshes()
             assertEquals(2, requests.size)
-            time += 2.seconds
+            assertEquals(3, store.reads)
+            // too old to be served (1 minute + 90 s): downloaded by the call
+            time += 90.seconds
+            overlay.patch(stopTimes)
+            assertEquals(listOf(SncfFeed.TRIP_UPDATES.url()), requests.drop(2))
+            // stale tracks: not downloaded in the background either
+            time += 30.seconds
             overlay.patch(stopTimes)
             awaitRefreshes()
             assertEquals(listOf(SncfFeed.TRIP_UPDATES.url()), requests.drop(2))
-            time += 2.minutes
-            overlay.patch(stopTimes)
-            awaitRefreshes()
-            assertEquals(listOf(SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRIP_UPDATES.url(), SncfFeed.TRACKS.url()), requests.drop(2).sorted())
         }
 
     @Test
