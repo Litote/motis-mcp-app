@@ -192,6 +192,19 @@ describe("Viewer", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Grenoble");
   });
 
+  it("follows two changes of the view told before the page is drawn again", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+
+    act(() => {
+      mocks.onShared!("departures", { stop: "Lyon", via: "Grenoble" }, false);
+      mocks.onShared!("departures", { stop: "Lyon" }, false);
+    });
+    await waitFor(() => expect(window.location.search).toBe("?stop=Lyon&lang=en"));
+  });
+
   it("follows the view on the dev server without calling the tool again", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     open("/viewer.html?view=departures&stop=Lyon&lang=en");
@@ -217,6 +230,8 @@ describe("Viewer", () => {
   });
 
   it("applies the changes of the user to the arguments of the page", () => {
+    // another tab of a station: its modes are those of the whole station
+    expect(withChanges({ stop: "Lyon" }, { stop: "Lyon", station: true, modes: ["RAIL"] }, { stop: "Lyon", station: true, modes: ["BUS"] })).toEqual({ stop: "Lyon", station: true, modes: ["BUS"] });
     // a place chosen as coordinates (a point of a map): the page keeps its own
     expect(withChanges({ place: "Paris" }, { place: "Paris" }, { place: "48.85,2.35" })).toEqual({ place: "Paris" });
     expect(withChanges({ stop: "Lyon" }, { stop: "Lyon", stopId: "s1" }, { stop: "Lyon", stopId: "s1", via: "Grenoble" })).toEqual({ stop: "Lyon", via: "Grenoble" });

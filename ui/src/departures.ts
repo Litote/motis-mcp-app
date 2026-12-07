@@ -1,5 +1,5 @@
 // Departures board (departures) and trip timeline (trip_details).
-import { callTool, isFullscreen, setShared, startView, whileResolving, type Args } from "./shared/app";
+import { callTool, isFullscreen, setShared, startView, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
@@ -62,7 +62,7 @@ const app = startView("MOTIS departures", {
     closeTripPanel();
     if (data.kind !== "departures") {
       tripArgs = args;
-      show(data as unknown as BoardData, false);
+      show(data as unknown as BoardData, false, true);
       return;
     }
     const departures = data as unknown as DeparturesResult;
@@ -72,14 +72,14 @@ const app = startView("MOTIS departures", {
     if (stringsOf(args.modes) || stringsOf(args.lines)) {
       // the departures asked by the model (e.g. the metro line 14) as they are, among the tabs of the whole station
       activeTab = tabOf(tabs, departures.stationLines ?? [], stringsOf(args.modes), stringsOf(args.lines)) ?? null;
-      show(departures, false);
+      show(departures, false, true);
       void loadOpposite();
-      if (!tabs.length) void whileResolving(loadStationTabs(departures, args, rendering));
+      if (!tabs.length) void loadStationTabs(departures, args, rendering);
       return;
     }
     activeTab = tabs[0] ?? null;
     if (!activeTab) {
-      show(departures, false);
+      show(departures, false, true);
       void loadOpposite();
       return;
     }
@@ -90,8 +90,11 @@ const app = startView("MOTIS departures", {
     current = inResult;
     destinationsByTab.set(tabKey(), stationsOf(inResult));
     // the tab chosen for the board of the host: not a change of the user
-    void whileResolving(selectTab(activeTab)).then((shown) => {
-      if (!shown && rendering === lastRender && current === inResult) show(inResult, false);
+    const tabShown = selectTab(activeTab, {}, true);
+    const reloads = lastReload;
+    void tabShown.then((shown) => {
+      // the departures of the result: still the call of the host, unless the user asked another board meanwhile
+      if (!shown && rendering === lastRender && current === inResult) show(inResult, false, lastReload === reloads);
     });
   },
   displayModeChanged: () => {
@@ -139,6 +142,8 @@ function stringsOf(value: unknown): string[] | undefined {
 async function loadStationTabs(board: DeparturesResult, args: Args, rendering: number): Promise<void> {
   if (!board.stop.stopId) return;
   const { modes, lines, via: _via, pageCursor: _cursor, count: _count, ...rest } = args;
+  // a board asked by the user meanwhile: what is shown is no longer the call of the host
+  const reloads = lastReload;
   try {
     const whole = await callTool<DeparturesResult>(
       app,
@@ -149,7 +154,7 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
     if (rendering !== lastRender || !whole.stationLines) return;
     tabs = stationTabs(whole.stationLines);
     activeTab = tabOf(tabs, whole.stationLines, stringsOf(modes), stringsOf(lines)) ?? null;
-    if (current?.kind === "departures") show(current, false);
+    if (current?.kind === "departures") show(current, false, lastReload === reloads);
   } catch {
     // the board stays without tabs
   }
@@ -157,11 +162,11 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
 
 /**
  * Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any); false when
- * they could not be loaded.
+ * they could not be loaded. [resolved]: the tab chosen by the view for the board of the host, not by the user.
  */
-function selectTab(tab: StationTab, changes: Args = {}): Promise<boolean> {
+function selectTab(tab: StationTab, changes: Args = {}, resolved = false): Promise<boolean> {
   activeTab = tab;
-  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel());
+  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel(), resolved);
   void loadOpposite();
   return board;
 }
@@ -290,15 +295,16 @@ function tabBar(): string {
   return `<div class="tabs" role="tablist" aria-label="${t("departures.tabs")}">${buttons}</div>`;
 }
 
-function show(data: BoardData, push: boolean): void {
+/** Shows [data]; [resolved]: the call of the host completed by the view (its tab), not a change of the user. */
+function show(data: BoardData, push: boolean, resolved = false): void {
   if (push && current) history.push(current);
   current = data;
   if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
   // the board of its tab and direction, or the trip in its place
-  if (data.kind === "trip") setShared("trip_details", tripArgs);
-  else setShared("departures", boardArgs);
+  if (data.kind === "trip") setShared("trip_details", tripArgs, resolved);
+  else setShared("departures", boardArgs, resolved);
 }
 
 /**
@@ -619,9 +625,9 @@ const cacheKey = (args: Args) =>
 /**
  * Shows the board of the arguments of the board with [changes]: the one loaded less than [BOARD_CACHE_MS] ago, unless
  * [fresh]; false when it could not be loaded. Loading, the board is shown busy in [loadingIn] if given, else in the status
- * bar.
+ * bar. [resolved]: the board of the call of the host, completed by the view (its tab), not a change of the user.
  */
-async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null): Promise<boolean> {
+async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null, resolved = false): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
   const stop = current?.kind === "departures" ? current.stop : undefined;
   // 'stop' is required by the schema of departures: a host may check the arguments of the calls of the views
@@ -631,14 +637,14 @@ async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | nul
   const key = cacheKey(args);
   const cached = boardCache.get(key);
   if (!fresh && cached && Date.now() - cached.at < BOARD_CACHE_MS) {
-    show(cached.data, false);
+    show(cached.data, false, resolved);
     return true;
   }
   loadingIn?.setAttribute("aria-busy", "true");
   try {
     const data = await callTool<DeparturesResult>(app, "departures", args, { quiet: !!loadingIn });
     boardCache.set(key, { data, at: Date.now() });
-    if (request === lastReload) show(data, false);
+    if (request === lastReload) show(data, false, resolved);
     return true;
   } catch {
     // reported in the status bar

@@ -106,7 +106,8 @@ function createBridge(
       openLinks: {},
       serverTools: capabilities?.tools,
       serverResources: capabilities?.resources,
-      updateModelContext: { text: {} },
+      // structured: the call shown by a view on its page (errance/shared)
+      updateModelContext: { text: {}, structuredContent: {} },
     },
     {
       hostContext: {

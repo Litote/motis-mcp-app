@@ -196,8 +196,8 @@ let connectedApp: App | undefined;
 let sentShared: string | undefined;
 /** The user acted in the view (a click, a key, a choice): what it shows from then on is changed by them. */
 let userActed = false;
-/** Works of the view completing the call of the host by itself (the tab of a station…): what they show is still initial. */
-let resolving = 0;
+/** The call shared was completed by the view itself (the tab of a station…): still the one of the host. */
+let sharedResolved = false;
 
 /** Shows the share button when the server gives its public origin, the view is not on its page and it shows a tool call with a page. */
 function updateShare(): void {
@@ -209,29 +209,20 @@ function updateShare(): void {
 
 /**
  * The view now shows the result of [tool] called with [args] (a line opened on a map, a board of another tab): its share
- * button shares it.
+ * button shares it. [resolved]: the call of the host completed by the view itself (the tab of a station, loaded after the
+ * result), not a change of the user, even if they touched the view meanwhile (to scroll).
  */
-export function setShared(tool: string, args: Args): void {
+export function setShared(tool: string, args: Args, resolved = false): void {
   sharedCall = { tool, args };
+  sharedResolved = resolved;
   updateShare();
   sendShared();
 }
 
-/**
- * The view completes by itself the call of the host with [work] (the tab of a station, loaded after the result): what it
- * shows meanwhile is still the call of the host, even if the user acts in the view (a touch to scroll) before it ends.
- */
-export function whileResolving<T>(work: Promise<T>): Promise<T> {
-  resolving++;
-  return work.finally(() => {
-    resolving--;
-  });
-}
-
 /** On its page, the view tells it what it shows, which the page follows (its URL, its share panel). */
 function sendShared(): void {
-  if (!onPage || !connectedApp?.getHostCapabilities()?.updateModelContext || !sharedCall.tool) return;
-  const shared = { tool: sharedCall.tool, args: sharedCall.args, initial: !userActed || resolving > 0 };
+  if (!onPage || !connectedApp?.getHostCapabilities()?.updateModelContext?.structuredContent || !sharedCall.tool) return;
+  const shared = { tool: sharedCall.tool, args: sharedCall.args, initial: !userActed || sharedResolved };
   const json = JSON.stringify(shared);
   if (json === sentShared) return;
   sentShared = json;

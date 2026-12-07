@@ -51,6 +51,12 @@ const argumentText = (args: Record<string, unknown>, name: string): string | und
  * station…, left out of the URL). The position of the user is not taken from the view (the bounds of a map moved, a place
  * given as coordinates…): the page keeps its own value.
  */
+/**
+ * Arguments resolved by the view that a change of the user needs: the modes or lines of a tab are those of the whole
+ * station (station=true), not of the stop found for its name.
+ */
+const NEEDED_WITH: Record<string, string[]> = { modes: ["station"], lines: ["station"] };
+
 export function withChanges(args: Record<string, unknown>, initialArgs: Record<string, unknown>, nowArgs: Record<string, unknown>): Record<string, unknown> {
   const changed = { ...args };
   const initial = shareableArguments(initialArgs);
@@ -60,7 +66,10 @@ export function withChanges(args: Record<string, unknown>, initialArgs: Record<s
     if (nowArgs[name] !== undefined && !(name in now)) continue;
     if (argumentText(initial, name) === argumentText(now, name)) continue;
     if (argumentText(now, name) === undefined) delete changed[name];
-    else changed[name] = now[name];
+    else {
+      changed[name] = now[name];
+      for (const needed of NEEDED_WITH[name] ?? []) if (argumentText(now, needed) !== undefined) changed[needed] = now[needed];
+    }
   }
   return changed;
 }
@@ -406,6 +415,8 @@ export function Viewer() {
     // the query as written (with the view of the dev server, viewer.html?view=…)
     const written = new URLSearchParams(window.location.search);
     followed.current = written.toString();
+    // the next message of the view, before the next rendering, compared to this URL
+    state.current = { ...state.current, params: written };
     // the fields changed by the view, what the user typed in the others kept
     const before = formValues(VIEWS[currentView], currentParams);
     const changedFields = Object.entries(formValues(VIEWS[currentView], written)).filter(([field, value]) => before[field] !== value);

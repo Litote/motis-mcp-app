@@ -135,10 +135,52 @@ describe("departures view", () => {
     expect(shared().at(-1)).toMatchObject({ args: { modes: ["BUS", "COACH"] }, initial: false });
   });
 
-  it("tells nothing to its page when the host does not take a context", async () => {
+  it("tells its page a board asked by the user while the tabs of the station are loading, as a change", async () => {
     FakeApp.nextOnPage = true;
     const app = await loadView("departures", "https://errance.example.org");
-    app.hostCapabilities = { serverTools: {} };
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown>; initial: boolean });
+    const metro = sncfBoard();
+    metro.stopTimes = [{ ...metro.stopTimes[0], mode: "SUBWAY", line: "14", agency: "RATP", trainNumber: undefined, track: undefined }];
+    let answerTabs: () => void = () => undefined;
+    const whole = station();
+    app.callServerTool.mockImplementationOnce(() => new Promise((resolve) => (answerTabs = () => resolve({ content: [], structuredContent: whole }))));
+    await app.toolResult({ stop: "Gare de Lyon, Paris", station: true, modes: ["SUBWAY"] }, metro);
+    expect(shared().at(-1)?.initial).toBe(true);
+
+    // the next page, asked by the user before the tabs of the station come
+    app.answer(metro);
+    const next = $<HTMLButtonElement>("button[data-action=next]");
+    next.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    next.click();
+    await flush();
+    const asked = shared().length;
+    expect(shared().at(-1)?.initial).toBe(false);
+    answerTabs();
+    await flush();
+    expect(shared().slice(asked - 1).every((call) => !call.initial)).toBe(true);
+  });
+
+  it("tells its page the departures of the result, shown when the tab cannot be loaded, as the call of the page", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("departures", "https://errance.example.org");
+    const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { initial: boolean });
+    let fail: () => void = () => undefined;
+    app.callServerTool.mockImplementationOnce(
+      () => new Promise((resolve) => (fail = () => resolve({ content: [{ type: "text", text: "timeout" }], isError: true }))),
+    );
+    await app.toolResult({ stopId: "IDFM:73626" }, station());
+    await flush();
+
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    fail();
+    await flush();
+    expect(shared().every((call) => call.initial)).toBe(true);
+  });
+
+  it("tells nothing to its page when the host does not take a structured context", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("departures", "https://errance.example.org");
+    app.hostCapabilities = { serverTools: {}, updateModelContext: { text: {} } };
     app.answer(sncfBoard());
     await app.toolResult({ stopId: "IDFM:73626" }, station());
     await flush();

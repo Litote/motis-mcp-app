@@ -27,7 +27,7 @@ export class FakeApp {
     safeAreaInsets: { top: 1, right: 2, bottom: 3, left: 4 },
     ...(FakeApp.nextOnPage ? { "errance/page": true } : {}),
   };
-  hostCapabilities: Record<string, unknown> | undefined = { serverTools: {}, updateModelContext: { text: {} } };
+  hostCapabilities: Record<string, unknown> | undefined = { serverTools: {}, updateModelContext: { text: {}, structuredContent: {} } };
   connect = vi.fn(async () => undefined);
   callServerTool = vi.fn();
   updateModelContext = vi.fn(async (_params: { content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown> }) => ({}));
