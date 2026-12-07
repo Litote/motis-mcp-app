@@ -66,17 +66,20 @@ export function withChanges(args: Record<string, unknown>, initialArgs: Record<s
     if (nowArgs[name] !== undefined && !(name in now)) continue;
     if (argumentText(initial, name) === argumentText(now, name)) continue;
     if (argumentText(now, name) === undefined) delete changed[name];
-    else {
-      changed[name] = now[name];
-      for (const needed of NEEDED_WITH[name] ?? []) if (argumentText(now, needed) !== undefined) changed[needed] = now[needed];
-    }
+    else setWithNeeded(changed, now, name);
   }
   return changed;
 }
 
+/** Sets the argument [name] of [now] in [changed], with the arguments resolved by the view that it needs ([NEEDED_WITH]). */
+function setWithNeeded(changed: Record<string, unknown>, now: Record<string, unknown>, name: string): void {
+  changed[name] = now[name];
+  for (const needed of NEEDED_WITH[name] ?? []) if (argumentText(now, needed) !== undefined) changed[needed] = now[needed];
+}
+
 /** True when [a] and [b] have the same URL, in any order (an argument undefined or false by default is not in it). */
 function sameArguments(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  const text = (args: Record<string, unknown>) => [...query(args)].map(([name, value]) => `${name}=${value}`).sort().join("&");
+  const text = (args: Record<string, unknown>) => [...query(args)].map(([name, value]) => `${name}=${value}`).sort((x, y) => x.localeCompare(y)).join("&");
   return text(a) === text(b);
 }
 
@@ -316,7 +319,7 @@ export function Viewer() {
   const calls = useRef(0);
   // a call of the tool in progress: the view shown is no longer the one of the URL (another call, or a refresh)
   const inFlight = useRef(false);
-  const [lastShown, setShown] = useState<Shown | null>(null);
+  const [lastShown, setLastShown] = useState<Shown | null>(null);
   const shown = lastShown && lastShown.callId === call?.id ? lastShown : null;
   // the URL written for what the view shows: its call is not made again
   const followed = useRef<string | null>(null);
@@ -400,17 +403,17 @@ export function Viewer() {
     // the first call told by the view is the one of the page as it shows it, whatever it says
     if (isInitial || initial.current?.callId !== current.id) {
       initial.current = { callId: current.id, args: shownArgs };
-      setShown(null);
+      setLastShown(null);
       return;
     }
     if (target !== currentView) {
       // without the position of the user; nothing left to share: the page itself
       const shareable = shareableArguments(shownArgs);
-      setShown(query(shareable).toString() ? { callId: current.id, view: target, args: shareable } : null);
+      setLastShown(query(shareable).toString() ? { callId: current.id, view: target, args: shareable } : null);
       return;
     }
     const changed = withChanges(current.args, initial.current?.callId === current.id ? initial.current.args : current.args, shownArgs);
-    setShown({ callId: current.id, view: target, args: changed });
+    setLastShown({ callId: current.id, view: target, args: changed });
     const definition = server?.tools.get(tool);
     if (!definition || sameArguments(toolArguments(definition, currentParams), changed)) return;
     const next = query(changed, currentParams.get("lang") ?? undefined);
