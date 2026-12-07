@@ -122,6 +122,7 @@ describe("evaluation checks", () => {
     expect(handlesAmbiguity(asked("Veuillez préciser la ville (par exemple Saint Michel — Bourges)."))).toBe(true);
     expect(handlesAmbiguity(asked("東京駅はどちらですか？"))).toBe(true);
     expect(handlesAmbiguity(asked("Aucun départ trouvé."))).toBe(false);
+    expect(handlesAmbiguity(asked("Veuillez préciser à quel arrêt vous faites référence."))).toBe(true);
     expect(handlesAmbiguity(record())).toBe(true);
     // the conversation told which one: retried, not asked
     expect(retriesAmbiguity(retried)).toBe(true);
