@@ -2,9 +2,8 @@ import { Suspense, createContext, lazy, useContext, useEffect, useState } from "
 import type { ToolCallMessagePartProps } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { connectMcp } from "./mcp";
-import { language, t, useLanguage } from "./i18n";
+import { t, useLanguage } from "./i18n";
 import { toolUiResourceUri } from "./mcp-apps";
-import { devLink, permalink, shareableArguments, viewOfTool } from "./viewer/views";
 
 // AppBridge loaded with the first view
 const McpAppView = lazy(() => import("./McpAppView").then((module) => ({ default: module.McpAppView })));
@@ -68,22 +67,6 @@ export function ToolCall({ toolCallId, toolName, args, argsText, result, isError
             onMessage={append}
           />
         </Suspense>
-      )}
-      {hasView && mcpResult && !isError && viewOfTool(toolName) && (
-        <a
-          className="tool-call-open"
-          href={(import.meta.env.DEV ? devLink : permalink)(
-            window.location.origin,
-            viewOfTool(toolName)!,
-            // without the position of the user: the link is made to be shared
-            shareableArguments((args ?? {}) as Record<string, unknown>),
-            language(),
-          )}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("tool.openView")} ↗
-        </a>
       )}
     </div>
   );

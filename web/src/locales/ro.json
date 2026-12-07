@@ -138,6 +138,5 @@
   "viewer.copyAltText": "Copiază textul",
   "viewer.embed": "Cod de încorporare",
   "viewer.copyEmbed": "Copiază codul",
-  "viewer.assistant": "Întrebați asistentul {title}",
-  "tool.openView": "Deschide separat / partajează"
+  "viewer.assistant": "Întrebați asistentul {title}"
 }

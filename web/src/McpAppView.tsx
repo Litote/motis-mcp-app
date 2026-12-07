@@ -26,7 +26,12 @@ export interface McpAppViewProps {
   result: CallToolResult;
   /** A message sent by the view on behalf of the user (ui/message). */
   onMessage(text: string): void;
+  /** The view is on its own page (/v), which has its share panel: the view hides its share button. */
+  page?: boolean;
 }
+
+/** Host context key of a view on its own page (PAGE_CONTEXT_KEY of ui/src/shared/app.ts). */
+const PAGE_CONTEXT_KEY = "errance/page";
 
 /** Loads sandbox.html (CSP of the view as query parameter) and resolves when the sandbox is ready. */
 async function loadSandbox(iframe: HTMLIFrameElement, view: ViewResource): Promise<void> {
@@ -95,6 +100,7 @@ function createBridge(
         containerDimensions: { maxHeight: 6000 },
         displayMode: "inline",
         availableDisplayModes: ["inline", "fullscreen"],
+        ...(props.page ? { [PAGE_CONTEXT_KEY]: true } : {}),
       },
     },
   );

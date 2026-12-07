@@ -149,7 +149,8 @@ function CopyButton({ text, label }: Readonly<{ text: string; label: string }>) 
   );
 }
 
-function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDefinition; args: Record<string, unknown> }>) {
+/** The share panel of a page, open when asked by its URL (`share=1`: the share button of a view). */
+function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string; view: ViewDefinition; args: Record<string, unknown>; initiallyOpen: boolean }>) {
   const origin = window.location.origin;
   const lang = language();
   const link = permalink(origin, name, args, lang);
@@ -157,7 +158,11 @@ function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDef
   const iframe = `<iframe src="${embedUrl}" title="${t(view.title)}" width="100%" height="600" style="border:0"></iframe>`;
   const [altText, setAltText] = useState<string | null>(null);
   // the text of the image calls the tool again: only once the panel is opened
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (initiallyOpen) panel.current?.scrollIntoView?.({ block: "nearest" });
+  }, [initiallyOpen]);
   useEffect(() => {
     setAltText(null);
     if (!view.image || !open) return;
@@ -174,7 +179,7 @@ function SharePanel({ name, view, args }: Readonly<{ name: string; view: ViewDef
     };
   }, [origin, name, args, lang, view.image, open]);
   return (
-    <details className="viewer-share" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details ref={panel} className="viewer-share" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>{t("viewer.share")}</summary>
       <div className="viewer-share-row">
         <input readOnly value={link} aria-label={t("viewer.link")} onFocus={(event) => event.target.select()} />
@@ -349,7 +354,16 @@ export function Viewer() {
       {call?.result.isError && <div className="tool-error">{resultText(call.result)}</div>}
       {call && !call.result.isError && (
         <Suspense fallback={<div className="view view-loading" />}>
-          <McpAppView key={call.id} toolCallId={call.id} toolName={view.tool} args={call.args} result={call.result} onMessage={() => undefined} />
+          <McpAppView
+            key={call.id}
+            toolCallId={call.id}
+            toolName={view.tool}
+            args={call.args}
+            result={call.result}
+            onMessage={() => undefined}
+            // embedded in another site, the view shares its page
+            page={!embedded}
+          />
         </Suspense>
       )}
     </>
@@ -410,7 +424,7 @@ export function Viewer() {
         </form>
       )}
       {!call && !running && !error && view.fields.length > 0 && <p className="viewer-hint">{t("viewer.hint")}</p>}
-      {call && !call.result.isError && <SharePanel name={name} view={view} args={call.args} />}
+      {call && !call.result.isError && <SharePanel name={name} view={view} args={call.args} initiallyOpen={params.get("share") === "1"} />}
       {viewPart}
       <p className="viewer-assistant">
         <a href="/">{t("viewer.assistant", { title })}</a>

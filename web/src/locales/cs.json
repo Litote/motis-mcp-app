@@ -138,6 +138,5 @@
   "viewer.copyAltText": "Kopírovat text",
   "viewer.embed": "Kód pro vložení",
   "viewer.copyEmbed": "Kopírovat kód",
-  "viewer.assistant": "Zeptat se asistenta {title}",
-  "tool.openView": "Otevřít samostatně / sdílet"
+  "viewer.assistant": "Zeptat se asistenta {title}"
 }

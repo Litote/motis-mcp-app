@@ -137,6 +137,5 @@
   "viewer.copyAltText": "Tekst kopiëren",
   "viewer.embed": "Insluitcode",
   "viewer.copyEmbed": "Code kopiëren",
-  "viewer.assistant": "De assistent {title} vragen",
-  "tool.openView": "Apart openen / delen"
+  "viewer.assistant": "De assistent {title} vragen"
 }

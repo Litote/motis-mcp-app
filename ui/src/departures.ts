@@ -1,5 +1,5 @@
 // Departures board (departures) and trip timeline (trip_details).
-import { callTool, isFullscreen, startView, type Args } from "./shared/app";
+import { callTool, isFullscreen, setShared, startView, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
@@ -295,6 +295,9 @@ function show(data: BoardData, push: boolean): void {
   if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
+  // the board of its tab and direction, or the trip in its place
+  if (data.kind === "trip") setShared("trip_details", tripArgs);
+  else setShared("departures", boardArgs);
 }
 
 /**

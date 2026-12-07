@@ -137,17 +137,29 @@ internal fun injectTiles(html: String, tiles: MapTiles): String =
         """<head><script type="application/json" id="motis-map">${mapConfig(tiles).toString().replace("<", "\\u003c")}</script>""",
     )
 
+/**
+ * Adds the public origin of the web app ([publicUrl], MOTIS_PUBLIC_URL) to the view, as a JSON data block: its share
+ * button opens the page of what it shows there (/v). Without it, the view has no share button.
+ */
+internal fun injectShare(html: String, publicUrl: String?): String =
+    if (publicUrl == null) {
+        html
+    } else {
+        val config = buildJsonObject { put("origin", publicUrl) }.toString().replace("<", "\\u003c")
+        html.replaceFirst("<head>", """<head><script type="application/json" id="motis-share">$config</script>""")
+    }
+
 /** Reads the bundled HTML of [view] from the classpath. */
 fun loadView(view: UiView): String =
     UiView::class.java.getResource("/ui/${view.file}")?.readText()
         ?: error("UI view ${view.file} not found in the classpath: run ./gradlew :server:buildUi")
 
 /**
- * HTML of the views, with the configuration of the [tiles]: prepared once, as a server is created for each request in
- * stateless mode (about 1.7 MB of HTML).
+ * HTML of the views, with the configuration of the [tiles] and the public origin of the web app ([publicUrl], for their
+ * share button): prepared once, as a server is created for each request in stateless mode (about 1.7 MB of HTML).
  */
-fun loadViews(tiles: MapTiles, load: (UiView) -> String = ::loadView): AppViews =
-    AppViews(UiView.entries.associateWith { injectTiles(load(it), tiles) })
+fun loadViews(tiles: MapTiles, publicUrl: String? = null, load: (UiView) -> String = ::loadView): AppViews =
+    AppViews(UiView.entries.associateWith { injectShare(injectTiles(load(it), tiles), publicUrl) })
 
 /**
  * Registers every view as a `ui://` resource at its versioned URI, with a CSP allowing the [tiles].

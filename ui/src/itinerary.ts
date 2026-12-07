@@ -1,6 +1,6 @@
 // Journey planner: itineraries (plan_journey) as a list, the selected one on a map.
 import L from "leaflet";
-import { callTool, callToolResult, setStatus, startView, updateModelContext, type Args } from "./shared/app";
+import { callTool, callToolResult, setShared, setStatus, startView, updateModelContext, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
 import { route, t, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
@@ -131,6 +131,7 @@ async function refresh(): Promise<void> {
   };
   const { data, text } = await callToolResult<JourneyResult>(app, "plan_journey", args);
   planArgs = args;
+  setShared("plan_journey", planArgs);
   render(data);
   fillOptions(planArgs);
   await updateModelContext(app, `The user refreshed the journey planner view for now: plan_journey was called again with ${JSON.stringify(args)}.\n${text}`);
@@ -571,6 +572,7 @@ options.addEventListener("submit", async (e) => {
   try {
     const { data, text } = await callToolResult<JourneyResult>(app, "plan_journey", args);
     planArgs = args;
+    setShared("plan_journey", planArgs);
     // the fields are now those of the call
     initialModeGroups = checkedModeGroups();
     initialTime = field<HTMLInputElement>("time").value;

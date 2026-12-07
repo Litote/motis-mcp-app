@@ -181,4 +181,3 @@ a { color: var(--accent); }
 .report-thumbnail img {
   max-width: 240px; max-height: 160px; object-fit: contain; border: 1px solid var(--border); border-radius: 6px;
 }
-.tool-call-open { display: inline-block; margin-top: 4px; font-size: 0.85rem; color: var(--muted); }

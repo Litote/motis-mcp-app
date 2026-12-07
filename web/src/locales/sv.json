@@ -137,6 +137,5 @@
   "viewer.copyAltText": "Kopiera texten",
   "viewer.embed": "Inbäddningskod",
   "viewer.copyEmbed": "Kopiera koden",
-  "viewer.assistant": "Fråga assistenten {title}",
-  "tool.openView": "Öppna separat / dela"
+  "viewer.assistant": "Fråga assistenten {title}"
 }

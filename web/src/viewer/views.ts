@@ -96,7 +96,7 @@ export const VIEWS: Record<string, ViewDefinition> = {
 };
 
 /** Arguments of the URL that are not arguments of the tool: the display of the page. */
-export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed"]);
+export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed", "share"]);
 
 /**
  * Arguments of a tool call of the model left out of its link: the position of the user is not shared, nor the bounds of
