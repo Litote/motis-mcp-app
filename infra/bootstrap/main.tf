@@ -490,6 +490,18 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["*"]
   }
 
+  # The boundaries of the roles, read by the check of the plan (infra/scripts/check_boundaries.py)
+  statement {
+    sid     = "Boundaries"
+    actions = ["iam:GetPolicy", "iam:GetPolicyVersion"]
+    resources = [
+      aws_iam_policy.lambda_boundary.arn,
+      aws_iam_policy.kill_switch_boundary.arn,
+      aws_iam_policy.feeds_boundary.arn,
+      aws_iam_policy.feeds_scheduler_boundary.arn,
+    ]
+  }
+
   # Dashboard of the Lambda (dashboard.tf): a global ARN, without region
   statement {
     sid       = "Dashboard"
@@ -718,6 +730,18 @@ data "aws_iam_policy_document" "plan" {
     sid       = "AlarmsDescribe"
     actions   = ["cloudwatch:DescribeAlarms"]
     resources = ["*"]
+  }
+
+  # The boundaries of the roles, read by the check of the plan (infra/scripts/check_boundaries.py)
+  statement {
+    sid     = "Boundaries"
+    actions = ["iam:GetPolicy", "iam:GetPolicyVersion"]
+    resources = [
+      aws_iam_policy.lambda_boundary.arn,
+      aws_iam_policy.kill_switch_boundary.arn,
+      aws_iam_policy.feeds_boundary.arn,
+      aws_iam_policy.feeds_scheduler_boundary.arn,
+    ]
   }
 
   statement {
