@@ -2,10 +2,12 @@ package org.litote.motis.mcp.lambda
 
 import com.asyncant.aws.lambda.runtime.AwsLambdaRuntimeHttp11Client
 import com.asyncant.aws.lambda.runtime.LambdaClient
-import com.asyncant.platform.requireEnv
+
+/** The environment variable giving the address of the Lambda runtime API (`host:port`). */
+internal const val RUNTIME_API_ENV = "AWS_LAMBDA_RUNTIME_API"
 
 /**
- * Serves the invocations of the Lambda runtime API at [runtimeApi] (`AWS_LAMBDA_RUNTIME_API`) with [handler], one after
+ * Serves the invocations of the Lambda runtime API at [runtimeApi] (in [RUNTIME_API_ENV]) with [handler], one after
  * the other, for the life of the process.
  *
  * As `runLambda` of the runtime library, an exception of the [handler] fails its invocation (its message sent as the
@@ -14,7 +16,7 @@ import com.asyncant.platform.requireEnv
  * one ended at the timeout of the function (a refresh of the feeds failing after 10 s billed 60 s), its instance then
  * killed (a cold start for the next one).
  */
-internal fun serveLambda(handler: (String) -> String, runtimeApi: String = requireEnv("AWS_LAMBDA_RUNTIME_API")) {
+internal fun serveLambda(handler: (String) -> String, runtimeApi: String) {
     val client = LambdaClient(AwsLambdaRuntimeHttp11Client(runtimeApi))
     while (true) {
         // fails when the runtime API does not give an invocation: the process exits, and Lambda starts another one

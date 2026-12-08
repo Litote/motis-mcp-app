@@ -95,4 +95,20 @@ class LambdaLoopTest {
             requests(),
         )
     }
+
+    @Test
+    fun `an invocation failed by an exception without name nor message, its error told by default`() {
+        val (port, requests) = runtimeApi("fail")
+        val anonymous = object : RuntimeException() {}
+
+        assertFailsWith<IllegalArgumentException> { serveLambda({ throw anonymous }, "127.0.0.1:$port") }
+
+        assertEquals(
+            Request(
+                "POST /2018-06-01/runtime/invocation/r1/error HTTP/1.1",
+                """{"errorMessage":"$anonymous","errorType":"UnhandledException"}""",
+            ),
+            requests()[1],
+        )
+    }
 }
