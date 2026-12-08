@@ -318,8 +318,8 @@ resource "aws_cloudwatch_dashboard" "lambda" {
           yAxis = { left = { min = 0 }, right = { min = 0 } }
         }
       },
-      # By feed: the units of a refresh, against its budget (SncfTrainPublisher.UNITS_PER_MINUTE: 400 by minute of its
-      # period, 400 for trip-updates, 800 for alerts, 1200 for tracks); deferred: writes left to the next refreshes
+      # By feed: the units of a refresh, against its budget (SncfTrainPublisher.UNITS_PER_REFRESH: 400, whatever the
+      # period of the feed); deferred: writes left to the next refreshes
       {
         type   = "log"
         x      = 0
@@ -327,7 +327,7 @@ resource "aws_cloudwatch_dashboard" "lambda" {
         width  = 24
         height = 6
         properties = {
-          title  = "SNCF trains written by feed: units a refresh (budget: trip-updates 400, alerts 800, tracks 1200)"
+          title  = "SNCF trains written by feed: units a refresh (budget: 400 a refresh)"
           region = var.aws_region
           view   = "table"
           query  = replace(trimspace(local.trains_query), "\n", " ")

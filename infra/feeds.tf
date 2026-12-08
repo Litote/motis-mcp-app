@@ -196,7 +196,7 @@ resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
 
 # Capacity of the table used on average beyond 60 % of the provisioned one for an hour: before the throttling, a sign
 # that the feeds grew (more trains, more alerts) or the calls, the free tier of 25 units losing its margin. Raise the
-# capacity, or lower SncfTrainPublisher.UNITS_PER_MINUTE (the writes then spread over more refreshes). See the
+# capacity, or lower SncfTrainPublisher.UNITS_PER_REFRESH (the writes then spread over more refreshes). See the
 # dashboard: the units by feed. Periods of an hour: the average of the writes of the refreshes, by bursts
 resource "aws_cloudwatch_metric_alarm" "sncf_trains_capacity" {
   for_each = {
