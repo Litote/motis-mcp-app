@@ -245,6 +245,8 @@ class SncfTrainPublisher(
     private val unitsPerMinute: Double = UNITS_PER_MINUTE,
     private val batch: Int = BATCH,
     private val budget: Duration = BUDGET,
+    private val finish: Duration = FINISH,
+    private val endTimeout: Duration = END,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /**
@@ -295,7 +297,7 @@ class SncfTrainPublisher(
         } finally {
             withContext(NonCancellable) {
                 try {
-                    trains.end(attribute, until)
+                    withTimeoutOrNull(endTimeout) { trains.end(attribute, until) } ?: logger.warn { "SNCF ${feed.id}: write of the trains not ended within $endTimeout, until $until" }
                 } catch (e: Exception) {
                     logger.warn { "SNCF ${feed.id}: write of the trains not ended ($e), until $until" }
                 }
@@ -330,7 +332,6 @@ class SncfTrainPublisher(
         val next =
             written - removedNow + setNow.associateWith { State(hashes.getValue(it), now) } +
                 writes.unknown.associateWith { State(UNKNOWN, written[it]?.at ?: now) }
-        feeds.write(writtenKey(feed), encode(next, generation, maxOf(feedTime, read.feedTime ?: feedTime)))
         val pending = plan.steps.flatten().map { it.first }
         val deferred = pending.count { it !in writes.done }
         // an attribute not changed and not written again holds back the time of the feed only when expiring soon
@@ -338,7 +339,11 @@ class SncfTrainPublisher(
             pending.none { a ->
                 !writes.written(a) && (a !in plan.kept || written.getValue(a).at + ttl <= now + EXPIRY_MARGIN)
             }
-        if (complete) trains.writeFeedTime(SncfTrainItems.attribute(feed) + "At", feedTime)
+        // bounded: the refresh ends within the timeout of the function, the feed written already
+        withTimeoutOrNull(finish) {
+            feeds.write(writtenKey(feed), encode(next, generation, maxOf(feedTime, read.feedTime ?: feedTime)))
+            if (complete) trains.writeFeedTime(SncfTrainItems.attribute(feed) + "At", feedTime)
+        } ?: error("the trains written or the time of the feed not written within $finish")
         return "${items.size} attributes, ${setNow.size} set, ${removedNow.size} removed, ${writes.unknown.size} failed" +
             (if (deferred > 0) ", $deferred deferred" else "") +
             (if (complete) "" else ", feed time not written") +
@@ -513,9 +518,18 @@ class SncfTrainPublisher(
         /**
          * Time of a refresh, from its start (the download of the feed included), beyond which no batch starts, a batch
          * running then cut: within the timeout of the function (60 s), after it the state written to S3, the time of the
-         * feed and the end of the write.
+         * feed ([FINISH]) and the end of the write ([END]).
          */
         val BUDGET: Duration = 35.seconds
+
+        /**
+         * Time of the write of the state and of the time of the feed, after the writes of the trains, and of the end of
+         * the write: with [BUDGET], 55 s, within the 60 s of the function, the S3 and DynamoDB clients retrying.
+         */
+        val FINISH: Duration = 15.seconds
+
+        /** Time of the end of the write of the trains of a feed (see [SncfTrainStore.end]), after [FINISH]. */
+        val END: Duration = 5.seconds
 
         /**
          * Longest write of the trains of a feed, another one waiting for it beyond: the timeout of the function, a write

@@ -524,4 +524,25 @@ class SncfTrainStoreTest {
 
         assertEquals(listOf("z-strike", "a-works"), ids)
     }
+
+    @Test
+    fun `the state of the trains not written in time fails the trains, not the refresh, and the write of the feed ends`() =
+        runBlocking {
+            val hanging =
+                object : FeedStore by feeds {
+                    override suspend fun write(key: String, bytes: ByteArray) {
+                        if (key == SncfTrainPublisher.writtenKey(SncfFeed.TRIP_UPDATES)) awaitCancellation() else feeds.write(key, bytes)
+                    }
+                }
+            val stuck =
+                object : SncfTrainStore by trains {
+                    override suspend fun end(attribute: String, until: Instant) = awaitCancellation()
+                }
+            val publisher = SncfTrainPublisher(stuck, hanging, clock, finish = 200.milliseconds, endTimeout = 200.milliseconds)
+
+            val failure = runCatching { publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now()) }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException && failure.message!!.contains("not written within"), "$failure")
+            assertNull(trains.feedTimes["tuAt"])
+        }
 }
