@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.realtime
 
+import org.litote.motis.client.model.Leg
 import org.litote.motis.client.model.StopTime
 
 /**
@@ -13,6 +14,12 @@ interface RealtimeOverlay {
 
     /** The stop times it patched, by index in [stopTimes], the others left as they are. Never fails: empty instead. */
     suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime>
+
+    /**
+     * The transit [leg] of a trip (trip_details) with the real time of the source, null when it patched nothing: the trip
+     * shown with the delays and cancellations of its departures. Never fails: null instead.
+     */
+    suspend fun patch(leg: Leg): Leg? = null
 
     /** Starts loading its data in the background, e.g. when a Lambda instance starts, without waiting for it. */
     fun prefetch() {

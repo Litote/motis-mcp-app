@@ -572,6 +572,16 @@ class MotisGateway(
         return StopTimes(body.copy(stopTimes = stopTimes), sources)
     }
 
+    /** [trip] with its transit legs patched by the overlays, in their order, as its departures are. */
+    private suspend fun withOverlays(trip: Itinerary): Itinerary {
+        if (overlays.isEmpty()) return trip
+        val legs = trip.legs.map { leg -> overlays.fold(leg) { acc, overlay -> overlay.patch(acc) ?: acc } }
+        if (legs == trip.legs) return trip
+        val start = legs.first().startTime
+        val end = legs.last().endTime
+        return trip.copy(legs = legs, startTime = start, endTime = end, duration = (end - start).inWholeSeconds)
+    }
+
     private suspend fun fetchStopTimes(query: StopTimesQuery): TimetableClient.StoptimesResponseBody =
         withLatinNames(
             query.language,
@@ -699,7 +709,8 @@ class MotisGateway(
                 timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = it).bodyOrFail()
             }
         // a train ends at its announced destination, its path cut before the repair of its shape
-        val trip = borrowShapes(listOf(repairShapes(body.onlyTrip(tripId).endingAtHeadsigns()) { withRepairedShapes(it) })).single()
+        val own = withOverlays(body.onlyTrip(tripId))
+        val trip = borrowShapes(listOf(repairShapes(own.endingAtHeadsigns()) { withRepairedShapes(it) })).single()
         return withAlerts(listOf(trip), language).single()
     }
 
