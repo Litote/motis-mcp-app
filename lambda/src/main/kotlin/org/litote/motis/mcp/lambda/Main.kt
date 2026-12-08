@@ -1,7 +1,6 @@
 package org.litote.motis.mcp.lambda
 
 import org.litote.motis.mcp.realtime.InstanceFreezes
-import com.asyncant.aws.lambda.runtime.runLambda
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
@@ -131,13 +130,13 @@ fun main() {
     if (System.getenv(LAMBDA_HANDLER_ENV) == REFRESH_HANDLER) {
         val refresh = createFeedRefreshLambda()
         logger.info { "Feed refresh Lambda started" }
-        runLambda { event, _ -> refresh.handle(event) }
+        serveLambda(refresh::handle)
     } else {
         val lambda = createMcpLambda()
         // an instance initialized ahead of its first invocation is frozen until it: its prefetch with it
         InstanceFreezes.mayFreeze()
         logger.info { "MCP Lambda started" }
-        runLambda { event, _ -> lambda.handle(event) }
+        serveLambda(lambda::handle)
     }
 }
 
