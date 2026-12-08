@@ -230,7 +230,7 @@ internal object SncfTrainItems {
 /**
  * Writes the trains of each feed refreshed to the [trains], only those changed since the last write: the attributes
  * written ([Written]: their hash and when, the generation of the table and the time of the feed) are kept in the [feeds]
- * store with the feeds. An attribute is written again after [rewriteAfter], before its [ttl] ends.
+ * store, between the refreshes. An attribute is written again after [rewriteAfter], before its [ttl] ends.
  *
  * One write of a feed at a time (see [SncfTrainStore.begin]), and never of a feed older than the one written: two
  * refreshes overlapping would each write the trains the other one did not see as changed.
