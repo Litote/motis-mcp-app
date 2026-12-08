@@ -77,6 +77,10 @@ private val TRANSIT_MODE_VALUES: List<Mode> = Mode.entries - NON_TRANSIT_MODES
 /** Transit modes accepted by the tools (MOTIS `Mode` values). */
 val TRANSIT_MODES: List<String> = TRANSIT_MODE_VALUES.map { it.serialName() }
 
+/** Modes of the trains: MOTIS `RAIL` also includes the metros (`SUBWAY`). */
+internal val TRAIN_MODES =
+    listOf(Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
+
 /**
  * Result of a tool: a short text for the model, structured data for the view (some hosts give it to the model too),
  * and [meta] for the view only: the bulky data the model does not need (e.g. the paths of the legs).
@@ -287,11 +291,20 @@ class Args(private val arguments: JsonObject, private val bounds: Map<String, Lo
                 ?: invalid("'$name' must be one of ${enumValues<E>().joinToString { it.name }}")
         }
 
-    fun modes(name: String): List<Mode>? =
-        stringList(name)?.map { value ->
-            TRANSIT_MODE_VALUES.firstOrNull { it.serialName().equals(value, ignoreCase = true) }
-                ?: invalid("unknown mode '$value' (expected one of ${TRANSIT_MODES.joinToString()})")
-        }
+    /**
+     * Transit modes of an argument. With [railIsTrains], `RAIL` is the trains only (see [TRAIN_MODES]): MOTIS also
+     * includes the metros in it, e.g. the metro B of Lyon on the board of the trains of Part-Dieu, or in the journeys by
+     * train only. Without, the MOTIS `RAIL`: the rail network of a map, its metros included.
+     */
+    fun modes(name: String, railIsTrains: Boolean = true): List<Mode>? {
+        val modes =
+            stringList(name)?.map { value ->
+                TRANSIT_MODE_VALUES.firstOrNull { it.serialName().equals(value, ignoreCase = true) }
+                    ?: invalid("unknown mode '$value' (expected one of ${TRANSIT_MODES.joinToString()})")
+            }
+        if (!railIsTrains) return modes
+        return modes?.flatMap { if (it == Mode.RAIL) TRAIN_MODES else listOf(it) }?.distinct()
+    }
 
     @PublishedApi
     internal fun invalid(message: String): Nothing = throw MotisToolException("Invalid argument: $message")
