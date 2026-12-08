@@ -190,9 +190,10 @@ The real-time feeds of the SNCF are refreshed out of the tool calls (`infra/feed
 function `<name>-feeds` (the same zip, handler `refresh`, 1024 MB) every minute for the trip updates, every 3 minutes for
 the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 2 minutes for the alerts, in the
 time zone of Paris, not between 1:00 and 4:00. It writes the trains that changed to the table `<name>-sncf-trains`
-(provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, and keeps what it wrote of each feed in
-the same table (item `state#<attribute>`, deflated, without expiry: 18 to 31 units a write, 2 to 5 % of the capacity of
-a refresh, read strongly consistent at the start of the next one): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
+(provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, at most 400 units a refresh whatever the
+feed (11 units a second over its 35 s: two refreshes at once within the capacity of the table), and keeps what it wrote
+of each feed in the same table (item `state#<attribute>`, deflated, without expiry: 18 to 31 units a write, 5 to 8 % of
+the capacity of a refresh, read eventually consistent at the start of the next one): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
 result in a single `BatchGetItem`, instead of downloading and parsing the feeds (3.4 s on average for the SIRI one, 16 %
 of timeouts). A feed not refreshed for 3, 10 and 30 minutes gives no real time: the MCP function no longer downloads
 the feeds. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3

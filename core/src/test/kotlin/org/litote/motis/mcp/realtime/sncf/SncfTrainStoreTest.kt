@@ -176,7 +176,7 @@ class SncfTrainStoreTest {
     @Test
     fun `the writes beyond the capacity of a refresh are left to the next ones`() =
         runBlocking {
-            val publisher = SncfTrainPublisher(trains, clock, unitsPerMinute = 2.0)
+            val publisher = SncfTrainPublisher(trains, clock, unitsPerRefresh = 2.0)
             val all = items("1" to "a", "2" to "b", "3" to "c")
 
             val first = publisher.publish(SncfFeed.TRIP_UPDATES, all, clock.now())
@@ -193,7 +193,7 @@ class SncfTrainStoreTest {
         runBlocking {
             SncfTrainPublisher(trains, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
             clock.now += 1.minutes
-            val publisher = SncfTrainPublisher(trains, clock, unitsPerMinute = 2.0)
+            val publisher = SncfTrainPublisher(trains, clock, unitsPerRefresh = 2.0)
 
             // 1 removed, 2 changed, 3 new: the removal and the new one first
             publisher.publish(SncfFeed.TRIP_UPDATES, items("2" to "B", "3" to "c"), clock.now())
@@ -310,7 +310,7 @@ class SncfTrainStoreTest {
         }
 
     @Test
-    fun `the capacity of a refresh follows the units consumed by write and the period of the feed`() =
+    fun `the capacity of a refresh follows the units consumed by write, not the period of the feed`() =
         runBlocking {
             // 2.5 units a write
             val costly =
@@ -320,10 +320,10 @@ class SncfTrainStoreTest {
                         return SncfTrainWrite(units = 2.5 * (set.size + removed.size))
                     }
                 }
-            val publisher = SncfTrainPublisher(costly, clock, unitsPerMinute = 4.0, batch = 1)
+            val publisher = SncfTrainPublisher(costly, clock, unitsPerRefresh = 12.0, batch = 1)
             val tracks = (1..10).associate { attribute("$it", SncfTrainItems.TRACKS) to "t$it".encodeToByteArray() }
 
-            // 3 minutes of tracks: 12 units, a first write of 2.5, then while 2.5 are left: 4 writes, 10 units
+            // 12 units, the tracks refreshed every 3 minutes too: a first write of 2.5, then while 2.5 are left: 4 writes, 10 units
             val result = publisher.publish(SncfFeed.TRACKS, tracks, clock.now())
 
             assertTrue(result.contains("4 set") && result.contains("6 deferred") && result.contains("10.0 units"), result)
@@ -334,7 +334,7 @@ class SncfTrainStoreTest {
         runBlocking {
             SncfTrainPublisher(trains, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
             clock.now += 12.hours + 1.minutes
-            val publisher = SncfTrainPublisher(trains, clock, unitsPerMinute = 1.0)
+            val publisher = SncfTrainPublisher(trains, clock, unitsPerRefresh = 1.0)
 
             // 1 not changed, older than rewriteAfter; 2 changed: 2 first, 1 deferred
             val result = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "B"), clock.now())
@@ -579,7 +579,7 @@ class SncfTrainStoreTest {
 
                     override suspend fun writeState(attribute: String, bytes: ByteArray): Double = trains.writeState(attribute, bytes) + 2.0
                 }
-            val publisher = SncfTrainPublisher(costly, clock, unitsPerMinute = 3.0)
+            val publisher = SncfTrainPublisher(costly, clock, unitsPerRefresh = 3.0)
             publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
 
             val result = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "b", "2" to "c"), clock.now())
