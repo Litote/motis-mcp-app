@@ -206,6 +206,12 @@ jobs:
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
 
+      # infra/bootstrap/ applied as committed: its roles and boundaries are those this configuration expects
+      - name: Check bootstrap/ is applied
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: infra/scripts/bootstrap-fingerprint.sh "$TF_STATE_BUCKET"
+
       - name: Terraform plan
         working-directory: infra
         # the variables of Terraform, shared with the apply below (YAML anchor)
@@ -287,6 +293,12 @@ jobs:
         uses: Litote/ci/.github/actions/setup-terraform@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
+
+      # infra/bootstrap/ applied as committed: its roles and boundaries are those this configuration expects
+      - name: Check bootstrap/ is applied
+        env:
+          TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: infra/scripts/bootstrap-fingerprint.sh "$TF_STATE_BUCKET"
 
       # planned first: the boundaries checked (as in the pull requests) against the plan applied
       - name: Terraform plan

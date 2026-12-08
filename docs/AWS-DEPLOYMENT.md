@@ -30,6 +30,13 @@ identity provider of the account; on an account without one, run it with `-var c
 keep that variable on every later apply: without it, Terraform would delete the provider it created (`prevent_destroy`
 makes that apply fail instead). To keep it, put `create_github_oidc_provider = true` in `infra/bootstrap/terraform.tfvars`
 (gitignored).
+
+A change of `bootstrap/` is applied by hand (`make bootstrap`), **before** the merge of its pull request: the plans of
+the pull requests and the deploys check that the configuration applied is the one committed (its fingerprint, kept by
+the apply in `bootstrap.sha256` of the state bucket, see `infra/scripts/bootstrap-fingerprint.sh`), and fail until then.
+A permission still needed by what runs before the deploy (the deploy role destroying a resource, a role of the code
+deployed now) is removed from `bootstrap/` by a later pull request, merged once the deploy is done: an addition and a
+removal in the same pull request would leave a time when one of them is missing.
 The roles trust the `sub` claim of the GitHub OIDC tokens: `github_sub_prefix` is the immutable prefix of this
 repository (`gh api repos/<owner>/<name>/actions/oidc/customization/sub`); for a fork, set your own (or `null` with
 legacy claims).
