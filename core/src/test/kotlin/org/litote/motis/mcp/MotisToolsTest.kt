@@ -103,7 +103,7 @@ class MotisToolsTest {
 
             val search = result.data(SearchResult.serializer())
             assertEquals(listOf("Lyon-Part-Dieu", "Gare Part-Dieu V.Merle", "Lyon Part Dieu (FR)"), search.matches.map { it.name })
-            assertTrue(result.text().lines().last().let { it.contains("id=\"be-sncb_8772319\"") && it.endsWith(" — Lyon no lines") }, result.text())
+            assertTrue(result.text().lines().last().let { it.contains("id=\"be-sncb_8772319\"") && it.endsWith("(45.76054,4.860201) no lines") }, result.text())
         }
     }
 
@@ -1626,6 +1626,7 @@ class MotisToolsTest {
         otherCity: String? = null,
         cityAt: Pair<Double, Double> = 45.75 to 4.83,
         byName: List<String> = emptyList(),
+        onMap: List<String>? = null,
     ) =
         MockMotis { request ->
             val params = request.url.parameters
@@ -1655,9 +1656,17 @@ class MotisToolsTest {
                         },
                     )
                 "/api/v6/stoptimes" -> respondJson(fixture("stoptimes"))
+                // without stations on the map: MOTIS fails, the stations found by name are used
+                "/api/v6/map/stops" ->
+                    onMap?.let { respondJson(it.joinToString(",", "[", "]")) }
+                        ?: respondJson("""{"error":"unavailable"}""", HttpStatusCode.InternalServerError)
                 else -> error("unexpected ${request.url}")
             }
         }
+
+    /** A station of the map ("/api/v6/map/stops"). */
+    private fun mapStation(id: String, name: String, lat: Double, lon: Double, vararg modes: String) =
+        """{"name":"$name","stopId":"$id","lat":$lat,"lon":$lon,"modes":[${modes.joinToString(",") { "\"$it\"" }}]}"""
 
     private fun station(id: String, name: String, lat: Double, lon: Double, vararg modes: String) =
         """{"type":"STOP","name":"$name","id":"$id","lat":$lat,"lon":$lon,"score":-22.0,"tokens":[],"areas":[],"modes":[${modes.joinToString(",") { "\"$it\"" }}]}"""
@@ -1754,6 +1763,95 @@ class MotisToolsTest {
             assertEquals(true, result.isError)
             val candidates = result.text().lines().filter { it.startsWith("- ") }.map { it.substringAfter("stopId=") }
             assertEquals(listOf("\"nord\"", "\"est\"", "\"lyon\""), candidates)
+        }
+    }
+
+    @Test
+    fun `the stations of the map around a city named after it complete those the geocoder finds`() {
+        val motis =
+            cityMotis(
+                "Paris",
+                station("nord", "Paris Nord", 45.7539, 4.8303, "HIGHSPEED_RAIL"),
+                onMap =
+                    listOf(
+                        // the same station as found by name, of another feed
+                        mapStation("nord-2", "Paris Gare du Nord", 45.7541, 4.8305, "HIGHSPEED_RAIL", "REGIONAL_RAIL"),
+                        mapStation("lyon", "Paris Gare de Lyon Hall 1 - 2", 45.745, 4.84, "HIGHSPEED_RAIL", "REGIONAL_RAIL"),
+                        mapStation("lyon-ch", "Paris Gare de Lyon", 45.7452, 4.8402, "HIGHSPEED_RAIL"),
+                        mapStation("saint-lazare", "Paris Saint-Lazare", 45.76, 4.82, "REGIONAL_RAIL"),
+                        // close to the city, not named after it
+                        mapStation("saint-denis", "Saint-Denis", 45.77, 4.83, "HIGHSPEED_RAIL"),
+                        // named after the city, too far
+                        mapStation("far", "Paris Far", 46.5, 4.83, "HIGHSPEED_RAIL"),
+                    ),
+            )
+        withMcpClient(motis) { client ->
+            val result = client.callTool("departures", mapOf("stop" to "Paris"))
+
+            assertEquals(true, result.isError)
+            val candidates = result.text().lines().filter { it.startsWith("- ") }.map { it.substringAfter("stopId=") }
+            assertEquals(listOf("\"nord\"", "\"lyon\""), candidates)
+            val map = motis.requests.first { it.url.encodedPath == "/api/v6/map/stops" }.url.parameters
+            assertEquals("true", map["grouped"])
+            // MOTIS (Transitous) reads the first mode only
+            assertEquals("REGIONAL_RAIL", map.getAll("modes")?.first())
+        }
+    }
+
+    @Test
+    fun `a station of the map named after the city in the language of the feed is one of its stations`() {
+        val motis =
+            cityMotis(
+                "München",
+                station("ost", "München Ost", 48.1274, 11.6046, "HIGHSPEED_RAIL"),
+                // "Munich Hbf" in French
+                onMap = listOf(mapStation("hbf", "München Hbf", 48.14023, 11.55834, "HIGHSPEED_RAIL", "REGIONAL_RAIL")),
+                cityAt = 48.137 to 11.575,
+            )
+        withMcpClient(motis) { client ->
+            val result = client.callTool("departures", mapOf("stop" to "München", "language" to "de"))
+
+            assertEquals(true, result.isError)
+            val candidates = result.text().lines().filter { it.startsWith("- ") }.map { it.substringAfter("stopId=") }
+            assertEquals(listOf("\"ost\"", "\"hbf\""), candidates)
+        }
+    }
+
+    @Test
+    fun `search_places of stops by a name lists a station of two feeds once`() {
+        val motis =
+            MockMotis { _ ->
+                respondJson(
+                    listOf(
+                        station("eurostar", "Paris Nord", 48.8809, 2.3553, "HIGHSPEED_RAIL"),
+                        station("sncf", "Paris Nord (FR)", 48.8801, 2.3549, "HIGHSPEED_RAIL", "REGIONAL_RAIL"),
+                        // the stops of a street, on each side: two stops
+                        station("bus-1", "Paris Nord", 48.8810, 2.3560, "BUS"),
+                        station("bus-2", "Paris Nord", 48.8811, 2.3561, "BUS"),
+                    ).joinToString(",", "[", "]"),
+                )
+            }
+        withMcpClient(motis) { client ->
+            val search = client.callTool("search_places", mapOf("text" to "Paris Nord", "types" to listOf("STOP"))).data(SearchResult.serializer())
+
+            assertEquals(listOf("eurostar", "bus-1", "bus-2"), search.matches.map { it.id })
+        }
+    }
+
+    @Test
+    fun `search_places does not repeat the area a stop is named after`() {
+        val area = """[{"name":"Paris","adminLevel":8.0,"matched":false,"default":true}]"""
+        val motis =
+            MockMotis { _ ->
+                respondJson(
+                    """[{"type":"STOP","name":"Paris-Est","id":"est","lat":48.877,"lon":2.359,"score":-20.0,"tokens":[],"areas":$area},""" +
+                        """{"type":"STOP","name":"Saint-Lazare","id":"lazare","lat":48.876,"lon":2.325,"score":-21.0,"tokens":[],"areas":$area}]""",
+                )
+            }
+        withMcpClient(motis) { client ->
+            val search = client.callTool("search_places", mapOf("text" to "Paris", "types" to listOf("STOP"))).data(SearchResult.serializer())
+
+            assertEquals(listOf(null, "Paris"), search.matches.map { it.area })
         }
     }
 

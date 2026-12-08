@@ -341,7 +341,8 @@ class MotisGateway(
         numResults: Int? = null,
         language: List<String>? = null,
     ): List<Match> {
-        val stops = geocode(text, listOf(LocationType.STOP), near, numResults, language)
+        // a station of two feeds listed once ("Paris Nord" and "Paris Nord (FR)" of the SNCB)
+        val stops = geocode(text, listOf(LocationType.STOP), near, numResults, language).withoutDuplicateStops()
         val cities = cityStations(text, near, language)
         if (cities.isEmpty()) return stops
         val stations = cities.flatMap { it.stations }
@@ -382,16 +383,58 @@ class MotisGateway(
     /**
      * Railway stations of [city], named [text], the main ones first (see [RAIL_RANKS]), each one once: a station of
      * two feeds (Marseille St Charles and Marseille-Saint-Charles) is kept once. The stops are searched again near the
-     * city: the geocoder ranks the stops named exactly [text] first, anywhere, its stations after them or not at all.
+     * city: the geocoder ranks the stops named exactly [text] first, anywhere, its stations after them or not at all,
+     * and misses some (Paris Gare de Lyon, Lille Flandres): the stations of the map around the city named after it
+     * complete them (see [mapStationsOf]).
      */
-    private suspend fun stationsOf(city: Match, text: String, language: List<String>?): CityStations {
-        val name = normalizeName(city.name)
-        val stations =
-            geocode(text, listOf(LocationType.STOP), latLon(city.lat, city.lon), CITY_STOP_CANDIDATES, language)
-                .filter { it.railRank() != null && distanceKm(it.lat, it.lon, city.lat, city.lon) <= DISTINCT_PLACES_KM }
-                .sortedBy { it.railRank() }
-                .withoutDuplicateStations(name)
-        return CityStations(name, stations)
+    private suspend fun stationsOf(city: Match, text: String, language: List<String>?): CityStations =
+        coroutineScope {
+            val name = normalizeName(city.name)
+            val byName = async { geocode(text, listOf(LocationType.STOP), latLon(city.lat, city.lon), CITY_STOP_CANDIDATES, language) }
+            val onMap = async { mapStationsOf(city, name, language) }
+            val stations =
+                (byName.await() + onMap.await())
+                    .filter { it.railRank() != null && distanceKm(it.lat, it.lon, city.lat, city.lon) <= DISTINCT_PLACES_KM }
+                    .sortedBy { it.railRank() }
+                    .withoutDuplicateStations(name)
+            CityStations(name, stations)
+        }
+
+    /**
+     * Railway stations of the map around [city], named [name] (normalized), whose name holds the name of the city
+     * ("Paris Gare de Lyon", not "Saint-Denis"), as matches of the geocoder: those of regional trains (see
+     * [CITY_STATION_MODES]), a station of high-speed trains only being found by name. Empty when MOTIS fails: the
+     * stations found by name are then used.
+     */
+    private suspend fun mapStationsOf(city: Match, name: String, language: List<String>?): List<Match> {
+        val bbox = BoundingBox.around(city.lat, city.lon, DISTINCT_PLACES_KM)
+        // grouped: the stations, not each of their platforms and stops (megabytes in Paris)
+        val stops =
+            try {
+                mapClient.stops(min = bbox.min, max = bbox.max, grouped = true, modes = CITY_STATION_MODES, language = language).bodyOrFail()
+            } catch (e: MotisToolException) {
+                logger.warn { "No stations on the map around \"${city.name}\": ${e.message}" }
+                return emptyList()
+            }
+        return stops.mapNotNull { stop ->
+            val id = stop.stopId ?: return@mapNotNull null
+            // the name of the feed ("London Paddington" in English) or written in French ("Gare de Lyon" of Paris)
+            val names = listOf(stop.name, StationNames.default.localize(stop.name, stop.lat, stop.lon, STATION_LANGUAGES.first()))
+            if (names.none { " $name " in " ${normalizeName(it)} " }) return@mapNotNull null
+            Match(
+                areas = emptyList(),
+                id = id,
+                importance = stop.importance,
+                lat = stop.lat,
+                lon = stop.lon,
+                modes = stop.modes,
+                name = stop.name,
+                score = 0.0,
+                tokens = emptyList(),
+                type = LocationType.STOP,
+                tz = stop.tz,
+            )
+        }
     }
 
     private suspend fun fetchGeocode(
@@ -944,22 +987,25 @@ class MotisGateway(
         /** A country or a feed after the name of a station: "Lille Flandres (FR)" of the SNCB. */
         private val TRAILING_PARENTHESIS = Regex("""\s*\([^)]*\)\s*$""")
 
+        /** The halls after the name of a station, normalized: "Paris Gare de Lyon Hall 1 - 2" is Paris Gare de Lyon. */
+        private val STATION_HALL = Regex("""( hall( \d+)*)+$""")
+
         /** "Gare de" before the name of a station, normalized: "Gare du Nord" is Paris Nord. */
         private val STATION_PREFIX = Regex("^gare (de |du |des |d )?")
 
         /**
          * Name of [station], of the city [city] (normalized), compared to the others: first the name of the station
          * whatever the feed ([StationNames.localize]: "NIMES" of the high-speed feed is "Nîmes Centre", "München Hbf"
-         * is "München Hauptbahnhof"), then without the city, the "Gare de" and a parenthesis, abbreviations written out
-         * ("Marseille St Charles" and "Marseille-Saint-Charles": "saint charles"). A station named after its city
-         * only, or followed by a word for station ("Strasbourg Bahnhof"), has the name of the city.
+         * is "München Hauptbahnhof"), then without the city, the "Gare de", a parenthesis and the halls, abbreviations
+         * written out ("Marseille St Charles" and "Marseille-Saint-Charles": "saint charles"). A station named after its
+         * city only, or followed by a word for station ("Strasbourg Bahnhof"), has the name of the city.
          */
         private fun stationKey(station: Match, city: String): String {
             val name = StationNames.default.localize(station.name, station.lat, station.lon, STATION_LANGUAGES.first())
             val key = normalizeName(name.replace(TRAILING_PARENTHESIS, "")).split(' ').joinToString(" ") { STATION_ABBREVIATIONS[it] ?: it }
             val place = key.removePrefix("$city ")
             if (place != key && place in STATION_WORDS) return city
-            return place.replace(STATION_PREFIX, "").ifEmpty { place }
+            return place.replace(STATION_PREFIX, "").replace(STATION_HALL, "").ifEmpty { place }
         }
 
         /** Whether the stations [a] and [b] of the city [city] (normalized) are one station: close and of the same name. */
@@ -973,6 +1019,24 @@ class MotisGateway(
         private fun List<Match>.withoutDuplicateStations(city: String): List<Match> =
             fold(mutableListOf()) { kept, station ->
                 if (kept.none { isSameStation(it, station, city) }) kept += station
+                kept
+            }
+
+        /**
+         * Stops of these modes on the map, for the stations of a city: regional trains first, MOTIS (Transitous) reading
+         * the first mode only when the modes are repeated, and the main stations of a city having regional trains.
+         */
+        private val CITY_STATION_MODES =
+            listOf(Mode.REGIONAL_RAIL, Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.SUBURBAN)
+
+        /**
+         * These stops found by name, a station of two feeds once (see [isSameStation], without city): "Paris Nord" of
+         * Eurostar and "Paris Nord (FR)" of the SNCF. The other stops of the same name, on each side of a street, are
+         * kept.
+         */
+        private fun List<Match>.withoutDuplicateStops(): List<Match> =
+            fold(mutableListOf()) { kept, stop ->
+                if (stop.railRank() == null || kept.none { it.railRank() != null && isSameStation(it, stop, "") }) kept += stop
                 kept
             }
 
