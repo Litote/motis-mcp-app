@@ -142,7 +142,7 @@ function FieldInput({
     return (
       <div className="viewer-field">
         <label htmlFor={id}>{t(field.label)}</label>
-        <PlaceInput id={id} name={field.name} required={required} value={value} onChange={onChange} mcp={mcp} />
+        <PlaceInput id={id} name={field.name} required={required} value={value} onChange={onChange} mcp={mcp} types={field.placeTypes} />
       </div>
     );
   }

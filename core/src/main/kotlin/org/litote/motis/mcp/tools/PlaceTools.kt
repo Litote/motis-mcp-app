@@ -58,16 +58,18 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boo
             if (coordinates != null) {
                 gateway.reverseGeocode(coordinates.first, coordinates.second, limit)
             } else {
-                gateway.geocode(
-                    text = text,
-                    types =
-                        args.stringList("types")?.mapNotNull { type ->
-                            LocationType.entries.firstOrNull { it.name.equals(type, ignoreCase = true) && it.name in LOCATION_TYPES }
-                        },
-                    near = args.string("near"),
-                    numResults = limit,
-                    language = args.stringList("language"),
-                )
+                val types =
+                    args.stringList("types")?.mapNotNull { type ->
+                        LocationType.entries.firstOrNull { it.name.equals(type, ignoreCase = true) && it.name in LOCATION_TYPES }
+                    }
+                val near = args.string("near")
+                val language = args.stringList("language")
+                if (types == listOf(LocationType.STOP)) {
+                    // the stops of a city: its railway stations first
+                    gateway.geocodeStops(text, near, limit, language)
+                } else {
+                    gateway.geocode(text = text, types = types, near = near, numResults = limit, language = language)
+                }
             }
                 // a stop without lines (e.g. a copy of a station in another feed) has no departures: after the others
                 .sortedBy { it.type == LocationType.STOP && it.modes.isNullOrEmpty() }

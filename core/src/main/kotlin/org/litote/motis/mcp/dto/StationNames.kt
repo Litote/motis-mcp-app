@@ -29,7 +29,7 @@ internal fun normalizeName(text: String): String {
  * Words meaning "station" after the name of a city, normalized: "Strasbourg Bahnhof" of the German feed is the station
  * of Strasbourg, not a station named so.
  */
-private val STATION_WORDS =
+internal val STATION_WORDS =
     setOf("bahnhof", "bf", "gare", "gare sncf", "station", "train station", "railway station", "estacion", "estacion de tren", "stazione")
 
 /**

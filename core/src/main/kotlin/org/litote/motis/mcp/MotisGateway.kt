@@ -39,7 +39,10 @@ import org.litote.motis.client.model.Reachable
 import org.litote.motis.client.model.RouteInfo
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.dto.LegGeometry
+import org.litote.motis.mcp.dto.STATION_LANGUAGES
+import org.litote.motis.mcp.dto.STATION_WORDS
 import org.litote.motis.mcp.dto.ShapeRepair
+import org.litote.motis.mcp.dto.StationNames
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
@@ -328,6 +331,69 @@ class MotisGateway(
             fetchGeocode(text, types, near, numResults, language)
         }
 
+    /**
+     * Stops matching [text], the railway stations of the city of that name first (see [cityStations]): "Lyon" gives
+     * Lyon Part-Dieu and Lyon Perrache, not the bus stops named Lyon of other cities, which the geocoder ranks first.
+     */
+    suspend fun geocodeStops(
+        text: String,
+        near: String? = null,
+        numResults: Int? = null,
+        language: List<String>? = null,
+    ): List<Match> {
+        val stops = geocode(text, listOf(LocationType.STOP), near, numResults, language)
+        val cities = cityStations(text, near, language)
+        if (cities.isEmpty()) return stops
+        val stations = cities.flatMap { it.stations }
+        val ids = stations.mapTo(HashSet()) { it.id }
+        // without the stations already listed, nor their copies of other feeds
+        return stations + stops.filter { stop -> stop.id !in ids && cities.none { it.isCopy(stop) } }
+    }
+
+    /** The railway [stations] of a city named [city] (normalized), the main ones first. */
+    private class CityStations(val city: String, val stations: List<Match>) {
+        /** Whether [stop] is a copy of one of the [stations] in another feed (see [isSameStation]). */
+        fun isCopy(stop: Match): Boolean = stop.railRank() != null && stations.any { isSameStation(it, stop, city) }
+
+        /** The main stations of the city, of the best rank. */
+        val main: List<Match> get() = stations.filter { it.railRank() == stations.first().railRank() }
+    }
+
+    /**
+     * Railway stations of the cities named [text], by city: the best match of [text] when it is a city, then the
+     * other cities of that name almost as likely (Lille, France and Lille, Belgium), those with stations only (the
+     * village of Lille, Belgium has none: Lille is Lille, France). Empty when the best match is not a city, with a
+     * [near] position, whose stops come first, or when MOTIS fails: the stops found by name are then used. See [stationsOf].
+     */
+    private suspend fun cityStations(text: String, near: String?, language: List<String>?): List<CityStations> {
+        if (near != null) return emptyList()
+        return try {
+            val matches = geocode(text, numResults = RESOLUTION_CANDIDATES, language = language).take(RESOLUTION_CANDIDATES)
+            val city = matches.firstOrNull()?.takeIf { it.isCity() } ?: return emptyList()
+            val rivals = matches.drop(1).filter { it.isCity() && it.isRivalOf(city) }
+            (listOf(city) + rivals).map { stationsOf(it, text, language) }.filter { it.stations.isNotEmpty() }
+        } catch (e: MotisToolException) {
+            // an improvement of the stops found by name: without it (a transient failure, the rate limit), these stops
+            logger.warn { "No stations of the city \"$text\": ${e.message}" }
+            emptyList()
+        }
+    }
+
+    /**
+     * Railway stations of [city], named [text], the main ones first (see [RAIL_RANKS]), each one once: a station of
+     * two feeds (Marseille St Charles and Marseille-Saint-Charles) is kept once. The stops are searched again near the
+     * city: the geocoder ranks the stops named exactly [text] first, anywhere, its stations after them or not at all.
+     */
+    private suspend fun stationsOf(city: Match, text: String, language: List<String>?): CityStations {
+        val name = normalizeName(city.name)
+        val stations =
+            geocode(text, listOf(LocationType.STOP), latLon(city.lat, city.lon), CITY_STOP_CANDIDATES, language)
+                .filter { it.railRank() != null && distanceKm(it.lat, it.lon, city.lat, city.lon) <= DISTINCT_PLACES_KM }
+                .sortedBy { it.railRank() }
+                .withoutDuplicateStations(name)
+        return CityStations(name, stations)
+    }
+
     private suspend fun fetchGeocode(
         text: String,
         types: List<LocationType>?,
@@ -389,40 +455,50 @@ class MotisGateway(
                 numResults = RESOLUTION_CANDIDATES,
                 language = language,
             ).take(RESOLUTION_CANDIDATES)
+        // the stop of a city: one of its main railway stations, several of them (or of several cities) being as likely;
+        // not for a stop id, which the geocoder does not search
+        if (stopsOnly && !STOP_ID.matches(input)) {
+            val cities = cityStations(input, near, language)
+            val main = cities.flatMap { it.main }.take(RESOLUTION_CANDIDATES)
+            if (main.size > 1) throw ambiguous(input, argument, stopArgument, main)
+            main.singleOrNull()?.let { return resolved(it, cities.flatMap { city -> city.stations }) }
+        }
         // not a name: a stop id maybe (the geocoder does not search ids)
         val best = matches.firstOrNull() ?: return stop(input) ?: throw MotisToolException("No place found for \"$input\"", ToolErrorKind.NOT_FOUND)
         // a mere stop of that name (La Rochelle, a stop of Juilly) is not the intended place when the best match is a city
         val bestIsCity = best.isCityIn(matches)
         val candidates =
             (listOf(best) + matches.drop(1).filter { it.isRivalOf(best) && (!bestIsCity || it.isCityIn(matches)) }).closeTo(near)
-        if (candidates.size > 1) {
-            throw AmbiguousPlaceException(
-                candidates.joinToString(
-                    "\n",
-                    "\"$input\" ('$argument') is ambiguous, candidates:\n",
-                    "\nCall this tool again with the argument of the intended candidate (no other tool is needed), or " +
-                        "ask the user which one they mean when the conversation does not tell.",
-                ) { m ->
-                    val dto = m.toDto()
-                    // a place other than a stop keeps its name: a city is still a city (journeys from/to its stations)
-                    val retry = if (m.type == LocationType.STOP) "$stopArgument=\"${m.id}\"" else "$argument=\"${m.name}@${latLon(m.lat, m.lon)}\""
-                    "- ${dto.name}${dto.area?.let { " — $it" } ?: ""} (${latLon(m.lat, m.lon)}): $retry"
-                },
-                input,
-                argument,
-                candidates.map { m ->
-                    val dto = m.toDto()
-                    PlaceCandidate(
-                        dto.name,
-                        dto.area,
-                        listOfNotNull(dto.name, dto.area?.takeIf { it != dto.name }).joinToString(", "),
-                        "${m.name}@${latLon(m.lat, m.lon)}",
-                    )
-                },
-            )
-        }
+        if (candidates.size > 1) throw ambiguous(input, argument, stopArgument, candidates)
         return resolved(candidates.single(), matches)
     }
+
+    /** [input], the value of [argument], matches the [candidates] equally well: the retry of each one in the message. */
+    private fun ambiguous(input: String, argument: String, stopArgument: String, candidates: List<Match>): AmbiguousPlaceException =
+        AmbiguousPlaceException(
+            candidates.joinToString(
+                "\n",
+                "\"$input\" ('$argument') is ambiguous, candidates:\n",
+                "\nCall this tool again with the argument of the intended candidate (no other tool is needed), or " +
+                    "ask the user which one they mean when the conversation does not tell.",
+            ) { m ->
+                val dto = m.toDto()
+                // a place other than a stop keeps its name: a city is still a city (journeys from/to its stations)
+                val retry = if (m.type == LocationType.STOP) "$stopArgument=\"${m.id}\"" else "$argument=\"${m.name}@${latLon(m.lat, m.lon)}\""
+                "- ${dto.name}${dto.area?.let { " — $it" } ?: ""} (${latLon(m.lat, m.lon)}): $retry"
+            },
+            input,
+            argument,
+            candidates.map { m ->
+                val dto = m.toDto()
+                PlaceCandidate(
+                    dto.name,
+                    dto.area,
+                    listOfNotNull(dto.name, dto.area?.takeIf { it != dto.name }).joinToString(", "),
+                    "${m.name}@${latLon(m.lat, m.lon)}",
+                )
+            },
+        )
 
     /**
      * The place named [name] at [coordinates], from the geocoder: the closest match, if close enough. Else the
@@ -828,6 +904,77 @@ class MotisGateway(
          * homonyms by less than 0.8 (Brest, Belarus before Brest, France by 0.75 in French).
          */
         private const val AMBIGUOUS_SCORE_GAP = 1.0
+
+        /** Stops searched near a city for its railway stations: those named after it, among the other stops of that name. */
+        private const val CITY_STOP_CANDIDATES = 30
+
+        /**
+         * Rank of the railway modes of a station, the main ones first: high speed before the other long distance
+         * trains, Marseille-Saint-Charles before Marseille-Blancarde, where a few Intercités stop.
+         */
+        private val RAIL_RANKS =
+            mapOf(
+                Mode.HIGHSPEED_RAIL to 0,
+                Mode.LONG_DISTANCE to 1,
+                Mode.NIGHT_RAIL to 1,
+                Mode.REGIONAL_FAST_RAIL to 2,
+                Mode.REGIONAL_RAIL to 2,
+                Mode.SUBURBAN to 3,
+            )
+
+        /** Rank of this stop as a railway station (see [RAIL_RANKS]), null when no train stops there. */
+        private fun Match.railRank(): Int? = modes?.mapNotNull { RAIL_RANKS[it] }?.minOrNull()
+
+        /**
+         * Distance under which two stations of the same name are one station of two feeds: Lille Flandres of the SNCF
+         * and of the SNCB are 430 m apart. Two stations that close keep their names apart: Paris Nord and Paris-Est
+         * (520 m), Lille Flandres and Lille Europe (500 m).
+         */
+        private const val SAME_STATION_KM = 1.0
+
+        /** Abbreviations of the names of the stations, normalized, by their word. */
+        private val STATION_ABBREVIATIONS = mapOf("st" to "saint", "ste" to "sainte", "hbf" to "hauptbahnhof", "bf" to "bahnhof")
+
+        /**
+         * A stop id given as a stop name: a feed and its id, without space ("fr-horaires-sncf_FR::LMU:…", "be-sncb_S8814001"),
+         * never the name of a city.
+         */
+        private val STOP_ID = Regex("""[^\s]*[_:][^\s]*""")
+
+        /** A country or a feed after the name of a station: "Lille Flandres (FR)" of the SNCB. */
+        private val TRAILING_PARENTHESIS = Regex("""\s*\([^)]*\)\s*$""")
+
+        /** "Gare de" before the name of a station, normalized: "Gare du Nord" is Paris Nord. */
+        private val STATION_PREFIX = Regex("^gare (de |du |des |d )?")
+
+        /**
+         * Name of [station], of the city [city] (normalized), compared to the others: first the name of the station
+         * whatever the feed ([StationNames.localize]: "NIMES" of the high-speed feed is "Nîmes Centre", "München Hbf"
+         * is "München Hauptbahnhof"), then without the city, the "Gare de" and a parenthesis, abbreviations written out
+         * ("Marseille St Charles" and "Marseille-Saint-Charles": "saint charles"). A station named after its city
+         * only, or followed by a word for station ("Strasbourg Bahnhof"), has the name of the city.
+         */
+        private fun stationKey(station: Match, city: String): String {
+            val name = StationNames.default.localize(station.name, station.lat, station.lon, STATION_LANGUAGES.first())
+            val key = normalizeName(name.replace(TRAILING_PARENTHESIS, "")).split(' ').joinToString(" ") { STATION_ABBREVIATIONS[it] ?: it }
+            val place = key.removePrefix("$city ")
+            if (place != key && place in STATION_WORDS) return city
+            return place.replace(STATION_PREFIX, "").ifEmpty { place }
+        }
+
+        /** Whether the stations [a] and [b] of the city [city] (normalized) are one station: close and of the same name. */
+        private fun isSameStation(a: Match, b: Match, city: String): Boolean =
+            distanceKm(a.lat, a.lon, b.lat, b.lon) <= SAME_STATION_KM && stationKey(a, city) == stationKey(b, city)
+
+        /**
+         * These stations of the city [city] (normalized), each one once: the first one of those close and of the same
+         * name (see [stationKey]), only these, a mere neighbor being another station.
+         */
+        private fun List<Match>.withoutDuplicateStations(city: String): List<Match> =
+            fold(mutableListOf()) { kept, station ->
+                if (kept.none { isSameStation(it, station, city) }) kept += station
+                kept
+            }
 
         /** Distance beyond which two matches are different places (closer: entrances or platforms of one place). */
         private const val DISTINCT_PLACES_KM = 10.0
