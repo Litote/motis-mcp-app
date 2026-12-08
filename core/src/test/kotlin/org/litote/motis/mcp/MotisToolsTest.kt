@@ -103,7 +103,7 @@ class MotisToolsTest {
 
             val search = result.data(SearchResult.serializer())
             assertEquals(listOf("Lyon-Part-Dieu", "Gare Part-Dieu V.Merle", "Lyon Part Dieu (FR)"), search.matches.map { it.name })
-            assertTrue(result.text().lines().last().let { it.contains("id=\"be-sncb_8772319\"") && it.endsWith(" — Lyon no lines") }, result.text())
+            assertTrue(result.text().lines().last().let { it.contains("id=\"be-sncb_8772319\"") && it.endsWith("(45.76054,4.860201) no lines") }, result.text())
         }
     }
 
@@ -1816,6 +1816,23 @@ class MotisToolsTest {
             val search = client.callTool("search_places", mapOf("text" to "Paris Nord", "types" to listOf("STOP"))).data(SearchResult.serializer())
 
             assertEquals(listOf("eurostar", "bus-1", "bus-2"), search.matches.map { it.id })
+        }
+    }
+
+    @Test
+    fun `search_places does not repeat the area a stop is named after`() {
+        val area = """[{"name":"Paris","adminLevel":8.0,"matched":false,"default":true}]"""
+        val motis =
+            MockMotis { _ ->
+                respondJson(
+                    """[{"type":"STOP","name":"Paris-Est","id":"est","lat":48.877,"lon":2.359,"score":-20.0,"tokens":[],"areas":$area},""" +
+                        """{"type":"STOP","name":"Saint-Lazare","id":"lazare","lat":48.876,"lon":2.325,"score":-21.0,"tokens":[],"areas":$area}]""",
+                )
+            }
+        withMcpClient(motis) { client ->
+            val search = client.callTool("search_places", mapOf("text" to "Paris", "types" to listOf("STOP"))).data(SearchResult.serializer())
+
+            assertEquals(listOf(null, "Paris"), search.matches.map { it.area })
         }
     }
 

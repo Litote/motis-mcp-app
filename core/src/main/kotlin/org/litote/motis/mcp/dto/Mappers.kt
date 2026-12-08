@@ -93,9 +93,15 @@ private val REGION_LEVELS = listOf(4.0, 6.0, 2.0)
 /**
  * Area of a match: its areas matched or by default, but the match itself. A city is its own default area ("Versailles"),
  * also given beside the region matched by "Versailles, Île-de-France": its region instead (Île-de-France, Kentucky),
- * telling it from the other cities of its name.
+ * telling it from the other cities of its name. None for a stop whose name holds it: "Paris-Est", not "Paris-Est —
+ * Paris", like "Paris Gare de Lyon".
  */
 fun Match.areaName(): String? {
+    val area = ownOrRegionArea() ?: return null
+    return area.takeUnless { type == LocationType.STOP && " ${normalizeName(area)} " in " ${normalizeName(name)} " }
+}
+
+private fun Match.ownOrRegionArea(): String? {
     val own = areas.filter { it.default == true || it.matched }.map { it.name }.distinct()
     val others = own - name
     if (others.isNotEmpty()) return others.joinToString(", ")
