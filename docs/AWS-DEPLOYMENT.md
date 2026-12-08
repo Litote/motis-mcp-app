@@ -193,14 +193,16 @@ time zone of Paris, not between 1:00 and 4:00. It writes the trains that changed
 (provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, at most 400 units a refresh whatever the
 feed (11 units a second over its 35 s: two refreshes at once within the capacity of the table), and keeps what it wrote
 of each feed in the same table (item `state#<attribute>`, deflated, without expiry: 18 to 31 units a write, 5 to 8 % of
-the capacity of a refresh, read eventually consistent at the start of the next one): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
+the capacity of a refresh, read strongly consistent at the start of the next one): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
 result in a single `BatchGetItem`, instead of downloading and parsing the feeds (3.4 s on average for the SIRI one, 16 %
 of timeouts). A feed not refreshed for 3, 10 and 30 minutes gives no real time: the MCP function no longer downloads
 the feeds. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
 times in a period of 15 minutes (all feeds together), `<name>-sncf-trains-not-published` when the trains are not written
 to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled. About 80 000 invocations a month, with the always-free tier of Lambda, and
 the writes of the state within the provisioned capacity of the table (no S3 request any more). A table emptied or replaced loses the state with the trains: the next refresh of each feed writes
-them all again, over a few minutes. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
+them all again, within 400 units a refresh: about 15 minutes for the trip updates, up to about an hour for the tracks and
+the alerts (every 3 minutes), each feed giving no real time until all its trains are written. So does the first deploy
+of the state in the table, the state kept before in S3 not carried over. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
 `<name>-feeds-boundary` and `<name>-feeds-scheduler-boundary` of `bootstrap/`: on an account bootstrapped before, run
 `make bootstrap` before the next deploy.
 

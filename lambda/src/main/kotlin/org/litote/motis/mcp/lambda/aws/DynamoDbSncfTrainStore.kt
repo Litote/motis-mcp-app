@@ -194,10 +194,10 @@ class DynamoDbSncfTrainStore(
     }
 
     /**
-     * Read eventually consistent: half the units of a strongly consistent read (2.5 to 4 for 18 to 31 kB), the three
-     * refreshes reading at once with the tool calls. The previous refresh of the feed wrote it before ending its lease
-     * (see [begin]), at least seconds before: a state read before it is visible (rare) only writes again the trains it
-     * wrote, and leaves to their expiry the attributes it set that are gone from the feed since.
+     * Read strongly consistent: the previous refresh may have run in another instance, a moment ago. A state read before
+     * it is visible would leave to their expiry (24 h) the attributes it set that are gone from the feed since, a train
+     * gone from the feed then served. 5 to 8 units for 18 to 31 kB, two refreshes at most reading at once
+     * (infra/feeds.tf).
      */
     override suspend fun readState(attribute: String): SncfTrainState? {
         val key = stateKey(attribute)
@@ -205,6 +205,7 @@ class DynamoDbSncfTrainStore(
             client.getItem {
                 tableName = table
                 this.key = mapOf(K to AttributeValue.S(key))
+                consistentRead = true
             }.item?.get(STATE)?.asB() ?: return null
         return SncfTrainState(inflate(value), writeUnits(key, value))
     }
