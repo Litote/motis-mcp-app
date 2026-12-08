@@ -120,6 +120,10 @@ val nativeCompileKey by tasks.registering {
     val buildFiles = files(
         rootProject.file("gradle/libs.versions.toml"),
         rootProject.file("gradle/wrapper/gradle-wrapper.properties"),
+        rootProject.file("gradle.properties"),
+        rootProject.file("settings.gradle.kts"),
+        rootProject.file("build.gradle.kts"),
+        project(":core").file("build.gradle.kts"),
         file("build.gradle.kts"),
     )
     val keyFile = layout.buildDirectory.file("native-compile-key.txt")

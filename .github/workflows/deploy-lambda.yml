@@ -92,8 +92,8 @@ jobs:
 
       # The native image (~2 min) restored when what native-image compiles is unchanged (e.g. a change of infra/ or of
       # web/ only), keyed on the hash of its inputs (:lambda:nativeCompileKey). The version of the server is not in it,
-      # but given by Terraform (MOTIS_APP_VERSION). Only a push to main writes the cache, which pull requests read
-      # (theirs would evict it).
+      # but given by Terraform (MOTIS_APP_VERSION). Only main writes the cache (a push or a manual deploy), which pull
+      # requests read (theirs would evict it).
       - name: Native image cache key
         id: native-key
         run: |
@@ -118,7 +118,7 @@ jobs:
           fi
 
       - name: Save the native image
-        if: github.event_name == 'push' && steps.native-cache.outputs.cache-hit != 'true'
+        if: github.event_name != 'pull_request' && steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: lambda/build/native/nativeCompile
@@ -242,8 +242,9 @@ jobs:
         env: &terraform-env
           TF_VAR_aws_region: ${{ vars.AWS_REGION }}
           TF_VAR_motis_app_contact: ${{ vars.MOTIS_APP_CONTACT }}
-          # in the version announced by the functions, after the release (infra/main.tf)
-          TF_VAR_commit_sha: ${{ github.sha }}
+          # in the version announced by the functions, after the release (infra/main.tf). On a pull request, its head
+          # rather than the merge commit of refs/pull/N/merge, which is never deployed
+          TF_VAR_commit_sha: ${{ github.event.pull_request.head.sha || github.sha }}
           TF_VAR_tile_url: ${{ vars.MOTIS_TILE_URL }}
           TF_VAR_tile_attribution: ${{ vars.MOTIS_TILE_ATTRIBUTION }}
           # vector tiles, e.g. the Protomaps hosted API: the URL contains its key (docs/AWS-DEPLOYMENT.md)
