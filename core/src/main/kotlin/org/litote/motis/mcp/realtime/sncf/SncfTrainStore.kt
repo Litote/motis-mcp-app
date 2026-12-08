@@ -297,7 +297,6 @@ class SncfTrainPublisher(
         now: Instant,
         generation: String,
     ): String {
-        val deadline = started + budget
         val read =
             try {
                 read(feed, generation)
@@ -307,6 +306,43 @@ class SncfTrainPublisher(
         if (read.feedTime != null && read.feedTime > feedTime) return "not written, the feed of ${read.feedTime} written already"
         val written = read.attributes
         val hashes = items.mapValues { (_, bytes) -> hash(bytes) }
+        val plan = plan(written, items, hashes, now)
+        val writes = write(plan.steps, unitsPerMinute * feed.period.inWholeMinutes, started + budget, now)
+        val removedNow = plan.removed.filter(writes::written).toSet()
+        val setNow = plan.set.filter(writes::written)
+        // an attribute not written (failed or deferred) keeps its previous state, if any: changed or old, written again
+        val next = written - removedNow + setNow.associateWith { State(hashes.getValue(it), now) }
+        feeds.write(writtenKey(feed), encode(next, generation, maxOf(feedTime, read.feedTime ?: feedTime)))
+        val pending = plan.steps.flatten().map { it.first }
+        val deferred = pending.count { it !in writes.done }
+        // an attribute not changed and not written again holds back the time of the feed only when expiring soon
+        val complete =
+            pending.none { a ->
+                !writes.written(a) && (a !in plan.kept || written.getValue(a).at + ttl <= now + EXPIRY_MARGIN)
+            }
+        if (complete) trains.writeFeedTime(SncfTrainItems.attribute(feed) + "At", feedTime)
+        return "${items.size} attributes, ${setNow.size} set, ${removedNow.size} removed, ${writes.failed.size} failed" +
+            (if (deferred > 0) ", $deferred deferred" else "") +
+            (if (complete) "" else ", feed time not written") +
+            ", ${String.format(Locale.ROOT, "%.1f", writes.units)} units, in ${started.elapsedNow()} since the start of the refresh" +
+            (writes.error?.let { " ($it)" } ?: "")
+    }
+
+    /** The writes of a refresh, in [steps] (see [plan]): a value to set, or null to remove. */
+    private class Plan(
+        val steps: List<List<Pair<SncfTrainAttribute, ByteArray?>>>,
+        val removed: List<SncfTrainAttribute>,
+        val set: List<SncfTrainAttribute>,
+        val kept: Set<SncfTrainAttribute>,
+    )
+
+    /** The writes of [items] at [now], the attributes [written] before, of [hashes], in the order of their steps. */
+    private fun plan(
+        written: Map<SncfTrainAttribute, State>,
+        items: Map<SncfTrainAttribute, ByteArray>,
+        hashes: Map<SncfTrainAttribute, Long>,
+        now: Instant,
+    ): Plan {
         val (removedAlerts, removedTrains) = (written.keys - items.keys).sortedWith(BY_KEY).partition(::isAlert)
         val (kept, changed) =
             items.keys
@@ -314,35 +350,44 @@ class SncfTrainPublisher(
                 .sortedWith(compareBy<SncfTrainAttribute> { written[it]?.at }.then(BY_KEY))
                 .partition { written[it]?.hash == hashes[it] }
         val (changedAlerts, changedTrains) = changed.partition(::isAlert)
-        val steps: List<List<Pair<SncfTrainAttribute, ByteArray?>>> =
-            listOf(
-                removedTrains.map { it to null },
-                changedAlerts.map { it to items.getValue(it) },
-                changedTrains.map { it to items.getValue(it) },
-                removedAlerts.map { it to null },
-                kept.map { it to items.getValue(it) },
-            )
-        val maxUnits = unitsPerMinute * feed.period.inWholeMinutes
+        return Plan(
+            steps =
+                listOf(
+                    removedTrains.map { it to null },
+                    changedAlerts.map { it to items.getValue(it) },
+                    changedTrains.map { it to items.getValue(it) },
+                    removedAlerts.map { it to null },
+                    kept.map { it to items.getValue(it) },
+                ),
+            removed = removedTrains + removedAlerts,
+            set = changed + kept,
+            kept = kept.toSet(),
+        )
+    }
+
+    /** What the writes of a refresh did: the attributes [done] (written or [failed]), the [units] consumed. */
+    private class Writes {
         val done = mutableSetOf<SncfTrainAttribute>()
         val failed = mutableSetOf<SncfTrainAttribute>()
         var units = 0.0
-        var writes = 0
+        var count = 0
         var error: String? = null
-        val batches =
-            sequence {
-                for (step in steps) {
-                    var rest = step
-                    while (rest.isNotEmpty()) {
-                        // a write of one unit at least, the units consumed so far by write beyond
-                        val perWrite = if (units > 0) maxOf(1.0, units / writes) else 1.0
-                        val size = minOf(batch, rest.size, floor((maxUnits - units) / perWrite).toInt())
-                        if (size <= 0) return@sequence
-                        yield(rest.take(size))
-                        rest = rest.drop(size)
-                    }
-                }
-            }
-        for (chunk in batches) {
+
+        fun written(attribute: SncfTrainAttribute): Boolean = attribute in done && attribute !in failed
+
+        /** Units of a write: one at least, the units consumed so far by write beyond. */
+        fun unitsByWrite(): Double = if (units > 0) maxOf(1.0, units / count) else 1.0
+    }
+
+    /** Writes [steps] by batches, within [maxUnits] and until [deadline], a batch running then cut. */
+    private suspend fun write(
+        steps: List<List<Pair<SncfTrainAttribute, ByteArray?>>>,
+        maxUnits: Double,
+        deadline: TimeMark,
+        now: Instant,
+    ): Writes {
+        val writes = Writes()
+        for (chunk in batches(steps, maxUnits, writes)) {
             val remaining = -deadline.elapsedNow()
             if (!remaining.isPositive()) break
             // cut: what it wrote unknown, its attributes not written (written or removed again by the next refresh)
@@ -355,36 +400,38 @@ class SncfTrainPublisher(
                     )
                 }
             if (result == null) {
-                error = error ?: "a batch cut after $budget"
+                writes.error = writes.error ?: "a batch cut after $budget"
                 break
             }
-            done += chunk.map { it.first }
-            failed += result.failed
-            writes += chunk.size
-            units += result.units
-            error = error ?: result.error
+            writes.done += chunk.map { it.first }
+            writes.failed += result.failed
+            writes.count += chunk.size
+            writes.units += result.units
+            writes.error = writes.error ?: result.error
         }
-        val removed = removedTrains + removedAlerts
-        val removedNow = removed.filter { it in done && it !in failed }.toSet()
-        val setNow = (changed + kept).filter { it in done && it !in failed }
-        // an attribute not written (failed or deferred) keeps its previous state, if any: changed or old, written again
-        val next = written - removedNow + setNow.associateWith { State(hashes.getValue(it), now) }
-        feeds.write(writtenKey(feed), encode(next, generation, maxOf(feedTime, read.feedTime ?: feedTime)))
-        val pending = steps.flatten().map { it.first }
-        val deferred = pending.count { it !in done }
-        val keptSet = kept.toSet()
-        val missing =
-            pending.filter { a ->
-                (a !in done || a in failed) && (a !in keptSet || written.getValue(a).at + ttl <= now + EXPIRY_MARGIN)
-            }
-        val complete = missing.isEmpty()
-        if (complete) trains.writeFeedTime(SncfTrainItems.attribute(feed) + "At", feedTime)
-        return "${items.size} attributes, ${setNow.size} set, ${removedNow.size} removed, ${failed.size} failed" +
-            (if (deferred > 0) ", $deferred deferred" else "") +
-            (if (complete) "" else ", feed time not written") +
-            ", ${String.format(Locale.ROOT, "%.1f", units)} units, in ${started.elapsedNow()} since the start of the refresh" +
-            (error?.let { " ($it)" } ?: "")
+        return writes
     }
+
+    /**
+     * The batches of [steps], each step in batches of its own, as long as the units left by [maxUnits] suffice at the
+     * units by write of [writes] so far (read as the batches are written).
+     */
+    private fun batches(
+        steps: List<List<Pair<SncfTrainAttribute, ByteArray?>>>,
+        maxUnits: Double,
+        writes: Writes,
+    ): Sequence<List<Pair<SncfTrainAttribute, ByteArray?>>> =
+        sequence {
+            for (step in steps) {
+                var rest = step
+                while (rest.isNotEmpty()) {
+                    val size = minOf(batch, rest.size, floor((maxUnits - writes.units) / writes.unitsByWrite()).toInt())
+                    if (size <= 0) return@sequence
+                    yield(rest.take(size))
+                    rest = rest.drop(size)
+                }
+            }
+        }
 
     /**
      * The attributes written of [feed] in the table of [generation], none when never written; [StateNotRead] when not
