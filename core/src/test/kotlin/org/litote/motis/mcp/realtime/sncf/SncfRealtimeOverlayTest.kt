@@ -17,6 +17,10 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.litote.motis.client.client.TimetableClient
+import org.litote.motis.client.model.EncodedPolyline
+import org.litote.motis.client.model.Itinerary
+import org.litote.motis.client.model.Leg
+import org.litote.motis.client.model.Mode
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.MockMotis
 import org.litote.motis.mcp.MotisGateway
@@ -119,6 +123,32 @@ class SncfRealtimeOverlayTest {
         )
     }
 
+    /** Leg of the trip of [stopTime] from its stop to its last next stop, without real time, as MOTIS gives a trip. */
+    private fun legOf(stopTime: StopTime): Leg {
+        val next = stopTime.nextStops!!
+        val start = stopTime.place.scheduledDeparture!!
+        val end = next.last().scheduledArrival!!
+        return Leg(
+            duration = (end - start).inWholeSeconds,
+            startTime = start,
+            endTime = end,
+            scheduledStartTime = start,
+            scheduledEndTime = end,
+            from = stopTime.place.copy(departure = start, cancelled = null),
+            to = next.last().copy(arrival = end, cancelled = null),
+            intermediateStops = next.dropLast(1).map { it.copy(arrival = it.scheduledArrival, departure = it.scheduledDeparture, cancelled = null) },
+            legGeometry = EncodedPolyline(length = 0, points = "", precision = 6),
+            mode = Mode.REGIONAL_RAIL,
+            realTime = false,
+            scheduled = true,
+            tripId = stopTime.tripId,
+            tripShortName = stopTime.tripShortName,
+        )
+    }
+
+    /** The first departure without real time with next stops: a trip of at least one intermediate stop. */
+    private val tripStopTime get() = stopTimes.first { !it.realTime && it.nextStops.orEmpty().size >= 2 }
+
     private fun encode(vararg entities: FeedEntity): ByteArray =
         ProtoBuf.encodeToByteArray(FeedMessage.serializer(), FeedMessage(FeedHeader(timestamp = 1793437000), entities.toList()))
 
@@ -172,6 +202,60 @@ class SncfRealtimeOverlayTest {
 
             assertTrue(patched.getValue(0).tripCancelled)
             assertTrue(patched.getValue(1).cancelled)
+        }
+
+    @Test
+    fun `the stops of a cancelled trip are all cancelled in its details`() =
+        runBlocking {
+            val st = tripStopTime
+            val patched = overlay { encode(feedOf(st, 0, cancelled = true)) }.patch(legOf(st))!!
+
+            assertTrue(patched.realTime)
+            assertEquals(true, patched.cancelled)
+            assertTrue((listOf(patched.from) + patched.intermediateStops!! + patched.to).all { it.cancelled == true })
+        }
+
+    @Test
+    fun `the delays of a trip are applied to its details`() =
+        runBlocking {
+            val st = tripStopTime
+            val leg = legOf(st)
+            val patched = overlay { encode(feedOf(st, delay = 600)) }.patch(leg)!!
+
+            assertTrue(patched.realTime)
+            assertEquals(leg.startTime + 10.minutes, patched.startTime)
+            assertEquals(leg.endTime + 10.minutes, patched.endTime)
+            assertEquals(leg.intermediateStops!!.map { it.scheduledArrival!! + 10.minutes }, patched.intermediateStops!!.map { it.arrival })
+            assertTrue((listOf(patched.from) + patched.intermediateStops!! + patched.to).none { it.cancelled == true })
+        }
+
+    @Test
+    fun `a trip with real time in MOTIS, or not in the feed, is left as it is`() =
+        runBlocking {
+            val st = tripStopTime
+            val overlay = overlay { encode(feedOf(st, 0, cancelled = true)) }
+
+            assertNull(overlay.patch(legOf(st).copy(realTime = true)))
+            assertNull(overlay.patch(legOf(st).copy(tripShortName = "1")))
+        }
+
+    @Test
+    fun `the trip details of the gateway have the cancellation of the SNCF feed`() =
+        runBlocking {
+            val st = tripStopTime
+            val itinerary = Itinerary(id = "trip", duration = 0, transfers = 0, legs = listOf(legOf(st)),
+                startTime = st.place.scheduledDeparture!!, endTime = st.nextStops!!.last().scheduledArrival!!)
+            val motis = MockMotis { request ->
+                if (request.url.encodedPath.endsWith("/trip")) respondJson(Json.encodeToString(Itinerary.serializer(), itinerary))
+                else respond("", HttpStatusCode.NotFound)
+            }
+            val config = MotisMcpConfig(contact = "https://example.org/tests")
+            val gateway = MotisGateway(config.clientConfiguration(motis.engine), overlays = listOf(overlay { encode(feedOf(st, 0, cancelled = true)) }))
+
+            val leg = gateway.trip(st.tripId).legs.single()
+
+            assertEquals(true, leg.cancelled)
+            assertTrue((listOf(leg.from) + leg.intermediateStops!! + leg.to).all { it.cancelled == true })
         }
 
     @Test

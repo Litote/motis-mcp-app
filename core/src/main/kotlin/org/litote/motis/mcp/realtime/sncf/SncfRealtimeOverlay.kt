@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.ExperimentalSerializationApi
+import org.litote.motis.client.model.Leg
 import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.realtime.CachedFeed
@@ -140,6 +141,12 @@ class SncfRealtimeOverlay(
         return patched
     }
 
+    /** [leg] of an SNCF trip without real time with the times and cancellations of the GTFS-RT feed (not the tracks). */
+    override suspend fun patch(leg: Leg): Leg? {
+        if (leg.realTime || !SncfTrains.isSncfTrip(leg.tripId)) return null
+        return tripUpdates.get()?.patch(leg)
+    }
+
     private suspend fun fetch(): FeedMessage = logged(downloadSncfFeed(httpClient, url, userAgent))
 
     private fun logged(bytes: ByteArray): FeedMessage =
@@ -154,17 +161,24 @@ class SncfRealtimeOverlay(
 /** Trips of a GTFS-RT feed of the SNCF by train number, their stop time updates by scheduled time. */
 internal class TrainIndex(feed: FeedMessage) {
     private class Trip(val cancelled: Boolean, val departures: Map<Instant, StopTimeUpdate>, val arrivals: Map<Instant, StopTimeUpdate>) {
-        /** [place] of the trip with its estimated times, matched by scheduled time: unchanged when not found. */
+        /**
+         * [place] of the trip with its estimated times, matched by scheduled time: unchanged when not found, but cancelled
+         * when the trip is (as MOTIS does).
+         */
         fun withRealTime(place: Place): Place {
             val departure = place.scheduledDeparture?.let { departures[it] }
             val arrival = place.scheduledArrival?.let { arrivals[it] }
-            if (departure == null && arrival == null) return place
+            if (departure == null && arrival == null) return if (cancelled) place.copy(cancelled = true) else place
             return place.copy(
                 departure = departure?.departure?.estimated() ?: place.departure,
                 arrival = arrival?.arrival?.estimated() ?: place.arrival,
-                cancelled = (departure ?: arrival)?.scheduleRelationship == StopTimeUpdate.SKIPPED || place.cancelled == true,
+                cancelled = cancelled || (departure ?: arrival)?.scheduleRelationship == StopTimeUpdate.SKIPPED || place.cancelled == true,
             )
         }
+
+        /** True when a stop of the trip is at its [place] at the same scheduled time. */
+        fun matches(place: Place): Boolean =
+            place.scheduledDeparture?.let { it in departures } == true || place.scheduledArrival?.let { it in arrivals } == true
     }
 
     private val trips: Map<String, List<Trip>> =
@@ -179,6 +193,27 @@ internal class TrainIndex(feed: FeedMessage) {
                         arrivals = tu.stopTimeUpdate.bySchedule { it.arrival },
                     )
             }.groupBy({ it.first }, { it.second })
+
+    /**
+     * [leg] with the real time of its trip, null when no trip of the feed, or more than one, matches one of its stops: all
+     * its stops cancelled when the trip is.
+     */
+    fun patch(leg: Leg): Leg? {
+        val number = SncfTrains.number(leg.tripShortName) ?: return null
+        val places = listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to
+        val trip = trips[number]?.filter { trip -> places.any(trip::matches) }?.singleOrNull() ?: return null
+        val from = trip.withRealTime(leg.from)
+        val to = trip.withRealTime(leg.to)
+        return leg.copy(
+            realTime = true,
+            cancelled = trip.cancelled || leg.cancelled == true,
+            from = from,
+            to = to,
+            intermediateStops = leg.intermediateStops?.map(trip::withRealTime),
+            startTime = from.departure ?: leg.startTime,
+            endTime = to.arrival ?: leg.endTime,
+        )
+    }
 
     /** [stopTime] with the real time of its trip, null when no trip of the feed, or more than one, matches. */
     fun patch(stopTime: StopTime): StopTime? {
