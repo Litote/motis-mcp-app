@@ -198,7 +198,11 @@ result in a single `BatchGetItem`, instead of downloading and parsing the feeds 
 of timeouts). A feed not refreshed for 3, 10 and 30 minutes gives no real time: the MCP function no longer downloads
 the feeds. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
 times in a period of 15 minutes (all feeds together), `<name>-sncf-trains-not-published` when the trains are not written
-to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled. About 80 000 invocations a month, with the always-free tier of Lambda, and
+to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled, and
+`<name>-sncf-trains-write-capacity` and `<name>-sncf-trains-read-capacity` when the table uses more than 60 % of its
+capacity on average for an hour, before any throttling. The dashboard shows the units of the table against its capacity
+and, by feed, the units of a refresh against its budget (from the lines of the logger `org.litote.motis.mcp.sncf.trains`,
+always logged by the refresh function). About 80 000 invocations a month, with the always-free tier of Lambda, and
 the writes of the state within the provisioned capacity of the table (no S3 request any more). A table emptied or replaced loses the state with the trains: the next refresh of each feed writes
 them all again, within 400 units a refresh: about 15 minutes for the trip updates, up to about an hour for the tracks and
 the alerts (every 3 minutes), each feed giving no real time until all its trains are written. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries

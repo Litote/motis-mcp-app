@@ -31,6 +31,13 @@ import kotlin.time.measureTimedValue
 
 private val logger = KotlinLogging.logger {}
 
+/**
+ * The trains written by each refresh, one line by feed (e.g. "SNCF tracks trains: 1494 attributes, 12 set, 0 removed,
+ * 0 failed, 14.2 units, in 2.1s since the start of the refresh"), without personal data: always logged by the Lambda,
+ * whatever its log level, for the capacity of the table by feed on the dashboard (infra/dashboard.tf).
+ */
+private val trainsLogger = KotlinLogging.logger("org.litote.motis.mcp.sncf.trains")
+
 /** Base URL of the open data feeds of the SNCF (proxy of transport.data.gouv.fr). */
 const val SNCF_FEED_BASE_URL = "https://proxy.transport.data.gouv.fr/resource/"
 
@@ -144,7 +151,7 @@ class SncfFeedRefresher(
     private suspend fun publishTrains(feed: SncfFeed, items: Map<SncfTrainAttribute, ByteArray>, time: Instant, start: TimeMark) {
         try {
             val published = trains.publish(feed, items, time, start)
-            logger.info { "SNCF ${feed.id} trains: $published" }
+            trainsLogger.info { "SNCF ${feed.id} trains: $published" }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
