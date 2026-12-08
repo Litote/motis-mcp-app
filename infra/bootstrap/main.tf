@@ -130,6 +130,22 @@ resource "aws_s3_bucket_policy" "tfstate" {
   depends_on = [aws_s3_bucket_public_access_block.tfstate]
 }
 
+# Fingerprint of this configuration as applied, read by the deploys (deploy-lambda.yml, scripts/bootstrap-fingerprint.sh,
+# which computes it the same way): a change of bootstrap/ not applied fails the plans and the deploys, rather than a
+# permission denied in the middle of an apply or at run time
+locals {
+  bootstrap_fingerprint = sha256(join("", [
+    for file in sort(fileset(path.module, "*.tf")) : "${filesha256("${path.module}/${file}")}  ${file}\n"
+  ]))
+}
+
+resource "aws_s3_object" "bootstrap_fingerprint" {
+  bucket       = aws_s3_bucket.tfstate.id
+  key          = "bootstrap.sha256"
+  content      = local.bootstrap_fingerprint
+  content_type = "text/plain"
+}
+
 # ─── GitHub Actions OIDC ──────────────────────────────────────────────────────
 
 resource "aws_iam_openid_connect_provider" "github" {
