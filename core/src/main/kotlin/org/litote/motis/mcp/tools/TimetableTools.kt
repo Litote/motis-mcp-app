@@ -35,10 +35,6 @@ import org.litote.motis.mcp.dto.withNearbyTrains
 import org.litote.motis.mcp.dto.withRealTimeOf
 import kotlin.time.Instant
 
-/** Modes of the trains: RAIL also includes the metros for MOTIS. */
-private val TRAIN_MODES =
-    listOf(Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
-
 private val RAIL_LABELS = TRAIN_MODES.map { it.label() } + Mode.RAIL.label()
 
 internal fun DeparturesResult.summary(via: String? = null): String =
@@ -242,7 +238,7 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
          */
         private suspend fun withNearbyTrains(id: String, cursor: String? = pageCursor, withLines: Boolean = true): DeparturesResult {
             val result = stopTimes(id, modes, cursor = cursor)
-            val trainModes = modes?.let { m -> if (Mode.RAIL in m) TRAIN_MODES else TRAIN_MODES.filter { it in m } } ?: TRAIN_MODES
+            val trainModes = modes?.let { m -> TRAIN_MODES.filter { it in m } } ?: TRAIN_MODES
             if (trainModes.isEmpty() || result.stopTimes.isNotEmpty() && !result.hasTrains()) return result
             val nearby = stopTimes(id, trainModes, STATION_RADIUS, cursor)
             val merged = result.withNearbyTrains(nearby, n, earlier)

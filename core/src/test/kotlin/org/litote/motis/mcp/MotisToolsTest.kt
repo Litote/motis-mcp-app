@@ -484,6 +484,21 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `RAIL is the trains only, without the metros MOTIS includes in it`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "modes" to listOf("RAIL", "REGIONAL_RAIL")))
+            client.callTool("plan_journey", mapOf("from" to "45.7605,4.8597", "to" to "45.7485,4.8255", "modes" to listOf("RAIL", "TRAM")))
+
+            val trains = "HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL,REGIONAL_FAST_RAIL,REGIONAL_RAIL,SUBURBAN"
+            val stopTimes = motis.requests.first { it.url.encodedPath == "/api/v6/stoptimes" }
+            assertEquals(trains, stopTimes.url.parameters["mode"])
+            val plan = motis.requests.first { it.url.encodedPath.endsWith("/plan") }
+            assertEquals("$trains,TRAM", plan.url.parameters["transitModes"])
+        }
+    }
+
+    @Test
     fun `departures by stop id, arrivals of a page`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
