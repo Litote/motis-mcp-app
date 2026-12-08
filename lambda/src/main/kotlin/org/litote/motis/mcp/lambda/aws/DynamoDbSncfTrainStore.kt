@@ -16,6 +16,8 @@ import kotlinx.coroutines.sync.withPermit
 import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfTrainWrite
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import java.io.ByteArrayOutputStream
 import java.util.UUID
@@ -30,8 +32,10 @@ import kotlin.time.Instant
  * (see [create]).
  *
  * The values are deflated (zlib, see [deflate] and [inflate]): about 1 unit a write rather than 1.2, the alerts of
- * 17 kB at p99 in 3 kB. Each attribute `<a>` has its expiry in `<a>Exp` (epoch seconds), a read ignoring it past it; `expiresAt`, of the item,
- * is the one of its last attribute written. The item `meta` holds the time of each feed (`<a>At`), the generation of
+ * 17 kB at p99 in 3 kB. Each attribute `<a>` has its expiry in `<a>Exp` (epoch seconds), a read ignoring it past it.
+ * `expiresAt`, of the item, is the one of its last attribute written plus [EXPIRY_MARGIN]: two feeds writing the same
+ * item at once, each with the time of the start of its refresh, the item outlives the attribute of the later one. The
+ * item `meta` holds the time of each feed (`<a>At`), the generation of
  * the table (`gen`), and the end of the write of each feed running (`<a>Lock`, epoch seconds).
  */
 class DynamoDbSncfTrainStore(
@@ -101,8 +105,13 @@ class DynamoDbSncfTrainStore(
                     key = mapOf(K to AttributeValue.S(attribute.key))
                     expressionAttributeNames = mapOf("#a" to attribute.attribute, "#x" to attribute.attribute + EXPIRY)
                     if (value != null) {
-                        updateExpression = "SET #a = :v, #x = :e, $EXPIRES_AT = :e"
-                        expressionAttributeValues = mapOf(":v" to AttributeValue.B(deflate(value)), ":e" to AttributeValue.N(expiresAt.epochSeconds.toString()))
+                        updateExpression = "SET #a = :v, #x = :e, $EXPIRES_AT = :i"
+                        expressionAttributeValues =
+                            mapOf(
+                                ":v" to AttributeValue.B(deflate(value)),
+                                ":e" to AttributeValue.N(expiresAt.epochSeconds.toString()),
+                                ":i" to AttributeValue.N((expiresAt + EXPIRY_MARGIN).epochSeconds.toString()),
+                            )
                     } else {
                         updateExpression = "REMOVE #a, #x"
                         conditionExpression = "attribute_exists($K)"
@@ -113,8 +122,8 @@ class DynamoDbSncfTrainStore(
         } catch (e: CancellationException) {
             throw e
         } catch (_: ConditionalCheckFailedException) {
-            // an attribute removed from an item missing (expired): nothing to remove
-            Result(attribute, 0.0, null)
+            // an attribute removed from an item missing (expired): nothing to remove, a unit consumed still
+            Result(attribute, 1.0, null)
         } catch (e: Exception) {
             Result(attribute, 0.0, e)
         }
@@ -159,6 +168,9 @@ class DynamoDbSncfTrainStore(
 
         /** A value of the table, inflated. */
         fun inflate(bytes: ByteArray): ByteArray = InflaterInputStream(bytes.inputStream()).use { it.readBytes() }
+
+        /** Margin of the expiry of an item beyond the one of its last attribute written. */
+        val EXPIRY_MARGIN: Duration = 1.hours
 
         /** Requests at once: about 10 ms each, a few hundred writes in a second or two, unless throttled. */
         const val PARALLELISM: Int = 8

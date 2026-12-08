@@ -455,4 +455,73 @@ class SncfTrainStoreTest {
             assertTrue(older.startsWith("not written, the feed of"), older)
             assertEquals("a", stored()[attribute("1", "tu")])
         }
+
+    @Test
+    fun `a write failed but maybe applied is written again, whatever its content`() =
+        runBlocking {
+            SncfTrainPublisher(trains, feeds, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+            // applied, but answered as failed (a timeout)
+            val applying =
+                object : SncfTrainStore by trains {
+                    override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
+                        trains.write(set, removed, expiresAt)
+                        return SncfTrainWrite(failed = set.keys + removed, error = "timeout")
+                    }
+                }
+            SncfTrainPublisher(applying, feeds, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "b"), clock.now())
+
+            // back to its content of the first write: written again all the same
+            val result = SncfTrainPublisher(trains, feeds, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+
+            assertTrue(result.contains("1 set"), result)
+            assertEquals(mapOf(attribute("1", "tu") to "a"), stored())
+        }
+
+    @Test
+    fun `a removal in a batch cut is removed again, or written again when the train comes back`() =
+        runBlocking {
+            SncfTrainPublisher(trains, feeds, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
+            // applied, then cut
+            val hanging =
+                object : SncfTrainStore by trains {
+                    override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
+                        trains.write(set, removed, expiresAt)
+                        awaitCancellation()
+                    }
+                }
+            val cut = SncfTrainPublisher(hanging, feeds, clock, budget = 300.milliseconds).publish(SncfFeed.TRIP_UPDATES, items("2" to "b"), clock.now())
+            assertTrue(cut.contains("cut") && cut.contains("feed time not written"), cut)
+
+            val publisher = SncfTrainPublisher(trains, feeds, clock)
+            // 1 back with the same content: written again
+            assertTrue(publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now()).contains("1 set"))
+            assertEquals(mapOf(attribute("1", "tu") to "a", attribute("2", "tu") to "b"), stored())
+        }
+
+    @Test
+    fun `a batch with a write failed ends the writes of the refresh, the capacity of the other feeds kept`() =
+        runBlocking {
+            var batches = 0
+            val throttled =
+                object : SncfTrainStore by trains {
+                    override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
+                        batches++
+                        return SncfTrainWrite(failed = set.keys + removed, error = "throttled")
+                    }
+                }
+
+            val result = SncfTrainPublisher(throttled, feeds, clock, batch = 1).publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b", "3" to "c"), clock.now())
+
+            assertEquals(1, batches)
+            assertTrue(result.contains("1 failed") && result.contains("2 deferred") && result.endsWith("(throttled)"), result)
+        }
+
+    @Test
+    fun `the alerts of a train keep the order of the feed`() {
+        val feed = FeedMessage(entity = listOf(FeedEntity(id = "z-strike", alert = alert("6201")), FeedEntity(id = "a-works", alert = alert("6201"))))
+
+        val ids = ProtoBuf.decodeFromByteArray(SncfTrainItems.AlertIds.serializer(), SncfTrainItems.alerts(feed).getValue(attribute("6201", SncfTrainItems.ALERT_IDS))).ids
+
+        assertEquals(listOf("z-strike", "a-works"), ids)
+    }
 }

@@ -76,7 +76,8 @@ class DynamoDbSncfTrainStoreTest {
             assertNull(item["tuExp"])
             assertEquals(listOf<Byte>(2), DynamoDbSncfTrainStore.inflate(item.getValue("tr").asB()).toList())
             assertEquals("1800000000", item.getValue("trExp").asN())
-            assertEquals("1800000000", item.getValue("expiresAt").asN())
+            // the item outlives its attributes
+            assertEquals("1800003600", item.getValue("expiresAt").asN())
 
             val feed = "trAt${System.nanoTime()}"
             store.writeFeedTime(feed, Instant.fromEpochSeconds(1_799_999_990))

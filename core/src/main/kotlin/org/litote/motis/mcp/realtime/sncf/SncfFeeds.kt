@@ -153,7 +153,7 @@ class SncfFeedRefresher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.warn(e) { "SNCF ${feed.id} trains not written: $e" }
+            logger.error(e) { "$SNCF_TRAINS_NOT_PUBLISHED: ${feed.id}, $e" }
         }
     }
 

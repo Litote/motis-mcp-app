@@ -274,3 +274,38 @@ resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
 
   alarm_actions = [aws_sns_topic.alerts.arn]
 }
+
+# Trains of a feed not published (SNCF_TRAINS_NOT_PUBLISHED in the logs: the table or the state of the trains failing,
+# e.g. a permission missing), unlike the refresh of the feed, which succeeds: the time of the feed in the table no longer
+# advances, the calls without real time. 5 in 15 minutes: a feed failing for good (15 runs of trip-updates), not a
+# read of the state failing once.
+resource "aws_cloudwatch_log_metric_filter" "sncf_trains_not_published" {
+  name           = "${local.feeds_name}-sncf-trains-not-published"
+  log_group_name = aws_cloudwatch_log_group.feeds.name
+  pattern        = "\"SNCF trains not published\""
+
+  metric_transformation {
+    name      = "SncfTrainsNotPublished"
+    namespace = local.alarm_namespace
+    value     = "1"
+    unit      = "Count"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "sncf_trains_not_published" {
+  alarm_name        = "${var.name}-sncf-trains-not-published"
+  alarm_description = "Trains of the SNCF not published to ${aws_dynamodb_table.sncf_trains.name}: see the logs of ${aws_cloudwatch_log_group.feeds.name}."
+
+  namespace           = local.alarm_namespace
+  metric_name         = "SncfTrainsNotPublished"
+  statistic           = "Sum"
+  period              = 900
+  evaluation_periods  = 1
+  threshold           = 5
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+
+  depends_on = [aws_cloudwatch_log_metric_filter.sncf_trains_not_published]
+}
