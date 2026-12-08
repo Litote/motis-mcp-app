@@ -66,9 +66,26 @@ jobs:
           pattern: '\.(kt|kts|gradle|yml|yaml|toml|ts|tsx|mjs|cjs|html|css|tf|py)$'
 
       # libresvg.so, the rasterizer of the images (native/resvg): without it, the tests of the rasterization are skipped
-      # (RenderTest, SharedImagesTest). Without cache: nothing a pull request could put in the cache of the release.
+      # (RenderTest, SharedImagesTest). Its Dockerfile pins everything: the cache is keyed on it. Only a push to main
+      # writes it, which pull requests read (theirs would evict it); the release (a ref given) builds it without cache.
+      - name: Restore the resvg library
+        id: resvg-cache
+        if: inputs.ref == ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/build/x86_64
+          key: resvg-x86_64-${{ hashFiles('native/resvg/Dockerfile') }}
+
       - name: Build the resvg library
+        if: steps.resvg-cache.outputs.cache-hit != 'true'
         run: docker build --output type=local,dest=native/build/x86_64 native/resvg
+
+      - name: Save the resvg library
+        if: inputs.ref == '' && github.event_name == 'push' && steps.resvg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/build/x86_64
+          key: resvg-x86_64-${{ hashFiles('native/resvg/Dockerfile') }}
 
       - name: Build & test
         run: ./gradlew check

@@ -88,9 +88,25 @@ jobs:
           echo "ORG_GRADLE_PROJECT_VERSION_NAME=${release}+${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       # libresvg.so, the rasterizer of the images (native/resvg), in lib/ of the zip: built before the tests, which
-      # render images with it
+      # render images with it. Its Dockerfile pins everything: the cache is keyed on it. Only a push to main writes it,
+      # which pull requests read (theirs would evict it).
+      - name: Restore the resvg library
+        id: resvg-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/build/arm64
+          key: resvg-arm64-${{ hashFiles('native/resvg/Dockerfile') }}
+
       - name: Build the resvg library
+        if: steps.resvg-cache.outputs.cache-hit != 'true'
         run: docker build --output type=local,dest=native/build/arm64 native/resvg
+
+      - name: Save the resvg library
+        if: github.event_name == 'push' && steps.resvg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/build/arm64
+          key: resvg-arm64-${{ hashFiles('native/resvg/Dockerfile') }}
 
       # on a pull request, the tests are run by ci.yml: here only on main, as a last guard before the deploy
       - name: Test
