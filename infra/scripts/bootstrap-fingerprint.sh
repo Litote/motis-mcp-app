@@ -12,13 +12,13 @@ fingerprint=$(
     printf '%s  %s\n' "$(sha256sum "$file" | cut -d' ' -f1)" "$file"
   done | sha256sum | cut -d' ' -f1
 )
-if [ $# -eq 0 ]; then
+if [[ $# -eq 0 ]]; then
   echo "$fingerprint"
   exit 0
 fi
 
 applied=$(aws s3 cp "s3://$1/bootstrap.sha256" - 2>/dev/null || echo "none")
-if [ "$applied" != "$fingerprint" ]; then
+if [[ "$applied" != "$fingerprint" ]]; then
   echo "::error::infra/bootstrap/ changed since its last apply (applied: $applied, here: $fingerprint): run \`make bootstrap\` (docs/AWS-DEPLOYMENT.md) before the deploy."
   exit 1
 fi
