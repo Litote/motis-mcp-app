@@ -22,7 +22,6 @@ class AwsConfigTest {
         val stores = config.stores(baseUrl)
         assertSame(NoSharedCache, stores.sharedCache)
         assertTrue(stores.cityStations is InMemoryCityStationsStore)
-        assertNull(config.sncfFeedStore())
         assertNull(config.sncfTrainStore())
     }
 
@@ -58,20 +57,6 @@ class AwsConfigTest {
     }
 
     @Test
-    fun `the refresh of the SNCF feeds keeps its state in the S3 bucket`() {
-        val stored =
-            AwsConfig.fromEnv(
-                mapOf("MOTIS_SNCF_FEEDS_BUCKET" to "feeds", "AWS_REGION" to "eu-west-3", "AWS_ENDPOINT_URL_S3" to "http://localhost:9090"),
-            )
-        assertEquals("feeds", stored.sncfFeedsBucket)
-        assertEquals("http://localhost:9090", stored.s3Endpoint)
-        assertTrue(stored.sncfFeedStore() is S3FeedStore)
-
-        val error = assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_SNCF_FEEDS_BUCKET" to "feeds")) }
-        assertEquals("AWS_REGION is required with MOTIS_SNCF_FEEDS_BUCKET", error.message)
-    }
-
-    @Test
     fun `the SNCF trains are written to the DynamoDB table with a table`() {
         val config = AwsConfig.fromEnv(mapOf("MOTIS_SNCF_TRAINS_TABLE" to "trains", "AWS_REGION" to "eu-west-3"))
         assertEquals("trains", config.sncfTrainsTable)
@@ -86,6 +71,7 @@ class AwsConfigTest {
         val stored = AwsConfig.fromEnv(mapOf("MOTIS_REPORTS_BUCKET" to "reports", "AWS_REGION" to "eu-west-3"))
         assertEquals("reports", stored.reportsBucket)
         stored.stores(baseUrl)
+        assertEquals("http://localhost:9090", AwsConfig.fromEnv(mapOf("AWS_ENDPOINT_URL_S3" to "http://localhost:9090")).s3Endpoint)
 
         val error = assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_REPORTS_BUCKET" to "reports")) }
         assertEquals("AWS_REGION is required with MOTIS_REPORTS_BUCKET", error.message)

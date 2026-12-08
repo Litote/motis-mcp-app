@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
 import org.litote.motis.mcp.realtime.sncf.InMemorySncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
@@ -37,7 +36,7 @@ class FeedRefreshLambdaTest {
                     },
                 ),
                 userAgent = null,
-                trains = SncfTrainPublisher(trains, InMemoryFeedStore(), clock),
+                trains = SncfTrainPublisher(trains, clock),
                 clock = clock,
             ),
         )

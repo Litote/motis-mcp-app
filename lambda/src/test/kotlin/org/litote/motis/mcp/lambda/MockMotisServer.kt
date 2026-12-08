@@ -27,7 +27,7 @@ private val SNCF_FEEDS =
         "sncf-gtfs-rt-service-alerts" to "sncf-trip-updates.pb",
     )
 
-/** The requests to the mock of S3, e.g. `GET /feeds/sncf/siri-tracks-v2.pb`, listed by `GET /requests`. */
+/** The requests to the mock of S3, e.g. `PUT /reports/reports/2026/12/08/<id>.json`, listed by `GET /requests`. */
 private val s3Requests = Collections.synchronizedList(mutableListOf<String>())
 
 private class S3Object(val bytes: ByteArray, val lastModified: ZonedDateTime)

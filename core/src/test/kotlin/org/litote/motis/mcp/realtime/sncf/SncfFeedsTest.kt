@@ -17,7 +17,6 @@ import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.FEED_ENGINE
 import org.litote.motis.client.model.Itinerary
-import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Collections
@@ -65,13 +64,12 @@ class SncfFeedsTest {
         client: HttpClient = client(),
         baseUrl: String = SNCF_FEED_BASE_URL,
         clock: Clock = feedClock,
-    ) = SncfFeedRefresher(client, "tests", SncfTrainPublisher(trains, store, clock), baseUrl, clock, retryDelay = Duration.ZERO)
+    ) = SncfFeedRefresher(client, "tests", SncfTrainPublisher(trains, clock), baseUrl, clock, retryDelay = Duration.ZERO)
 
     /** The time of the [feed] whose trains were published, null when none were. */
     private fun published(feed: SncfFeed): Instant? = trains.feedTimes[SncfTrainItems.attribute(feed) + "At"]
 
     /** State of the trains written. */
-    private val store = InMemoryFeedStore(clock)
     private val trains = InMemorySncfTrainStore()
 
     /** Requests of the feeds: also those of the background downloads, on another thread. */

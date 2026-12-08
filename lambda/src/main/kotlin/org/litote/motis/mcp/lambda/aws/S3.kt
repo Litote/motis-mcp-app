@@ -1,72 +1,15 @@
 package org.litote.motis.mcp.lambda.aws
 
 import aws.sdk.kotlin.services.s3.S3Client
-import aws.sdk.kotlin.services.s3.model.GetObjectRequest
-import aws.sdk.kotlin.services.s3.model.NoSuchKey
 import aws.sdk.kotlin.services.s3.putObject
 import aws.smithy.kotlin.runtime.client.config.RequestHttpChecksumConfig
 import aws.smithy.kotlin.runtime.content.ByteStream
-import aws.smithy.kotlin.runtime.content.toByteArray
 import aws.smithy.kotlin.runtime.net.url.Url
-import kotlinx.coroutines.withTimeoutOrNull
-import org.litote.motis.mcp.realtime.FeedStore
-import org.litote.motis.mcp.realtime.FeedStoreTimeoutException
-import org.litote.motis.mcp.realtime.StoredFeed
 import org.litote.motis.mcp.reports.ProblemReport
 import org.litote.motis.mcp.reports.ReportSink
 import org.litote.motis.mcp.reports.Screenshot
 import org.litote.motis.mcp.reports.toJson
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
-
-/**
- * Objects of the refresh of the feeds in the S3 [bucket]: the time they were written is their `Last-Modified`. A read without an answer within
- * [readTimeout] fails with a [FeedStoreTimeoutException]: a slow S3 does not hold the refresh of the feeds.
- */
-class S3FeedStore(
-    private val client: S3Client,
-    private val bucket: String,
-    private val readTimeout: Duration = READ_TIMEOUT,
-) : FeedStore {
-    override suspend fun read(key: String): StoredFeed? =
-        // a list: a missing feed (null) is not a timeout
-        (withTimeoutOrNull(readTimeout) { listOfNotNull(readNow(key)) } ?: throw FeedStoreTimeoutException(readTimeout)).firstOrNull()
-
-    private suspend fun readNow(key: String): StoredFeed? =
-        try {
-            val request =
-                GetObjectRequest {
-                    bucket = this@S3FeedStore.bucket
-                    this.key = key
-                }
-            client.getObject(request) { response ->
-                StoredFeed(
-                    bytes = checkNotNull(response.body) { "no body" }.toByteArray(),
-                    writtenAt = Instant.fromEpochSeconds(checkNotNull(response.lastModified) { "no Last-Modified" }.epochSeconds),
-                )
-            }
-        } catch (e: NoSuchKey) {
-            null
-        }
-
-    override suspend fun write(key: String, bytes: ByteArray) {
-        client.putObject {
-            bucket = this@S3FeedStore.bucket
-            this.key = key
-            body = ByteStream.fromBytes(bytes)
-            contentType = "application/octet-stream"
-        }
-    }
-
-    companion object {
-        /** Bound of a read: a feed of about 1 MB in the region, read in less than 100 ms. */
-        val READ_TIMEOUT: Duration = 1.seconds
-
-        /** Store of the [bucket] of the AWS [region] (see [s3Client]): a slow S3 fails the read. */
-        fun create(bucket: String, region: String, endpoint: String? = null): S3FeedStore = S3FeedStore(s3Client(region, endpoint), bucket)
-    }
-}
 
 /**
  * S3 client of the AWS [region], with the default AWS credentials. [endpoint] replaces the endpoint of the region

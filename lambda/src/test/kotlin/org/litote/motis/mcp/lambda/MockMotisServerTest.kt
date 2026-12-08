@@ -4,7 +4,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.runBlocking
-import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
 import org.litote.motis.mcp.realtime.sncf.InMemorySncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
@@ -23,7 +22,7 @@ class MockMotisServerTest {
                 SncfFeedRefresher(
                     HttpClient(MockEngine { request -> respond(feeds.entries.first { it.key.url() == request.url.toString() }.value.let { dated(it, resource(it)) }) }),
                     userAgent = null,
-                    trains = SncfTrainPublisher(InMemorySncfTrainStore(), InMemoryFeedStore()),
+                    trains = SncfTrainPublisher(InMemorySncfTrainStore()),
                 )
 
             feeds.keys.forEach { refresher.refresh(it) }
