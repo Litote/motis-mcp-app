@@ -22,7 +22,6 @@ class AwsConfigTest {
         val stores = config.stores(baseUrl)
         assertSame(NoSharedCache, stores.sharedCache)
         assertTrue(stores.cityStations is InMemoryCityStationsStore)
-        assertNull(stores.sncfFeeds)
         assertNull(config.sncfFeedStore())
         assertNull(config.sncfTrainStore())
     }
@@ -59,7 +58,7 @@ class AwsConfigTest {
     }
 
     @Test
-    fun `the SNCF feeds are read from the S3 bucket where they are refreshed`() {
+    fun `the SNCF feeds are refreshed into the S3 bucket`() {
         val stored =
             AwsConfig.fromEnv(
                 mapOf("MOTIS_SNCF_FEEDS_BUCKET" to "feeds", "AWS_REGION" to "eu-west-3", "AWS_ENDPOINT_URL_S3" to "http://localhost:9090"),
@@ -67,7 +66,6 @@ class AwsConfigTest {
         assertEquals("feeds", stored.sncfFeedsBucket)
         assertEquals("http://localhost:9090", stored.s3Endpoint)
         assertTrue(stored.sncfFeedStore() is S3FeedStore)
-        assertTrue(stored.stores(baseUrl).sncfFeeds is S3FeedStore)
 
         val error = assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_SNCF_FEEDS_BUCKET" to "feeds")) }
         assertEquals("AWS_REGION is required with MOTIS_SNCF_FEEDS_BUCKET", error.message)

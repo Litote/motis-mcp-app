@@ -17,10 +17,8 @@ import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.CachedFeed
 import org.litote.motis.mcp.realtime.FEED_REFRESH_SCOPE
 import org.litote.motis.mcp.realtime.FeedMessage
-import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.GtfsAlert
 import org.litote.motis.mcp.realtime.TranslatedString
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -40,12 +38,8 @@ private val logger = KotlinLogging.logger {}
  *
  * The feed (about 700 kB) is downloaded at most once every 2 minutes by a process or a Lambda instance, only for a
  * result with SNCF trains, then served stale while it is downloaded again in the background (up to 30 minutes old: the
- * alerts change slowly); when it fails or is too slow without a value to serve, it is not used for 5 minutes.
- *
- * With a [store] ([org.litote.motis.mcp.ServerStores.sncfFeeds]), the feed is read from it, refreshed out of the tool calls (see [SncfFeedRefresher]), kept 1
- * minute, then served stale while it is read again in the background, up to 10 minutes after its read; not refreshed,
- * it is downloaded as without a store (see [SncfFeedReader]), only by a call, and kept 2 minutes. [prefetch] reads it
- * from the store when an instance starts.
+ * alerts change slowly); when it fails or is too slow without a value to serve, it is not used for 5 minutes. The Lambda
+ * reads the alerts of the trains refreshed out of the tool calls instead (see [SncfTrainAlerts]).
  */
 class SncfAlerts(
     private val httpClient: HttpClient,
@@ -54,43 +48,18 @@ class SncfAlerts(
     timeSource: TimeSource = TimeSource.Monotonic,
     /** Scope of the background downloads of the feed. */
     backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
-    /** Store of the feeds refreshed out of the tool calls, null to download them. */
-    store: FeedStore? = null,
-    clock: Clock = Clock.System,
 ) : SncfAlertSource() {
-    private val reader = SncfFeedReader(store, clock)
-
     private val feed =
-        CachedFeed(
-            "SNCF GTFS-RT alerts",
-            ttl = if (reader.fromStore) 1.minutes else 2.minutes,
-            timeout = 3.seconds,
-            timeSource,
-            staleFor = if (reader.fromStore) 9.minutes else 28.minutes,
-            backgroundScope = backgroundScope,
-        ) {
-            SncfAlertIndex(
-                reader.read(SncfFeed.ALERTS, ::logged, FeedMessage::feedTime) {
-                    // in the background (a refresh or a prefetch), only the store: not a download by every instance
-                    if (inBackground && reader.fromStore) skip()
-                    ttl = 2.minutes
-                    logged(downloadSncfFeed(httpClient, url, userAgent))
-                },
-            )
+        CachedFeed("SNCF GTFS-RT alerts", ttl = 2.minutes, timeout = 3.seconds, timeSource, staleFor = 28.minutes, backgroundScope = backgroundScope) {
+            SncfAlertIndex(fetch())
         }
-
-    /**
-     * Reads the feed from the [store], without downloading it (without a store, or a stored feed missing or too old): not
-     * a download of the feed by every instance.
-     */
-    override fun prefetch() {
-        if (reader.fromStore) feed.prefetch()
-    }
 
     override suspend fun index(numbers: Set<String>): SncfAlertIndex? = feed.get()
 
-    private fun logged(bytes: ByteArray): FeedMessage =
-        decodeGtfsRt(bytes).also { feed -> logger.info { "SNCF alerts: ${feed.entity.count { it.alert != null }} alerts (feed of ${feed.feedTime()})" } }
+    private suspend fun fetch(): FeedMessage =
+        decodeGtfsRt(downloadSncfFeed(httpClient, url, userAgent)).also { feed ->
+            logger.info { "SNCF alerts: ${feed.entity.count { it.alert != null }} alerts (feed of ${feed.feedTime()})" }
+        }
 
     companion object {
         const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-service-alerts"

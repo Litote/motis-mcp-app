@@ -37,8 +37,8 @@ const val SNCF_FEED_BASE_URL = "https://proxy.transport.data.gouv.fr/resource/"
 
 /**
  * A real-time feed of the SNCF: its [path] at [SNCF_FEED_BASE_URL], the [key] of what the refresh of the feeds stores in
- * a [FeedStore], and the [maxAge] of a feed still written and read, by its own time and by the time it was written (the
- * age up to which the feed is served today), and the [period] of its refresh (its schedule in infra/feeds.tf).
+ * a [FeedStore], the [maxAge] of a feed still written, by its own time, and of its trains still read (see
+ * [SncfTrainReader]), and the [period] of its refresh (its schedule in infra/feeds.tf).
  */
 enum class SncfFeed(val id: String, val path: String, val key: String, val maxAge: Duration, val period: Duration) {
     /** GTFS-RT trip updates (about 1 MB), stored as they are. */
@@ -94,8 +94,7 @@ internal fun FeedMessage.feedTime(): Instant = Instant.fromEpochSeconds(header.t
  * Scheduler): each feed is downloaded, checked, and written, the SIRI one as a compact [TrackIndex].
  *
  * A feed older than its [SncfFeed.maxAge] by its own time (the upstream feed no longer updated), or a SIRI one without
- * any journey, is not written, so that the stored one ages and the MCP function downloads the feed itself rather than
- * serve it as fresh.
+ * any journey, is not written, so that its trains age and are no longer read as fresh (see [SncfTrainReader]).
  *
  * A feed answered with an error of the server (5xx) is downloaded once again after [retryDelay]: the SNCF feeds answer a
  * 503 now and then, the next call a few seconds later answered, and a refresh failing alone would raise the alarm of the
@@ -172,40 +171,3 @@ class SncfFeedRefresher(
 
 /** Delay before the second download of a feed answered with an error of the server, by [SncfFeedRefresher]. */
 internal val SNCF_FEED_RETRY_DELAY = 3.seconds
-
-/**
- * Reads a feed of the SNCF from the [store] when there is one (see [SncfFeedRefresher]), else downloads it. A stored feed
- * missing, unreadable, or older than its [SncfFeed.maxAge] by the time it was written (the refresh stopped) or by its own
- * time (written shortly before its limit) is downloaded as without a store.
- */
-internal class SncfFeedReader(private val store: FeedStore?, private val clock: Clock = Clock.System) {
-    val fromStore: Boolean get() = store != null
-
-    suspend fun <T> read(
-        feed: SncfFeed,
-        decode: (ByteArray) -> T,
-        feedTime: (T) -> Instant?,
-        download: suspend () -> T,
-    ): T {
-        if (store == null) return download()
-        val reason =
-            try {
-                val stored = store.read(feed.key)
-                when {
-                    stored == null -> "missing"
-                    clock.now() - stored.writtenAt > feed.maxAge -> "written at ${stored.writtenAt}"
-                    else -> {
-                        val value = decode(stored.bytes)
-                        val time = feedTime(value)
-                        if (time != null && clock.now() - time > feed.maxAge) "feed of $time" else return value
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e.toString()
-            }
-        logger.warn { "SNCF ${feed.id} not read from the store ($reason)" }
-        return download()
-    }
-}

@@ -22,8 +22,7 @@ import kotlin.time.Instant
 
 /**
  * Feeds in the S3 [bucket]: the time they were written is their `Last-Modified`. A read without an answer within
- * [readTimeout] fails with a [FeedStoreTimeoutException], leaving the rest of the timeout of its load to the download
- * of the feed (see `SncfFeedReader`).
+ * [readTimeout] fails with a [FeedStoreTimeoutException]: a slow S3 does not hold the refresh of the feeds.
  */
 class S3FeedStore(
     private val client: S3Client,
@@ -64,7 +63,7 @@ class S3FeedStore(
         /** Bound of a read: a feed of about 1 MB in the region, read in less than 100 ms. */
         val READ_TIMEOUT: Duration = 1.seconds
 
-        /** Store of the [bucket] of the AWS [region] (see [s3Client]): a slow S3 fails the read, which the tool calls replace by the download of the feed. */
+        /** Store of the [bucket] of the AWS [region] (see [s3Client]): a slow S3 fails the read. */
         fun create(bucket: String, region: String, endpoint: String? = null): S3FeedStore = S3FeedStore(s3Client(region, endpoint), bucket)
     }
 }

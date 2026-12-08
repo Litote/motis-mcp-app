@@ -28,7 +28,6 @@ class CachedFeedTest {
     private val time = TestTimeSource()
     private val loads = AtomicInteger()
     private val refreshes = CoroutineScope(SupervisorJob())
-    private val freezes = InstanceFreezes()
 
     @AfterTest
     fun cancelRefreshes() = refreshes.cancel()
@@ -36,128 +35,16 @@ class CachedFeedTest {
     private fun feed(
         timeout: Duration = 5.seconds,
         load: suspend (Int) -> Int,
-    ) = CachedFeed("test", ttl = 1.minutes, timeout = timeout, time, staleFor = 1.minutes, backgroundScope = refreshes, freezes = freezes) {
+    ) = CachedFeed("test", ttl = 1.minutes, timeout = timeout, time, staleFor = 1.minutes, backgroundScope = refreshes) {
         load(loads.incrementAndGet())
     }
 
     private suspend fun awaitRefreshes() = refreshes.coroutineContext.job.children.toList().joinAll()
 
     @Test
-    fun `a prefetch loads the feed in the background, served to the calls without loading it again`() =
+    fun `a background refresh that fails is started again after the retry delay`() =
         runBlocking {
-            val feed = feed { 42 }
-
-            feed.prefetch()
-            feed.prefetch()
-            awaitRefreshes()
-
-            assertEquals(42, feed.get())
-            assertEquals(1, loads.get())
-            // loaded already: no other load
-            feed.prefetch()
-            awaitRefreshes()
-            assertEquals(1, loads.get())
-        }
-
-    @Test
-    fun `a call during a prefetch waits for it`() =
-        runBlocking {
-            val feed = feed { delay(200); 42 }
-
-            feed.prefetch()
-
-            assertEquals(42, feed.get())
-            assertEquals(1, loads.get())
-        }
-
-    @Test
-    fun `a prefetch that times out is not waited for twice, without disabling the feed`() =
-        runBlocking {
-            val feed = feed(timeout = 300.milliseconds) { if (it == 1) awaitCancellation() else 42 }
-
-            feed.prefetch()
-
-            // the call waiting for it: no second timeout
-            assertEquals(null, feed.get())
-            assertEquals(1, loads.get())
-            // the next one loads it
-            assertEquals(42, feed.get())
-        }
-
-    @Test
-    fun `a prefetch frozen with a Lambda instance is loaded again by the call waiting for it`() =
-        runBlocking {
-            val feed = feed(timeout = 300.milliseconds) {
-                if (it == 1) {
-                    // frozen after the init: the timeout fires long after its time
-                    freezes.mayFreeze()
-                    time += 1.seconds
-                    awaitCancellation()
-                } else {
-                    42
-                }
-            }
-
-            feed.prefetch()
-
-            assertEquals(42, feed.get())
-            assertEquals(2, loads.get())
-        }
-
-    @Test
-    fun `a skipped prefetch leaves the load to the call waiting for it`() =
-        runBlocking {
-            val feed =
-                CachedFeed("test", ttl = 1.minutes, timeout = 5.seconds, time, backgroundScope = refreshes) {
-                    if (inBackground) {
-                        delay(100)
-                        skip()
-                    }
-                    loads.incrementAndGet()
-                }
-
-            feed.prefetch()
-
-            assertEquals(1, feed.get())
-            assertEquals(1, loads.get())
-        }
-
-    @Test
-    fun `a skipped refresh keeps the stale value until the retry delay`() =
-        runBlocking {
-            val feed =
-                CachedFeed("test", ttl = 1.minutes, timeout = 5.seconds, time, staleFor = 1.minutes, backgroundScope = refreshes) {
-                    if (inBackground) skip()
-                    loads.incrementAndGet()
-                }
-            feed.get()
-            time += 1.minutes
-
-            assertEquals(1, feed.get())
-            awaitRefreshes()
-            assertEquals(1, feed.get())
-            assertEquals(1, loads.get())
-            // too old to be served: loaded by the call
-            time += 1.minutes
-            assertEquals(2, feed.get())
-        }
-
-    @Test
-    fun `a background refresh that fails is started again after the retry delay, frozen by the next call`() =
-        runBlocking {
-            val feed = feed(timeout = 300.milliseconds) {
-                when (it) {
-                    1 -> 1
-                    2 -> error("unavailable")
-                    3 -> {
-                        // frozen after a response of the Lambda instance: the timeout fires long after its time
-                        freezes.mayFreeze()
-                        time += 1.seconds
-                        awaitCancellation()
-                    }
-                    else -> it
-                }
-            }
+            val feed = feed { if (it == 2) error("unavailable") else it }
             feed.get()
             time += 1.minutes
 
@@ -171,34 +58,7 @@ class CachedFeedTest {
             time += 30.seconds
             assertEquals(1, feed.get())
             awaitRefreshes()
-            assertEquals(3, loads.get())
-            // frozen: started again by the next call
-            assertEquals(1, feed.get())
-            awaitRefreshes()
-            assertEquals(4, loads.get())
-            assertEquals(4, feed.get())
-        }
-
-    @Test
-    fun `a refresh timing out on time across a response is a failure, delayed`() =
-        runBlocking {
-            val feed = feed(timeout = 300.milliseconds) {
-                if (it == 1) {
-                    1
-                } else {
-                    // the response of the call that started it, the instance running
-                    freezes.mayFreeze()
-                    awaitCancellation()
-                }
-            }
-            feed.get()
-            time += 1.minutes
-
-            assertEquals(1, feed.get())
-            awaitRefreshes()
-            assertEquals(1, feed.get())
-            awaitRefreshes()
-            assertEquals(2, loads.get())
+            assertEquals(3, feed.get())
         }
 
     @Test
@@ -210,19 +70,6 @@ class CachedFeedTest {
             assertEquals(null, feed.get())
             time += 5.minutes
             assertEquals(42, feed.get())
-        }
-
-    @Test
-    fun `a call's load that times out disables the feed, even after a response of the Lambda instance`() =
-        runBlocking {
-            val feed = feed(timeout = 300.milliseconds) {
-                freezes.mayFreeze()
-                awaitCancellation()
-            }
-
-            assertEquals(null, feed.get())
-            assertEquals(null, feed.get())
-            assertEquals(1, loads.get())
         }
 
     @Test
@@ -240,7 +87,7 @@ class CachedFeedTest {
         }
 
     @Test
-    fun `the concurrent calls on a stale feed start a single background load, the stale value kept when it times out`() =
+    fun `the concurrent calls on a stale feed start a single background load, kept when it times out`() =
         runBlocking {
             val feed = feed(timeout = 300.milliseconds) { if (it == 1) 1 else awaitCancellation() }
             feed.get()
@@ -251,7 +98,6 @@ class CachedFeedTest {
 
             assertEquals(List(8) { 1 }, results)
             assertEquals(2, loads.get())
-            // not loaded again before the retry delay
             assertEquals(1, feed.get())
             awaitRefreshes()
             assertEquals(2, loads.get())

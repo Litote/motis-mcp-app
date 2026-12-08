@@ -135,16 +135,15 @@ class MotisMcpConfigTest {
     }
 
     @Test
-    fun `the SNCF feeds are downloaded, or read from the store where they are refreshed`() {
+    fun `the SNCF feeds are downloaded, or refreshed into the store`() {
         val contact = "MOTIS_APP_CONTACT" to "you@example.org"
         assertEquals(SNCF_FEED_BASE_URL, MotisMcpConfig.fromEnv(mapOf(contact)).sncfFeedBaseUrl)
 
         val mirror = MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_FEED_BASE_URL" to "http://mirror.test/"))
         assertEquals("http://mirror.test/", mirror.sncfFeedBaseUrl)
-        val store = InMemoryFeedStore()
-        assertEquals(1, mirror.realtimeOverlays(userAgent = null, store).size)
-        assertEquals(1, mirror.alertSources(userAgent = null, store).size)
-        mirror.sncfFeedRefresher(userAgent = null, store)
+        assertEquals(1, mirror.realtimeOverlays(userAgent = null).size)
+        assertEquals(1, mirror.alertSources(userAgent = null).size)
+        mirror.sncfFeedRefresher(userAgent = null, InMemoryFeedStore())
     }
 
     @Test

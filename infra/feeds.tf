@@ -66,27 +66,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "feeds" {
   }
 }
 
-# The MCP function only reads the feeds. ListBucket: a feed not written yet is then a 404 (NoSuchKey, logged as
-# missing), not a 403 (AccessDenied). Without condition on the prefix: absent from the context of a GetObject (only
-# sncf/ in the bucket)
-data "aws_iam_policy_document" "feeds_read" {
-  statement {
-    actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.feeds.arn}/sncf/*"]
-  }
-
-  statement {
-    actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.feeds.arn]
-  }
-}
-
-resource "aws_iam_role_policy" "feeds_read" {
-  name   = "feeds-read"
-  role   = aws_iam_role.lambda.id
-  policy = data.aws_iam_policy_document.feeds_read.json
-}
-
 # ─── Refresh function ─────────────────────────────────────────────────────────
 
 resource "aws_cloudwatch_log_group" "feeds" {

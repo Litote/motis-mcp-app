@@ -118,6 +118,7 @@ private val LAMBDA_SETTINGS =
         "MOTIS_RESPONSE_CACHE_TABLE",
         "MOTIS_DATA_UPDATE_TIME",
         "MOTIS_SNCF_FEEDS_BUCKET",
+        "MOTIS_SNCF_TRAINS_TABLE",
         "MOTIS_REPORTS_BUCKET",
     )
 
@@ -132,14 +133,14 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
     val motis = config.clientConfiguration()
     val gateway = MotisGateway(
         motis,
-        overlays = config.realtimeOverlays(motis.userAgent, stores.sncfFeeds, trains = stores.sncfTrains),
-        alertSources = config.alertSources(motis.userAgent, stores.sncfFeeds, trains = stores.sncfTrains),
+        overlays = config.realtimeOverlays(motis.userAgent),
+        alertSources = config.alertSources(motis.userAgent),
         repairShapes = config.repairShapes,
         sharedCache = stores.sharedCache,
         dataUpdate = stores.dataUpdate,
     )
-    // the connection to the shared cache opened before the first tool call; the feeds by a long-running HTTP server only
-    gateway.warmUp(feeds = options.http)
+    // the connection to the shared cache opened before the first tool call
+    gateway.warmUp()
     val views = loadViews(config.tiles, config.publicUrl)
     val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, views, stores, viewDomain, host = host) }
 

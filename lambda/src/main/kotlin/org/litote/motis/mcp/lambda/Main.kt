@@ -1,6 +1,5 @@
 package org.litote.motis.mcp.lambda
 
-import org.litote.motis.mcp.realtime.InstanceFreezes
 import com.asyncant.platform.requireEnv
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.engine.EmbeddedServer
@@ -93,8 +92,6 @@ class McpLambda internal constructor(
                 logger.error(e) { "Technical error: ${e.message}" }
                 FunctionUrlResponse(statusCode = 500)
             }
-        // the instance may be frozen once the response is returned, until its next invocation
-        InstanceFreezes.mayFreeze()
         return lambdaJson.encodeToString(response)
     }
 }
@@ -106,8 +103,8 @@ fun createMcpLambda(): McpLambda {
     val motis = config.clientConfiguration()
     val gateway = MotisGateway(
         motis,
-        overlays = config.realtimeOverlays(motis.userAgent, stores.sncfFeeds, trains = stores.sncfTrains),
-        alertSources = config.alertSources(motis.userAgent, stores.sncfFeeds, trains = stores.sncfTrains),
+        overlays = config.realtimeOverlays(motis.userAgent, trains = stores.sncfTrains),
+        alertSources = config.alertSources(motis.userAgent, trains = stores.sncfTrains),
         repairShapes = config.repairShapes,
         sharedCache = stores.sharedCache,
         dataUpdate = stores.dataUpdate,
@@ -134,8 +131,6 @@ fun main() {
         serveLambda(refresh::handle, requireEnv(RUNTIME_API_ENV))
     } else {
         val lambda = createMcpLambda()
-        // an instance initialized ahead of its first invocation is frozen until it: its prefetch with it
-        InstanceFreezes.mayFreeze()
         logger.info { "MCP Lambda started" }
         serveLambda(lambda::handle, requireEnv(RUNTIME_API_ENV))
     }
