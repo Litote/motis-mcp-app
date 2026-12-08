@@ -1,6 +1,8 @@
 package org.litote.motis.mcp.lambda.aws
 
 import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
+import aws.sdk.kotlin.services.dynamodb.batchGetItem
+import aws.sdk.kotlin.services.dynamodb.model.KeysAndAttributes
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.model.ConditionalCheckFailedException
 import aws.sdk.kotlin.services.dynamodb.model.ReturnConsumedCapacity
@@ -10,14 +12,17 @@ import aws.smithy.kotlin.runtime.net.url.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
+import org.litote.motis.mcp.realtime.sncf.SncfTrainRead
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfTrainWrite
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import java.io.ByteArrayOutputStream
 import java.util.UUID
@@ -128,6 +133,45 @@ class DynamoDbSncfTrainStore(
             Result(attribute, 0.0, e)
         }
 
+    /**
+     * The items of [keys] by batches of [BATCH_GET] (`BatchGetItem`, eventually consistent: half a unit by 4 kB), the
+     * keys left unprocessed (throttled) read again once after [UNPROCESSED_DELAY], then [SncfTrainRead.unread].
+     */
+    override suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead {
+        val unread = mutableSetOf<String>()
+        val items =
+            keys.distinct().chunked(BATCH_GET).flatMap { chunk ->
+                val first = batchGet(chunk.map { mapOf(K to AttributeValue.S(it)) })
+                if (first.unprocessed.isEmpty()) return@flatMap first.items
+                delay(UNPROCESSED_DELAY)
+                val again = batchGet(first.unprocessed)
+                unread += again.unprocessed.map { it.getValue(K).asS() }
+                first.items + again.items
+            }
+        val attributes = mutableMapOf<SncfTrainAttribute, ByteArray>()
+        var feedTimes = emptyMap<String, Instant>()
+        for (item in items) {
+            val key = item.getValue(K).asS()
+            if (key == META) {
+                feedTimes = item.filterKeys { it.endsWith(FEED_TIME) }.mapValues { Instant.fromEpochSeconds(it.value.asN().toLong()) }
+                continue
+            }
+            for ((name, value) in item) {
+                if (value !is AttributeValue.B) continue
+                val expiry = item[name + EXPIRY]?.asN()?.toLong()?.let(Instant::fromEpochSeconds)
+                if (expiry == null || expiry >= now) attributes[SncfTrainAttribute(key, name)] = inflate(value.value)
+            }
+        }
+        return SncfTrainRead(attributes, feedTimes, unread)
+    }
+
+    private class BatchGet(val items: List<Map<String, AttributeValue>>, val unprocessed: List<Map<String, AttributeValue>>)
+
+    private suspend fun batchGet(keys: List<Map<String, AttributeValue>>): BatchGet {
+        val response = client.batchGetItem { requestItems = mapOf(table to KeysAndAttributes { this.keys = keys }) }
+        return BatchGet(response.responses?.get(table).orEmpty(), response.unprocessedKeys?.get(table)?.keys.orEmpty())
+    }
+
     override suspend fun writeFeedTime(attribute: String, time: Instant) {
         try {
             client.updateItem {
@@ -150,6 +194,13 @@ class DynamoDbSncfTrainStore(
         private const val GENERATION = "gen"
         private const val LOCK = "Lock"
         private const val EXPIRY = "Exp"
+        private const val FEED_TIME = "At"
+
+        /** Wait before reading again the keys unprocessed by a `BatchGetItem` (throttled). */
+        private val UNPROCESSED_DELAY: Duration = 50.milliseconds
+
+        /** Keys of a `BatchGetItem` at most. */
+        private const val BATCH_GET = 100
 
         /** [bytes] deflated, as written in the table. */
         fun deflate(bytes: ByteArray): ByteArray {
@@ -191,6 +242,26 @@ class DynamoDbSncfTrainStore(
                         connectionAcquireTimeout = 2.seconds
                         socketReadTimeout = 2.seconds
                         socketWriteTimeout = 2.seconds
+                    }
+                },
+                table,
+            )
+
+        /**
+         * Store of [table] for the reads of the tool calls: 2 attempts, short timeouts (a read takes about 10 ms), a call
+         * without real time rather than waiting.
+         */
+        fun createForReads(table: String, region: String, endpoint: String? = null): DynamoDbSncfTrainStore =
+            DynamoDbSncfTrainStore(
+                DynamoDbClient {
+                    this.region = region
+                    endpointUrl = endpoint?.let(Url::parse)
+                    retryStrategy { maxAttempts = 2 }
+                    httpClient {
+                        connectTimeout = 1.seconds
+                        connectionAcquireTimeout = 1.seconds
+                        socketReadTimeout = 1.seconds
+                        socketWriteTimeout = 1.seconds
                     }
                 },
                 table,

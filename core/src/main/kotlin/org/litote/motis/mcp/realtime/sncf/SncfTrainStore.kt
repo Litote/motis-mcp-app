@@ -47,6 +47,17 @@ data class SncfTrainAttribute(val key: String, val attribute: String)
 class SncfTrainWrite(val failed: Set<SncfTrainAttribute> = emptySet(), val units: Double = 0.0, val error: String? = null)
 
 /**
+ * What a [SncfTrainStore] read: the [attributes] of the items read, those past their expiry left out, the time of each
+ * feed in the item `meta` by attribute (e.g. `tuAt`), when read, and the keys [unread] (throttled): not known, unlike an
+ * item missing.
+ */
+class SncfTrainRead(
+    val attributes: Map<SncfTrainAttribute, ByteArray>,
+    val feedTimes: Map<String, Instant> = emptyMap(),
+    val unread: Set<String> = emptySet(),
+)
+
+/**
  * The real time of the SNCF train by train, written by the refresh of the feeds (see [SncfTrainPublisher]), so that a
  * tool call reads its trains rather than a whole feed: items keyed by train number, each feed in an attribute of its own
  * (see [SncfTrainItems]), and an item `meta` with the time of each feed, the generation of the table and the write of
@@ -69,6 +80,12 @@ interface SncfTrainStore {
      * deletes an item only once none of its attributes is written any more, the others keeping it.
      */
     suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite
+
+    /**
+     * The attributes of the items of [keys] (`meta` included, its times in [SncfTrainRead.feedTimes]), an attribute past
+     * its expiry at [now] left out, an item missing absent. Fails when not read.
+     */
+    suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead
 
     /**
      * Sets the time of the feed in [attribute] of the item `meta`, once all its trains are written, unless a later one is
@@ -120,6 +137,12 @@ class InMemorySncfTrainStore : SncfTrainStore {
     override suspend fun writeFeedTime(attribute: String, time: Instant) {
         feedTimes.merge(attribute, time, ::maxOf)
     }
+
+    override suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead =
+        SncfTrainRead(
+            attributes.filterKeys { it.key in keys && expiries[it]?.let { e -> e >= now } != false },
+            if (SncfTrainItems.META in keys) feedTimes.toMap() else emptyMap(),
+        )
 }
 
 /**

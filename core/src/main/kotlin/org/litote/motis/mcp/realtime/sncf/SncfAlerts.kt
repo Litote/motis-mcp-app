@@ -57,7 +57,7 @@ class SncfAlerts(
     /** Store of the feeds refreshed out of the tool calls, null to download them. */
     store: FeedStore? = null,
     clock: Clock = Clock.System,
-) : AlertSource {
+) : SncfAlertSource() {
     private val reader = SncfFeedReader(store, clock)
 
     private val feed =
@@ -87,10 +87,29 @@ class SncfAlerts(
         if (reader.fromStore) feed.prefetch()
     }
 
+    override suspend fun index(numbers: Set<String>): SncfAlertIndex? = feed.get()
+
+    private fun logged(bytes: ByteArray): FeedMessage =
+        decodeGtfsRt(bytes).also { feed -> logger.info { "SNCF alerts: ${feed.entity.count { it.alert != null }} alerts (feed of ${feed.feedTime()})" } }
+
+    companion object {
+        const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-service-alerts"
+    }
+}
+
+/**
+ * Alerts of the SNCF trains added to those of the results of MOTIS, from the [index] of the alerts of their trains (see
+ * [SncfAlerts], [SncfTrainAlerts]).
+ */
+abstract class SncfAlertSource : AlertSource {
+    /** The alerts of the trains of [numbers] (at least), null when not known. */
+    internal abstract suspend fun index(numbers: Set<String>): SncfAlertIndex?
+
     /** [stopTimes] with the alerts of their SNCF trains added to those of their place. Never fails: unchanged instead. */
     override suspend fun addToStopTimes(stopTimes: List<StopTime>, language: List<String>?): List<StopTime> {
-        if (stopTimes.none { SncfTrains.isSncfTrip(it.tripId) }) return stopTimes
-        val index = feed.get() ?: return stopTimes
+        val numbers = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }.mapNotNull { SncfTrains.number(it.tripShortName) }.toSet()
+        if (numbers.isEmpty()) return stopTimes
+        val index = index(numbers) ?: return stopTimes
         return stopTimes.map { st ->
             val alerts = if (SncfTrains.isSncfTrip(st.tripId)) index.alerts(st.tripShortName, language) else emptyList()
             if (alerts.isEmpty()) st else st.copy(place = st.place.copy(alerts = st.place.alerts.orEmpty() + alerts))
@@ -99,16 +118,10 @@ class SncfAlerts(
 
     /** [itineraries] with the alerts of their SNCF trains added to those of their legs. Never fails: unchanged instead. */
     override suspend fun addToItineraries(itineraries: List<Itinerary>, language: List<String>?): List<Itinerary> {
-        if (itineraries.none { it.legs.any(Leg::isSncf) }) return itineraries
-        val index = feed.get() ?: return itineraries
+        val numbers = itineraries.flatMap { it.legs }.filter(Leg::isSncf).mapNotNull { SncfTrains.number(it.tripShortName) }.toSet()
+        if (numbers.isEmpty()) return itineraries
+        val index = index(numbers) ?: return itineraries
         return itineraries.map { if (it.legs.any(Leg::isSncf)) it.copy(legs = it.legs.map { leg -> leg.withAlerts(index, language) }) else it }
-    }
-
-    private fun logged(bytes: ByteArray): FeedMessage =
-        decodeGtfsRt(bytes).also { feed -> logger.info { "SNCF alerts: ${feed.entity.count { it.alert != null }} alerts (feed of ${feed.feedTime()})" } }
-
-    companion object {
-        const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-service-alerts"
     }
 }
 
@@ -120,14 +133,15 @@ private fun Leg.withAlerts(index: SncfAlertIndex, language: List<String>?): Leg 
     return if (added.isEmpty()) this else copy(alerts = alerts.orEmpty() + added)
 }
 
-/** Alerts of a GTFS-RT feed of the SNCF by train number. */
-internal class SncfAlertIndex(feed: FeedMessage) {
-    private val byTrain: Map<String, List<GtfsAlert>> =
+/** Alerts of the SNCF by train number: of a GTFS-RT feed, or of the trains read (see [SncfTrainReader]). */
+internal class SncfAlertIndex(private val byTrain: Map<String, List<GtfsAlert>>) {
+    constructor(feed: FeedMessage) : this(
         feed.entity
             .mapNotNull { it.alert }
             .flatMap { alert ->
                 alert.informedEntity.mapNotNull { e -> e.trip?.let { SncfTrains.feedNumber(it.tripId) } }.distinct().map { it to alert }
-            }.groupBy({ it.first }, { it.second })
+            }.groupBy({ it.first }, { it.second }),
+    )
 
     /** Alerts of the train of [tripShortName] (Transitous), in the first of the [language]s translated, else in French. */
     fun alerts(tripShortName: String?, language: List<String>?): List<Alert> =

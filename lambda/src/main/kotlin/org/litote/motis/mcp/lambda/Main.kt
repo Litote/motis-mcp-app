@@ -106,8 +106,8 @@ fun createMcpLambda(): McpLambda {
     val motis = config.clientConfiguration()
     val gateway = MotisGateway(
         motis,
-        overlays = config.realtimeOverlays(motis.userAgent, stores.sncfFeeds),
-        alertSources = config.alertSources(motis.userAgent, stores.sncfFeeds),
+        overlays = config.realtimeOverlays(motis.userAgent, stores.sncfFeeds, trains = stores.sncfTrains),
+        alertSources = config.alertSources(motis.userAgent, stores.sncfFeeds, trains = stores.sncfTrains),
         repairShapes = config.repairShapes,
         sharedCache = stores.sharedCache,
         dataUpdate = stores.dataUpdate,
