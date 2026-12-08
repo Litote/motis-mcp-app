@@ -8,11 +8,12 @@
 locals {
   feeds_name = "${var.name}-feeds"
   # schedules of the feeds (SncfFeed.id), in the time zone of the SNCF, not between 1:00 and 4:00 (no trains)
-  # the period of each feed is also in SncfFeed.period: the capacity of the table shared by its writes of the trains
+  # the tracks and the alerts every 3 minutes, one minute apart: never at the same time, the trip updates (every minute)
+  # with one of them at most, their writes within the capacity of the table (SncfTrainPublisher.UNITS_PER_REFRESH)
   feed_schedules = {
     trip-updates = "cron(* 0,4-23 * * ? *)"
     tracks       = "cron(0/3 0,4-23 * * ? *)"
-    alerts       = "cron(0/2 0,4-23 * * ? *)"
+    alerts       = "cron(1/3 0,4-23 * * ? *)"
   }
 }
 

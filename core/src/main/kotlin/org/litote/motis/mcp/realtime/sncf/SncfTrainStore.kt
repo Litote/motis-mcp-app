@@ -566,9 +566,9 @@ class SncfTrainPublisher(
          * Capacity of a refresh, whatever the period of its feed: the writes of a refresh are spent within [BUDGET], so
          * a capacity by minute of the period would write the tracks (3 minutes) at 34 units a second, beyond the 25 of
          * the table on its own, the write of the state then throttled after them. 400 units in 35 s: 11 units a second,
-         * two refreshes at once (the trip updates run every minute) within the 25 of the table, the three at once (every
-         * 6 minutes) on its burst capacity, refilled in between (about 730 units a minute for the three feeds, 12 units
-         * a second on average). About 1.2 unit a write (an item of 360 bytes at p50, 1.2 kB at p90; deflated in
+         * the two refreshes at once at most (the trip updates every minute, the tracks and the alerts every 3 minutes, one
+         * minute apart: infra/feeds.tf) within the 25 of the table, without its burst capacity (about 670 units a minute
+         * for the three feeds, 11 units a second on average). About 1.2 unit a write (an item of 360 bytes at p50, 1.2 kB at p90; deflated in
          * DynamoDB): a few hundred writes a minute by day; a write of all the trains (about 11000 attributes: a first
          * refresh, a state lost, a table replaced) takes more refreshes for the tracks and the alerts, the time of their
          * feed held back meanwhile. The write of the state of the trains written takes 5 to 8 % of it (18 to 31 units,

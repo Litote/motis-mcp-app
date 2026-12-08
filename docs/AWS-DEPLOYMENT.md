@@ -188,7 +188,7 @@ account bootstrapped before, run `make bootstrap` before the next deploy: the de
 
 The real-time feeds of the SNCF are refreshed out of the tool calls (`infra/feeds.tf`): EventBridge Scheduler runs the
 function `<name>-feeds` (the same zip, handler `refresh`, 1024 MB) every minute for the trip updates, every 3 minutes for
-the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 2 minutes for the alerts, in the
+the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 3 minutes for the alerts, one minute after the tracks (never two of them with the trip updates), in the
 time zone of Paris, not between 1:00 and 4:00. It writes the trains that changed to the table `<name>-sncf-trains`
 (provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, at most 400 units a refresh whatever the
 feed (11 units a second over its 35 s: two refreshes at once within the capacity of the table), and keeps what it wrote
