@@ -63,7 +63,10 @@ locals {
   feeds           = "${var.name}-feeds"
   feeds_scheduler = "${local.feeds}-scheduler"
   feeds_log       = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.feeds}"
-  feeds_function  = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.feeds}"
+  # Bucket of the feeds, removed by infra/: kept here until its deploy has destroyed it (the deploy and plan roles
+  # must still read and delete it, the refresh deployed before must still write to it), then removed
+  feeds_bucket   = "arn:aws:s3:::${local.feeds}-${local.account_id}"
+  feeds_function = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.feeds}"
   # Problems reported from the views and the web chat (infra/reports.tf): personal data, the deploy and plan roles
   # manage the bucket, not its objects
   reports_bucket = "arn:aws:s3:::${var.name}-reports-${local.account_id}"
@@ -240,6 +243,19 @@ data "aws_iam_policy_document" "kill_switch_boundary" {
 # The most the role of the refresh of the feeds can do: write the trains, read back the state of the trains written of
 # each feed, and its logs
 data "aws_iam_policy_document" "feeds_boundary" {
+  # transition: the refresh deployed before keeps its state in the bucket until the next deploy (local.feeds_bucket)
+  statement {
+    sid       = "WriteFeeds"
+    actions   = ["s3:PutObject", "s3:GetObject"]
+    resources = ["${local.feeds_bucket}/sncf/*"]
+  }
+
+  statement {
+    sid       = "ListFeeds"
+    actions   = ["s3:ListBucket"]
+    resources = [local.feeds_bucket]
+  }
+
   statement {
     sid       = "WriteSncfTrains"
     actions   = ["dynamodb:UpdateItem", "dynamodb:GetItem"]
@@ -431,6 +447,13 @@ data "aws_iam_policy_document" "deploy" {
     sid       = "FeedsSchedules"
     actions   = ["scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule", "scheduler:GetSchedule"]
     resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
+  }
+
+  # transition: the deploy destroys the bucket of the feeds (local.feeds_bucket)
+  statement {
+    sid       = "FeedsBucket"
+    actions   = ["s3:*"]
+    resources = [local.feeds_bucket, "${local.feeds_bucket}/*"]
   }
 
   # the bucket only (its ARN), not the reports (its objects)
@@ -642,6 +665,13 @@ data "aws_iam_policy_document" "plan" {
     sid       = "FeedsSchedules"
     actions   = ["scheduler:GetSchedule"]
     resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
+  }
+
+  # transition: the plan refreshes the bucket of the feeds until the deploy has destroyed it (local.feeds_bucket)
+  statement {
+    sid       = "FeedsBucket"
+    actions   = ["s3:Get*", "s3:List*"]
+    resources = [local.feeds_bucket, "${local.feeds_bucket}/*"]
   }
 
   # the configuration of the bucket (ListBucket: its HeadBucket), not the reports (s3:GetObject applies to the objects)

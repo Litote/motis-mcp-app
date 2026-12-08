@@ -203,6 +203,13 @@ them all again, over a few minutes. The kill switch also stops it. Its roles, `<
 `<name>-feeds-boundary` and `<name>-feeds-scheduler-boundary` of `bootstrap/`: on an account bootstrapped before, run
 `make bootstrap` before the next deploy.
 
+The bucket `<name>-feeds-<account id>`, where the state was kept before, is destroyed by the deploy in three steps:
+`make bootstrap` first (the boundary of the refresh then allows `dynamodb:GetItem`, the state being read from the
+table), then the deploy, which destroys the bucket with the permissions the deploy and plan roles still have on it.
+Once it is destroyed, the permissions on the bucket (`local.feeds_bucket` of `bootstrap/main.tf`) are removed from
+`bootstrap/` and `make bootstrap` is run again. In the other order, the deploy fails reading the bucket (`AccessDenied`)
+or the refresh cannot read its state, and no train is written until `make bootstrap`.
+
 ## Log level
 
 In normal operation, the Lambda logs the technical errors only (level `warn`): the tool calls are not logged (privacy

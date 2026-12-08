@@ -50,7 +50,9 @@ for feed in trip-updates tracks alerts; do
     jq -e --arg feed "$feed" '.feed == $feed and (.attributes > 0 or $feed == "alerts")'
 done
 dynamodb GetItem '{"TableName":"sncf-trains","Key":{"k":{"S":"meta"}}}' | jq -e '.Item.tuAt and .Item.trAt and .Item.alAt'
-dynamodb Scan '{"TableName":"sncf-trains","Select":"COUNT"}' | jq -e '.Count > 1'
+# trains written, not only meta and the states (state#tu/tr/al)
+dynamodb Scan '{"TableName":"sncf-trains","Select":"COUNT","FilterExpression":"begins_with(#k, :p)",
+  "ExpressionAttributeNames":{"#k":"k"},"ExpressionAttributeValues":{":p":{"S":"train#"}}}' | jq -e '.Count > 0'
 # the state of the trains written of each feed, in the table too, without expiry
 for state in tu tr al; do
   dynamodb GetItem "{\"TableName\":\"sncf-trains\",\"Key\":{\"k\":{\"S\":\"state#$state\"}}}" | jq -e '.Item.s.B and (.Item.expiresAt | not)'
