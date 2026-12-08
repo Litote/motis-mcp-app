@@ -85,6 +85,18 @@ class CheckBoundariesTest(unittest.TestCase):
         self.assertEqual([], report.errors)
         self.assertEqual(2, len(report.skipped))
 
+    def test_a_policy_not_known_until_apply_is_checked_as_applied(self):
+        p = plan(None)
+        p["resource_changes"][1]["change"]["before"] = {
+            "role": "app-feeds", "policy": policy({"Effect": "Allow", "Action": "dynamodb:GetItem", "Resource": TABLE}),
+        }
+
+        report = check(p, boundaries())
+
+        self.assertEqual(1, len(report.errors))
+        self.assertEqual([], report.skipped)
+        self.assertIn("checked as applied", report.as_applied[0])
+
     def test_a_role_created_by_the_plan_is_found_by_its_reference(self):
         p = plan(policy({"Effect": "Allow", "Action": "dynamodb:GetItem", "Resource": TABLE}))
         p["resource_changes"][1]["change"]["after"]["role"] = None
@@ -144,6 +156,12 @@ class MainTest(unittest.TestCase):
         self.assertIn("::error::aws_iam_role_policy.p0", out)
         self.assertIn("skipped: aws_iam_role_policy_attachment.a0", out)
         self.assertIn("make bootstrap", out)
+
+        applied = plan(None)
+        applied["resource_changes"][1]["change"]["before"] = {"policy": policy({"Effect": "Allow", "Action": "dynamodb:UpdateItem", "Resource": TABLE})}
+        status, out = self.run_main(applied, boundaries())
+        self.assertEqual(0, status, out)
+        self.assertIn("as applied: aws_iam_role_policy.p0", out)
 
     def test_a_boundary_not_read_fails(self):
         def denied(arn):

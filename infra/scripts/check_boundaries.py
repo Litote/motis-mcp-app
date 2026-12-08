@@ -8,9 +8,11 @@ last applied, not as committed): every action of an Allow statement of its inlin
 must be allowed by an Allow statement of the boundary, and denied by none of its Deny statements.
 
 A resource with a wildcard (e.g. `*`) needs the boundary to allow the action on part of it only: the boundary narrowing
-a broad grant is its purpose. Not checked, and reported: the managed policies attached (an AWS managed policy grants on
-`*`, narrowed by the boundary), the policies or roles not known until apply, and the statements with NotAction or
-NotResource. The conditions of the statements are ignored: a conditional Allow of the boundary counts as an Allow.
+a broad grant is its purpose. A policy not known until apply (its document citing a resource changed by the plan, e.g.
+the ARN of a function updated by each deploy) is checked as applied, its value before the plan, and reported: the ARNs
+it cites do not change. Not checked, and reported: the managed policies attached (an AWS managed policy grants on `*`,
+narrowed by the boundary), the new policies not known until apply, the roles not known until apply, and the statements
+with NotAction or NotResource. The conditions of the statements are ignored: a conditional Allow of the boundary counts as an Allow.
 
 Usage: terraform show -json <plan> | check_boundaries.py; the boundaries are read with the AWS CLI (iam:GetPolicy,
 iam:GetPolicyVersion).
@@ -37,6 +39,7 @@ class Statement:
 class Report:
     errors: list = field(default_factory=list)
     skipped: list = field(default_factory=list)
+    as_applied: list = field(default_factory=list)
     checked: int = 0
 
 
@@ -136,8 +139,12 @@ def _check_policy(change, role, read_boundary, report):
     boundary_arn = _after(role)["permissions_boundary"]
     policy = _after(change).get("policy")
     if not policy:
-        report.skipped.append(f"{change['address']}: policy not known until apply")
-        return
+        # not known until apply: as applied, if it was
+        policy = (change["change"].get("before") or {}).get("policy")
+        if not policy:
+            report.skipped.append(f"{change['address']}: policy not known until apply")
+            return
+        report.as_applied.append(f"{change['address']}: policy not known until apply, checked as applied")
     boundary = statements(read_boundary(boundary_arn))
     for s in statements(policy):
         if s.unsupported:
@@ -186,6 +193,8 @@ def main(plan_input=sys.stdin, read_boundary=read_boundary_with_cli):
     except subprocess.CalledProcessError as e:
         print(f"::error::boundary not read: {e.stderr.strip()}")
         return 1
+    for as_applied in report.as_applied:
+        print(f"as applied: {as_applied}")
     for skipped in report.skipped:
         print(f"skipped: {skipped}")
     for error in report.errors:
