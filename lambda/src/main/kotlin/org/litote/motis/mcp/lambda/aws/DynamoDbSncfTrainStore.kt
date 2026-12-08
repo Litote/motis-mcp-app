@@ -4,6 +4,7 @@ import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.model.ConditionalCheckFailedException
 import aws.sdk.kotlin.services.dynamodb.model.ReturnConsumedCapacity
+import aws.sdk.kotlin.services.dynamodb.model.ReturnValue
 import aws.sdk.kotlin.services.dynamodb.updateItem
 import aws.smithy.kotlin.runtime.net.url.Url
 import kotlinx.coroutines.CancellationException
@@ -16,6 +17,7 @@ import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfTrainWrite
 import kotlin.time.Duration.Companion.seconds
+import java.util.UUID
 import kotlin.time.Instant
 
 /**
@@ -23,6 +25,10 @@ import kotlin.time.Instant
  * refresh of the feeds: each attribute alone (`UpdateItem`), the feeds sharing the item of a train, [parallelism]
  * requests at once. The table has a provisioned capacity: a request throttled is retried by the client, with backoff
  * (see [create]).
+ *
+ * Each attribute `<a>` has its expiry in `<a>Exp` (epoch seconds), a read ignoring it past it; `expiresAt`, of the item,
+ * is the one of its last attribute written. The item `meta` holds the time of each feed (`<a>At`), the generation of
+ * the table (`gen`), and the end of the write of each feed running (`<a>Lock`, epoch seconds).
  */
 class DynamoDbSncfTrainStore(
     private val client: DynamoDbClient,
@@ -30,6 +36,41 @@ class DynamoDbSncfTrainStore(
     private val parallelism: Int = PARALLELISM,
 ) : SncfTrainStore {
     private class Result(val attribute: SncfTrainAttribute, val units: Double, val error: Exception?)
+
+    override suspend fun begin(attribute: String, now: Instant, until: Instant): String? =
+        try {
+            client.updateItem {
+                tableName = table
+                key = mapOf(K to AttributeValue.S(META))
+                expressionAttributeNames = mapOf("#l" to attribute + LOCK, "#g" to GENERATION)
+                updateExpression = "SET #l = :u, #g = if_not_exists(#g, :g)"
+                conditionExpression = "attribute_not_exists(#l) OR #l < :now"
+                expressionAttributeValues =
+                    mapOf(
+                        ":u" to AttributeValue.N(until.epochSeconds.toString()),
+                        ":now" to AttributeValue.N(now.epochSeconds.toString()),
+                        ":g" to AttributeValue.S(UUID.randomUUID().toString()),
+                    )
+                returnValues = ReturnValue.AllNew
+            }.attributes?.get(GENERATION)?.asS() ?: error("no $GENERATION in $META")
+        } catch (_: ConditionalCheckFailedException) {
+            null
+        }
+
+    override suspend fun end(attribute: String, until: Instant) {
+        try {
+            client.updateItem {
+                tableName = table
+                key = mapOf(K to AttributeValue.S(META))
+                expressionAttributeNames = mapOf("#l" to attribute + LOCK)
+                updateExpression = "REMOVE #l"
+                conditionExpression = "#l = :u"
+                expressionAttributeValues = mapOf(":u" to AttributeValue.N(until.epochSeconds.toString()))
+            }
+        } catch (_: ConditionalCheckFailedException) {
+            // ended already, or started again by another write past its end
+        }
+    }
 
     override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
         val permits = Semaphore(parallelism)
@@ -54,12 +95,12 @@ class DynamoDbSncfTrainStore(
                 client.updateItem {
                     tableName = table
                     key = mapOf(K to AttributeValue.S(attribute.key))
-                    expressionAttributeNames = mapOf("#a" to attribute.attribute)
+                    expressionAttributeNames = mapOf("#a" to attribute.attribute, "#x" to attribute.attribute + EXPIRY)
                     if (value != null) {
-                        updateExpression = "SET #a = :v, $EXPIRES_AT = :e"
+                        updateExpression = "SET #a = :v, #x = :e, $EXPIRES_AT = :e"
                         expressionAttributeValues = mapOf(":v" to AttributeValue.B(value), ":e" to AttributeValue.N(expiresAt.epochSeconds.toString()))
                     } else {
-                        updateExpression = "REMOVE #a"
+                        updateExpression = "REMOVE #a, #x"
                         conditionExpression = "attribute_exists($K)"
                     }
                     returnConsumedCapacity = ReturnConsumedCapacity.Total
@@ -93,6 +134,9 @@ class DynamoDbSncfTrainStore(
         private const val K = "k"
         private const val EXPIRES_AT = "expiresAt"
         private const val META = "meta"
+        private const val GENERATION = "gen"
+        private const val LOCK = "Lock"
+        private const val EXPIRY = "Exp"
 
         /** Requests at once: about 10 ms each, a few hundred writes in a second or two, unless throttled. */
         const val PARALLELISM: Int = 8

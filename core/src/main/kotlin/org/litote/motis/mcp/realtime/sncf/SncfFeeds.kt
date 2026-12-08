@@ -26,6 +26,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
@@ -140,14 +141,14 @@ class SncfFeedRefresher(
         val downloaded = start.elapsedNow()
         store.write(feed.key, read.bytes)
         logger.info { "SNCF ${feed.id} refreshed: ${read.content}, ${read.bytes.size} bytes, downloaded in $downloaded, written in ${start.elapsedNow() - downloaded}" }
-        trains?.let { publishTrains(it, feed, read) }
+        trains?.let { publishTrains(it, feed, read, start) }
         return read.bytes.size
     }
 
-    /** Writes the trains of [read]: logged, never failing the refresh of the feed, already written. */
-    private suspend fun publishTrains(trains: SncfTrainPublisher, feed: SncfFeed, read: Read) {
+    /** Writes the trains of [read], within the time of the refresh started at [start]: logged, never failing the refresh of the feed, already written. */
+    private suspend fun publishTrains(trains: SncfTrainPublisher, feed: SncfFeed, read: Read, start: TimeMark) {
         try {
-            val published = trains.publish(feed, read.trains(), read.time)
+            val published = trains.publish(feed, read.trains(), read.time, start)
             logger.info { "SNCF ${feed.id} trains: $published" }
         } catch (e: CancellationException) {
             throw e

@@ -17,8 +17,10 @@ import kotlinx.coroutines.runBlocking
 import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -71,7 +73,9 @@ class DynamoDbSncfTrainStoreTest {
             store.write(emptyMap(), setOf(SncfTrainAttribute(train, "tu")), expiresAt)
             val item = client.item(train)!!
             assertNull(item["tu"])
+            assertNull(item["tuExp"])
             assertEquals(listOf<Byte>(2), item.getValue("tr").asB().toList())
+            assertEquals("1800000000", item.getValue("trExp").asN())
             assertEquals("1800000000", item.getValue("expiresAt").asN())
 
             val feed = "trAt${System.nanoTime()}"
@@ -91,6 +95,25 @@ class DynamoDbSncfTrainStoreTest {
 
             assertTrue(removed.failed.isEmpty(), removed.error)
             assertNull(client.item(train))
+        }
+
+    @Test
+    fun `one write of a feed at a time, until its end or its lease, in the same generation of the table`() =
+        withStore { store, client ->
+            val feed = "tu${System.nanoTime()}"
+            val now = Instant.fromEpochSeconds(1_800_000_000)
+
+            val generation = assertNotNull(store.begin(feed, now, now + 60.seconds))
+            assertNull(store.begin(feed, now + 10.seconds, now + 70.seconds))
+            assertEquals("1800000060", client.item("meta")!!.getValue("${feed}Lock").asN())
+
+            store.end(feed, now + 60.seconds)
+            assertNull(client.item("meta")!!["${feed}Lock"])
+            assertEquals(generation, store.begin(feed, now + 10.seconds, now + 70.seconds))
+            // a write killed: the next one starts past its lease, the end of the first one then changing nothing
+            assertEquals(generation, store.begin(feed, now + 71.seconds, now + 131.seconds))
+            store.end(feed, now + 70.seconds)
+            assertEquals("1800000131", client.item("meta")!!.getValue("${feed}Lock").asN())
         }
 
     private companion object {

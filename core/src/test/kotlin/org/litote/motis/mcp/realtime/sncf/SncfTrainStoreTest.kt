@@ -6,6 +6,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -28,6 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -310,5 +312,127 @@ class SncfTrainStoreTest {
             val failing = SncfFeedRefresher(client, "tests", feeds, clock = refreshClock, trains = SncfTrainPublisher(broken, feeds, refreshClock))
             assertTrue(failing.refresh(SncfFeed.TRIP_UPDATES) > 0)
             assertFalse(trains.attributes.isEmpty())
+        }
+
+    @Test
+    fun `the trains changed are written before those only written again for their expiry, which do not hold back the time of the feed`() =
+        runBlocking {
+            SncfTrainPublisher(trains, feeds, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
+            clock.now += 12.hours + 1.minutes
+            val publisher = SncfTrainPublisher(trains, feeds, clock, maxWrites = 1)
+
+            // 1 not changed, older than rewriteAfter; 2 changed: 2 first, 1 deferred
+            val result = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "B"), clock.now())
+
+            assertTrue(result.contains("1 set") && result.contains("1 deferred") && !result.contains("feed time not written"), result)
+            assertEquals(mapOf(attribute("1", "tu") to "a", attribute("2", "tu") to "B"), stored())
+            assertEquals(clock.now(), trains.feedTimes["tuAt"])
+
+            // 1 about to expire: it holds back the time of the feed
+            clock.now += 11.hours + 30.minutes
+            val late = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "B2"), clock.now())
+            assertTrue(late.contains("feed time not written"), late)
+        }
+
+    @Test
+    fun `a batch of writes running at the end of the budget is cut, its attributes written again by the next refresh`() =
+        runBlocking {
+            var hanging = true
+            val slow =
+                object : SncfTrainStore by trains {
+                    override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
+                        if (hanging) awaitCancellation()
+                        return trains.write(set, removed, expiresAt)
+                    }
+                }
+            val publisher = SncfTrainPublisher(slow, feeds, clock, budget = 300.milliseconds)
+
+            val first = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+            assertTrue(first.contains("0 set") && first.contains("feed time not written") && first.contains("cut"), first)
+            assertTrue(trains.writing.isEmpty())
+
+            hanging = false
+            assertTrue(publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now()).contains("1 set"))
+        }
+
+    @Test
+    fun `the budget counts from the start of the refresh`() =
+        runBlocking {
+            val time = TestTimeSource()
+            val started = time.markNow()
+            time += 40.seconds
+
+            val result = SncfTrainPublisher(trains, feeds, clock, timeSource = time).publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now(), started)
+
+            assertTrue(result.startsWith("not written"), result)
+            assertTrue(trains.attributes.isEmpty())
+        }
+
+    @Test
+    fun `the alerts are written before the trains naming them, and removed after the trains no longer naming them`() =
+        runBlocking {
+            val writes = mutableListOf<String>()
+            val recording =
+                object : SncfTrainStore by trains {
+                    override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
+                        writes += set.keys.map { "+${it.key}" } + removed.map { "-${it.key}" }
+                        return trains.write(set, removed, expiresAt)
+                    }
+                }
+            val publisher = SncfTrainPublisher(recording, feeds, clock, batch = 10)
+            fun feed(id: String) = FeedMessage(entity = listOf(FeedEntity(id = id, alert = alert("6201"))))
+
+            publisher.publish(SncfFeed.ALERTS, SncfTrainItems.alerts(feed("a1")), clock.now())
+            assertEquals(listOf("+alert#a1", "+train#6201"), writes)
+
+            writes.clear()
+            publisher.publish(SncfFeed.ALERTS, SncfTrainItems.alerts(feed("a2")), clock.now())
+            assertEquals(listOf("+alert#a2", "+train#6201", "-alert#a1"), writes)
+        }
+
+    @Test
+    fun `each attribute expires on its own, the writes of the others not keeping it`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock, ttl = 24.hours)
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+            clock.now += 1.hours
+
+            publisher.publish(SncfFeed.TRACKS, mapOf(attribute("1", SncfTrainItems.TRACKS) to "t".encodeToByteArray()), clock.now())
+
+            assertEquals(clock.now() + 23.hours, trains.expiries[attribute("1", "tu")])
+            assertEquals(clock.now() + 24.hours, trains.expiries[attribute("1", "tr")])
+        }
+
+    @Test
+    fun `the table emptied or replaced, all the trains are written again`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock)
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
+
+            trains.clear()
+            val result = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
+
+            assertTrue(result.contains("2 set"), result)
+            assertEquals(mapOf(attribute("1", "tu") to "a", attribute("2", "tu") to "b"), stored())
+        }
+
+    @Test
+    fun `one write of the trains of a feed at a time, never of a feed older than the one written`() =
+        runBlocking {
+            val publisher = SncfTrainPublisher(trains, feeds, clock)
+            trains.begin("tu", clock.now(), clock.now() + 1.minutes)
+
+            assertTrue(publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now()).startsWith("not written, another refresh"))
+            // another feed is not held back
+            assertTrue(publisher.publish(SncfFeed.TRACKS, mapOf(attribute("1", SncfTrainItems.TRACKS) to "t".encodeToByteArray()), clock.now()).contains("1 set"))
+
+            // the write of a refresh killed ends at its lease
+            clock.now += 2.minutes
+            assertTrue(publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now()).contains("1 set"))
+            assertTrue(trains.writing.isEmpty())
+
+            val older = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "old"), clock.now() - 1.minutes)
+            assertTrue(older.startsWith("not written, the feed of"), older)
+            assertEquals("a", stored()[attribute("1", "tu")])
         }
 }
