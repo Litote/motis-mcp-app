@@ -201,17 +201,9 @@ times in a period of 15 minutes (all feeds together), `<name>-sncf-trains-not-pu
 to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled. About 80 000 invocations a month, with the always-free tier of Lambda, and
 the writes of the state within the provisioned capacity of the table (no S3 request any more). A table emptied or replaced loses the state with the trains: the next refresh of each feed writes
 them all again, within 400 units a refresh: about 15 minutes for the trip updates, up to about an hour for the tracks and
-the alerts (every 3 minutes), each feed giving no real time until all its trains are written. So does the first deploy
-of the state in the table, the state kept before in S3 not carried over. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
+the alerts (every 3 minutes), each feed giving no real time until all its trains are written. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
 `<name>-feeds-boundary` and `<name>-feeds-scheduler-boundary` of `bootstrap/`: on an account bootstrapped before, run
 `make bootstrap` before the next deploy.
-
-The bucket `<name>-feeds-<account id>`, where the state was kept before, is destroyed by the deploy in three steps:
-`make bootstrap` first (the boundary of the refresh then allows `dynamodb:GetItem`, the state being read from the
-table), then the deploy, which destroys the bucket with the permissions the deploy and plan roles still have on it.
-Once it is destroyed, the permissions on the bucket (`local.feeds_bucket` of `bootstrap/main.tf`) are removed from
-`bootstrap/` and `make bootstrap` is run again. In the other order, the deploy fails reading the bucket (`AccessDenied`)
-or the refresh cannot read its state, and no train is written until `make bootstrap`.
 
 ## Log level
 
