@@ -1,7 +1,8 @@
 # Real-time feeds of the SNCF refreshed out of the tool calls: EventBridge Scheduler runs the refresh function (the same
-# executable as the MCP one, handler `refresh`), which downloads each feed, checks it and writes it to a bucket; the MCP
-# function reads it from there (a read of about 1 MB rather than the download and the parsing of 14 MB of XML in a tool
-# call: 3.4 s on average, 16 % of timeouts). A feed not refreshed for a while is downloaded by the MCP function again.
+# executable as the MCP one, handler `refresh`), which downloads each feed, checks it and writes its trains that changed
+# to the table sncf_trains (main.tf), the state of the trains written kept in a bucket; the MCP function reads the
+# trains of a tool call (rather than the download and the parsing of 14 MB of XML in a tool call: 3.4 s on average, 16 %
+# of timeouts). A feed not refreshed for a while gives no real time.
 # The roles are created with the boundaries of bootstrap/ (apply it first).
 
 locals {
@@ -17,7 +18,7 @@ locals {
 
 # ─── Bucket ───────────────────────────────────────────────────────────────────
 
-# Overwritten at each refresh: no versioning, nothing to keep
+# The state of the trains written of each feed, overwritten at each refresh: no versioning, nothing to keep
 resource "aws_s3_bucket" "feeds" {
   bucket        = "${local.feeds_name}-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
@@ -64,27 +65,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "feeds" {
       sse_algorithm = "AES256"
     }
   }
-}
-
-# The MCP function only reads the feeds. ListBucket: a feed not written yet is then a 404 (NoSuchKey, logged as
-# missing), not a 403 (AccessDenied). Without condition on the prefix: absent from the context of a GetObject (only
-# sncf/ in the bucket)
-data "aws_iam_policy_document" "feeds_read" {
-  statement {
-    actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.feeds.arn}/sncf/*"]
-  }
-
-  statement {
-    actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.feeds.arn]
-  }
-}
-
-resource "aws_iam_role_policy" "feeds_read" {
-  name   = "feeds-read"
-  role   = aws_iam_role.lambda.id
-  policy = data.aws_iam_policy_document.feeds_read.json
 }
 
 # ─── Refresh function ─────────────────────────────────────────────────────────
@@ -200,7 +180,7 @@ resource "aws_iam_role_policy" "feeds_scheduler" {
 }
 
 # No retry, neither by the scheduler nor by Lambda (an asynchronous call, retried twice by default, see below): the next
-# run comes within 3 minutes, a feed older than its limit is downloaded by the MCP function
+# run comes within 3 minutes
 resource "aws_scheduler_schedule" "feeds" {
   for_each = local.feed_schedules
   name     = "${local.feeds_name}-${each.key}"
@@ -233,8 +213,8 @@ resource "aws_lambda_function_event_invoke_config" "feeds" {
 
 # ─── Alarm ────────────────────────────────────────────────────────────────────
 
-# Failed refreshes for 15 minutes (the SNCF feed unavailable, a change of its format): the MCP function downloads the
-# feed again, slower. A single period of 15 minutes, 3 failures at least: reached by each feed failing alone (5 runs of
+# Failed refreshes for 15 minutes (the SNCF feed unavailable, a change of its format): the real time ages, then is no
+# longer given. A single period of 15 minutes, 3 failures at least: reached by each feed failing alone (5 runs of
 # tracks, 7 or 8 of alerts, 15 of trip-updates), unlike periods of 5 minutes with 1 or 2 runs of tracks
 resource "aws_cloudwatch_metric_alarm" "feeds_errors" {
   alarm_name        = "${local.feeds_name}-errors"
@@ -276,7 +256,7 @@ resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
 }
 
 # Trains of a feed not published (SNCF_TRAINS_NOT_PUBLISHED in the logs: the table or the state of the trains failing,
-# e.g. a permission missing), unlike the refresh of the feed, which succeeds: the time of the feed in the table no longer
+# e.g. a permission missing), unlike the download of the feed, which succeeds: the time of the feed in the table no longer
 # advances, the calls without real time. 5 in 15 minutes: a feed failing for good (15 runs of trip-updates), not a
 # read of the state failing once.
 resource "aws_cloudwatch_log_metric_filter" "sncf_trains_not_published" {

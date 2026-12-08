@@ -4,12 +4,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.runBlocking
 import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
+import org.litote.motis.mcp.realtime.sncf.InMemorySncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
+import org.litote.motis.mcp.realtime.sncf.SncfTrainPublisher
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -26,7 +26,7 @@ class FeedRefreshLambdaTest {
             override fun now(): Instant = Instant.fromEpochSeconds(1_800_000_060)
         }
 
-    private val store = InMemoryFeedStore()
+    private val trains = InMemorySncfTrainStore()
 
     private val lambda =
         FeedRefreshLambda(
@@ -37,16 +37,16 @@ class FeedRefreshLambdaTest {
                     },
                 ),
                 userAgent = null,
-                store = store,
+                trains = SncfTrainPublisher(trains, InMemoryFeedStore(), clock),
                 clock = clock,
             ),
         )
 
     @Test
-    fun `the feed of the event is refreshed into the store`() {
-        assertEquals("""{"feed":"alerts","bytes":13}""", lambda.handle("""{"feed":"alerts"}"""))
+    fun `the trains of the feed of the event are published`() {
+        assertEquals("""{"feed":"alerts","attributes":0}""", lambda.handle("""{"feed":"alerts"}"""))
 
-        assertContentEquals(emptyFeed, runBlocking { store.read(SncfFeed.ALERTS.key) }!!.bytes)
+        assertEquals(Instant.fromEpochSeconds(1_800_000_000), trains.feedTimes["alAt"])
     }
 
     @Test
@@ -54,6 +54,6 @@ class FeedRefreshLambdaTest {
         assertFailsWith<IllegalStateException> { lambda.handle("""{"feed":"trip-updates"}""") }
         assertFailsWith<IllegalArgumentException> { lambda.handle("""{"feed":"unknown"}""") }
 
-        assertNull(runBlocking { store.read(SncfFeed.TRIP_UPDATES.key) })
+        assertNull(trains.feedTimes["tuAt"])
     }
 }

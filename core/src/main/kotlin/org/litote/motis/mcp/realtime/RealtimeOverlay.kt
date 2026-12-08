@@ -20,9 +20,4 @@ interface RealtimeOverlay {
      * shown with the delays and cancellations of its departures. Never fails: null instead.
      */
     suspend fun patch(leg: Leg): Leg? = null
-
-    /** Starts loading its data in the background, e.g. when a Lambda instance starts, without waiting for it. */
-    fun prefetch() {
-        // nothing to load by default: a source without data of its own, or loading them only when called
-    }
 }

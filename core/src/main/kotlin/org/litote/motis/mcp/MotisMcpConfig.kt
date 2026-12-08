@@ -95,7 +95,8 @@ internal const val MAX_REQUESTS_PER_HOST = 16
  *
  * [sncfRealtime] adds the real time of the SNCF to its trains without real time in MOTIS, see [SncfRealtimeOverlay], and
  * the service alerts of the SNCF to its trains, see [SncfAlerts]. Their feeds are downloaded from [sncfFeedBaseUrl], or
- * read from the [FeedStore] where they are refreshed out of the tool calls, see [SncfFeedRefresher].
+ * refreshed out of the tool calls train by train into a [SncfTrainStore], see [SncfFeedRefresher],
+ * the trains then read by the tool calls, see [SncfTrainReader].
  *
  * [repairShapes] replaces the detours of the shapes of the transit legs by straight lines between their stops, see
  * [org.litote.motis.mcp.dto.LegGeometry].
@@ -156,13 +157,11 @@ data class MotisMcpConfig(
         )
 
     /**
-     * Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients, reading
-     * their feeds from [store] when there is one (see [ServerStores.sncfFeeds]), or their trains from [trains] when given
-     * (see [ServerStores.sncfTrains]).
+     * Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients to download
+     * their feeds, or reading their trains from [trains] when given (see [ServerStores.sncfTrains]).
      */
     fun realtimeOverlays(
         userAgent: String?,
-        store: FeedStore? = null,
         engine: HttpClientEngineFactory<*> = FEED_ENGINE,
         trains: SncfTrainReader? = null,
     ): List<RealtimeOverlay> =
@@ -175,7 +174,6 @@ data class MotisMcpConfig(
                     userAgent,
                     url = SncfFeed.TRIP_UPDATES.url(sncfFeedBaseUrl),
                     tracksUrl = SncfFeed.TRACKS.url(sncfFeedBaseUrl),
-                    store = store,
                 ),
             )
         } else {
@@ -183,35 +181,32 @@ data class MotisMcpConfig(
         }
 
     /**
-     * Sources of service alerts (see [MotisGateway]), sending the [userAgent] of the MOTIS clients, reading their feeds
-     * from [store] when there is one (see [ServerStores.sncfFeeds]), or their trains from [trains] when given (see
-     * [ServerStores.sncfTrains]).
+     * Sources of service alerts (see [MotisGateway]), sending the [userAgent] of the MOTIS clients to download their
+     * feed, or reading their trains from [trains] when given (see [ServerStores.sncfTrains]).
      */
     fun alertSources(
         userAgent: String?,
-        store: FeedStore? = null,
         engine: HttpClientEngineFactory<*> = FEED_ENGINE,
         trains: SncfTrainReader? = null,
     ): List<AlertSource> =
         if (sncfRealtime && trains != null) {
             listOf(SncfTrainAlerts(trains))
         } else if (sncfRealtime) {
-            listOf(SncfAlerts(sncfHttpClient(engine), userAgent, url = SncfFeed.ALERTS.url(sncfFeedBaseUrl), store = store))
+            listOf(SncfAlerts(sncfHttpClient(engine), userAgent, url = SncfFeed.ALERTS.url(sncfFeedBaseUrl)))
         } else {
             emptyList()
         }
 
     /**
-     * Refresh of the feeds of the SNCF into [store], sending the [userAgent] of the MOTIS clients, and train by train into
-     * [trains] when given.
+     * Refresh of the real time of the SNCF train by train into [trains], sending the [userAgent] of the MOTIS clients, the
+     * state of the trains written kept in [state] (see [SncfTrainPublisher]).
      */
     fun sncfFeedRefresher(
         userAgent: String?,
-        store: FeedStore,
-        trains: SncfTrainStore? = null,
+        trains: SncfTrainStore,
+        state: FeedStore,
         engine: HttpClientEngineFactory<*> = FEED_ENGINE,
-    ): SncfFeedRefresher =
-        SncfFeedRefresher(sncfHttpClient(engine), userAgent, store, sncfFeedBaseUrl, trains = trains?.let { SncfTrainPublisher(it, store) })
+    ): SncfFeedRefresher = SncfFeedRefresher(sncfHttpClient(engine), userAgent, SncfTrainPublisher(trains, state), sncfFeedBaseUrl)
 
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */
     private val sncfHttpClients = ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient>()

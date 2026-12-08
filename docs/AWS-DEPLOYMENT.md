@@ -110,7 +110,7 @@ to the function in its environment. These settings are read by the Lambda only (
 | `MOTIS_RESPONSE_CACHE_TABLE` | no shared cache                  | DynamoDB table of the responses of MOTIS shared by the instances, read after a miss of their in-memory cache (partition key `k`, string; TTL attribute `expiresAt`): the geocodings of public places (until the next switch of the server to its newly imported data, see `MOTIS_DATA_UPDATE_TIME`; never one with a number or finding an address, nor one near a position) and the countries of the stations (30 days) |
 | `MOTIS_DATA_UPDATE_TIME`     | `05:30 Europe/Berlin` with Transitous, else none | daily time at which the MOTIS server switches to the data it imported, `HH:mm <time zone>`: the geocodings in `MOTIS_RESPONSE_CACHE_TABLE` are kept until the next one (the ids of the stops may change then), 6 hours when none. Transitous: 05:00 Europe/Berlin (`motis_update_time` in its `ansible/hosts`), plus half an hour for the restart |
 | `MOTIS_CITY_STATIONS_TABLE`  | in memory                        | DynamoDB table of the stations of the journeys between cities (partition key `pair`, string; TTL attribute `expiresAt`) |
-| `MOTIS_SNCF_FEEDS_BUCKET`    | downloaded by the tool calls     | S3 bucket of the SNCF feeds refreshed out of the tool calls (see [SNCF real-time feeds](#sncf-real-time-feeds)): the SIRI feed as a compact index of ~430 kB; a feed missing, unreadable within a second, or older than 3, 10 and 30 minutes (since it was written or by its own time) is downloaded |
+| `MOTIS_SNCF_TRAINS_TABLE`    | feeds downloaded by the tool calls | DynamoDB table of the real time of the SNCF train by train, refreshed out of the tool calls (see [SNCF real-time feeds](#sncf-real-time-feeds)): a tool call reads its trains only; a feed not refreshed for 3, 10 and 30 minutes gives no real time |
 | `MOTIS_REPORTS_BUCKET`       | in the logs                      | S3 bucket of the problems reported from the views and the web chat: `reports/yyyy/MM/dd/<id>.json`, its image next to it as `<id>.jpg` (see the [MCP server reference](MCP-SERVER.md#usage)) |
 | `AWS_REGION`                 | —                                | region of the tables and buckets (or `AWS_DEFAULT_REGION`), required with any of them; set by the Lambda runtime |
 | `AWS_ENDPOINT_URL_DYNAMODB`, `AWS_ENDPOINT_URL_S3` | the endpoints of the region | other endpoints, e.g. DynamoDB Local or a mock of S3 (path style) for the tests |
@@ -189,11 +189,14 @@ account bootstrapped before, run `make bootstrap` before the next deploy: the de
 The real-time feeds of the SNCF are refreshed out of the tool calls (`infra/feeds.tf`): EventBridge Scheduler runs the
 function `<name>-feeds` (the same zip, handler `refresh`, 1024 MB) every minute for the trip updates, every 3 minutes for
 the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 2 minutes for the alerts, in the
-time zone of Paris, not between 1:00 and 4:00. It writes them to the bucket `<name>-feeds-<account id>`, read by the MCP
-function (`MOTIS_SNCF_FEEDS_BUCKET`): a tool call reads about 1 MB in the region instead of downloading and parsing the
-feeds (3.4 s on average for the SIRI one, 16 % of timeouts). A feed not refreshed or stale upstream (older than 3, 10 and 30 minutes, since it was written or by its
-own time), or not read from the bucket within a second, is downloaded by the MCP function, as without the bucket. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
-times in a period of 15 minutes (all feeds together). About 80 000 invocations and 80 000 PUT a month: less than 0.5 USD with the always-free tier of
+time zone of Paris, not between 1:00 and 4:00. It writes the trains that changed to the table `<name>-sncf-trains`
+(provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, and keeps what it wrote in the bucket
+`<name>-feeds-<account id>` (`MOTIS_SNCF_FEEDS_BUCKET` of the refresh function): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
+result in a single `BatchGetItem`, instead of downloading and parsing the feeds (3.4 s on average for the SIRI one, 16 %
+of timeouts). A feed not refreshed for 3, 10 and 30 minutes gives no real time: the MCP function no longer downloads
+the feeds. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
+times in a period of 15 minutes (all feeds together), `<name>-sncf-trains-not-published` when the trains are not written
+to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled. About 80 000 invocations and 80 000 PUT a month: less than 0.5 USD with the always-free tier of
 Lambda. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
 `<name>-feeds-boundary` and `<name>-feeds-scheduler-boundary` of `bootstrap/`: on an account bootstrapped before, run
 `make bootstrap` before the next deploy.

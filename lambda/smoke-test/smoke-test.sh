@@ -18,6 +18,9 @@ dynamodb() {
 dynamodb CreateTable '{"TableName":"city-stations","BillingMode":"PAY_PER_REQUEST",
   "AttributeDefinitions":[{"AttributeName":"pair","AttributeType":"S"}],
   "KeySchema":[{"AttributeName":"pair","KeyType":"HASH"}]}' > /dev/null
+dynamodb CreateTable '{"TableName":"sncf-trains","BillingMode":"PAY_PER_REQUEST",
+  "AttributeDefinitions":[{"AttributeName":"k","AttributeType":"S"}],
+  "KeySchema":[{"AttributeName":"k","KeyType":"HASH"}]}' > /dev/null
 
 # the MCP function (handler bootstrap) and the refresh of the feeds (handler refresh), with the same executable
 run_function() {
@@ -26,6 +29,7 @@ run_function() {
     -e "MOTIS_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/" \
     -e MOTIS_CITY_STATIONS_TABLE=city-stations \
     -e MOTIS_SNCF_FEEDS_BUCKET=feeds \
+    -e MOTIS_SNCF_TRAINS_TABLE=sncf-trains \
     -e "MOTIS_SNCF_FEED_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/sncf/" \
     -e AWS_REGION=eu-west-3 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
     -e AWS_ENDPOINT_URL_DYNAMODB=http://host.docker.internal:8000 \
@@ -40,11 +44,13 @@ run_function lambda 9000 bootstrap
 run_function refresh 9001 refresh
 sleep 3
 
-# refresh of the three feeds into S3: the SIRI one parsed then encoded
+# refresh of the three feeds into DynamoDB, train by train (the alerts feed of the mock has no alert)
 for feed in trip-updates tracks alerts; do
   curl -sf -d "{\"feed\":\"$feed\"}" http://localhost:9001/2015-03-31/functions/function/invocations |
-    jq -e --arg feed "$feed" '.feed == $feed and .bytes > 0'
+    jq -e --arg feed "$feed" '.feed == $feed and (.attributes > 0 or $feed == "alerts")'
 done
+dynamodb GetItem '{"TableName":"sncf-trains","Key":{"k":{"S":"meta"}}}' | jq -e '.Item.tuAt and .Item.trAt and .Item.alAt'
+dynamodb Scan '{"TableName":"sncf-trains","Select":"COUNT"}' | jq -e '.Count > 1'
 
 invoke() {
   jq -n --arg body "$1" '{version: "2.0", rawPath: "/mcp", rawQueryString: "",
@@ -94,8 +100,10 @@ invoke "$journey" | jq -e '.statusCode == 200 and (.body | fromjson | .result.is
 dynamodb Scan '{"TableName":"city-stations"}' | jq -e '.Count == 1 and (.Items[0].from.L | length == 2)'
 invoke "$journey" | jq -e '.statusCode == 200 and (.body | fromjson | .result.structuredContent.nextPageCursor | startswith("stations:"))'
 
-# the alerts of the SNCF legs of the journeys read from S3 (the MCP function has no write access on AWS)
+# the state of the trains written kept in S3 by the refresh, the trains of the calls read without a warning
 s3_requests=$(curl -sf "http://localhost:$MOCK_S3_PORT/requests")
 echo "$s3_requests"
-grep -qx 'PUT /feeds/sncf/siri-tracks-v2.pb' <<< "$s3_requests"
-grep -qx 'GET /feeds/sncf/gtfs-rt-service-alerts.pb' <<< "$s3_requests"
+grep -qx 'PUT /feeds/sncf/trains-written-tracks.pb' <<< "$s3_requests"
+# (a negated command does not stop the script with set -e: failed explicitly)
+if docker logs lambda 2>&1 | grep 'SNCF trains'; then exit 1; fi
+if docker logs refresh 2>&1 | grep 'SNCF trains not published'; then exit 1; fi

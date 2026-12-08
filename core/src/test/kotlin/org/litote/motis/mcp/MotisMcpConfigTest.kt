@@ -3,6 +3,7 @@ package org.litote.motis.mcp
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.logging.LogLevel
 import org.litote.motis.mcp.realtime.InMemoryFeedStore
+import org.litote.motis.mcp.realtime.sncf.InMemorySncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -135,16 +136,15 @@ class MotisMcpConfigTest {
     }
 
     @Test
-    fun `the SNCF feeds are downloaded, or read from the store where they are refreshed`() {
+    fun `the SNCF feeds are downloaded, or their trains refreshed into the store`() {
         val contact = "MOTIS_APP_CONTACT" to "you@example.org"
         assertEquals(SNCF_FEED_BASE_URL, MotisMcpConfig.fromEnv(mapOf(contact)).sncfFeedBaseUrl)
 
         val mirror = MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_FEED_BASE_URL" to "http://mirror.test/"))
         assertEquals("http://mirror.test/", mirror.sncfFeedBaseUrl)
-        val store = InMemoryFeedStore()
-        assertEquals(1, mirror.realtimeOverlays(userAgent = null, store).size)
-        assertEquals(1, mirror.alertSources(userAgent = null, store).size)
-        mirror.sncfFeedRefresher(userAgent = null, store)
+        assertEquals(1, mirror.realtimeOverlays(userAgent = null).size)
+        assertEquals(1, mirror.alertSources(userAgent = null).size)
+        mirror.sncfFeedRefresher(userAgent = null, InMemorySncfTrainStore(), InMemoryFeedStore())
     }
 
     @Test

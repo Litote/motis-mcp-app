@@ -251,16 +251,10 @@ class MotisGateway(
     private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
 
     /**
-     * Starts loading the feeds of the [overlays] and [alertSources], and opening the connection of the [sharedCache], in
-     * the background, without waiting for them: called when a Lambda instance starts, its first tool calls do not load
-     * the feeds (0.4 to 0.8 s each in December 2026) nor miss the shared cache while connecting to it. Without [feeds],
-     * the connection only (e.g. a server in stdio, started for a conversation that may not need the feeds).
+     * Starts opening the connection of the [sharedCache] in the background, without waiting for it: called when a server
+     * or a Lambda instance starts, its first tool calls do not miss the shared cache while connecting to it.
      */
-    fun warmUp(feeds: Boolean = true) {
-        if (feeds) {
-            overlays.forEach(RealtimeOverlay::prefetch)
-            alertSources.forEach(AlertSource::prefetch)
-        }
+    fun warmUp() {
         if (sharedCache !== NoSharedCache) SHARED_CACHE_SCOPE.launch { sharedCache.warmUp() }
     }
 

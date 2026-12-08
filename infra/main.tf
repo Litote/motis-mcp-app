@@ -198,8 +198,7 @@ resource "aws_lambda_function" "mcp" {
       # AWS_REGION is set by Lambda
       MOTIS_CITY_STATIONS_TABLE  = aws_dynamodb_table.city_stations.name
       MOTIS_RESPONSE_CACHE_TABLE = aws_dynamodb_table.response_cache.name
-      # SNCF feeds refreshed by the feeds function (feeds.tf), and their trains, read rather than the feeds
-      MOTIS_SNCF_FEEDS_BUCKET = aws_s3_bucket.feeds.id
+      # SNCF trains refreshed by the feeds function (feeds.tf), read rather than the feeds
       MOTIS_SNCF_TRAINS_TABLE = aws_dynamodb_table.sncf_trains.name
       # problems reported from the views and the web chat (reports.tf)
       MOTIS_REPORTS_BUCKET = aws_s3_bucket.reports.id
@@ -220,7 +219,7 @@ resource "aws_lambda_function" "mcp" {
     aws_iam_role_policy_attachment.basic_execution,
     aws_iam_role_policy.city_stations,
     aws_iam_role_policy.response_cache,
-    aws_iam_role_policy.feeds_read,
+    aws_iam_role_policy.sncf_trains_read,
   ]
 }
 
