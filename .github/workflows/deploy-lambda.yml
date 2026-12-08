@@ -80,13 +80,6 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
 
-      # version announced by the deployed server (serverInfo, User-Agent): the last release and the commit
-      # (e.g. 0.1.0+8ef551b) instead of the main-SNAPSHOT of gradle.properties
-      - name: Set the version
-        run: |
-          release=$(jq -r '."."' .release-please-manifest.json)
-          echo "ORG_GRADLE_PROJECT_VERSION_NAME=${release}+${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-
       # libresvg.so, the rasterizer of the images (native/resvg), in lib/ of the zip: built before the tests, which
       # render images with it
       - name: Build the resvg library
@@ -97,8 +90,39 @@ jobs:
         if: github.event_name != 'pull_request'
         run: ./gradlew test
 
+      # The native image (~2 min) restored when what native-image compiles is unchanged (e.g. a change of infra/ or of
+      # web/ only), keyed on the hash of its inputs (:lambda:nativeCompileKey). The version of the server is not in it,
+      # but given by Terraform (MOTIS_APP_VERSION). Only a push to main writes the cache, which pull requests read
+      # (theirs would evict it).
+      - name: Native image cache key
+        id: native-key
+        run: |
+          ./gradlew :lambda:nativeCompileKey
+          echo "key=native-image-arm64-$(cat lambda/build/native-compile-key.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the native image
+        id: native-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: lambda/build/native/nativeCompile
+          key: ${{ steps.native-key.outputs.key }}
+
       - name: Compile native image
-        run: ./gradlew :lambda:packageNative
+        env:
+          CACHE_HIT: ${{ steps.native-cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = true ]; then
+            ./gradlew :lambda:packageNative -x :lambda:nativeCompile
+          else
+            ./gradlew :lambda:packageNative
+          fi
+
+      - name: Save the native image
+        if: github.event_name == 'push' && steps.native-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: lambda/build/native/nativeCompile
+          key: ${{ steps.native-key.outputs.key }}
 
       # The zip must match the Terraform `architecture`: fail rather than deploy a function that cannot start
       - name: Check the executable is arm64
@@ -218,6 +242,8 @@ jobs:
         env: &terraform-env
           TF_VAR_aws_region: ${{ vars.AWS_REGION }}
           TF_VAR_motis_app_contact: ${{ vars.MOTIS_APP_CONTACT }}
+          # in the version announced by the functions, after the release (infra/main.tf)
+          TF_VAR_commit_sha: ${{ github.sha }}
           TF_VAR_tile_url: ${{ vars.MOTIS_TILE_URL }}
           TF_VAR_tile_attribution: ${{ vars.MOTIS_TILE_ATTRIBUTION }}
           # vector tiles, e.g. the Protomaps hosted API: the URL contains its key (docs/AWS-DEPLOYMENT.md)

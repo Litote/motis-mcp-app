@@ -10,6 +10,11 @@ locals {
   }
   view_domains = merge(local.default_view_domains, var.view_domains)
 
+  # version announced by the functions (serverInfo, User-Agent): the last release and the commit (e.g. 0.1.0+8ef551b),
+  # given at run time rather than built into the native image, which then stays the same from one deploy to the next
+  release     = jsondecode(file("${path.module}/../.release-please-manifest.json"))["."]
+  app_version = var.commit_sha == "" ? local.release : "${local.release}+${substr(var.commit_sha, 0, 7)}"
+
   optional_env = merge(
     var.tile_url != "" ? { MOTIS_TILE_URL = var.tile_url } : {},
     var.tile_attribution != "" ? { MOTIS_TILE_ATTRIBUTION = var.tile_attribution } : {},
@@ -194,6 +199,7 @@ resource "aws_lambda_function" "mcp" {
   environment {
     variables = merge({
       MOTIS_APP_CONTACT = var.motis_app_contact
+      MOTIS_APP_VERSION = local.app_version
       MOTIS_BASE_URL    = var.motis_base_url
       MOTIS_LOG_LEVEL   = var.motis_log_level
       # AWS_REGION is set by Lambda

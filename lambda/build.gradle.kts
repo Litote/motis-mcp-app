@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -85,6 +87,71 @@ val nativeArch: String = if (System.getProperty("os.arch") in setOf("aarch64", "
 
 /** The resvg library of the images (native/resvg), built for [nativeArch] by `./gradlew :core:buildResvg` or `make resvg`. */
 val resvgLibrary = rootProject.layout.projectDirectory.file("native/build/$nativeArch/libresvg.so")
+
+// The key of the native image in the cache of the CI (deploy-lambda.yml): nativeCompile is not cacheable by Gradle, and
+// the executable (~90 MB) would swell the Gradle cache of every run. A hash of what native-image compiles, and with:
+// the classpath (the reproducible jars of Gradle, the directories by relative path), the options of the binary, the
+// GraalVM (its release file) and the versions of the build (plugin, metadata repository). Coarser than the inputs of
+// the task, never finer: a change may miss the cache, not restore a stale executable.
+val nativeCompileKey by tasks.registering {
+    group = "graalvm"
+    description = "Writes the hash of the inputs of nativeCompile, the key of its executable in the cache of the CI."
+    val binary = graalvmNative.binaries.named("main")
+    val classpath = files(binary.map { it.classpath })
+    val configurationDirectories = files(binary.map { it.configurationFileDirectories })
+    val options = binary.map { b ->
+        listOf(
+            "imageName=${b.imageName.get()}",
+            "mainClass=${b.mainClass.orNull}",
+            "buildArgs=${b.buildArgs.get()}",
+            "jvmArgs=${b.jvmArgs.get()}",
+            "runtimeArgs=${b.runtimeArgs.get()}",
+            "systemProperties=${b.systemProperties.get().toSortedMap()}",
+            "sharedLibrary=${b.sharedLibrary.get()}",
+            "quickBuild=${b.quickBuild.get()}",
+            "debug=${b.debug.get()}",
+            "fallback=${b.fallback.get()}",
+        )
+    }
+    // native-image of GRAALVM_HOME, else of JAVA_HOME (toolchainDetection disabled)
+    val graalvmRelease = providers.environmentVariable("GRAALVM_HOME")
+        .orElse(providers.environmentVariable("JAVA_HOME"))
+        .map { File(it, "release") }
+    val buildFiles = files(
+        rootProject.file("gradle/libs.versions.toml"),
+        rootProject.file("gradle/wrapper/gradle-wrapper.properties"),
+        file("build.gradle.kts"),
+    )
+    val keyFile = layout.buildDirectory.file("native-compile-key.txt")
+    val arch = nativeArch
+    inputs.files(classpath, configurationDirectories, buildFiles)
+    inputs.property("options", options)
+    inputs.property("graalvmRelease", graalvmRelease.map { if (it.isFile) it.readText() else "none" })
+    inputs.property("arch", arch)
+    outputs.file(keyFile)
+    doLast {
+        val digest = MessageDigest.getInstance("SHA-256")
+        fun update(text: String) = digest.update("$text\n".toByteArray())
+        fun updateFiles(label: String, files: Iterable<File>) = files.forEach { root ->
+            if (root.isDirectory) {
+                root.walkTopDown().filter { it.isFile }.sortedBy { it.relativeTo(root).invariantSeparatorsPath }.forEach {
+                    update("$label dir ${it.relativeTo(root).invariantSeparatorsPath}")
+                    digest.update(it.readBytes())
+                }
+            } else if (root.isFile) {
+                update("$label file ${root.name}")
+                digest.update(root.readBytes())
+            }
+        }
+        update("arch=$arch")
+        options.get().forEach(::update)
+        update(graalvmRelease.get().let { if (it.isFile) it.readText() else "none" })
+        updateFiles("classpath", classpath)
+        updateFiles("configuration", configurationDirectories)
+        updateFiles("build", buildFiles)
+        keyFile.get().asFile.writeText(digest.digest().joinToString("") { byte -> "%02x".format(byte) })
+    }
+}
 
 val packageNative by tasks.registering(Zip::class) {
     // when both are asked: the zip with the library just built

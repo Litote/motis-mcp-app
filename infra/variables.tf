@@ -26,6 +26,12 @@ variable "motis_app_contact" {
   }
 }
 
+variable "commit_sha" {
+  description = "Commit deployed, in the version announced by the functions after the release (e.g. 0.1.0+8ef551b). Empty: the release only."
+  type        = string
+  default     = ""
+}
+
 variable "motis_base_url" {
   description = "MOTIS 2 API."
   type        = string

@@ -67,6 +67,7 @@ resource "aws_lambda_function" "feeds" {
   environment {
     variables = {
       MOTIS_APP_CONTACT       = var.motis_app_contact
+      MOTIS_APP_VERSION       = local.app_version
       MOTIS_SNCF_TRAINS_TABLE = aws_dynamodb_table.sncf_trains.name
       # AWS_REGION is set by Lambda
     }
