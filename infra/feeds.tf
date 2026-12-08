@@ -7,6 +7,7 @@
 locals {
   feeds_name = "${var.name}-feeds"
   # schedules of the feeds (SncfFeed.id), in the time zone of the SNCF, not between 1:00 and 4:00 (no trains)
+  # the period of each feed is also in SncfFeed.period: the capacity of the table shared by its writes of the trains
   feed_schedules = {
     trip-updates = "cron(* 0,4-23 * * ? *)"
     tracks       = "cron(0/3 0,4-23 * * ? *)"
@@ -100,10 +101,21 @@ resource "aws_iam_role" "feeds" {
   permissions_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.feeds_name}-boundary"
 }
 
+# GetObject and ListBucket: the trains written of each feed, read back (a state not written yet then a 404)
 data "aws_iam_policy_document" "feeds" {
   statement {
-    actions   = ["s3:PutObject"]
+    actions   = ["s3:PutObject", "s3:GetObject"]
     resources = ["${aws_s3_bucket.feeds.arn}/sncf/*"]
+  }
+
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.feeds.arn]
+  }
+
+  statement {
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.sncf_trains.arn]
   }
 
   statement {
@@ -136,6 +148,7 @@ resource "aws_lambda_function" "feeds" {
     variables = {
       MOTIS_APP_CONTACT       = var.motis_app_contact
       MOTIS_SNCF_FEEDS_BUCKET = aws_s3_bucket.feeds.id
+      MOTIS_SNCF_TRAINS_TABLE = aws_dynamodb_table.sncf_trains.name
       # AWS_REGION is set by Lambda
     }
   }
@@ -238,4 +251,61 @@ resource "aws_cloudwatch_metric_alarm" "feeds_errors" {
   treat_missing_data  = "notBreaching"
 
   alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+# Writes of the trains throttled for 30 minutes beyond the capacity of the table and its reserve of 5 minutes: the
+# refresh retries them (a train written late), but the capacity no longer suffices. Two periods of 15 minutes in a row:
+# a full write of the trains (a first refresh, a state lost), throttled for a few minutes, raises one at most (each
+# retry of the client counts).
+resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
+  alarm_name        = "${var.name}-sncf-trains-write-throttles"
+  alarm_description = "Writes of the SNCF trains throttled: raise the write capacity of ${aws_dynamodb_table.sncf_trains.name}."
+
+  namespace           = "AWS/DynamoDB"
+  metric_name         = "WriteThrottleEvents"
+  dimensions          = { TableName = aws_dynamodb_table.sncf_trains.name }
+  statistic           = "Sum"
+  period              = 900
+  evaluation_periods  = 2
+  datapoints_to_alarm = 2
+  threshold           = 100
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
+# Trains of a feed not published (SNCF_TRAINS_NOT_PUBLISHED in the logs: the table or the state of the trains failing,
+# e.g. a permission missing), unlike the refresh of the feed, which succeeds: the time of the feed in the table no longer
+# advances, the calls without real time. 5 in 15 minutes: a feed failing for good (15 runs of trip-updates), not a
+# read of the state failing once.
+resource "aws_cloudwatch_log_metric_filter" "sncf_trains_not_published" {
+  name           = "${local.feeds_name}-sncf-trains-not-published"
+  log_group_name = aws_cloudwatch_log_group.feeds.name
+  pattern        = "\"SNCF trains not published\""
+
+  metric_transformation {
+    name      = "SncfTrainsNotPublished"
+    namespace = local.alarm_namespace
+    value     = "1"
+    unit      = "Count"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "sncf_trains_not_published" {
+  alarm_name        = "${var.name}-sncf-trains-not-published"
+  alarm_description = "Trains of the SNCF not published to ${aws_dynamodb_table.sncf_trains.name}: see the logs of ${aws_cloudwatch_log_group.feeds.name}."
+
+  namespace           = local.alarm_namespace
+  metric_name         = "SncfTrainsNotPublished"
+  statistic           = "Sum"
+  period              = 900
+  evaluation_periods  = 1
+  threshold           = 5
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+
+  depends_on = [aws_cloudwatch_log_metric_filter.sncf_trains_not_published]
 }

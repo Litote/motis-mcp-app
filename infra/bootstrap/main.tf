@@ -203,6 +203,13 @@ data "aws_iam_policy_document" "lambda_boundary" {
     ]
   }
 
+  # the real time of the SNCF train by train, written by the refresh of the feeds
+  statement {
+    sid       = "ReadSncfTrains"
+    actions   = ["dynamodb:BatchGetItem", "dynamodb:GetItem"]
+    resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains"]
+  }
+
   statement {
     sid       = "ReadFeeds"
     actions   = ["s3:GetObject"]
@@ -244,12 +251,26 @@ data "aws_iam_policy_document" "kill_switch_boundary" {
   }
 }
 
-# The most the role of the refresh of the feeds can do: write the feeds, and its logs
+# The most the role of the refresh of the feeds can do: write the feeds and read them back (the trains written of each
+# one), write the trains, and its logs
 data "aws_iam_policy_document" "feeds_boundary" {
   statement {
     sid       = "WriteFeeds"
-    actions   = ["s3:PutObject"]
+    actions   = ["s3:PutObject", "s3:GetObject"]
     resources = ["${local.feeds_bucket}/sncf/*"]
+  }
+
+  # a state of the trains not written yet is then a 404, not a 403
+  statement {
+    sid       = "ListFeeds"
+    actions   = ["s3:ListBucket"]
+    resources = [local.feeds_bucket]
+  }
+
+  statement {
+    sid       = "WriteSncfTrains"
+    actions   = ["dynamodb:UpdateItem"]
+    resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains"]
   }
 
   statement {
@@ -384,7 +405,7 @@ data "aws_iam_policy_document" "deploy" {
     }
   }
 
-  # Stations of the journeys between cities, responses of MOTIS shared by the instances
+  # Stations of the journeys between cities, responses of MOTIS shared by the instances, trains of the SNCF
   statement {
     sid = "CacheTablesManagement"
     actions = [
@@ -402,6 +423,7 @@ data "aws_iam_policy_document" "deploy" {
     resources = [
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains",
     ]
   }
 
@@ -701,6 +723,7 @@ data "aws_iam_policy_document" "plan" {
     resources = [
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains",
     ]
   }
 

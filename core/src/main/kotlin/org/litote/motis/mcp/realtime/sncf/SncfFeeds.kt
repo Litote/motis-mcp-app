@@ -26,6 +26,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
@@ -37,17 +38,17 @@ const val SNCF_FEED_BASE_URL = "https://proxy.transport.data.gouv.fr/resource/"
 /**
  * A real-time feed of the SNCF: its [path] at [SNCF_FEED_BASE_URL], the [key] of what the refresh of the feeds stores in
  * a [FeedStore], and the [maxAge] of a feed still written and read, by its own time and by the time it was written (the
- * age up to which the feed is served today).
+ * age up to which the feed is served today), and the [period] of its refresh (its schedule in infra/feeds.tf).
  */
-enum class SncfFeed(val id: String, val path: String, val key: String, val maxAge: Duration) {
+enum class SncfFeed(val id: String, val path: String, val key: String, val maxAge: Duration, val period: Duration) {
     /** GTFS-RT trip updates (about 1 MB), stored as they are. */
-    TRIP_UPDATES("trip-updates", "sncf-gtfs-rt-trip-updates", "sncf/gtfs-rt-trip-updates.pb", 3.minutes),
+    TRIP_UPDATES("trip-updates", "sncf-gtfs-rt-trip-updates", "sncf/gtfs-rt-trip-updates.pb", 3.minutes, 1.minutes),
 
     /** SIRI Lite estimated timetable (about 14 MB of XML), stored as a [TrackIndex] (see [TrackIndex.encode]). */
-    TRACKS("tracks", "sncf-siri-lite-estimated-timetable", "sncf/siri-tracks-v2.pb", 10.minutes),
+    TRACKS("tracks", "sncf-siri-lite-estimated-timetable", "sncf/siri-tracks-v2.pb", 10.minutes, 3.minutes),
 
     /** GTFS-RT service alerts (about 700 kB), stored as they are. */
-    ALERTS("alerts", "sncf-gtfs-rt-service-alerts", "sncf/gtfs-rt-service-alerts.pb", 30.minutes),
+    ALERTS("alerts", "sncf-gtfs-rt-service-alerts", "sncf/gtfs-rt-service-alerts.pb", 30.minutes, 2.minutes),
     ;
 
     fun url(baseUrl: String = SNCF_FEED_BASE_URL): String = baseUrl.trimEnd('/') + "/" + path
@@ -99,6 +100,9 @@ internal fun FeedMessage.feedTime(): Instant = Instant.fromEpochSeconds(header.t
  * A feed answered with an error of the server (5xx) is downloaded once again after [retryDelay]: the SNCF feeds answer a
  * 503 now and then, the next call a few seconds later answered, and a refresh failing alone would raise the alarm of the
  * refresh (3 failures in 15 minutes) for nothing.
+ *
+ * With [trains], the trains of each feed written are also written train by train (see [SncfTrainPublisher]), after the
+ * feed: a failure there is logged, without failing the refresh of the feed.
  */
 class SncfFeedRefresher(
     private val httpClient: HttpClient,
@@ -107,31 +111,50 @@ class SncfFeedRefresher(
     private val baseUrl: String = SNCF_FEED_BASE_URL,
     private val clock: Clock = Clock.System,
     private val retryDelay: Duration = SNCF_FEED_RETRY_DELAY,
+    private val trains: SncfTrainPublisher? = null,
 ) {
+    /** A feed read: its [bytes] to store, its [content] for the logs, its [time], and its [trains] by train. */
+    private class Read(val bytes: ByteArray, val content: String, val time: Instant, val trains: () -> Map<SncfTrainAttribute, ByteArray>)
+
     /** Refreshes [feed]: the size written, in bytes. Fails when the feed cannot be downloaded or read, or is stale. */
     suspend fun refresh(feed: SncfFeed): Int {
         val start = TimeSource.Monotonic.markNow()
-        val (bytes, content) =
+        val read =
             when (feed) {
                 SncfFeed.TRACKS ->
                     retryingServerErrors(feed) { readSncfTracks(httpClient, feed.url(baseUrl), userAgent) }.let { index ->
                         check(index.size > 0) { "no journey in the SIRI feed" }
                         val feedTime = checkNotNull(index.time) { "no ResponseTimestamp in the SIRI feed" }
                         checkFresh(feed, feedTime)
-                        index.encode() to "${index.size} journeys of $feedTime"
+                        Read(index.encode(), "${index.size} journeys of $feedTime", feedTime) { SncfTrainItems.tracks(index) }
                     }
                 SncfFeed.TRIP_UPDATES, SncfFeed.ALERTS ->
                     retryingServerErrors(feed) { downloadSncfFeed(httpClient, feed.url(baseUrl), userAgent) }.let { bytes ->
                         val message = decodeGtfsRt(bytes)
                         val feedTime = message.feedTime()
                         checkFresh(feed, feedTime)
-                        bytes to "${message.entity.size} entities of $feedTime"
+                        Read(bytes, "${message.entity.size} entities of $feedTime", feedTime) {
+                            if (feed == SncfFeed.ALERTS) SncfTrainItems.alerts(message) else SncfTrainItems.tripUpdates(message)
+                        }
                     }
             }
         val downloaded = start.elapsedNow()
-        store.write(feed.key, bytes)
-        logger.info { "SNCF ${feed.id} refreshed: $content, ${bytes.size} bytes, downloaded in $downloaded, written in ${start.elapsedNow() - downloaded}" }
-        return bytes.size
+        store.write(feed.key, read.bytes)
+        logger.info { "SNCF ${feed.id} refreshed: ${read.content}, ${read.bytes.size} bytes, downloaded in $downloaded, written in ${start.elapsedNow() - downloaded}" }
+        trains?.let { publishTrains(it, feed, read, start) }
+        return read.bytes.size
+    }
+
+    /** Writes the trains of [read], within the time of the refresh started at [start]: logged, never failing the refresh of the feed, already written. */
+    private suspend fun publishTrains(trains: SncfTrainPublisher, feed: SncfFeed, read: Read, start: TimeMark) {
+        try {
+            val published = trains.publish(feed, read.trains(), read.time, start)
+            logger.info { "SNCF ${feed.id} trains: $published" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(e) { "$SNCF_TRAINS_NOT_PUBLISHED: ${feed.id}, $e" }
+        }
     }
 
     private suspend fun <T> retryingServerErrors(feed: SncfFeed, download: suspend () -> T): T =

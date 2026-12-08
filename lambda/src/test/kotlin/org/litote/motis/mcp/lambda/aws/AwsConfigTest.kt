@@ -24,6 +24,7 @@ class AwsConfigTest {
         assertTrue(stores.cityStations is InMemoryCityStationsStore)
         assertNull(stores.sncfFeeds)
         assertNull(config.sncfFeedStore())
+        assertNull(config.sncfTrainStore())
     }
 
     @Test
@@ -70,6 +71,16 @@ class AwsConfigTest {
 
         val error = assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_SNCF_FEEDS_BUCKET" to "feeds")) }
         assertEquals("AWS_REGION is required with MOTIS_SNCF_FEEDS_BUCKET", error.message)
+    }
+
+    @Test
+    fun `the SNCF trains are written to the DynamoDB table with a table`() {
+        val config = AwsConfig.fromEnv(mapOf("MOTIS_SNCF_TRAINS_TABLE" to "trains", "AWS_REGION" to "eu-west-3"))
+        assertEquals("trains", config.sncfTrainsTable)
+        assertTrue(config.sncfTrainStore() is DynamoDbSncfTrainStore)
+
+        val error = assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_SNCF_TRAINS_TABLE" to "trains")) }
+        assertEquals("AWS_REGION is required with MOTIS_SNCF_TRAINS_TABLE", error.message)
     }
 
     @Test
