@@ -38,17 +38,17 @@ const val SNCF_FEED_BASE_URL = "https://proxy.transport.data.gouv.fr/resource/"
 /**
  * A real-time feed of the SNCF: its [path] at [SNCF_FEED_BASE_URL], the [key] of what the refresh of the feeds stores in
  * a [FeedStore], and the [maxAge] of a feed still written and read, by its own time and by the time it was written (the
- * age up to which the feed is served today).
+ * age up to which the feed is served today), and the [period] of its refresh (its schedule in infra/feeds.tf).
  */
-enum class SncfFeed(val id: String, val path: String, val key: String, val maxAge: Duration) {
+enum class SncfFeed(val id: String, val path: String, val key: String, val maxAge: Duration, val period: Duration) {
     /** GTFS-RT trip updates (about 1 MB), stored as they are. */
-    TRIP_UPDATES("trip-updates", "sncf-gtfs-rt-trip-updates", "sncf/gtfs-rt-trip-updates.pb", 3.minutes),
+    TRIP_UPDATES("trip-updates", "sncf-gtfs-rt-trip-updates", "sncf/gtfs-rt-trip-updates.pb", 3.minutes, 1.minutes),
 
     /** SIRI Lite estimated timetable (about 14 MB of XML), stored as a [TrackIndex] (see [TrackIndex.encode]). */
-    TRACKS("tracks", "sncf-siri-lite-estimated-timetable", "sncf/siri-tracks-v2.pb", 10.minutes),
+    TRACKS("tracks", "sncf-siri-lite-estimated-timetable", "sncf/siri-tracks-v2.pb", 10.minutes, 3.minutes),
 
     /** GTFS-RT service alerts (about 700 kB), stored as they are. */
-    ALERTS("alerts", "sncf-gtfs-rt-service-alerts", "sncf/gtfs-rt-service-alerts.pb", 30.minutes),
+    ALERTS("alerts", "sncf-gtfs-rt-service-alerts", "sncf/gtfs-rt-service-alerts.pb", 30.minutes, 2.minutes),
     ;
 
     fun url(baseUrl: String = SNCF_FEED_BASE_URL): String = baseUrl.trimEnd('/') + "/" + path

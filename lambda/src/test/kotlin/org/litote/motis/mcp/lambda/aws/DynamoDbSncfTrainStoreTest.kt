@@ -74,7 +74,7 @@ class DynamoDbSncfTrainStoreTest {
             val item = client.item(train)!!
             assertNull(item["tu"])
             assertNull(item["tuExp"])
-            assertEquals(listOf<Byte>(2), item.getValue("tr").asB().toList())
+            assertEquals(listOf<Byte>(2), DynamoDbSncfTrainStore.inflate(item.getValue("tr").asB()).toList())
             assertEquals("1800000000", item.getValue("trExp").asN())
             assertEquals("1800000000", item.getValue("expiresAt").asN())
 
@@ -115,6 +115,17 @@ class DynamoDbSncfTrainStoreTest {
             store.end(feed, now + 70.seconds)
             assertEquals("1800000131", client.item("meta")!!.getValue("${feed}Lock").asN())
         }
+
+    @Test
+    fun `a value deflated is inflated back, smaller when repetitive`() {
+        val value = "6201;87686006;2026-12-08T10:00:00Z;+5;".repeat(20).encodeToByteArray()
+
+        val deflated = DynamoDbSncfTrainStore.deflate(value)
+
+        assertTrue(deflated.size < value.size / 4, "${deflated.size}")
+        assertEquals(value.toList(), DynamoDbSncfTrainStore.inflate(deflated).toList())
+        assertEquals(listOf<Byte>(), DynamoDbSncfTrainStore.inflate(DynamoDbSncfTrainStore.deflate(byteArrayOf())).toList())
+    }
 
     private companion object {
         const val TABLE = "sncf-trains-test"

@@ -20,6 +20,7 @@ import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.floor
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -201,8 +202,10 @@ internal object SncfTrainItems {
  * One write of a feed at a time (see [SncfTrainStore.begin]), and never of a feed older than the one written: two
  * refreshes overlapping would each write the trains the other one did not see as changed.
  *
- * The writes go by [batch], within [maxWrites] by refresh and until [budget] after the start of the refresh, a batch
- * running then being cut. In this order, each step in batches of its own:
+ * The writes go by [batch], until [budget] after the start of the refresh, a batch running then being cut, and within
+ * [unitsPerMinute] of capacity for each minute of the [SncfFeed.period] of the feed (a batch smaller than [batch] when
+ * the units left would not suffice, at the units by write consumed so far). In this order, each step in batches of its
+ * own:
  * - the trains removed (a train gone from the feed must not be served);
  * - the alerts new or changed, before the trains naming them;
  * - the trains new or changed, never written first, then the oldest ones;
@@ -225,7 +228,7 @@ class SncfTrainPublisher(
     private val clock: Clock = Clock.System,
     private val ttl: Duration = 24.hours,
     private val rewriteAfter: Duration = 12.hours,
-    private val maxWrites: Int = MAX_WRITES,
+    private val unitsPerMinute: Double = UNITS_PER_MINUTE,
     private val batch: Int = BATCH,
     private val budget: Duration = BUDGET,
     private val timeSource: TimeSource = TimeSource.Monotonic,
@@ -319,12 +322,26 @@ class SncfTrainPublisher(
                 removedAlerts.map { it to null },
                 kept.map { it to items.getValue(it) },
             )
-        var left = maxWrites
-        val batches = steps.flatMap { step -> step.take(left).also { left -= it.size }.chunked(batch) }
+        val maxUnits = unitsPerMinute * feed.period.inWholeMinutes
         val done = mutableSetOf<SncfTrainAttribute>()
         val failed = mutableSetOf<SncfTrainAttribute>()
         var units = 0.0
+        var writes = 0
         var error: String? = null
+        val batches =
+            sequence {
+                for (step in steps) {
+                    var rest = step
+                    while (rest.isNotEmpty()) {
+                        // a write of one unit at least, the units consumed so far by write beyond
+                        val perWrite = if (units > 0) maxOf(1.0, units / writes) else 1.0
+                        val size = minOf(batch, rest.size, floor((maxUnits - units) / perWrite).toInt())
+                        if (size <= 0) return@sequence
+                        yield(rest.take(size))
+                        rest = rest.drop(size)
+                    }
+                }
+            }
         for (chunk in batches) {
             val remaining = -deadline.elapsedNow()
             if (!remaining.isPositive()) break
@@ -343,6 +360,7 @@ class SncfTrainPublisher(
             }
             done += chunk.map { it.first }
             failed += result.failed
+            writes += chunk.size
             units += result.units
             error = error ?: result.error
         }
@@ -407,10 +425,13 @@ class SncfTrainPublisher(
 
     companion object {
         /**
-         * Writes of a refresh at most: within the 25 units a second of the table, its reserve of 5 minutes and the
-         * minute of a refresh, e.g. when all the trains are written (a first refresh, a state lost).
+         * Capacity of a feed by minute of its period: 1200 units a minute for the three feeds, 80 % of the 25 units a
+         * second of the table, the rest and its reserve of 5 minutes for the overlaps of the refreshes. About 1.2 unit a
+         * write (an item of 360 bytes at p50, 1.2 kB at p90; deflated in DynamoDB): a few hundred writes a minute by
+         * day, and a write of all the trains (about 11000 attributes: a first refresh, a state lost, a table replaced)
+         * spread over 6 to 16 minutes by feed, without throttling.
          */
-        const val MAX_WRITES: Int = 1000
+        const val UNITS_PER_MINUTE: Double = 400.0
 
         /** Writes of a batch: the budget is checked between two batches. */
         const val BATCH: Int = 100

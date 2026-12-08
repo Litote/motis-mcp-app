@@ -17,7 +17,10 @@ import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfTrainWrite
 import kotlin.time.Duration.Companion.seconds
+import java.io.ByteArrayOutputStream
 import java.util.UUID
+import java.util.zip.Deflater
+import java.util.zip.InflaterInputStream
 import kotlin.time.Instant
 
 /**
@@ -26,7 +29,8 @@ import kotlin.time.Instant
  * requests at once. The table has a provisioned capacity: a request throttled is retried by the client, with backoff
  * (see [create]).
  *
- * Each attribute `<a>` has its expiry in `<a>Exp` (epoch seconds), a read ignoring it past it; `expiresAt`, of the item,
+ * The values are deflated (zlib, see [deflate] and [inflate]): about 1 unit a write rather than 1.2, the alerts of
+ * 17 kB at p99 in 3 kB. Each attribute `<a>` has its expiry in `<a>Exp` (epoch seconds), a read ignoring it past it; `expiresAt`, of the item,
  * is the one of its last attribute written. The item `meta` holds the time of each feed (`<a>At`), the generation of
  * the table (`gen`), and the end of the write of each feed running (`<a>Lock`, epoch seconds).
  */
@@ -98,7 +102,7 @@ class DynamoDbSncfTrainStore(
                     expressionAttributeNames = mapOf("#a" to attribute.attribute, "#x" to attribute.attribute + EXPIRY)
                     if (value != null) {
                         updateExpression = "SET #a = :v, #x = :e, $EXPIRES_AT = :e"
-                        expressionAttributeValues = mapOf(":v" to AttributeValue.B(value), ":e" to AttributeValue.N(expiresAt.epochSeconds.toString()))
+                        expressionAttributeValues = mapOf(":v" to AttributeValue.B(deflate(value)), ":e" to AttributeValue.N(expiresAt.epochSeconds.toString()))
                     } else {
                         updateExpression = "REMOVE #a, #x"
                         conditionExpression = "attribute_exists($K)"
@@ -137,6 +141,24 @@ class DynamoDbSncfTrainStore(
         private const val GENERATION = "gen"
         private const val LOCK = "Lock"
         private const val EXPIRY = "Exp"
+
+        /** [bytes] deflated, as written in the table. */
+        fun deflate(bytes: ByteArray): ByteArray {
+            val deflater = Deflater(Deflater.BEST_COMPRESSION)
+            try {
+                deflater.setInput(bytes)
+                deflater.finish()
+                val out = ByteArrayOutputStream(bytes.size / 2 + 16)
+                val buffer = ByteArray(4096)
+                while (!deflater.finished()) out.write(buffer, 0, deflater.deflate(buffer))
+                return out.toByteArray()
+            } finally {
+                deflater.end()
+            }
+        }
+
+        /** A value of the table, inflated. */
+        fun inflate(bytes: ByteArray): ByteArray = InflaterInputStream(bytes.inputStream()).use { it.readBytes() }
 
         /** Requests at once: about 10 ms each, a few hundred writes in a second or two, unless throttled. */
         const val PARALLELISM: Int = 8
