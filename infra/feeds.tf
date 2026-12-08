@@ -1,6 +1,6 @@
 # Real-time feeds of the SNCF refreshed out of the tool calls: EventBridge Scheduler runs the refresh function (the same
 # executable as the MCP one, handler `refresh`), which downloads each feed, checks it and writes its trains that changed
-# to the table sncf_trains (main.tf), the state of the trains written kept in a bucket; the MCP function reads the
+# to the table sncf_trains (main.tf), the state of the trains written kept there too; the MCP function reads the
 # trains of a tool call (rather than the download and the parsing of 14 MB of XML in a tool call: 3.4 s on average, 16 %
 # of timeouts). A feed not refreshed for a while gives no real time.
 # The roles are created with the boundaries of bootstrap/ (apply it first).
@@ -8,62 +8,12 @@
 locals {
   feeds_name = "${var.name}-feeds"
   # schedules of the feeds (SncfFeed.id), in the time zone of the SNCF, not between 1:00 and 4:00 (no trains)
-  # the period of each feed is also in SncfFeed.period: the capacity of the table shared by its writes of the trains
+  # the tracks and the alerts every 3 minutes, one minute apart: never at the same time, the trip updates (every minute)
+  # with one of them at most, their writes within the capacity of the table (SncfTrainPublisher.UNITS_PER_REFRESH)
   feed_schedules = {
     trip-updates = "cron(* 0,4-23 * * ? *)"
     tracks       = "cron(0/3 0,4-23 * * ? *)"
-    alerts       = "cron(0/2 0,4-23 * * ? *)"
-  }
-}
-
-# ─── Bucket ───────────────────────────────────────────────────────────────────
-
-# The state of the trains written of each feed, overwritten at each refresh: no versioning, nothing to keep
-resource "aws_s3_bucket" "feeds" {
-  bucket        = "${local.feeds_name}-${data.aws_caller_identity.current.account_id}"
-  force_destroy = true
-}
-
-resource "aws_s3_bucket_public_access_block" "feeds" {
-  bucket                  = aws_s3_bucket.feeds.id
-  block_public_acls       = true
-  block_public_policy     = true
-  ignore_public_acls      = true
-  restrict_public_buckets = true
-}
-
-data "aws_iam_policy_document" "feeds_bucket" {
-  statement {
-    sid       = "HttpsOnly"
-    effect    = "Deny"
-    actions   = ["s3:*"]
-    resources = [aws_s3_bucket.feeds.arn, "${aws_s3_bucket.feeds.arn}/*"]
-
-    principals {
-      type        = "*"
-      identifiers = ["*"]
-    }
-
-    condition {
-      test     = "Bool"
-      variable = "aws:SecureTransport"
-      values   = ["false"]
-    }
-  }
-}
-
-resource "aws_s3_bucket_policy" "feeds" {
-  bucket     = aws_s3_bucket.feeds.id
-  policy     = data.aws_iam_policy_document.feeds_bucket.json
-  depends_on = [aws_s3_bucket_public_access_block.feeds]
-}
-
-resource "aws_s3_bucket_server_side_encryption_configuration" "feeds" {
-  bucket = aws_s3_bucket.feeds.id
-  rule {
-    apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
-    }
+    alerts       = "cron(1/3 0,4-23 * * ? *)"
   }
 }
 
@@ -81,20 +31,10 @@ resource "aws_iam_role" "feeds" {
   permissions_boundary = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:policy/${local.feeds_name}-boundary"
 }
 
-# GetObject and ListBucket: the trains written of each feed, read back (a state not written yet then a 404)
+# GetItem: the state of the trains written of each feed (item state#<attribute>), read back by the next refresh
 data "aws_iam_policy_document" "feeds" {
   statement {
-    actions   = ["s3:PutObject", "s3:GetObject"]
-    resources = ["${aws_s3_bucket.feeds.arn}/sncf/*"]
-  }
-
-  statement {
-    actions   = ["s3:ListBucket"]
-    resources = [aws_s3_bucket.feeds.arn]
-  }
-
-  statement {
-    actions   = ["dynamodb:UpdateItem"]
+    actions   = ["dynamodb:UpdateItem", "dynamodb:GetItem"]
     resources = [aws_dynamodb_table.sncf_trains.arn]
   }
 
@@ -127,7 +67,6 @@ resource "aws_lambda_function" "feeds" {
   environment {
     variables = {
       MOTIS_APP_CONTACT       = var.motis_app_contact
-      MOTIS_SNCF_FEEDS_BUCKET = aws_s3_bucket.feeds.id
       MOTIS_SNCF_TRAINS_TABLE = aws_dynamodb_table.sncf_trains.name
       # AWS_REGION is set by Lambda
     }

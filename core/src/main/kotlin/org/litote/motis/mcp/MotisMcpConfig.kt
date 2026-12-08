@@ -13,7 +13,6 @@ import org.litote.motis.client.client.ClientConfiguration
 import org.litote.motis.client.motisClientConfiguration
 import org.litote.motis.mcp.realtime.RealtimeOverlay
 import org.litote.motis.mcp.realtime.AlertSource
-import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
@@ -199,14 +198,13 @@ data class MotisMcpConfig(
 
     /**
      * Refresh of the real time of the SNCF train by train into [trains], sending the [userAgent] of the MOTIS clients, the
-     * state of the trains written kept in [state] (see [SncfTrainPublisher]).
+     * state of the trains written kept there too (see [SncfTrainPublisher]).
      */
     fun sncfFeedRefresher(
         userAgent: String?,
         trains: SncfTrainStore,
-        state: FeedStore,
         engine: HttpClientEngineFactory<*> = FEED_ENGINE,
-    ): SncfFeedRefresher = SncfFeedRefresher(sncfHttpClient(engine), userAgent, SncfTrainPublisher(trains, state), sncfFeedBaseUrl)
+    ): SncfFeedRefresher = SncfFeedRefresher(sncfHttpClient(engine), userAgent, SncfTrainPublisher(trains), sncfFeedBaseUrl)
 
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */
     private val sncfHttpClients = ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient>()

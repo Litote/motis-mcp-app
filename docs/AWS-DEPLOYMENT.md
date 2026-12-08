@@ -188,18 +188,30 @@ account bootstrapped before, run `make bootstrap` before the next deploy: the de
 
 The real-time feeds of the SNCF are refreshed out of the tool calls (`infra/feeds.tf`): EventBridge Scheduler runs the
 function `<name>-feeds` (the same zip, handler `refresh`, 1024 MB) every minute for the trip updates, every 3 minutes for
-the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 2 minutes for the alerts, in the
+the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 3 minutes for the alerts, one minute after the tracks (never two of them with the trip updates), in the
 time zone of Paris, not between 1:00 and 4:00. It writes the trains that changed to the table `<name>-sncf-trains`
-(provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, and keeps what it wrote in the bucket
-`<name>-feeds-<account id>` (`MOTIS_SNCF_FEEDS_BUCKET` of the refresh function): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
+(provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, at most 400 units a refresh whatever the
+feed (11 units a second over its 35 s: two refreshes at once within the capacity of the table), and keeps what it wrote
+of each feed in the same table (item `state#<attribute>`, deflated, without expiry: 18 to 31 units a write, 5 to 8 % of
+the capacity of a refresh, read strongly consistent at the start of the next one): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
 result in a single `BatchGetItem`, instead of downloading and parsing the feeds (3.4 s on average for the SIRI one, 16 %
 of timeouts). A feed not refreshed for 3, 10 and 30 minutes gives no real time: the MCP function no longer downloads
 the feeds. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
 times in a period of 15 minutes (all feeds together), `<name>-sncf-trains-not-published` when the trains are not written
-to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled. About 80 000 invocations and 80 000 PUT a month: less than 0.5 USD with the always-free tier of
-Lambda. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
+to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled. About 80 000 invocations a month, with the always-free tier of Lambda, and
+the writes of the state within the provisioned capacity of the table (no S3 request any more). A table emptied or replaced loses the state with the trains: the next refresh of each feed writes
+them all again, within 400 units a refresh: about 15 minutes for the trip updates, up to about an hour for the tracks and
+the alerts (every 3 minutes), each feed giving no real time until all its trains are written. So does the first deploy
+of the state in the table, the state kept before in S3 not carried over. The kill switch also stops it. Its roles, `<name>-feeds` and `<name>-feeds-scheduler`, have the boundaries
 `<name>-feeds-boundary` and `<name>-feeds-scheduler-boundary` of `bootstrap/`: on an account bootstrapped before, run
 `make bootstrap` before the next deploy.
+
+The bucket `<name>-feeds-<account id>`, where the state was kept before, is destroyed by the deploy in three steps:
+`make bootstrap` first (the boundary of the refresh then allows `dynamodb:GetItem`, the state being read from the
+table), then the deploy, which destroys the bucket with the permissions the deploy and plan roles still have on it.
+Once it is destroyed, the permissions on the bucket (`local.feeds_bucket` of `bootstrap/main.tf`) are removed from
+`bootstrap/` and `make bootstrap` is run again. In the other order, the deploy fails reading the bucket (`AccessDenied`)
+or the refresh cannot read its state, and no train is written until `make bootstrap`.
 
 ## Log level
 

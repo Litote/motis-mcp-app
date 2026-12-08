@@ -2,7 +2,6 @@ package org.litote.motis.mcp
 
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.logging.LogLevel
-import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.sncf.InMemorySncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
 import kotlin.test.Test
@@ -144,7 +143,7 @@ class MotisMcpConfigTest {
         assertEquals("http://mirror.test/", mirror.sncfFeedBaseUrl)
         assertEquals(1, mirror.realtimeOverlays(userAgent = null).size)
         assertEquals(1, mirror.alertSources(userAgent = null).size)
-        mirror.sncfFeedRefresher(userAgent = null, InMemorySncfTrainStore(), InMemoryFeedStore())
+        mirror.sncfFeedRefresher(userAgent = null, InMemorySncfTrainStore())
     }
 
     @Test

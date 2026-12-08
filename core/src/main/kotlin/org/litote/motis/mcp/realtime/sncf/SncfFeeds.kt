@@ -36,18 +36,17 @@ const val SNCF_FEED_BASE_URL = "https://proxy.transport.data.gouv.fr/resource/"
 
 /**
  * A real-time feed of the SNCF: its [path] at [SNCF_FEED_BASE_URL], the [maxAge] of a feed still published, by its own
- * time, and of its trains still read (see [SncfTrainReader]), and the [period] of its refresh (its schedule in
- * infra/feeds.tf).
+ * time, and of its trains still read (see [SncfTrainReader]).
  */
-enum class SncfFeed(val id: String, val path: String, val maxAge: Duration, val period: Duration) {
+enum class SncfFeed(val id: String, val path: String, val maxAge: Duration) {
     /** GTFS-RT trip updates (about 1 MB). */
-    TRIP_UPDATES("trip-updates", "sncf-gtfs-rt-trip-updates", 3.minutes, 1.minutes),
+    TRIP_UPDATES("trip-updates", "sncf-gtfs-rt-trip-updates", 3.minutes),
 
     /** SIRI Lite estimated timetable (about 14 MB of XML), read as a [TrackIndex]. */
-    TRACKS("tracks", "sncf-siri-lite-estimated-timetable", 10.minutes, 3.minutes),
+    TRACKS("tracks", "sncf-siri-lite-estimated-timetable", 10.minutes),
 
     /** GTFS-RT service alerts (about 700 kB). */
-    ALERTS("alerts", "sncf-gtfs-rt-service-alerts", 30.minutes, 2.minutes),
+    ALERTS("alerts", "sncf-gtfs-rt-service-alerts", 30.minutes),
     ;
 
     fun url(baseUrl: String = SNCF_FEED_BASE_URL): String = baseUrl.trimEnd('/') + "/" + path

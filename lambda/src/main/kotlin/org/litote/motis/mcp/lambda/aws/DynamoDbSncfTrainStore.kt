@@ -2,6 +2,7 @@ package org.litote.motis.mcp.lambda.aws
 
 import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
 import aws.sdk.kotlin.services.dynamodb.batchGetItem
+import aws.sdk.kotlin.services.dynamodb.getItem
 import aws.sdk.kotlin.services.dynamodb.model.KeysAndAttributes
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.model.ConditionalCheckFailedException
@@ -18,6 +19,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
 import org.litote.motis.mcp.realtime.sncf.SncfTrainRead
+import org.litote.motis.mcp.realtime.sncf.SncfTrainState
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfTrainWrite
 import kotlin.time.Duration
@@ -28,6 +30,7 @@ import java.io.ByteArrayOutputStream
 import java.util.UUID
 import java.util.zip.Deflater
 import java.util.zip.InflaterInputStream
+import kotlin.math.ceil
 import kotlin.time.Instant
 
 /**
@@ -41,7 +44,10 @@ import kotlin.time.Instant
  * `expiresAt`, of the item, is the one of its last attribute written plus [EXPIRY_MARGIN]: two feeds writing the same
  * item at once, each with the time of the start of its refresh, the item outlives the attribute of the later one. The
  * item `meta` holds the time of each feed (`<a>At`), the generation of
- * the table (`gen`), and the end of the write of each feed running (`<a>Lock`, epoch seconds).
+ * the table (`gen`), and the end of the write of each feed running (`<a>Lock`, epoch seconds). The item `state#<a>` holds
+ * the state of the trains written of the feed of `<a>` (`s`, deflated), without `expiresAt`: never deleted by the TTL, and
+ * never read by a tool call (their keys are those of the trains, the alerts and `meta`). Its 400 kB at most (an item of
+ * DynamoDB) leave a margin of about 13 times the largest one, of the alerts (31 kB).
  */
 class DynamoDbSncfTrainStore(
     private val client: DynamoDbClient,
@@ -187,6 +193,38 @@ class DynamoDbSncfTrainStore(
         }
     }
 
+    /**
+     * Read strongly consistent: the previous refresh may have run in another instance, a moment ago. A state read before
+     * it is visible would leave to their expiry (24 h) the attributes it set that are gone from the feed since, a train
+     * gone from the feed then served. 5 to 8 units for 18 to 31 kB, two refreshes at most reading at once
+     * (infra/feeds.tf).
+     */
+    override suspend fun readState(attribute: String): SncfTrainState? {
+        val key = stateKey(attribute)
+        val value =
+            client.getItem {
+                tableName = table
+                this.key = mapOf(K to AttributeValue.S(key))
+                consistentRead = true
+            }.item?.get(STATE)?.asB() ?: return null
+        return SncfTrainState(inflate(value), writeUnits(key, value))
+    }
+
+    override suspend fun writeState(attribute: String, bytes: ByteArray): Double {
+        val key = stateKey(attribute)
+        val value = deflate(bytes)
+        val response =
+            client.updateItem {
+                tableName = table
+                this.key = mapOf(K to AttributeValue.S(key))
+                expressionAttributeNames = mapOf("#s" to STATE)
+                updateExpression = "SET #s = :s"
+                expressionAttributeValues = mapOf(":s" to AttributeValue.B(value))
+                returnConsumedCapacity = ReturnConsumedCapacity.Total
+            }
+        return response.consumedCapacity?.capacityUnits ?: writeUnits(key, value)
+    }
+
     companion object {
         private const val K = "k"
         private const val EXPIRES_AT = "expiresAt"
@@ -195,6 +233,12 @@ class DynamoDbSncfTrainStore(
         private const val LOCK = "Lock"
         private const val EXPIRY = "Exp"
         private const val FEED_TIME = "At"
+        private const val STATE = "s"
+
+        private fun stateKey(attribute: String): String = "state#$attribute"
+
+        /** Units of a write of the item [key] with the state [value] alone: 1 by kB of its names and values. */
+        private fun writeUnits(key: String, value: ByteArray): Double = ceil((K.length + key.length + STATE.length + value.size) / 1024.0)
 
         /** Wait before reading again the keys unprocessed by a `BatchGetItem` (throttled). */
         private val UNPROCESSED_DELAY: Duration = 50.milliseconds

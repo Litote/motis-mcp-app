@@ -5,7 +5,6 @@ import org.litote.motis.mcp.ServerStores
 import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
-import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.sncf.SncfTrainReader
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.reports.LogReportSink
@@ -18,10 +17,9 @@ import org.litote.motis.mcp.reports.ReportSink
  * - [responseCacheTable]: the DynamoDB table of the responses of MOTIS shared by the instances, null for none; its
  *   geocodings are kept until [dataUpdate], the daily switch of the MOTIS server to the data it imported (that of
  *   Transitous by default with it, else 6 hours);
- * - [sncfFeedsBucket]: the S3 bucket where the refresh function keeps the state of the trains of the SNCF it wrote,
- *   required by it;
  * - [sncfTrainsTable]: the DynamoDB table of the real time of the SNCF train by train, written by the refresh function
- *   with the feeds and read by the tool calls, null to download the feeds in the tool calls;
+ *   with the feeds (the state of the trains it wrote kept there too) and read by the tool calls, null to download the
+ *   feeds in the tool calls;
  * - [reportsBucket]: the S3 bucket of the problems reported from the views and the web chat, null to log them.
  *
  * [dynamoDbEndpoint] and [s3Endpoint] replace the endpoints of the region, e.g. DynamoDB Local or a mock of S3.
@@ -31,7 +29,6 @@ data class AwsConfig(
     val cityStationsTable: String? = null,
     val responseCacheTable: String? = null,
     val dataUpdate: DataUpdate? = null,
-    val sncfFeedsBucket: String? = null,
     val sncfTrainsTable: String? = null,
     val reportsBucket: String? = null,
     val dynamoDbEndpoint: String? = null,
@@ -41,13 +38,9 @@ data class AwsConfig(
         // checked here, with the other settings: a usage error rather than a failure of the first tool call
         require(cityStationsTable == null || region != null) { "AWS_REGION is required with MOTIS_CITY_STATIONS_TABLE" }
         require(responseCacheTable == null || region != null) { "AWS_REGION is required with MOTIS_RESPONSE_CACHE_TABLE" }
-        require(sncfFeedsBucket == null || region != null) { "AWS_REGION is required with MOTIS_SNCF_FEEDS_BUCKET" }
         require(sncfTrainsTable == null || region != null) { "AWS_REGION is required with MOTIS_SNCF_TRAINS_TABLE" }
         require(reportsBucket == null || region != null) { "AWS_REGION is required with MOTIS_REPORTS_BUCKET" }
     }
-
-    /** Store of the refresh of the feeds of the SNCF in [sncfFeedsBucket], null without it. */
-    fun sncfFeedStore(): FeedStore? = sncfFeedsBucket?.let { S3FeedStore.create(it, checkNotNull(region), s3Endpoint) }
 
     /** Store of the trains of the SNCF in [sncfTrainsTable], null without it. */
     fun sncfTrainStore(): SncfTrainStore? = sncfTrainsTable?.let { DynamoDbSncfTrainStore.create(it, checkNotNull(region), dynamoDbEndpoint) }
@@ -83,7 +76,6 @@ data class AwsConfig(
                 cityStationsTable = value("MOTIS_CITY_STATIONS_TABLE"),
                 responseCacheTable = value("MOTIS_RESPONSE_CACHE_TABLE"),
                 dataUpdate = value("MOTIS_DATA_UPDATE_TIME")?.let(DataUpdate::parse),
-                sncfFeedsBucket = value("MOTIS_SNCF_FEEDS_BUCKET"),
                 sncfTrainsTable = value("MOTIS_SNCF_TRAINS_TABLE"),
                 reportsBucket = value("MOTIS_REPORTS_BUCKET"),
                 dynamoDbEndpoint = value("AWS_ENDPOINT_URL_DYNAMODB"),

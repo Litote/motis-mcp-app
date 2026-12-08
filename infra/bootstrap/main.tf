@@ -59,12 +59,14 @@ locals {
   # Kill switch of the budget (infra/budget.tf): Lambda, role and log group
   kill_switch     = "${var.name}-kill-switch"
   kill_switch_log = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.kill_switch}"
-  # Refresh of the SNCF feeds (infra/feeds.tf): Lambda, roles, log group, bucket, schedules
+  # Refresh of the SNCF feeds (infra/feeds.tf): Lambda, roles, log group, schedules
   feeds           = "${var.name}-feeds"
   feeds_scheduler = "${local.feeds}-scheduler"
   feeds_log       = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.feeds}"
-  feeds_bucket    = "arn:aws:s3:::${local.feeds}-${local.account_id}"
-  feeds_function  = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.feeds}"
+  # Bucket of the feeds, removed by infra/: kept here until its deploy has destroyed it (the deploy and plan roles
+  # must still read and delete it, the refresh deployed before must still write to it), then removed
+  feeds_bucket   = "arn:aws:s3:::${local.feeds}-${local.account_id}"
+  feeds_function = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.feeds}"
   # Problems reported from the views and the web chat (infra/reports.tf): personal data, the deploy and plan roles
   # manage the bucket, not its objects
   reports_bucket = "arn:aws:s3:::${var.name}-reports-${local.account_id}"
@@ -211,19 +213,6 @@ data "aws_iam_policy_document" "lambda_boundary" {
   }
 
   statement {
-    sid       = "ReadFeeds"
-    actions   = ["s3:GetObject"]
-    resources = ["${local.feeds_bucket}/sncf/*"]
-  }
-
-  # a feed not written yet is then a 404, not a 403
-  statement {
-    sid       = "ListFeeds"
-    actions   = ["s3:ListBucket"]
-    resources = [local.feeds_bucket]
-  }
-
-  statement {
     sid       = "WriteReports"
     actions   = ["s3:PutObject"]
     resources = ["${local.reports_bucket}/reports/*"]
@@ -251,16 +240,16 @@ data "aws_iam_policy_document" "kill_switch_boundary" {
   }
 }
 
-# The most the role of the refresh of the feeds can do: write the feeds and read them back (the trains written of each
-# one), write the trains, and its logs
+# The most the role of the refresh of the feeds can do: write the trains, read back the state of the trains written of
+# each feed, and its logs
 data "aws_iam_policy_document" "feeds_boundary" {
+  # transition: the refresh deployed before keeps its state in the bucket until the next deploy (local.feeds_bucket)
   statement {
     sid       = "WriteFeeds"
     actions   = ["s3:PutObject", "s3:GetObject"]
     resources = ["${local.feeds_bucket}/sncf/*"]
   }
 
-  # a state of the trains not written yet is then a 404, not a 403
   statement {
     sid       = "ListFeeds"
     actions   = ["s3:ListBucket"]
@@ -269,7 +258,7 @@ data "aws_iam_policy_document" "feeds_boundary" {
 
   statement {
     sid       = "WriteSncfTrains"
-    actions   = ["dynamodb:UpdateItem"]
+    actions   = ["dynamodb:UpdateItem", "dynamodb:GetItem"]
     resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains"]
   }
 
@@ -460,6 +449,7 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
   }
 
+  # transition: the deploy destroys the bucket of the feeds (local.feeds_bucket)
   statement {
     sid       = "FeedsBucket"
     actions   = ["s3:*"]
@@ -677,6 +667,7 @@ data "aws_iam_policy_document" "plan" {
     resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
   }
 
+  # transition: the plan refreshes the bucket of the feeds until the deploy has destroyed it (local.feeds_bucket)
   statement {
     sid       = "FeedsBucket"
     actions   = ["s3:Get*", "s3:List*"]

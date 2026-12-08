@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test of the native executable in the Lambda runtime image (CI): catches missing native-image metadata (make trace).
 # DynamoDB is DynamoDB Local, already listening on localhost:8000 with no table.
-# Usage: ./gradlew :lambda:smokeTest, which mocks MOTIS and the SNCF feeds on MOCK_MOTIS_PORT, S3 on MOCK_S3_PORT
-# (MockMotisServer.kt)
+# Usage: ./gradlew :lambda:smokeTest, which mocks MOTIS and the SNCF feeds on MOCK_MOTIS_PORT, S3 (the bucket of the
+# reports) on MOCK_S3_PORT (MockMotisServer.kt)
 set -euo pipefail
 
 bootstrap=$1
@@ -28,7 +28,7 @@ run_function() {
     --add-host=host.docker.internal:host-gateway \
     -e "MOTIS_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/" \
     -e MOTIS_CITY_STATIONS_TABLE=city-stations \
-    -e MOTIS_SNCF_FEEDS_BUCKET=feeds \
+    -e MOTIS_REPORTS_BUCKET=reports \
     -e MOTIS_SNCF_TRAINS_TABLE=sncf-trains \
     -e "MOTIS_SNCF_FEED_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/sncf/" \
     -e AWS_REGION=eu-west-3 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
@@ -50,7 +50,13 @@ for feed in trip-updates tracks alerts; do
     jq -e --arg feed "$feed" '.feed == $feed and (.attributes > 0 or $feed == "alerts")'
 done
 dynamodb GetItem '{"TableName":"sncf-trains","Key":{"k":{"S":"meta"}}}' | jq -e '.Item.tuAt and .Item.trAt and .Item.alAt'
-dynamodb Scan '{"TableName":"sncf-trains","Select":"COUNT"}' | jq -e '.Count > 1'
+# trains written, not only meta and the states (state#tu/tr/al)
+dynamodb Scan '{"TableName":"sncf-trains","Select":"COUNT","FilterExpression":"begins_with(#k, :p)",
+  "ExpressionAttributeNames":{"#k":"k"},"ExpressionAttributeValues":{":p":{"S":"train#"}}}' | jq -e '.Count > 0'
+# the state of the trains written of each feed, in the table too, without expiry
+for state in tu tr al; do
+  dynamodb GetItem "{\"TableName\":\"sncf-trains\",\"Key\":{\"k\":{\"S\":\"state#$state\"}}}" | jq -e '.Item.s.B and (.Item.expiresAt | not)'
+done
 
 invoke() {
   jq -n --arg body "$1" '{version: "2.0", rawPath: "/mcp", rawQueryString: "",
@@ -100,10 +106,14 @@ invoke "$journey" | jq -e '.statusCode == 200 and (.body | fromjson | .result.is
 dynamodb Scan '{"TableName":"city-stations"}' | jq -e '.Count == 1 and (.Items[0].from.L | length == 2)'
 invoke "$journey" | jq -e '.statusCode == 200 and (.body | fromjson | .result.structuredContent.nextPageCursor | startswith("stations:"))'
 
-# the state of the trains written kept in S3 by the refresh, the trains of the calls read without a warning
+# a problem reported from a view, kept in the S3 bucket of the reports (the S3 client in the native image)
+invoke '{"jsonrpc":"2.0","id":4,"method":"tools/call",
+  "params":{"name":"report_problem","arguments":{"description":"smoke test","source":"departures"}}}' |
+  jq -e '.statusCode == 200 and (.body | fromjson | .result.isError | not)'
 s3_requests=$(curl -sf "http://localhost:$MOCK_S3_PORT/requests")
 echo "$s3_requests"
-grep -qx 'PUT /feeds/sncf/trains-written-tracks.pb' <<< "$s3_requests"
+grep -qE '^PUT /reports/reports/[0-9]{4}/[0-9]{2}/[0-9]{2}/[^/]+\.json$' <<< "$s3_requests"
+# the trains of the calls read without a warning
 # (a negated command does not stop the script with set -e: failed explicitly)
 if docker logs lambda 2>&1 | grep 'SNCF trains'; then exit 1; fi
 if docker logs refresh 2>&1 | grep 'SNCF trains not published'; then exit 1; fi

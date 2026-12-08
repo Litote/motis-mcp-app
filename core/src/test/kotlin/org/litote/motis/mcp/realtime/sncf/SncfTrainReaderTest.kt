@@ -11,7 +11,6 @@ import org.litote.motis.mcp.realtime.EntitySelector
 import org.litote.motis.mcp.realtime.FeedEntity
 import org.litote.motis.mcp.realtime.FeedMessage
 import org.litote.motis.mcp.realtime.GtfsAlert
-import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.TranslatedString
 import org.litote.motis.mcp.realtime.Translation
 import org.litote.motis.mcp.realtime.TripDescriptor
@@ -46,7 +45,7 @@ class SncfTrainReaderTest {
         }
 
     private val trains = InMemorySncfTrainStore()
-    private val publisher = SncfTrainPublisher(trains, InMemoryFeedStore(clock), clock)
+    private val publisher = SncfTrainPublisher(trains, clock)
     private val time = TestTimeSource()
     private val reader = SncfTrainReader(trains, clock, time)
 

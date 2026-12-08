@@ -143,7 +143,8 @@ resource "aws_dynamodb_table" "response_cache" {
 # changed: a tool call reads its trains rather than a whole feed. Provisioned: its writes are steady (every minute, with
 # or without users), and 25 WCU + 25 RCU are in the Always Free tier of DynamoDB (per payer account and region; the
 # organization runs nothing else). A request beyond them is throttled: retried by the refresh, a call without real
-# time (alarms in feeds.tf). Items not written again for a day are deleted by the TTL.
+# time (alarms in feeds.tf). Items not written again for a day are deleted by the TTL. The state of the trains written
+# of each feed (items state#<attribute>, about 20 to 30 kB deflated) is kept here too by the refresh, without expiry.
 resource "aws_dynamodb_table" "sncf_trains" {
   name           = "${var.name}-sncf-trains"
   billing_mode   = "PROVISIONED"

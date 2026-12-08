@@ -13,7 +13,6 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
 import org.litote.motis.mcp.realtime.FeedEntity
 import org.litote.motis.mcp.realtime.FeedMessage
-import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.GtfsAlert
 import java.nio.ByteBuffer
 import java.security.MessageDigest
@@ -32,7 +31,7 @@ import kotlin.time.TimeSource
 private val logger = KotlinLogging.logger {}
 
 /**
- * Marker of the logs of the trains of a feed not published (the table or the state of the trains failing): counted by
+ * Marker of the logs of the trains of a feed not published (the table failing, or the state of the trains): counted by
  * an alarm (infra/feeds.tf), the time of the feed no longer written then.
  */
 const val SNCF_TRAINS_NOT_PUBLISHED = "SNCF trains not published"
@@ -58,10 +57,20 @@ class SncfTrainRead(
 )
 
 /**
+ * The state of the trains written of a feed, kept by a [SncfTrainStore]: its [bytes], and the capacity [units] its write
+ * consumed (0 in memory).
+ */
+class SncfTrainState(val bytes: ByteArray, val units: Double)
+
+/** A read of the state of the trains written without an answer in time: an error, unlike the cancellation of its caller. */
+class SncfTrainStateTimeoutException(timeout: Duration) : Exception("state of the trains written not read within $timeout")
+
+/**
  * The real time of the SNCF train by train, written by the refresh of the feeds (see [SncfTrainPublisher]), so that a
  * tool call reads its trains rather than a whole feed: items keyed by train number, each feed in an attribute of its own
- * (see [SncfTrainItems]), and an item `meta` with the time of each feed, the generation of the table and the write of
- * each feed running.
+ * (see [SncfTrainItems]), an item `meta` with the time of each feed, the generation of the table and the write of each
+ * feed running, and the state of the trains written of each feed, kept by the refresh between its runs (never read by
+ * a tool call, never expiring: gone with the table only).
  */
 interface SncfTrainStore {
     /**
@@ -92,6 +101,15 @@ interface SncfTrainStore {
      * there already (two refreshes of a feed overlapping): it never goes back. Fails when not written.
      */
     suspend fun writeFeedTime(attribute: String, time: Instant)
+
+    /**
+     * The state of the trains written of the feed of [attribute] (see [SncfTrainPublisher]), null when never written (or
+     * the table emptied or replaced): read after any write of it, whatever the instance. Fails when not read.
+     */
+    suspend fun readState(attribute: String): SncfTrainState?
+
+    /** Replaces the state of the trains written of the feed of [attribute]: the capacity units consumed. Fails when not written. */
+    suspend fun writeState(attribute: String, bytes: ByteArray): Double
 }
 
 /** Trains in memory: tests. */
@@ -100,6 +118,7 @@ class InMemorySncfTrainStore : SncfTrainStore {
     val expiries = ConcurrentHashMap<SncfTrainAttribute, Instant>()
     val feedTimes = ConcurrentHashMap<String, Instant>()
     val writing = ConcurrentHashMap<String, Instant>()
+    val states = ConcurrentHashMap<String, ByteArray>()
 
     @Volatile
     var generation: String? = null
@@ -110,6 +129,7 @@ class InMemorySncfTrainStore : SncfTrainStore {
         expiries.clear()
         feedTimes.clear()
         writing.clear()
+        states.clear()
         generation = null
     }
 
@@ -143,6 +163,13 @@ class InMemorySncfTrainStore : SncfTrainStore {
             attributes.filterKeys { it.key in keys && expiries[it]?.let { e -> e >= now } != false },
             if (SncfTrainItems.META in keys) feedTimes.toMap() else emptyMap(),
         )
+
+    override suspend fun readState(attribute: String): SncfTrainState? = states[attribute]?.let { SncfTrainState(it, 0.0) }
+
+    override suspend fun writeState(attribute: String, bytes: ByteArray): Double {
+        states[attribute] = bytes
+        return 0.0
+    }
 }
 
 /**
@@ -229,16 +256,16 @@ internal object SncfTrainItems {
 
 /**
  * Writes the trains of each feed refreshed to the [trains], only those changed since the last write: the attributes
- * written ([Written]: their hash and when, the generation of the table and the time of the feed) are kept in the [feeds]
- * store, between the refreshes. An attribute is written again after [rewriteAfter], before its [ttl] ends.
+ * written ([Written]: their hash and when, the generation of the table and the time of the feed) are kept in the table
+ * too ([SncfTrainStore.writeState]), between the refreshes. An attribute is written again after [rewriteAfter], before
+ * its [ttl] ends.
  *
  * One write of a feed at a time (see [SncfTrainStore.begin]), and never of a feed older than the one written: two
  * refreshes overlapping would each write the trains the other one did not see as changed.
  *
  * The writes go by [batch], until [budget] after the start of the refresh, a batch running then being cut, and within
- * [unitsPerMinute] of capacity for each minute of the [SncfFeed.period] of the feed (a batch smaller than [batch] when
- * the units left would not suffice, at the units by write consumed so far). In this order, each step in batches of its
- * own:
+ * [unitsPerRefresh] of capacity, whatever the period of the feed, less the units of the write of the state as last read (none when unknown: the margin of the capacity covers it), a batch smaller than [batch] when the
+ * units left would not suffice, at the units by write consumed so far. In this order, each step in batches of its own:
  * - the trains removed (a train gone from the feed must not be served);
  * - the alerts new or changed, before the trains naming them;
  * - the trains new or changed, never written first, then the oldest ones;
@@ -255,21 +282,21 @@ internal object SncfTrainItems {
  * old by it, so a feed written in part ages there until a refresh writes all of it. An attribute not changed and not
  * written again does not hold it back, unless it expires within [EXPIRY_MARGIN].
  *
- * The state of the attributes written unreadable (S3 failing), nothing is written: the removals would be lost. Unreadable
- * because not decoded (a change of its format), or of another generation of the table (emptied or replaced), all the
- * trains are written again, those removed since left to their expiry.
+ * The state of the attributes written unreadable (the table failing, or no answer within [stateReadTimeout]), nothing is
+ * written: the removals would be lost. Missing (the table emptied or replaced), not decoded (a change of its format), or
+ * of another generation of the table, all the trains are written again, those removed since left to their expiry.
  */
 class SncfTrainPublisher(
     private val trains: SncfTrainStore,
-    private val feeds: FeedStore,
     private val clock: Clock = Clock.System,
     private val ttl: Duration = 24.hours,
     private val rewriteAfter: Duration = 12.hours,
-    private val unitsPerMinute: Double = UNITS_PER_MINUTE,
+    private val unitsPerRefresh: Double = UNITS_PER_REFRESH,
     private val batch: Int = BATCH,
     private val budget: Duration = BUDGET,
     private val finish: Duration = FINISH,
     private val endTimeout: Duration = END,
+    private val stateReadTimeout: Duration = STATE_READ,
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /**
@@ -293,8 +320,8 @@ class SncfTrainPublisher(
 
     private class State(val hash: Long, val at: Instant)
 
-    /** The attributes written of a feed, up to the feed of [feedTime]. */
-    private class Read(val attributes: Map<SncfTrainAttribute, State>, val feedTime: Instant?)
+    /** The attributes written of a feed, up to the feed of [feedTime], their state written with [units]. */
+    private class Read(val attributes: Map<SncfTrainAttribute, State>, val feedTime: Instant?, val units: Double = 0.0)
 
     /** A state of the attributes written not read: none written. */
     private class StateNotRead(cause: Exception) : Exception(cause.toString(), cause)
@@ -336,6 +363,7 @@ class SncfTrainPublisher(
         now: Instant,
         generation: String,
     ): String {
+        val attribute = SncfTrainItems.attribute(feed)
         val read =
             try {
                 read(feed, generation)
@@ -347,7 +375,7 @@ class SncfTrainPublisher(
         val written = read.attributes
         val hashes = items.mapValues { (_, bytes) -> hash(bytes) }
         val plan = plan(written, items, hashes, now)
-        val writes = write(plan.steps, unitsPerMinute * feed.period.inWholeMinutes, started + budget, now)
+        val writes = write(plan.steps, unitsPerRefresh - read.units, started + budget, now)
         val removedNow = plan.removed.filter(writes::written).toSet()
         val setNow = plan.set.filter(writes::written)
         // an attribute deferred keeps its previous state, if any: changed or old, written again; one written maybe is
@@ -363,14 +391,18 @@ class SncfTrainPublisher(
                 !writes.written(a) && (a !in plan.kept || written.getValue(a).at + ttl <= now + EXPIRY_MARGIN)
             }
         // bounded: the refresh ends within the timeout of the function, the feed written already
-        withTimeoutOrNull(finish) {
-            feeds.write(writtenKey(feed), encode(next, generation, maxOf(feedTime, read.feedTime ?: feedTime)))
-            if (complete) trains.writeFeedTime(SncfTrainItems.attribute(feed) + "At", feedTime)
-        } ?: error("the trains written or the time of the feed not written within $finish")
+        val stateUnits =
+            withTimeoutOrNull(finish) {
+                trains.writeState(attribute, encode(next, generation, maxOf(feedTime, read.feedTime ?: feedTime))).also {
+                    if (complete) trains.writeFeedTime("${attribute}At", feedTime)
+                }
+            } ?: error("the trains written or the time of the feed not written within $finish")
         return "${items.size} attributes, ${setNow.size} set, ${removedNow.size} removed, ${writes.unknown.size} failed" +
             (if (deferred > 0) ", $deferred deferred" else "") +
             (if (complete) "" else ", feed time not written") +
-            ", ${String.format(Locale.ROOT, "%.1f", writes.units)} units, in ${started.elapsedNow()} since the start of the refresh" +
+            ", ${String.format(Locale.ROOT, "%.1f", writes.units)} units" +
+            (if (stateUnits > 0) " + ${String.format(Locale.ROOT, "%.1f", stateUnits)} of the state" else "") +
+            ", in ${started.elapsedNow()} since the start of the refresh" +
             (writes.error?.let { " ($it)" } ?: "")
     }
 
@@ -495,7 +527,10 @@ class SncfTrainPublisher(
     private suspend fun read(feed: SncfFeed, generation: String): Read {
         val stored =
             try {
-                feeds.read(writtenKey(feed)) ?: return Read(emptyMap(), null)
+                // a list: a state missing (null) is not a timeout
+                (withTimeoutOrNull(stateReadTimeout) { listOfNotNull(trains.readState(SncfTrainItems.attribute(feed))) }
+                    ?: throw SncfTrainStateTimeoutException(stateReadTimeout)).firstOrNull()
+                    ?: return Read(emptyMap(), null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -506,16 +541,17 @@ class SncfTrainPublisher(
                 ProtoBuf.decodeFromByteArray(Written.serializer(), stored.bytes)
             } catch (e: Exception) {
                 logger.error { "SNCF ${feed.id}: trains written not decoded ($e), all written again, those removed left to their expiry" }
-                return Read(emptyMap(), null)
+                return Read(emptyMap(), null, stored.units)
             }
         val feedTime = state.feedTime.takeIf { it > 0 }?.let(Instant::fromEpochSeconds)
         if (state.generation != generation) {
             logger.warn { "SNCF ${feed.id}: trains written in another table (${state.generation.ifEmpty { "none" }}, now $generation), all written again" }
-            return Read(emptyMap(), feedTime)
+            return Read(emptyMap(), feedTime, stored.units)
         }
         return Read(
             state.entries.associate { SncfTrainAttribute(it.key, it.attribute) to State(it.hash, Instant.fromEpochSeconds(it.at)) },
             feedTime,
+            stored.units,
         )
     }
 
@@ -527,27 +563,32 @@ class SncfTrainPublisher(
 
     companion object {
         /**
-         * Capacity of a feed by minute of its period: 1200 units a minute for the three feeds, 80 % of the 25 units a
-         * second of the table, the rest and its reserve of 5 minutes for the overlaps of the refreshes. About 1.2 unit a
-         * write (an item of 360 bytes at p50, 1.2 kB at p90; deflated in DynamoDB): a few hundred writes a minute by
-         * day, and a write of all the trains (about 11000 attributes: a first refresh, a state lost, a table replaced)
-         * spread over 6 to 16 minutes by feed, without throttling.
+         * Capacity of a refresh, whatever the period of its feed: the writes of a refresh are spent within [BUDGET], so
+         * a capacity by minute of the period would write the tracks (3 minutes) at 34 units a second, beyond the 25 of
+         * the table on its own, the write of the state then throttled after them. 400 units in 35 s: 11 units a second,
+         * the two refreshes at once at most (the trip updates every minute, the tracks and the alerts every 3 minutes, one
+         * minute apart: infra/feeds.tf) within the 25 of the table, without its burst capacity (about 670 units a minute
+         * for the three feeds, 11 units a second on average). About 1.2 unit a write (an item of 360 bytes at p50, 1.2 kB at p90; deflated in
+         * DynamoDB): a few hundred writes a minute by day; a write of all the trains (about 11000 attributes: a first
+         * refresh, a state lost, a table replaced) takes more refreshes for the tracks and the alerts, the time of their
+         * feed held back meanwhile. The write of the state of the trains written takes 5 to 8 % of it (18 to 31 units,
+         * deflated: about 18 kB for the trip updates, 24 kB for the tracks, 31 kB for the alerts).
          */
-        const val UNITS_PER_MINUTE: Double = 400.0
+        const val UNITS_PER_REFRESH: Double = 400.0
 
         /** Writes of a batch: the budget is checked between two batches. */
         const val BATCH: Int = 100
 
         /**
          * Time of a refresh, from its start (the download of the feed included), beyond which no batch starts, a batch
-         * running then cut: within the timeout of the function (60 s), after it the state written to S3, the time of the
-         * feed ([FINISH]) and the end of the write ([END]).
+         * running then cut: within the timeout of the function (60 s), after it the state of the trains written, the time
+         * of the feed ([FINISH]) and the end of the write ([END]).
          */
         val BUDGET: Duration = 35.seconds
 
         /**
          * Time of the write of the state and of the time of the feed, after the writes of the trains, and of the end of
-         * the write: with [BUDGET], 55 s, within the 60 s of the function, the S3 and DynamoDB clients retrying.
+         * the write: with [BUDGET], 55 s, within the 60 s of the function, the DynamoDB client retrying.
          */
         val FINISH: Duration = 15.seconds
 
@@ -563,8 +604,11 @@ class SncfTrainPublisher(
         /** An attribute not changed and not written again holds back the time of its feed when it expires within it. */
         val EXPIRY_MARGIN: Duration = 1.hours
 
-        /** Key of the attributes written of [feed] in the store of the feeds. */
-        fun writtenKey(feed: SncfFeed): String = "sncf/trains-written-${feed.id}.pb"
+        /**
+         * Bound of the read of the state of the trains written, at the start of a refresh: about 10 ms (30 kB at most,
+         * deflated), its retries included.
+         */
+        val STATE_READ: Duration = 3.seconds
 
         private val BY_KEY = compareBy<SncfTrainAttribute>({ it.key }, { it.attribute })
 

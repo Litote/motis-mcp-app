@@ -145,6 +145,25 @@ class DynamoDbSncfTrainStoreTest {
             assertTrue(read.feedTimes.keys.all { it.endsWith("At") })
         }
 
+    @Test
+    fun `the state of a feed is kept deflated in an item of its own, without expiry, missing before its first write`() =
+        withStore { store, client ->
+            val feed = "tu${System.nanoTime()}"
+            assertNull(store.readState(feed))
+            val state = "train#6201;tu;123456789;1800000000;".repeat(1000).encodeToByteArray()
+
+            val units = store.writeState(feed, state)
+
+            val item = assertNotNull(client.item("state#$feed"))
+            assertNull(item["expiresAt"])
+            assertTrue(item.getValue("s").asB().size < state.size / 10, "${item.getValue("s").asB().size}")
+            val read = assertNotNull(store.readState(feed))
+            assertEquals(state.toList(), read.bytes.toList())
+            assertTrue(units >= 1.0 && read.units >= 1.0, "$units, ${read.units}")
+            store.writeState(feed, byteArrayOf(1))
+            assertEquals(listOf<Byte>(1), store.readState(feed)!!.bytes.toList())
+        }
+
     private companion object {
         const val TABLE = "sncf-trains-test"
     }
