@@ -243,6 +243,14 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # the role policies of the plan allowed by the boundaries applied by bootstrap/: a permission missing from them
+      # would be denied at run time only. Fails until `make bootstrap` when the pull request adds one to bootstrap/
+      - name: Check the permissions boundaries
+        working-directory: infra
+        run: |
+          terraform show -json "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/tfplan.json"
+          python3 -I scripts/check_boundaries.py "$RUNNER_TEMP/tfplan.json"
+
   # ── Terraform apply: deploys the zip ──────────────────────────────────────
   terraform-apply:
     name: Terraform apply
@@ -280,10 +288,21 @@ jobs:
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
 
-      - name: Terraform apply
+      # planned first: the boundaries checked (as in the pull requests) against the plan applied
+      - name: Terraform plan
         working-directory: infra
         env: *terraform-env
-        run: terraform apply -input=false -auto-approve -no-color
+        run: terraform plan -input=false -no-color -out="$RUNNER_TEMP/tfplan"
+
+      - name: Check the permissions boundaries
+        working-directory: infra
+        run: |
+          terraform show -json "$RUNNER_TEMP/tfplan" > "$RUNNER_TEMP/tfplan.json"
+          python3 -I scripts/check_boundaries.py "$RUNNER_TEMP/tfplan.json"
+
+      - name: Terraform apply
+        working-directory: infra
+        run: terraform apply -input=false -no-color "$RUNNER_TEMP/tfplan"
 
       - name: Smoke test of the endpoint
         working-directory: infra

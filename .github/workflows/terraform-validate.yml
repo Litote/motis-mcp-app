@@ -38,3 +38,19 @@ jobs:
       - name: Terraform validate
         working-directory: ${{ matrix.directory }}
         run: terraform validate -no-color
+
+  # the check of the permissions boundaries run by the Terraform plans (deploy-lambda.yml), without AWS
+  check-boundaries-tests:
+    name: Tests of the boundaries check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tests
+        run: python3 -I -m unittest discover -s infra/scripts -v
