@@ -14,17 +14,20 @@ export type PlaceType = "STOP" | "ADDRESS" | "PLACE";
 export interface PlaceMatch {
   name: string;
   area?: string;
+  lat?: number;
+  lon?: number;
   type?: PlaceType;
   modes?: string[];
 }
 
 /**
- * A suggestion of a place field: [value], the text put in the field, [label], the area of the place, and the [type] and
- * [modes] of the place, shown by its icon.
+ * A suggestion of a place field: [value], the text put in the field, [label], the area of the place, [place], the place
+ * given to the tool, and the [type] and [modes] of the place, shown by its icon.
  */
 export interface Suggestion {
   value: string;
   label?: string;
+  place?: string;
   type?: PlaceType;
   modes?: string[];
 }
@@ -37,13 +40,27 @@ export function suggestions(matches: PlaceMatch[]): Suggestion[] {
   const count = new Map<string, number>();
   matches.forEach((match) => count.set(match.name, (count.get(match.name) ?? 0) + 1));
   const found = new Map<string, Suggestion>();
-  for (const { name, area, type, modes } of matches) {
+  for (const { name, area, lat, lon, type, modes } of matches) {
     const value = (count.get(name) ?? 0) > 1 && area && area !== name ? `${name}, ${area}` : name;
     if (!found.has(value)) {
-      found.set(value, { value, label: area && area !== name && value === name ? area : undefined, type, modes: modes?.length ? modes : undefined });
+      found.set(value, {
+        value,
+        label: area && area !== name && value === name ? area : undefined,
+        place: placeAt(name, lat, lon),
+        type,
+        modes: modes?.length ? modes : undefined,
+      });
     }
   }
   return [...found.values()];
+}
+
+/**
+ * The place [name] at its position (`Lyon@45.76,4.83`), found again by the server near it: its text with its area, searched
+ * again, is not always found (`Lyon, Auvergne-Rhône-Alpes`, Lyon taken by the geocoder as the area, the region as the name).
+ */
+export function placeAt(name: string, lat: number | undefined, lon: number | undefined): string | undefined {
+  return lat === undefined || lon === undefined ? undefined : `${name}@${Number(lat.toFixed(5))},${Number(lon.toFixed(5))}`;
 }
 
 /** Suggestions already searched, by text: each search is a tool call, counted by the rate limit of the server. */
@@ -152,7 +169,15 @@ export function PlaceInput({
   value,
   onChange,
   mcp,
-}: Readonly<{ id: string; name: string; required: boolean; value: string; onChange(value: string): void; mcp: McpServer | null }>) {
+}: Readonly<{
+  id: string;
+  name: string;
+  required: boolean;
+  value: string;
+  /** The text of the field changed: typed, or a suggestion chosen, then with its [place] (see [Suggestion]). */
+  onChange(value: string, place?: string): void;
+  mcp: McpServer | null;
+}>) {
   const [typed, setTyped] = useState<string | null>(null);
   const found = usePlaceSuggestions(mcp, typed);
   const [open, setOpen] = useState(false);
@@ -161,7 +186,7 @@ export function PlaceInput({
   const listId = `${id}-list`;
   const shown = open && found.length > 0;
   const choose = (suggestion: Suggestion) => {
-    onChange(suggestion.value);
+    onChange(suggestion.value, suggestion.place);
     // the chosen place is not searched again
     setTyped(null);
     setOpen(false);

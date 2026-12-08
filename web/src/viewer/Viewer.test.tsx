@@ -101,7 +101,7 @@ describe("Viewer", () => {
           argument: "from",
           candidates: [
             { name: "Versailles", area: "Île-de-France", text: "Versailles, Île-de-France" },
-            { name: "Versailles", area: "Kentucky", text: "Versailles, Kentucky" },
+            { name: "Versailles", area: "Kentucky", text: "Versailles, Kentucky", place: "Versailles@38.05,-84.73" },
           ],
         },
       },
@@ -115,9 +115,11 @@ describe("Viewer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Versailles, Kentucky" }));
     expect(await screen.findByText(/view of plan_journey/)).toBeDefined();
-    expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "plan_journey", { from: "Versailles, Kentucky", to: "Paris" }, expect.any(AbortSignal));
-    expect(new URLSearchParams(window.location.search).get("from")).toBe("Versailles, Kentucky");
+    // given at its position, its text shown
+    expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "plan_journey", { from: "Versailles@38.05,-84.73", to: "Paris" }, expect.any(AbortSignal));
+    expect(new URLSearchParams(window.location.search).get("from")).toBe("Versailles@38.05,-84.73");
     expect(screen.getByLabelText<HTMLInputElement>("From").value).toBe("Versailles, Kentucky");
+    expect(document.title).toBe("Journey · Versailles → Paris — Errance");
   });
 
   it("opens its share panel when asked by the share button of a view, which it hides", async () => {
@@ -384,6 +386,50 @@ describe("Viewer", () => {
     expect(container.querySelector("datalist")).toBeNull();
   });
 
+  it("gives the suggested place chosen at its position, its text kept in the form, the text typed after as typed", async () => {
+    // "Lyon, Auvergne-Rhône-Alpes" searched again: Lyon taken as the area by the geocoder, the region as the name
+    mocks.callTool.mockImplementation((_mcp, name: string) =>
+      Promise.resolve(
+        name === "search_places"
+          ? { content: [], structuredContent: { matches: [{ name: "Lyon", area: "Auvergne-Rhône-Alpes", lat: 45.757814, lon: 4.832011, type: "PLACE" }, { name: "Lyon", area: "Achicourt", lat: 50.27, lon: 2.75, type: "STOP" }] } }
+          : result("x"),
+      ),
+    );
+    open("/v/departures");
+    await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
+    const input = screen.getByRole<HTMLInputElement>("combobox", { name: "Stop or station" });
+
+    fireEvent.change(input, { target: { value: "Lyon" } });
+    await waitFor(() => expect(suggested()).toHaveLength(2), { timeout: 2000 });
+    fireEvent.mouseDown(screen.getByRole("option", { name: "Lyon, Auvergne-Rhône-Alpes, City or place" }));
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+
+    await waitFor(() => expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "departures", { stop: "Lyon@45.75781,4.83201", language: "en" }, expect.any(AbortSignal)));
+    await screen.findByText(/view of departures/);
+    const field = () => screen.getByRole<HTMLInputElement>("combobox", { name: "Stop or station" });
+    expect(new URLSearchParams(window.location.search).get("stop")).toBe("Lyon@45.75781,4.83201");
+    expect(field().value).toBe("Lyon, Auvergne-Rhône-Alpes");
+    expect(document.title).toBe("Departures · Lyon — Errance");
+
+    // unchanged: the same place, refreshed
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    expect(new URLSearchParams(window.location.search).get("stop")).toBe("Lyon@45.75781,4.83201");
+    await screen.findByText(/view of departures/);
+
+    // the text changed: searched as typed
+    fireEvent.change(field(), { target: { value: "Lyon, Rhône" } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    expect(new URLSearchParams(window.location.search).get("stop")).toBe("Lyon, Rhône");
+  });
+
+  it("shows a place of the URL given at its position by its name", async () => {
+    mocks.callTool.mockResolvedValue(result("board"));
+    open("/v/departures?stop=Lyon%4045.75781%2C4.83201");
+
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon@45.75781,4.83201", language: "en" }, expect.any(AbortSignal)));
+    expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Stop or station" }).value).toBe("Lyon");
+  });
+
   it("chooses a suggested place by the keyboard, not submitting the form", async () => {
     mocks.callTool.mockImplementation((_mcp, name: string) =>
       Promise.resolve(name === "search_places" ? { content: [], structuredContent: { matches: [{ name: "Lyon Part-Dieu" }, { name: "Lyon Perrache" }] } } : result("x")),
@@ -561,6 +607,13 @@ describe("suggestions", () => {
       { value: "Versailles, Kentucky" },
       { value: "Versailles Chantiers", label: "Versailles" },
       { value: "Lyon", label: undefined },
+    ]);
+  });
+
+  it("gives each place at its position, when known", () => {
+    expect(suggestions([{ name: "Lyon", area: "Auvergne-Rhône-Alpes", lat: 45.757814, lon: 4.832011 }, { name: "Paris" }])).toEqual([
+      { value: "Lyon", label: "Auvergne-Rhône-Alpes", place: "Lyon@45.75781,4.83201" },
+      { value: "Paris" },
     ]);
   });
 

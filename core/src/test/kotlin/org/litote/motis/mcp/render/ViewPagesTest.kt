@@ -108,6 +108,12 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `a place given at its position is titled by its name`() {
+        val html = pages.page("journey", parameters("from" to "Lyon@45.75781,4.83201", "to" to "Paris"), "https://example.org").text
+        assertEquals("Journey · Lyon → Paris", meta(html, "og:title"))
+    }
+
+    @Test
     fun `a journey between two places has the image of its itineraries`() {
         val html = pages.page("journey", parameters("from" to "Paris", "to" to "Lyon", "maxTransfers" to "1"), "https://example.org").text
         assertEquals("Journey · Paris → Lyon", meta(html, "og:title"))
