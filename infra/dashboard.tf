@@ -1,5 +1,6 @@
 # CloudWatch dashboard of the MCP Lambda: calls, duration, cold starts, errors, calls and duration by tool and by data
-# source, requests by MCP method and connections by client software. In the free tier: 3 dashboards, 10 custom metrics
+# source, requests by MCP method and connections by client software; and the capacity of the table of the SNCF trains,
+# overall and by feed. In the free tier: 3 dashboards, 10 custom metrics
 # and alarms a month. Lambda has no metric of the cold starts: a metric filter takes the Init Duration of the REPORT
 # lines (only on a cold start), its sample count is the number of cold starts. By tool, data source, method and client,
 # Logs Insights queries rather than custom metrics with a dimension (beyond the free tier, and the endpoints of the
@@ -42,6 +43,22 @@ locals {
     | parse @message /org\.litote\.motis\.mcp\.requests - (?<http>\S+) (?<path>\S+) (?<rpc>\S+) (?<status>\d+) in (?<duration>\d+) ms/
     | stats count(*) as requests, avg(duration) as avg_ms, max(duration) as max_ms by rpc, http, path, status
     | sort requests desc
+  EOT
+
+  # Lines of the logger org.litote.motis.mcp.sncf.trains, one by refresh of a feed (SncfFeedRefresher), e.g. "INFO
+  # org.litote.motis.mcp.sncf.trains - SNCF tracks trains: 1494 attributes, 12 set, 0 removed, 0 failed, 14.2 units, in
+  # 2.1s since the start of the refresh", or "SNCF alerts trains: not written, ..." (another refresh writing, no time
+  # left). units: the writes of the trains, state: the write of the state of the trains written, when given
+  trains_query = <<-EOT
+    SOURCE '${aws_cloudwatch_log_group.feeds.name}'
+    | filter @message like /org\.litote\.motis\.mcp\.sncf\.trains - SNCF \S+ trains: /
+    | parse @message /SNCF (?<feed>\S+) trains: (?<result>.*)/
+    | parse result /(?<units>[\d.]+) units/
+    | parse result /(?<state>[\d.]+) of the state/
+    | parse result /(?<deferred>\d+) deferred/
+    | fields units + coalesce(state, 0) as total
+    | stats count(*) as refreshes, count(units) as published, avg(total) as avg_units, pct(total, 95) as p95_units, max(total) as max_units, sum(deferred) as deferred by feed
+    | sort feed
   EOT
 
   # The client software of the initialize requests (clientInfo.name, given by the client)
@@ -256,6 +273,64 @@ resource "aws_cloudwatch_dashboard" "lambda" {
             ["AWS/Lambda", "Throttles", "FunctionName", aws_lambda_function.mcp.function_name, { label = "Throttles" }],
           ]
           yAxis = { left = { min = 0 } }
+        }
+      },
+      # Capacity of the table of the SNCF trains (feeds.tf): the units consumed a second, on average over each period,
+      # against the provisioned ones (the free tier). The writes of the refreshes come by bursts: a period of 5 minutes
+      # smooths them, the reserve of the table (5 minutes of unused capacity) absorbs them
+      {
+        type   = "metric"
+        x      = 0
+        y      = 40
+        width  = 12
+        height = 6
+        properties = {
+          title  = "SNCF trains table: writes (units a second)"
+          region = var.aws_region
+          view   = "timeSeries"
+          period = local.dashboard_period
+          metrics = [
+            [{ expression = "m1 / PERIOD(m1)", label = "Consumed", id = "e1" }],
+            ["AWS/DynamoDB", "ConsumedWriteCapacityUnits", "TableName", aws_dynamodb_table.sncf_trains.name, { id = "m1", stat = "Sum", visible = false }],
+            ["AWS/DynamoDB", "ProvisionedWriteCapacityUnits", "TableName", aws_dynamodb_table.sncf_trains.name, { stat = "Average", label = "Provisioned" }],
+            ["AWS/DynamoDB", "WriteThrottleEvents", "TableName", aws_dynamodb_table.sncf_trains.name, { stat = "Sum", label = "Throttled", yAxis = "right" }],
+          ]
+          yAxis = { left = { min = 0 }, right = { min = 0 } }
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 40
+        width  = 12
+        height = 6
+        properties = {
+          title  = "SNCF trains table: reads (units a second)"
+          region = var.aws_region
+          view   = "timeSeries"
+          period = local.dashboard_period
+          metrics = [
+            [{ expression = "m1 / PERIOD(m1)", label = "Consumed", id = "e1" }],
+            ["AWS/DynamoDB", "ConsumedReadCapacityUnits", "TableName", aws_dynamodb_table.sncf_trains.name, { id = "m1", stat = "Sum", visible = false }],
+            ["AWS/DynamoDB", "ProvisionedReadCapacityUnits", "TableName", aws_dynamodb_table.sncf_trains.name, { stat = "Average", label = "Provisioned" }],
+            ["AWS/DynamoDB", "ReadThrottleEvents", "TableName", aws_dynamodb_table.sncf_trains.name, { stat = "Sum", label = "Throttled", yAxis = "right" }],
+          ]
+          yAxis = { left = { min = 0 }, right = { min = 0 } }
+        }
+      },
+      # By feed: the units of a refresh, against its budget (SncfTrainPublisher.UNITS_PER_MINUTE: 400 by minute of its
+      # period, 400 for trip-updates, 800 for alerts, 1200 for tracks); deferred: writes left to the next refreshes
+      {
+        type   = "log"
+        x      = 0
+        y      = 46
+        width  = 24
+        height = 6
+        properties = {
+          title  = "SNCF trains written by feed: units a refresh (budget: trip-updates 400, alerts 800, tracks 1200)"
+          region = var.aws_region
+          view   = "table"
+          query  = replace(trimspace(local.trains_query), "\n", " ")
         }
       },
     ]

@@ -194,6 +194,44 @@ resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
   alarm_actions = [aws_sns_topic.alerts.arn]
 }
 
+# Capacity of the table used on average beyond 60 % of the provisioned one for an hour: before the throttling, a sign
+# that the feeds grew (more trains, more alerts) or the calls, the free tier of 25 units losing its margin. Raise the
+# capacity, or lower SncfTrainPublisher.UNITS_PER_MINUTE (the writes then spread over more refreshes). See the
+# dashboard: the units by feed. Periods of an hour: the average of the writes of the refreshes, by bursts
+resource "aws_cloudwatch_metric_alarm" "sncf_trains_capacity" {
+  for_each = {
+    write = { metric = "ConsumedWriteCapacityUnits", provisioned = aws_dynamodb_table.sncf_trains.write_capacity }
+    read  = { metric = "ConsumedReadCapacityUnits", provisioned = aws_dynamodb_table.sncf_trains.read_capacity }
+  }
+  alarm_name        = "${var.name}-sncf-trains-${each.key}-capacity"
+  alarm_description = "${title(each.key)} capacity of ${aws_dynamodb_table.sncf_trains.name} used beyond 60 % for an hour: see the SNCF trains of the dashboard ${var.name}."
+
+  evaluation_periods  = 1
+  threshold           = 0.6 * each.value.provisioned
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+
+  metric_query {
+    id          = "units"
+    expression  = "consumed / 3600"
+    label       = "Units a second"
+    return_data = true
+  }
+
+  metric_query {
+    id = "consumed"
+    metric {
+      namespace   = "AWS/DynamoDB"
+      metric_name = each.value.metric
+      dimensions  = { TableName = aws_dynamodb_table.sncf_trains.name }
+      stat        = "Sum"
+      period      = 3600
+    }
+  }
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+}
+
 # Trains of a feed not published (SNCF_TRAINS_NOT_PUBLISHED in the logs: the table or the state of the trains failing,
 # e.g. a permission missing), unlike the download of the feed, which succeeds: the time of the feed in the table no longer
 # advances, the calls without real time. 5 in 15 minutes: a feed failing for good (15 runs of trip-updates), not a
