@@ -18,7 +18,7 @@ import org.litote.motis.mcp.reports.ReportSink
  * - [responseCacheTable]: the DynamoDB table of the responses of MOTIS shared by the instances, null for none; its
  *   geocodings are kept until [dataUpdate], the daily switch of the MOTIS server to the data it imported (that of
  *   Transitous by default with it, else 6 hours);
- * - [sncfFeedsBucket]: the S3 bucket of the feeds of the SNCF refreshed out of the tool calls by the refresh function,
+ * - [sncfFeedsBucket]: the S3 bucket where the refresh function keeps the state of the trains of the SNCF it wrote,
  *   required by it;
  * - [sncfTrainsTable]: the DynamoDB table of the real time of the SNCF train by train, written by the refresh function
  *   with the feeds and read by the tool calls, null to download the feeds in the tool calls;
@@ -46,7 +46,7 @@ data class AwsConfig(
         require(reportsBucket == null || region != null) { "AWS_REGION is required with MOTIS_REPORTS_BUCKET" }
     }
 
-    /** Store of the feeds of the SNCF in [sncfFeedsBucket], refreshed out of the tool calls, null without it. */
+    /** Store of the refresh of the feeds of the SNCF in [sncfFeedsBucket], null without it. */
     fun sncfFeedStore(): FeedStore? = sncfFeedsBucket?.let { S3FeedStore.create(it, checkNotNull(region), s3Endpoint) }
 
     /** Store of the trains of the SNCF in [sncfTrainsTable], null without it. */

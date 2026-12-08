@@ -297,7 +297,7 @@ class SncfTrainStoreTest {
             val client = HttpClient(MockEngine { request ->
                 if (request.url.toString() == SncfFeed.TRIP_UPDATES.url()) respond(resource("/realtime/sncf-trip-updates.pb")) else respond("", HttpStatusCode.NotFound)
             })
-            val refresher = SncfFeedRefresher(client, "tests", feeds, clock = refreshClock, trains = SncfTrainPublisher(trains, feeds, refreshClock))
+            val refresher = SncfFeedRefresher(client, "tests", SncfTrainPublisher(trains, feeds, refreshClock), clock = refreshClock)
 
             refresher.refresh(SncfFeed.TRIP_UPDATES)
 
@@ -309,7 +309,7 @@ class SncfTrainStoreTest {
                 object : SncfTrainStore by trains {
                     override suspend fun writeFeedTime(attribute: String, time: Instant) = error("no table")
                 }
-            val failing = SncfFeedRefresher(client, "tests", feeds, clock = refreshClock, trains = SncfTrainPublisher(broken, feeds, refreshClock))
+            val failing = SncfFeedRefresher(client, "tests", SncfTrainPublisher(broken, feeds, refreshClock), clock = refreshClock)
             assertTrue(failing.refresh(SncfFeed.TRIP_UPDATES) > 0)
             assertFalse(trains.attributes.isEmpty())
         }

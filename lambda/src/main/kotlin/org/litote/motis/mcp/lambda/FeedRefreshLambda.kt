@@ -18,11 +18,11 @@ internal const val REFRESH_HANDLER = "refresh"
 internal class FeedRefreshEvent(val feed: String)
 
 @Serializable
-internal class FeedRefreshResult(val feed: String, val bytes: Int)
+internal class FeedRefreshResult(val feed: String, val attributes: Int)
 
 /**
- * Refresh of a feed of the SNCF into S3, run by EventBridge Scheduler (see infra/feeds.tf): the MCP Lambda reads it
- * rather than downloading and parsing it in a tool call. A failure fails the invocation, logged: the next schedule
+ * Refresh of a feed of the SNCF train by train into DynamoDB, run by EventBridge Scheduler (see infra/feeds.tf): the
+ * MCP Lambda reads the trains of a tool call rather than downloading and parsing the feed. A failure fails the invocation, logged: the next schedule
  * refreshes it again.
  */
 class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
@@ -31,8 +31,8 @@ class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
         var feed: SncfFeed? = null
         try {
             val read = SncfFeed.byId(lambdaJson.decodeFromString<FeedRefreshEvent>(event).feed).also { feed = it }
-            val bytes = runBlocking { refresher.refresh(read) }
-            return lambdaJson.encodeToString(FeedRefreshResult(read.id, bytes))
+            val attributes = runBlocking { refresher.refresh(read) }
+            return lambdaJson.encodeToString(FeedRefreshResult(read.id, attributes))
         } catch (e: Exception) {
             logger.error(e) { "SNCF ${feed?.id ?: "feed of $event"} not refreshed: $e" }
             throw e
@@ -41,13 +41,14 @@ class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
 }
 
 /**
- * Refresh of the feeds, configured from the environment (`MOTIS_SNCF_FEEDS_BUCKET`, `MOTIS_APP_CONTACT`), and of the
- * trains with `MOTIS_SNCF_TRAINS_TABLE`.
+ * Refresh of the trains, configured from the environment (`MOTIS_SNCF_TRAINS_TABLE`, `MOTIS_SNCF_FEEDS_BUCKET` for the
+ * state of the trains written, `MOTIS_APP_CONTACT`).
  */
 fun createFeedRefreshLambda(): FeedRefreshLambda {
     val config = MotisMcpConfig.fromEnv()
     val aws = AwsConfig.fromEnv()
-    // the store checked before the client of the feeds is created (and kept)
-    val store = requireNotNull(aws.sncfFeedStore()) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF feeds" }
-    return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent(), store, aws.sncfTrainStore()))
+    // the stores checked before the client of the feeds is created (and kept)
+    val trains = requireNotNull(aws.sncfTrainStore()) { "MOTIS_SNCF_TRAINS_TABLE is required to refresh the SNCF trains" }
+    val state = requireNotNull(aws.sncfFeedStore()) { "MOTIS_SNCF_FEEDS_BUCKET is required to refresh the SNCF trains" }
+    return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent(), trains, state))
 }

@@ -17,7 +17,6 @@ import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.FEED_ENGINE
 import org.litote.motis.client.model.Itinerary
-import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -25,7 +24,6 @@ import java.util.Collections
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -65,12 +63,16 @@ class SncfFeedsTest {
 
     private fun refresher(
         client: HttpClient = client(),
-        store: FeedStore = this.store,
         baseUrl: String = SNCF_FEED_BASE_URL,
         clock: Clock = feedClock,
-    ) = SncfFeedRefresher(client, "tests", store, baseUrl, clock, retryDelay = Duration.ZERO)
+    ) = SncfFeedRefresher(client, "tests", SncfTrainPublisher(trains, store, clock), baseUrl, clock, retryDelay = Duration.ZERO)
 
+    /** The time of the [feed] whose trains were published, null when none were. */
+    private fun published(feed: SncfFeed): Instant? = trains.feedTimes[SncfTrainItems.attribute(feed) + "At"]
+
+    /** State of the trains written. */
     private val store = InMemoryFeedStore(clock)
+    private val trains = InMemorySncfTrainStore()
 
     /** Requests of the feeds: also those of the background downloads, on another thread. */
     private val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -113,29 +115,29 @@ class SncfFeedsTest {
     }
 
     @Test
-    fun `the refresh writes each feed, the SIRI one as a track index, from the base URL`() =
+    fun `the refresh publishes the trains of each feed, from the base URL`() =
         runBlocking {
             val refresher = refresher(client(base = "http://mirror.test/feeds/"), baseUrl = "http://mirror.test/feeds/")
 
             SncfFeed.entries.forEach { refresher.refresh(it) }
 
-            assertContentEquals(recordedFeed, store.read(SncfFeed.TRIP_UPDATES.key)!!.bytes)
-            assertContentEquals(recordedFeed, store.read(SncfFeed.ALERTS.key)!!.bytes)
-            assertContentEquals(TrackIndex.parse(recordedSiri.inputStream()).encode(), store.read(SncfFeed.TRACKS.key)!!.bytes)
-            assertEquals(clock.now, store.read(SncfFeed.TRACKS.key)!!.writtenAt)
+            assertEquals(decodeGtfsRt(recordedFeed).feedTime(), published(SncfFeed.TRIP_UPDATES))
+            assertEquals(decodeGtfsRt(recordedFeed).feedTime(), published(SncfFeed.ALERTS))
+            assertEquals(TrackIndex.parse(recordedSiri.inputStream()).time, published(SncfFeed.TRACKS))
+            assertTrue(trains.attributes.keys.containsAll(SncfTrainItems.tracks(TrackIndex.parse(recordedSiri.inputStream())).keys))
             assertTrue(requests.all { it.startsWith("http://mirror.test/feeds/sncf-") }, "$requests")
         }
 
     @Test
-    fun `a feed unavailable or not a GTFS-RT one is not written`() =
+    fun `a feed unavailable or not a GTFS-RT one is not published`() =
         runBlocking {
             val refresher = refresher(client(feeds = mapOf(SncfFeed.ALERTS to "<html>maintenance</html>".encodeToByteArray())))
 
             assertFailsWith<IllegalStateException> { refresher.refresh(SncfFeed.TRIP_UPDATES) }
             assertFailsWith<Exception> { refresher.refresh(SncfFeed.ALERTS) }
 
-            assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
-            assertNull(store.read(SncfFeed.ALERTS.key))
+            assertNull(published(SncfFeed.TRIP_UPDATES))
+            assertNull(published(SncfFeed.ALERTS))
         }
 
     @Test
@@ -157,25 +159,25 @@ class SncfFeedsTest {
             statuses[SncfFeed.ALERTS] = ArrayDeque(listOf(HttpStatusCode.NotFound))
             val notFound = assertFailsWith<SncfFeedHttpException> { refresher(flaky).refresh(SncfFeed.ALERTS) }
 
-            assertContentEquals(recordedFeed, store.read(SncfFeed.TRIP_UPDATES.key)!!.bytes)
-            assertTrue(store.read(SncfFeed.TRACKS.key) != null)
+            assertEquals(decodeGtfsRt(recordedFeed).feedTime(), published(SncfFeed.TRIP_UPDATES))
+            assertTrue(published(SncfFeed.TRACKS) != null)
             assertEquals(404, notFound.status)
-            assertNull(store.read(SncfFeed.ALERTS.key))
+            assertNull(published(SncfFeed.ALERTS))
             assertEquals(listOf(SncfFeed.TRIP_UPDATES, SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, SncfFeed.TRACKS, SncfFeed.ALERTS).map { it.url() }, requests)
         }
 
     @Test
-    fun `a feed answered twice with an error of the server is not written`() =
+    fun `a feed answered twice with an error of the server is not published`() =
         runBlocking {
             val error = assertFailsWith<SncfFeedHttpException> { refresher(client(feeds = emptyMap())).refresh(SncfFeed.TRIP_UPDATES) }
 
             assertEquals(503, error.status)
             assertEquals(2, requests.size)
-            assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
+            assertNull(published(SncfFeed.TRIP_UPDATES))
         }
 
     @Test
-    fun `a GTFS-RT feed older than its limit by its own time is not written, so that the stored one ages`() =
+    fun `a GTFS-RT feed older than its limit by its own time is not published, so that its trains age`() =
         runBlocking {
             val late =
                 object : Clock {
@@ -186,12 +188,12 @@ class SncfFeedsTest {
             refresher(clock = late).refresh(SncfFeed.ALERTS)
 
             assertTrue(error.message!!.contains("older than 3m"), error.message)
-            assertNull(store.read(SncfFeed.TRIP_UPDATES.key))
-            assertContentEquals(recordedFeed, store.read(SncfFeed.ALERTS.key)!!.bytes)
+            assertNull(published(SncfFeed.TRIP_UPDATES))
+            assertEquals(decodeGtfsRt(recordedFeed).feedTime(), published(SncfFeed.ALERTS))
         }
 
     @Test
-    fun `a SIRI feed older than its limit by its own time, or without it, is not written`() =
+    fun `a SIRI feed older than its limit by its own time, or without it, is not published`() =
         runBlocking {
             val siriTime = TrackIndex.parse(recordedSiri.inputStream()).time!!
             val late =
@@ -204,17 +206,17 @@ class SncfFeedsTest {
             assertFailsWith<IllegalStateException> { refresher(client(feeds = mapOf(SncfFeed.TRACKS to untimedSiri))).refresh(SncfFeed.TRACKS) }
 
             assertTrue(error.message!!.contains("older than 10m"), error.message)
-            assertNull(store.read(SncfFeed.TRACKS.key))
+            assertNull(published(SncfFeed.TRACKS))
         }
 
     @Test
-    fun `a SIRI feed without any journey is not written`() =
+    fun `a SIRI feed without any journey is not published`() =
         runBlocking {
             val emptySiri = "<Siri><ServiceDelivery><EstimatedTimetableDelivery/></ServiceDelivery></Siri>".encodeToByteArray()
 
             assertFailsWith<IllegalStateException> { refresher(client(feeds = mapOf(SncfFeed.TRACKS to emptySiri))).refresh(SncfFeed.TRACKS) }
 
-            assertNull(store.read(SncfFeed.TRACKS.key))
+            assertNull(published(SncfFeed.TRACKS))
         }
 
     @Test

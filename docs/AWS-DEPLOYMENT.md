@@ -189,9 +189,9 @@ account bootstrapped before, run `make bootstrap` before the next deploy: the de
 The real-time feeds of the SNCF are refreshed out of the tool calls (`infra/feeds.tf`): EventBridge Scheduler runs the
 function `<name>-feeds` (the same zip, handler `refresh`, 1024 MB) every minute for the trip updates, every 3 minutes for
 the tracks (SIRI Lite, kept as a compact index: 14 MB of XML, about 430 kB) and every 2 minutes for the alerts, in the
-time zone of Paris, not between 1:00 and 4:00. It writes them to the bucket `<name>-feeds-<account id>`, its base of
-comparison, and the trains that changed to the table `<name>-sncf-trains` (provisioned at 25 WCU and 25 RCU, the free
-tier), one item per train number: a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
+time zone of Paris, not between 1:00 and 4:00. It writes the trains that changed to the table `<name>-sncf-trains`
+(provisioned at 25 WCU and 25 RCU, the free tier), one item per train number, and keeps what it wrote in the bucket
+`<name>-feeds-<account id>` (`MOTIS_SNCF_FEEDS_BUCKET` of the refresh function): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
 result in a single `BatchGetItem`, instead of downloading and parsing the feeds (3.4 s on average for the SIRI one, 16 %
 of timeouts). A feed not refreshed for 3, 10 and 30 minutes gives no real time: the MCP function no longer downloads
 the feeds. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3

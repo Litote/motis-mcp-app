@@ -58,7 +58,7 @@ class AwsConfigTest {
     }
 
     @Test
-    fun `the SNCF feeds are refreshed into the S3 bucket`() {
+    fun `the refresh of the SNCF feeds keeps its state in the S3 bucket`() {
         val stored =
             AwsConfig.fromEnv(
                 mapOf("MOTIS_SNCF_FEEDS_BUCKET" to "feeds", "AWS_REGION" to "eu-west-3", "AWS_ENDPOINT_URL_S3" to "http://localhost:9090"),

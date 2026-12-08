@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * Feeds in the S3 [bucket]: the time they were written is their `Last-Modified`. A read without an answer within
+ * Objects of the refresh of the feeds in the S3 [bucket]: the time they were written is their `Last-Modified`. A read without an answer within
  * [readTimeout] fails with a [FeedStoreTimeoutException]: a slow S3 does not hold the refresh of the feeds.
  */
 class S3FeedStore(
