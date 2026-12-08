@@ -20,10 +20,12 @@ dependencies {
     testRuntimeOnly(libs.logback)
 }
 
-// APP_VERSION constant (MCP serverInfo, User-Agent sent to MOTIS) from the project version
+// APP_VERSION (MCP serverInfo, User-Agent sent to MOTIS): MOTIS_APP_VERSION when set, else the project version. The
+// Lambda receives its version (release and commit) from Terraform at run time: built from the same code, its native
+// image is the same from one deploy to the next, and is restored from the cache of the CI (deploy-lambda.yml)
 val generateAppInfo by tasks.registering {
     group = "build"
-    description = "Generates the APP_VERSION constant from the project version."
+    description = "Generates APP_VERSION: MOTIS_APP_VERSION when set, else the project version."
     val appVersion = version.toString()
     val outputDir = layout.buildDirectory.dir("generated/appInfo/kotlin")
     inputs.property("appVersion", appVersion)
@@ -35,7 +37,7 @@ val generateAppInfo by tasks.registering {
             """
             |package org.litote.motis.mcp
             |
-            |const val APP_VERSION: String = "$appVersion"
+            |val APP_VERSION: String = System.getenv("MOTIS_APP_VERSION")?.takeIf { it.isNotBlank() } ?: "$appVersion"
             |""".trimMargin(),
         )
     }

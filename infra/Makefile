@@ -9,7 +9,9 @@ CACHE := motis-gradle-native-cache
 # from an x86_64 host runs the function on x86_64 until the next CI deploy.
 LAMBDA_ARCH     ?= $(if $(filter arm64 aarch64,$(shell uname -m)),arm64,x86_64)
 LAMBDA_PLATFORM := $(if $(filter x86_64,$(LAMBDA_ARCH)),linux/amd64,linux/arm64)
-TF_VARS         := -var="lambda_zip=$(ZIP)" -var="architecture=$(LAMBDA_ARCH)"
+# the commit in the version announced by the functions (infra/main.tf), as in a deploy by the CI
+TF_VARS         := -var="lambda_zip=$(ZIP)" -var="architecture=$(LAMBDA_ARCH)" \
+                   -var="commit_sha=$(shell git -C $(ROOT) rev-parse HEAD)"
 
 # GraalVM native build in Docker. The views (ui/) are bundled on the host, the image has no Node.js;
 # motis-ktor-client snapshots are read from the host ~/.m2.
