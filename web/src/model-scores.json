@@ -250,6 +250,48 @@
       "date": "2026-11-29"
     }
   },
+  "meta/muse-ember-1.1:free": {
+    "departures": {
+      "ok": true,
+      "seconds": 4.8,
+      "date": "2026-12-08"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 13.9,
+      "date": "2026-12-08"
+    },
+    "plan_journey": {
+      "ok": true,
+      "seconds": 5.5,
+      "date": "2026-12-08"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 4,
+      "date": "2026-12-08"
+    },
+    "rentals": {
+      "ok": true,
+      "seconds": 4.2,
+      "date": "2026-12-08"
+    },
+    "route_details": {
+      "ok": true,
+      "seconds": 7.5,
+      "date": "2026-12-08"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 5.9,
+      "date": "2026-12-08"
+    },
+    "trip_details": {
+      "ok": true,
+      "seconds": 4.6,
+      "date": "2026-12-08"
+    }
+  },
   "nvidia/nemotron-3-ultra-550b-a55b:free": {
     "alerts": {
       "ok": true,
