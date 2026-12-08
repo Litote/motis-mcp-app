@@ -402,8 +402,9 @@ class MotisGateway(
 
     /**
      * Railway stations of the map around [city], named [name] (normalized), whose name holds the name of the city
-     * ("Paris Gare de Lyon", not "Saint-Denis"), as matches of the geocoder. Empty when MOTIS fails: the stations found
-     * by name are then used.
+     * ("Paris Gare de Lyon", not "Saint-Denis"), as matches of the geocoder: those of regional trains (see
+     * [CITY_STATION_MODES]), a station of high-speed trains only being found by name. Empty when MOTIS fails: the
+     * stations found by name are then used.
      */
     private suspend fun mapStationsOf(city: Match, name: String, language: List<String>?): List<Match> {
         val bbox = BoundingBox.around(city.lat, city.lon, DISTINCT_PLACES_KM)
@@ -417,8 +418,9 @@ class MotisGateway(
             }
         return stops.mapNotNull { stop ->
             val id = stop.stopId ?: return@mapNotNull null
-            val stationName = normalizeName(StationNames.default.localize(stop.name, stop.lat, stop.lon, STATION_LANGUAGES.first()))
-            if (" $name " !in " $stationName ") return@mapNotNull null
+            // the name of the feed ("London Paddington" in English) or written in French ("Gare de Lyon" of Paris)
+            val names = listOf(stop.name, StationNames.default.localize(stop.name, stop.lat, stop.lon, STATION_LANGUAGES.first()))
+            if (names.none { " $name " in " ${normalizeName(it)} " }) return@mapNotNull null
             Match(
                 areas = emptyList(),
                 id = id,

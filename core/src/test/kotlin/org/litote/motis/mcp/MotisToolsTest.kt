@@ -1799,6 +1799,25 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `a station of the map named after the city in the language of the feed is one of its stations`() {
+        val motis =
+            cityMotis(
+                "München",
+                station("ost", "München Ost", 48.1274, 11.6046, "HIGHSPEED_RAIL"),
+                // "Munich Hbf" in French
+                onMap = listOf(mapStation("hbf", "München Hbf", 48.14023, 11.55834, "HIGHSPEED_RAIL", "REGIONAL_RAIL")),
+                cityAt = 48.137 to 11.575,
+            )
+        withMcpClient(motis) { client ->
+            val result = client.callTool("departures", mapOf("stop" to "München", "language" to "de"))
+
+            assertEquals(true, result.isError)
+            val candidates = result.text().lines().filter { it.startsWith("- ") }.map { it.substringAfter("stopId=") }
+            assertEquals(listOf("\"ost\"", "\"hbf\""), candidates)
+        }
+    }
+
+    @Test
     fun `search_places of stops by a name lists a station of two feeds once`() {
         val motis =
             MockMotis { _ ->
