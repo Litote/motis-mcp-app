@@ -47,10 +47,15 @@ data class SncfTrainAttribute(val key: String, val attribute: String)
 class SncfTrainWrite(val failed: Set<SncfTrainAttribute> = emptySet(), val units: Double = 0.0, val error: String? = null)
 
 /**
- * What a [SncfTrainStore] read: the [attributes] of the items read, those past their expiry left out, and the time of
- * each feed in the item `meta` by attribute (e.g. `tuAt`), when read.
+ * What a [SncfTrainStore] read: the [attributes] of the items read, those past their expiry left out, the time of each
+ * feed in the item `meta` by attribute (e.g. `tuAt`), when read, and the keys [unread] (throttled): not known, unlike an
+ * item missing.
  */
-class SncfTrainRead(val attributes: Map<SncfTrainAttribute, ByteArray>, val feedTimes: Map<String, Instant> = emptyMap())
+class SncfTrainRead(
+    val attributes: Map<SncfTrainAttribute, ByteArray>,
+    val feedTimes: Map<String, Instant> = emptyMap(),
+    val unread: Set<String> = emptySet(),
+)
 
 /**
  * The real time of the SNCF train by train, written by the refresh of the feeds (see [SncfTrainPublisher]), so that a

@@ -161,4 +161,95 @@ class SncfTrainReaderTest {
 
         assertEquals(tracksStopTimes.map(tracks::patch), tracksStopTimes.map(merged::patch))
     }
+
+    private fun counting(store: SncfTrainStore, reads: MutableList<Collection<String>>) =
+        object : SncfTrainStore by store {
+            override suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead {
+                reads += keys
+                return store.read(keys, now)
+            }
+        }
+
+    @Test
+    fun `an attribute not decoded is left out, the other trains patched`() =
+        runBlocking {
+            publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
+            publishAlerts("a1" to alert("Grève", "886865"))
+            val patchedNumber = SncfTrainRealtimeOverlay(SncfTrainReader(trains, clock, time)).patch(stopTimes).values.first().tripShortName
+            trains.attributes[SncfTrainAttribute(SncfTrainItems.trainKey(SncfTrains.number(patchedNumber)!!), SncfTrainItems.TRIP_UPDATES)] = byteArrayOf(-1, -1, -1)
+            trains.attributes[SncfTrainAttribute(SncfTrainItems.trainKey("886865"), SncfTrainItems.ALERT_IDS)] = byteArrayOf(-1, -1, -1)
+
+            val reader = SncfTrainReader(trains, clock, time)
+            val patched = SncfTrainRealtimeOverlay(reader).patch(stopTimes)
+
+            assertTrue(patched.values.none { it.tripShortName == patchedNumber })
+            assertEquals(stopTimes, SncfTrainAlerts(reader).addToStopTimes(stopTimes, null))
+        }
+
+    @Test
+    fun `a read failed, no read for a while, the trains cached served meanwhile`() =
+        runBlocking {
+            publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
+            var failing = false
+            val reads = mutableListOf<Collection<String>>()
+            val flaky =
+                object : SncfTrainStore by trains {
+                    override suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead {
+                        reads += keys
+                        if (failing) error("throttled")
+                        return trains.read(keys, now)
+                    }
+                }
+            val reader = SncfTrainReader(flaky, clock, time)
+            val overlay = SncfTrainRealtimeOverlay(reader)
+            val expected = overlay.patch(stopTimes)
+
+            failing = true
+            time += 25.seconds
+            // read once, failed: the trains cached served, the alerts not read again
+            assertEquals(expected, overlay.patch(stopTimes))
+            SncfTrainAlerts(reader).addToStopTimes(stopTimes, null)
+            assertEquals(2, reads.size)
+
+            failing = false
+            time += 31.seconds
+            overlay.patch(stopTimes)
+            assertEquals(3, reads.size)
+        }
+
+    @Test
+    fun `a train not read (throttled) is read again by the next call, meta not read fails the read`() =
+        runBlocking {
+            publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
+            var unread = setOf(SncfTrainItems.trainKey("886865"))
+            val reads = mutableListOf<Collection<String>>()
+            val throttled =
+                object : SncfTrainStore by trains {
+                    override suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead {
+                        reads += keys
+                        val read = trains.read(keys - unread, now)
+                        return SncfTrainRead(read.attributes, read.feedTimes, unread.intersect(keys.toSet()))
+                    }
+                }
+            val reader = SncfTrainReader(throttled, clock, time)
+
+            reader.read(setOf("886865", "6201"))
+            reader.read(setOf("886865", "6201"))
+            assertEquals(listOf(SncfTrainItems.trainKey("886865"), SncfTrainItems.META), reads[1])
+
+            unread = setOf(SncfTrainItems.META)
+            assertEquals(null, SncfTrainReader(throttled, clock, time).read(setOf("6201")))
+        }
+
+    @Test
+    fun `the alerts are not read when their feed is too old`() =
+        runBlocking {
+            publishAlerts("a1" to alert("Grève", "886865"))
+            clock.now += 31.minutes
+            val reads = mutableListOf<Collection<String>>()
+
+            SncfTrainAlerts(SncfTrainReader(counting(trains, reads), clock, time)).addToStopTimes(stopTimes, null)
+
+            assertEquals(1, reads.size)
+        }
 }
