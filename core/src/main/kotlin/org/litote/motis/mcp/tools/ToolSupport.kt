@@ -401,6 +401,7 @@ private fun MotisToolException.errorMeta(): JsonObject? =
                             put("name", c.name)
                             c.area?.let { put("area", it) }
                             put("text", c.text)
+                            put("place", c.place)
                         }
                     }
                 }

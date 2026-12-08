@@ -88,8 +88,12 @@ enum class ToolErrorKind {
 /** Error reported by the MOTIS API, or invalid user input: returned to the caller as a tool error. */
 open class MotisToolException(message: String, val kind: ToolErrorKind = ToolErrorKind.INVALID) : RuntimeException(message)
 
-/** A candidate of an [AmbiguousPlaceException]: [text], its name and area, to give instead of the ambiguous one. */
-data class PlaceCandidate(val name: String, val area: String?, val text: String)
+/**
+ * A candidate of an [AmbiguousPlaceException]: [text], its name and area, to show; [place], its name at its position
+ * (`name@lat,lon`), to give instead of the ambiguous one, the geocoder not always finding it again by its [text]
+ * (`Lyon, Auvergne-Rhône-Alpes`: Lyon as the area, the region as the name).
+ */
+data class PlaceCandidate(val name: String, val area: String?, val text: String, val place: String)
 
 /** The place given in [argument] ([input]) has several [candidates]. */
 class AmbiguousPlaceException(message: String, val input: String, val argument: String, val candidates: List<PlaceCandidate>) :
@@ -414,7 +418,12 @@ class MotisGateway(
                 argument,
                 candidates.map { m ->
                     val dto = m.toDto()
-                    PlaceCandidate(dto.name, dto.area, listOfNotNull(dto.name, dto.area?.takeIf { it != dto.name }).joinToString(", "))
+                    PlaceCandidate(
+                        dto.name,
+                        dto.area,
+                        listOfNotNull(dto.name, dto.area?.takeIf { it != dto.name }).joinToString(", "),
+                        "${m.name}@${latLon(m.lat, m.lon)}",
+                    )
                 },
             )
         }

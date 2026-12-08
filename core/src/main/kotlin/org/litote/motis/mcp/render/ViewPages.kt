@@ -20,6 +20,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
+import org.litote.motis.mcp.MotisGateway
 
 /** Path of the views without an assistant: `/v/<view>?<arguments of its tool>`. */
 const val VIEWS_PATH = "/v"
@@ -63,7 +64,7 @@ class ViewPages(
             "departures" to
                 PageView(
                     "viewer.view.departures",
-                    { it["stop"] },
+                    { it.placeName("stop") },
                     imageArguments = setOf("stop", "stopId", "arriveBy", "station", "lines", "modes", "via"),
                     // a stop, whose name the fonts of the images can draw (else the image is refused)
                     hasImage = { p -> !p["stopId"].isNullOrBlank() || p["stop"]?.takeIf { it.isNotBlank() }?.let(DeparturesImage::drawable) == true },
@@ -72,7 +73,7 @@ class ViewPages(
             "journey" to
                 PageView(
                     "viewer.view.journey",
-                    { p -> listOfNotNull(p["from"], p["to"]).takeIf { it.isNotEmpty() }?.joinToString(" → ") },
+                    { p -> listOfNotNull(p.placeName("from"), p.placeName("to")).takeIf { it.isNotEmpty() }?.joinToString(" → ") },
                     imageArguments = setOf("from", "position", "to", "arriveBy", "modes", "itinerary") + SharedImages.JOURNEY_OPTIONS,
                     // both places (the position of the user without 'from'), whose names the fonts of the images can draw
                     hasImage = { p ->
@@ -81,10 +82,10 @@ class ViewPages(
                     },
                     localTime = true,
                 ),
-            "area" to PageView("viewer.view.area", { it["place"] }),
+            "area" to PageView("viewer.view.area", { it.placeName("place") }),
             "line" to PageView("viewer.view.line", { null }),
-            "reach" to PageView("viewer.view.reach", { it["place"] }),
-            "rentals" to PageView("viewer.view.rentals", { it["place"] }),
+            "reach" to PageView("viewer.view.reach", { it.placeName("place") }),
+            "rentals" to PageView("viewer.view.rentals", { it.placeName("place") }),
         )
 
     /** The page of [view] for the URL [parameters], served at [origin] (e.g. `https://errance.litote.org`). */
@@ -196,6 +197,9 @@ internal fun publicOrigin(host: String, forwardedHost: String?, forwardedProto: 
     val proto = forwardedProto?.substringBefore(',')?.trim()?.takeIf { it == "http" || it == "https" } ?: if (local) "http" else "https"
     return "$proto://$shown"
 }
+
+/** The place given in [name], by its name: without its position (`Lyon@45.76,4.83`, a place chosen in a suggestion). */
+private fun Parameters.placeName(name: String): String? = get(name)?.let { MotisGateway.parseNamedCoordinates(it)?.first ?: it }
 
 /** The pages of [pages] at `/v/<view>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
 fun Application.viewPages(pages: ViewPages) {

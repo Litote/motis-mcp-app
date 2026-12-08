@@ -11,7 +11,7 @@ import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
 import { PlaceInput } from "./PlaceInput";
-import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, placeName, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -88,7 +88,8 @@ function sameArguments(a: Record<string, unknown>, b: Record<string, unknown>): 
 interface Ambiguity {
   input: string;
   argument: string;
-  candidates: { name: string; area?: string; text: string }[];
+  // place: the candidate at its position (Lyon@45.76,4.83), given instead of its text, which is not always found again
+  candidates: { name: string; area?: string; text: string; place?: string }[];
 }
 
 /** The candidates of the error [result] of an ambiguous place; null for another result. */
@@ -98,14 +99,14 @@ export function ambiguity(result: CallToolResult): Ambiguity | null {
 }
 
 /** The error of an ambiguous place, in the language of the page: its candidates to choose from. */
-function AmbiguousPlace({ value, onChoose }: Readonly<{ value: Ambiguity; onChoose(argument: string, text: string): void }>) {
+function AmbiguousPlace({ value, onChoose }: Readonly<{ value: Ambiguity; onChoose(argument: string, text: string, place: string): void }>) {
   return (
     <div className="tool-error viewer-ambiguous">
       <p>{t("viewer.ambiguous", { place: value.input })}</p>
       <ul>
         {value.candidates.map((candidate) => (
           <li key={candidate.text}>
-            <button type="button" onClick={() => onChoose(value.argument, candidate.text)}>
+            <button type="button" onClick={() => onChoose(value.argument, candidate.text, candidate.place ?? candidate.text)}>
               {candidate.text}
             </button>
           </li>
@@ -125,7 +126,7 @@ function FieldInput({
   onChange,
   mcp,
   replaced,
-}: Readonly<{ field: Field; value: string; onChange(value: string): void; mcp: McpServer | null; replaced: boolean }>) {
+}: Readonly<{ field: Field; value: string; onChange(value: string, place?: string): void; mcp: McpServer | null; replaced: boolean }>) {
   const id = `field-${field.name}`;
   if (field.type === "checkbox") {
     return (
@@ -163,12 +164,24 @@ function FieldInput({
   );
 }
 
-/** Values of the form from the arguments of the URL. */
-function formValues(view: ViewDefinition, params: URLSearchParams): Record<string, string> {
+/** A place chosen in a field (a suggestion, a candidate of an ambiguous place): its [text] shown, its [place] given to the tool. */
+interface ChosenPlace {
+  text: string;
+  place: string;
+}
+
+/** Text of a place field for the argument [value]: the text of the place chosen for it, else its name (without its position). */
+function placeText(value: string, chosen: ChosenPlace | undefined): string {
+  return chosen?.place === value ? chosen.text : placeName(value);
+}
+
+/** Values of the form from the arguments of the URL, the places [chosen] in the fields shown by their text. */
+function formValues(view: ViewDefinition, params: URLSearchParams, chosen: Record<string, ChosenPlace> = {}): Record<string, string> {
   return Object.fromEntries(
     view.fields.map((field) => {
       const value = params.get(field.name) ?? "";
-      return [field.name, field.type === "datetime" ? localDateTime(value) : value];
+      if (field.type === "datetime") return [field.name, localDateTime(value)];
+      return [field.name, field.type === "place" ? placeText(value, chosen[field.name]) : value];
     }),
   );
 }
@@ -302,6 +315,10 @@ export function Viewer() {
   const [mcp, setMcp] = useState<McpServer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>(() => (view ? formValues(view, params) : {}));
+  // the places chosen in the fields, by field: given to the tool at their position while their text is not changed
+  const [chosen, setChosen] = useState<Record<string, ChosenPlace>>({});
+  const chosenRef = useRef(chosen);
+  chosenRef.current = chosen;
   const [lastCall, setLastCall] = useState<Call | null>(null);
   const call = lastCall?.view === name ? lastCall : null;
   const [running, setRunning] = useState(false);
@@ -370,7 +387,7 @@ export function Viewer() {
   // the form of the URL: not when the server connects, which would erase what was typed meanwhile
   // nor when the URL follows the view: only the fields it changed (in follow), what was typed in the others kept
   useEffect(() => {
-    if (view && params.toString() !== followed.current) setValues(formValues(view, params));
+    if (view && params.toString() !== followed.current) setValues(formValues(view, params, chosenRef.current));
   }, [view, params]);
 
   useEffect(() => {
@@ -430,13 +447,15 @@ export function Viewer() {
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = new URLSearchParams(params);
-    const shown = formValues(view, params);
+    const shown = formValues(view, params, chosen);
     for (const field of view.fields) {
       const value = values[field.name]?.trim();
-      // unchanged: the value of the URL (a date-time with its offset, shown in local time)
+      // unchanged: the value of the URL (a date-time with its offset, shown in local time, a place at its position)
       if (value && value === shown[field.name] && params.get(field.name)) continue;
       if (value) {
-        next.set(field.name, value);
+        // a place chosen, by its position: its text, searched again, is not always found (Lyon, Auvergne-Rhône-Alpes)
+        const place = chosen[field.name];
+        next.set(field.name, place?.text === value ? place.place : value);
         // the field replaces its alternatives (the stop id, the bounds of an area…), used before it by the tool
         field.alternatives?.flat().forEach((name) => next.delete(name));
       } else next.delete(field.name);
@@ -454,10 +473,11 @@ export function Viewer() {
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
 
-  /** The candidate [text] of an ambiguous place chosen for [argument]: the view of that place. */
-  const choose = (argument: string, text: string) => {
+  /** The candidate of an ambiguous place chosen for [argument], its [text] shown, its [place] given: the view of that place. */
+  const choose = (argument: string, text: string, place: string) => {
+    if (place !== text) setChosen((previous) => ({ ...previous, [argument]: { text, place } }));
     const next = new URLSearchParams(params);
-    next.set(argument, text);
+    next.set(argument, place);
     view.fields.find((field) => field.name === argument)?.alternatives?.flat().forEach((name) => next.delete(name));
     next.delete("pageCursor");
     followed.current = null;
@@ -549,7 +569,10 @@ export function Viewer() {
               // given by an alternative of the URL (a stop id, the bounds of an area…): can stay empty
               replaced={replacedField(field, params)}
               value={values[field.name] ?? ""}
-              onChange={(value) => setValues((previous) => ({ ...previous, [field.name]: value }))}
+              onChange={(value, place) => {
+                setValues((previous) => ({ ...previous, [field.name]: value }));
+                if (place) setChosen((previous) => ({ ...previous, [field.name]: { text: value, place } }));
+              }}
             />
           ))}
           <button type="submit" className="primary" disabled={!mcp || running}>

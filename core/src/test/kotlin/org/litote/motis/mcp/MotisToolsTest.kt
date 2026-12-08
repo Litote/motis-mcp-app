@@ -1528,6 +1528,11 @@ class MotisToolsTest {
                 listOf("Versailles, Île-de-France", "Versailles, Kentucky"),
                 ambiguous["candidates"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content },
             )
+            // at their position: their text, searched again, is not always found
+            assertEquals(
+                listOf("Versailles@48.8,2.13", "Versailles@38.05,-84.73"),
+                ambiguous["candidates"]!!.jsonArray.map { it.jsonObject["place"]!!.jsonPrimitive.content },
+            )
         }
     }
 

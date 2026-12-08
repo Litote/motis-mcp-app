@@ -260,9 +260,14 @@ export function query(args: Record<string, unknown>, lang?: string): URLSearchPa
   return params;
 }
 
+/** The name of a place given at its position (`Lyon@45.76,4.83`, a suggestion chosen), else the [place] itself. */
+export function placeName(place: string): string {
+  return /^(.*\S)\s*@\s*-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?\s*$/.exec(place)?.[1] ?? place;
+}
+
 /** What a page shows, from its URL (the stop of a board, the places of a journey…), in its title: as the server (ViewPages.kt). */
 export function subject(view: string, params: URLSearchParams): string | undefined {
-  const text = (name: string) => params.get(name)?.trim() || undefined;
+  const text = (name: string) => placeName(params.get(name)?.trim() ?? "") || undefined;
   switch (view) {
     case "departures":
       return text("stop");
