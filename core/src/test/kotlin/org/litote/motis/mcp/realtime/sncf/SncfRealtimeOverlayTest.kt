@@ -240,6 +240,68 @@ class SncfRealtimeOverlayTest {
         }
 
     @Test
+    fun `trips of other operators, without a train number or without the feed are left as they are`() =
+        runBlocking {
+            val st = tripStopTime
+            val feed = encode(feedOf(st, 0, cancelled = true))
+
+            assertNull(overlay { feed }.patch(legOf(st).copy(tripId = "20261208_08:07_fr-lyon-tcl_302")))
+            assertNull(overlay { feed }.patch(legOf(st).copy(tripShortName = "TER")))
+            assertNull(overlay { null }.patch(legOf(st)))
+        }
+
+    @Test
+    fun `a trip matched by an arrival only keeps the times of its stops unknown to the feed`() =
+        runBlocking {
+            val st = tripStopTime
+            val leg = legOf(st)
+            // its first stop at another time than in the feed, its departure unknown, without intermediate stops
+            val from = leg.from.copy(scheduledDeparture = leg.from.scheduledDeparture!! + 1.minutes, departure = null)
+            val patched = overlay { encode(feedOf(st, delay = 600)) }.patch(leg.copy(from = from, intermediateStops = null))!!
+
+            assertEquals(from, patched.from)
+            assertEquals(leg.startTime, patched.startTime)
+            assertEquals(leg.to.scheduledArrival!! + 10.minutes, patched.to.arrival)
+            assertEquals(leg.endTime + 10.minutes, patched.endTime)
+            assertNull(patched.intermediateStops)
+            assertEquals(false, patched.cancelled)
+        }
+
+    @Test
+    fun `the stops of a cancelled trip unknown to the feed are cancelled, a cancelled leg stays cancelled`() =
+        runBlocking {
+            val st = tripStopTime
+            val leg = legOf(st)
+            val from = leg.from.copy(scheduledDeparture = leg.from.scheduledDeparture!! + 1.minutes)
+
+            val cancelled = overlay { encode(feedOf(st, 0, cancelled = true)) }.patch(leg.copy(from = from))!!
+            assertEquals(true, cancelled.from.cancelled)
+
+            val running = overlay { encode(feedOf(st, 0)) }.patch(leg.copy(cancelled = true, to = leg.to.copy(arrival = null)))!!
+            assertEquals(true, running.cancelled)
+            assertEquals(leg.endTime, running.endTime)
+        }
+
+    @Test
+    fun `the trip details of the gateway are left as they are without real time in the feed`() =
+        runBlocking {
+            val st = tripStopTime
+            val itinerary = Itinerary(id = "trip", duration = 0, transfers = 0, legs = listOf(legOf(st)),
+                startTime = st.place.scheduledDeparture!!, endTime = st.nextStops!!.last().scheduledArrival!!)
+            val motis = MockMotis { request ->
+                if (request.url.encodedPath.endsWith("/trip")) respondJson(Json.encodeToString(Itinerary.serializer(), itinerary))
+                else respond("", HttpStatusCode.NotFound)
+            }
+            val config = MotisMcpConfig(contact = "https://example.org/tests")
+            val gateway = MotisGateway(config.clientConfiguration(motis.engine), overlays = listOf(overlay { encode() }))
+
+            val leg = gateway.trip(st.tripId).legs.single()
+
+            assertFalse(leg.realTime)
+            assertNull(leg.cancelled)
+        }
+
+    @Test
     fun `the trip details of the gateway have the cancellation of the SNCF feed`() =
         runBlocking {
             val st = tripStopTime
