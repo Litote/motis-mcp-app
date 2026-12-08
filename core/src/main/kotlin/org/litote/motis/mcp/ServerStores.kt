@@ -6,6 +6,7 @@ import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.cities.CityStationsStore
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.realtime.FeedStore
+import org.litote.motis.mcp.realtime.sncf.SncfTrainReader
 import org.litote.motis.mcp.reports.LogReportSink
 import org.litote.motis.mcp.reports.ProblemReports
 import org.litote.motis.mcp.reports.ReportSink
@@ -19,13 +20,15 @@ import org.litote.motis.mcp.reports.ReportSink
  * until [dataUpdate], the daily switch of the MOTIS server to the data it imported (6 hours when null); [cityStations] the
  * stations of the journeys between cities (see [org.litote.motis.mcp.cities.CityJourneys]), [sncfFeeds] the feeds of
  * the SNCF refreshed out of the tool calls, null to download them in the tool calls (see
- * [org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay]), and [reports] where the problems reported are kept.
+ * [org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay]), [sncfTrains] the real time of the SNCF train by train,
+ * read rather than the feeds when given (see [SncfTrainReader]), and [reports] where the problems reported are kept.
  */
 class ServerStores(
     val sharedCache: SharedCache = NoSharedCache,
     val dataUpdate: DataUpdate? = null,
     val cityStations: CityStationsStore = InMemoryCityStationsStore(),
     val sncfFeeds: FeedStore? = null,
+    val sncfTrains: SncfTrainReader? = null,
     reports: ReportSink = LogReportSink,
 ) {
     /** The problems reported, kept by the sink given: one per process, which bounds the reports an hour. */

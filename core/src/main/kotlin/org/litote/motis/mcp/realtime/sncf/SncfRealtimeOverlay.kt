@@ -117,7 +117,7 @@ class SncfRealtimeOverlay(
     }
 
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {
-        val candidates = stopTimes.withIndex().filter { (_, st) -> !st.realTime && SncfTrains.isSncfTrip(st.tripId) }
+        val candidates = sncfWithoutRealTime(stopTimes)
         if (candidates.isEmpty()) return emptyMap()
         val (trips, tracks) =
             coroutineScope {
@@ -125,19 +125,7 @@ class SncfRealtimeOverlay(
                 val tracks = async { tracks.get() }
                 trips.await() to tracks.await()
             }
-        if (trips == null && tracks == null) return emptyMap()
-        var times = 0
-        var withTracks = 0
-        val patched =
-            candidates
-                .mapNotNull { (i, st) ->
-                    val timed = trips?.patch(st)?.also { times++ } ?: st
-                    val tracked = tracks?.patch(timed)?.also { withTracks++ } ?: timed
-                    tracked.takeIf { it !== st }?.let { i to it }
-                }.toMap()
-        // all the stop times of the feed without real time: MOTIS has it again when there are none
-        logger.info { "SNCF real time: ${candidates.size} stop times without real time, $times with times, $withTracks with tracks" }
-        return patched
+        return patchSncf(candidates, trips, tracks)
     }
 
     private suspend fun fetch(): FeedMessage = logged(downloadSncfFeed(httpClient, url, userAgent))
@@ -149,6 +137,27 @@ class SncfRealtimeOverlay(
         const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-trip-updates"
         const val TRACKS_URL = SNCF_FEED_BASE_URL + "sncf-siri-lite-estimated-timetable"
     }
+}
+
+/** The stop times of SNCF trains without real time in MOTIS, with their index. */
+internal fun sncfWithoutRealTime(stopTimes: List<StopTime>): List<IndexedValue<StopTime>> =
+    stopTimes.withIndex().filter { (_, st) -> !st.realTime && SncfTrains.isSncfTrip(st.tripId) }
+
+/** The [candidates] (see [sncfWithoutRealTime]) patched by the times of [trips] and the tracks of [tracks], by index. */
+internal fun patchSncf(candidates: List<IndexedValue<StopTime>>, trips: TrainIndex?, tracks: TrackIndex?): Map<Int, StopTime> {
+    if (trips == null && tracks == null) return emptyMap()
+    var times = 0
+    var withTracks = 0
+    val patched =
+        candidates
+            .mapNotNull { (i, st) ->
+                val timed = trips?.patch(st)?.also { times++ } ?: st
+                val tracked = tracks?.patch(timed)?.also { withTracks++ } ?: timed
+                tracked.takeIf { it !== st }?.let { i to it }
+            }.toMap()
+    // all the stop times of the feed without real time: MOTIS has it again when there are none
+    logger.info { "SNCF real time: ${candidates.size} stop times without real time, $times with times, $withTracks with tracks" }
+    return patched
 }
 
 /** Trips of a GTFS-RT feed of the SNCF by train number, their stop time updates by scheduled time. */

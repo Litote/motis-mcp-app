@@ -85,6 +85,20 @@ resource "aws_iam_role_policy" "response_cache" {
   policy = data.aws_iam_policy_document.response_cache.json
 }
 
+# Real time of the SNCF train by train (SncfTrainReader): read by the Lambda, written by the refresh (feeds.tf)
+data "aws_iam_policy_document" "sncf_trains_read" {
+  statement {
+    actions   = ["dynamodb:BatchGetItem"]
+    resources = [aws_dynamodb_table.sncf_trains.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "sncf_trains_read" {
+  name   = "sncf-trains-read"
+  role   = aws_iam_role.lambda.id
+  policy = data.aws_iam_policy_document.sncf_trains_read.json
+}
+
 # ─── DynamoDB ─────────────────────────────────────────────────────────────────
 
 # Stations of the journeys between two cities (e.g. Paris Montparnasse and Massy TGV to Nantes), discovered from the
@@ -184,8 +198,9 @@ resource "aws_lambda_function" "mcp" {
       # AWS_REGION is set by Lambda
       MOTIS_CITY_STATIONS_TABLE  = aws_dynamodb_table.city_stations.name
       MOTIS_RESPONSE_CACHE_TABLE = aws_dynamodb_table.response_cache.name
-      # SNCF feeds refreshed by the feeds function (feeds.tf)
+      # SNCF feeds refreshed by the feeds function (feeds.tf), and their trains, read rather than the feeds
       MOTIS_SNCF_FEEDS_BUCKET = aws_s3_bucket.feeds.id
+      MOTIS_SNCF_TRAINS_TABLE = aws_dynamodb_table.sncf_trains.name
       # problems reported from the views and the web chat (reports.tf)
       MOTIS_REPORTS_BUCKET = aws_s3_bucket.reports.id
       MOTIS_ORIGIN_SECRET  = random_password.origin_secret.result

@@ -128,6 +128,23 @@ class DynamoDbSncfTrainStoreTest {
         assertEquals(listOf<Byte>(), DynamoDbSncfTrainStore.inflate(DynamoDbSncfTrainStore.deflate(byteArrayOf())).toList())
     }
 
+    @Test
+    fun `the items read are inflated, an attribute past its expiry left out, an item missing absent, the times of the feeds from meta`() =
+        withStore { store, _ ->
+            val train = "train#${System.nanoTime()}"
+            val feed = "tr${System.nanoTime()}"
+            store.write(mapOf(SncfTrainAttribute(train, "tu") to byteArrayOf(1, 2, 3)), emptySet(), Instant.fromEpochSeconds(1_800_000_000))
+            store.write(mapOf(SncfTrainAttribute(train, "tr") to byteArrayOf(4)), emptySet(), Instant.fromEpochSeconds(1_700_000_000))
+            store.writeFeedTime("${feed}At", Instant.fromEpochSeconds(1_750_000_000))
+
+            val read = store.read(listOf(train, "train#missing${System.nanoTime()}", "meta"), Instant.fromEpochSeconds(1_750_000_000))
+
+            assertEquals(setOf(SncfTrainAttribute(train, "tu")), read.attributes.keys)
+            assertEquals(listOf<Byte>(1, 2, 3), read.attributes.values.single().toList())
+            assertEquals(Instant.fromEpochSeconds(1_750_000_000), read.feedTimes["${feed}At"])
+            assertTrue(read.feedTimes.keys.all { it.endsWith("At") })
+        }
+
     private companion object {
         const val TABLE = "sncf-trains-test"
     }

@@ -6,6 +6,7 @@ import org.litote.motis.mcp.cache.DataUpdate
 import org.litote.motis.mcp.cache.NoSharedCache
 import org.litote.motis.mcp.cities.InMemoryCityStationsStore
 import org.litote.motis.mcp.realtime.FeedStore
+import org.litote.motis.mcp.realtime.sncf.SncfTrainReader
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.reports.LogReportSink
 import org.litote.motis.mcp.reports.ReportSink
@@ -20,7 +21,7 @@ import org.litote.motis.mcp.reports.ReportSink
  * - [sncfFeedsBucket]: the S3 bucket of the feeds of the SNCF refreshed out of the tool calls (by the refresh function),
  *   null to download them in the tool calls;
  * - [sncfTrainsTable]: the DynamoDB table of the real time of the SNCF train by train, written by the refresh function
- *   with the feeds, null for none;
+ *   with the feeds and read by the tool calls rather than the feeds, null for none;
  * - [reportsBucket]: the S3 bucket of the problems reported from the views and the web chat, null to log them.
  *
  * [dynamoDbEndpoint] and [s3Endpoint] replace the endpoints of the region, e.g. DynamoDB Local or a mock of S3.
@@ -65,6 +66,7 @@ data class AwsConfig(
                 cityStationsTable?.let { DynamoDbCityStationsStore.create(it, checkNotNull(region), dynamoDbEndpoint) }
                     ?: InMemoryCityStationsStore(),
             sncfFeeds = sncfFeedStore(),
+            sncfTrains = sncfTrainsTable?.let { SncfTrainReader(DynamoDbSncfTrainStore.createForReads(it, checkNotNull(region), dynamoDbEndpoint)) },
             reports = reportsBucket?.let(::s3ReportSink) ?: LogReportSink,
         )
 

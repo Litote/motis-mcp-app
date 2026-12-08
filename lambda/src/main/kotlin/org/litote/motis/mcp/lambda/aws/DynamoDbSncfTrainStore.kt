@@ -1,6 +1,8 @@
 package org.litote.motis.mcp.lambda.aws
 
 import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
+import aws.sdk.kotlin.services.dynamodb.batchGetItem
+import aws.sdk.kotlin.services.dynamodb.model.KeysAndAttributes
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.model.ConditionalCheckFailedException
 import aws.sdk.kotlin.services.dynamodb.model.ReturnConsumedCapacity
@@ -14,6 +16,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.litote.motis.mcp.realtime.sncf.SncfTrainAttribute
+import org.litote.motis.mcp.realtime.sncf.SncfTrainRead
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfTrainWrite
 import kotlin.time.Duration
@@ -128,6 +131,40 @@ class DynamoDbSncfTrainStore(
             Result(attribute, 0.0, e)
         }
 
+    /**
+     * The items of [keys] by batches of [BATCH_GET] (`BatchGetItem`, eventually consistent: half a unit by 4 kB), the
+     * keys left unprocessed (throttled) read again once, then left out.
+     */
+    override suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead {
+        val items =
+            keys.distinct().chunked(BATCH_GET).flatMap { chunk ->
+                val first = batchGet(chunk.map { mapOf(K to AttributeValue.S(it)) })
+                first.items + (first.unprocessed.takeIf { it.isNotEmpty() }?.let { batchGet(it).items } ?: emptyList())
+            }
+        val attributes = mutableMapOf<SncfTrainAttribute, ByteArray>()
+        var feedTimes = emptyMap<String, Instant>()
+        for (item in items) {
+            val key = item.getValue(K).asS()
+            if (key == META) {
+                feedTimes = item.filterKeys { it.endsWith(FEED_TIME) }.mapValues { Instant.fromEpochSeconds(it.value.asN().toLong()) }
+                continue
+            }
+            for ((name, value) in item) {
+                if (value !is AttributeValue.B) continue
+                val expiry = item[name + EXPIRY]?.asN()?.toLong()?.let(Instant::fromEpochSeconds)
+                if (expiry == null || expiry >= now) attributes[SncfTrainAttribute(key, name)] = inflate(value.value)
+            }
+        }
+        return SncfTrainRead(attributes, feedTimes)
+    }
+
+    private class BatchGet(val items: List<Map<String, AttributeValue>>, val unprocessed: List<Map<String, AttributeValue>>)
+
+    private suspend fun batchGet(keys: List<Map<String, AttributeValue>>): BatchGet {
+        val response = client.batchGetItem { requestItems = mapOf(table to KeysAndAttributes { this.keys = keys }) }
+        return BatchGet(response.responses?.get(table).orEmpty(), response.unprocessedKeys?.get(table)?.keys.orEmpty())
+    }
+
     override suspend fun writeFeedTime(attribute: String, time: Instant) {
         try {
             client.updateItem {
@@ -150,6 +187,10 @@ class DynamoDbSncfTrainStore(
         private const val GENERATION = "gen"
         private const val LOCK = "Lock"
         private const val EXPIRY = "Exp"
+        private const val FEED_TIME = "At"
+
+        /** Keys of a `BatchGetItem` at most. */
+        private const val BATCH_GET = 100
 
         /** [bytes] deflated, as written in the table. */
         fun deflate(bytes: ByteArray): ByteArray {
@@ -191,6 +232,26 @@ class DynamoDbSncfTrainStore(
                         connectionAcquireTimeout = 2.seconds
                         socketReadTimeout = 2.seconds
                         socketWriteTimeout = 2.seconds
+                    }
+                },
+                table,
+            )
+
+        /**
+         * Store of [table] for the reads of the tool calls: 2 attempts, short timeouts (a read takes about 10 ms), a call
+         * without real time rather than waiting.
+         */
+        fun createForReads(table: String, region: String, endpoint: String? = null): DynamoDbSncfTrainStore =
+            DynamoDbSncfTrainStore(
+                DynamoDbClient {
+                    this.region = region
+                    endpointUrl = endpoint?.let(Url::parse)
+                    retryStrategy { maxAttempts = 2 }
+                    httpClient {
+                        connectTimeout = 1.seconds
+                        connectionAcquireTimeout = 1.seconds
+                        socketReadTimeout = 1.seconds
+                        socketWriteTimeout = 1.seconds
                     }
                 },
                 table,

@@ -21,6 +21,9 @@ import org.litote.motis.mcp.realtime.sncf.SncfTrainPublisher
 import org.litote.motis.mcp.realtime.sncf.SncfTrainStore
 import org.litote.motis.mcp.realtime.sncf.SncfAlerts
 import org.litote.motis.mcp.realtime.sncf.SncfRealtimeOverlay
+import org.litote.motis.mcp.realtime.sncf.SncfTrainAlerts
+import org.litote.motis.mcp.realtime.sncf.SncfTrainReader
+import org.litote.motis.mcp.realtime.sncf.SncfTrainRealtimeOverlay
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
@@ -154,14 +157,18 @@ data class MotisMcpConfig(
 
     /**
      * Real-time overlays of the stop times (see [MotisGateway]), sending the [userAgent] of the MOTIS clients, reading
-     * their feeds from [store] when there is one (see [ServerStores.sncfFeeds]).
+     * their feeds from [store] when there is one (see [ServerStores.sncfFeeds]), or their trains from [trains] when given
+     * (see [ServerStores.sncfTrains]).
      */
     fun realtimeOverlays(
         userAgent: String?,
         store: FeedStore? = null,
         engine: HttpClientEngineFactory<*> = FEED_ENGINE,
+        trains: SncfTrainReader? = null,
     ): List<RealtimeOverlay> =
-        if (sncfRealtime) {
+        if (sncfRealtime && trains != null) {
+            listOf(SncfTrainRealtimeOverlay(trains))
+        } else if (sncfRealtime) {
             listOf(
                 SncfRealtimeOverlay(
                     sncfHttpClient(engine),
@@ -177,14 +184,18 @@ data class MotisMcpConfig(
 
     /**
      * Sources of service alerts (see [MotisGateway]), sending the [userAgent] of the MOTIS clients, reading their feeds
-     * from [store] when there is one (see [ServerStores.sncfFeeds]).
+     * from [store] when there is one (see [ServerStores.sncfFeeds]), or their trains from [trains] when given (see
+     * [ServerStores.sncfTrains]).
      */
     fun alertSources(
         userAgent: String?,
         store: FeedStore? = null,
         engine: HttpClientEngineFactory<*> = FEED_ENGINE,
+        trains: SncfTrainReader? = null,
     ): List<AlertSource> =
-        if (sncfRealtime) {
+        if (sncfRealtime && trains != null) {
+            listOf(SncfTrainAlerts(trains))
+        } else if (sncfRealtime) {
             listOf(SncfAlerts(sncfHttpClient(engine), userAgent, url = SncfFeed.ALERTS.url(sncfFeedBaseUrl), store = store))
         } else {
             emptyList()

@@ -98,6 +98,10 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
                 .thenBy { j -> j.departures.entries.sortedBy { it.key }.toString() }
                 .thenBy { j -> j.arrivals.entries.sortedBy { it.key }.toString() }
 
+        /** The journeys of [indexes] in one index, without time (the trains read from a [SncfTrainStore]). */
+        fun merge(indexes: Collection<TrackIndex>): TrackIndex =
+            TrackIndex(indexes.flatMap { it.journeys.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.flatten() })
+
         /** Reads an index written by [encode]. */
         fun decode(bytes: ByteArray): TrackIndex =
             ProtoBuf.decodeFromByteArray(Encoded.serializer(), bytes).let { encoded ->
