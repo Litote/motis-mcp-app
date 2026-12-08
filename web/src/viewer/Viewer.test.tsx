@@ -375,7 +375,8 @@ describe("Viewer", () => {
 
     fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Lyo" } });
     await waitFor(() => expect(suggested()).toHaveLength(2), { timeout: 2000 });
-    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "search_places", { text: "Lyo", limit: 6, language: "en" });
+    // the stops only: the field of the departures is a stop (the railway stations of a city first, by the server)
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "search_places", { text: "Lyo", limit: 6, language: "en", types: ["STOP"] });
     // the type of each place by its icon, in its tooltip and the name of its option
     expect(screen.getByRole("option", { name: "Lyon Part-Dieu, Stop · Metro, Bus" }).querySelector("[title]")?.getAttribute("title")).toBe("Stop · Metro, Bus");
     expect(screen.getByRole("option", { name: "Lyon, City or place" })).toBeTruthy();
@@ -384,6 +385,17 @@ describe("Viewer", () => {
     fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Ly" } });
     await waitFor(() => expect(suggested()).toHaveLength(0));
     expect(container.querySelector("datalist")).toBeNull();
+  });
+
+  it("suggests all the types of places for the other place fields", async () => {
+    mocks.callTool.mockImplementation((_mcp, name: string) =>
+      Promise.resolve(name === "search_places" ? { content: [], structuredContent: { matches: [{ name: "Lyon", type: "PLACE" }] } } : result("x")),
+    );
+    open("/v/journey");
+    await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "Lyon" } });
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "search_places", { text: "Lyon", limit: 6, language: "en" }), { timeout: 2000 });
   });
 
   it("gives the suggested place chosen at its position, its text kept in the form, the text typed after as typed", async () => {

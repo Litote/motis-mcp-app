@@ -16,6 +16,8 @@ export interface Field {
   required?: boolean;
   /** Arguments given instead of a required field, all of one group (e.g. the stop id of a stop). */
   alternatives?: string[][];
+  /** Types of the places suggested for a place field (search_places), all of them by default. */
+  placeTypes?: readonly ("STOP" | "ADDRESS" | "PLACE")[];
   min?: number;
   max?: number;
   step?: number;
@@ -54,7 +56,7 @@ export const VIEWS: Record<string, ViewDefinition> = {
   departures: {
     tool: "departures",
     title: "viewer.view.departures",
-    fields: [{ name: "stop", type: "place", label: "viewer.field.stop", required: true, alternatives: [["stopId"]] }, TIME, { name: "arriveBy", type: "checkbox", label: "viewer.field.arrivals" }],
+    fields: [{ name: "stop", type: "place", label: "viewer.field.stop", required: true, alternatives: [["stopId"]], placeTypes: ["STOP"] }, TIME, { name: "arriveBy", type: "checkbox", label: "viewer.field.arrivals" }],
     image: true,
     maxImageRows: 30,
     listed: true,
