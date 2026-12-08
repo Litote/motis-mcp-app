@@ -1,9 +1,12 @@
 """Tests of check_boundaries.py: python3 -m unittest discover -s infra/scripts"""
 
+import io
 import json
+import subprocess
 import unittest
+from contextlib import redirect_stdout
 
-from check_boundaries import allowed, check, matches, statements
+from check_boundaries import allowed, check, main, matches, statements
 
 TABLE = "arn:aws:dynamodb:eu-west-3:123:table/app-sncf-trains"
 BOUNDARY_ARN = "arn:aws:iam::123:policy/app-feeds-boundary"
@@ -97,6 +100,59 @@ class CheckBoundariesTest(unittest.TestCase):
         boundary = statements({"Statement": [{"Effect": "Allow", "Action": "s3:*", "Resource": "arn:aws:s3:::b/*"}]})
         self.assertTrue(allowed(boundary, "s3:PutObject", "arn:aws:s3:::b/reports/*"))
         self.assertFalse(allowed(boundary, "s3:PutObject", "arn:aws:s3:::other/x"))
+
+    def test_a_role_of_a_module_is_found_by_its_reference(self):
+        p = plan(policy({"Effect": "Allow", "Action": "dynamodb:GetItem", "Resource": TABLE}))
+        p["resource_changes"][0]["address"] = "module.feeds.aws_iam_role.feeds"
+        p["resource_changes"][1]["address"] = "module.feeds.aws_iam_role_policy.p0"
+        p["resource_changes"][1]["change"]["after"]["role"] = None
+        p["configuration"] = {"root_module": {"module_calls": {"feeds": {"module": {"resources": [
+            {"address": "aws_iam_role_policy.p0", "expressions": {"role": {"references": ["module.feeds.aws_iam_role.feeds"]}}},
+        ]}}}}}
+
+        self.assertEqual(1, len(check(p, boundaries()).errors))
+
+    def test_a_policy_of_a_role_unknown_and_a_not_action_statement_are_reported(self):
+        p = plan(policy({"Effect": "Allow", "NotAction": "iam:*", "Resource": "*"}))
+        self.assertEqual(1, len(check(p, boundaries()).skipped))
+        p["resource_changes"][1]["change"]["after"]["role"] = "another-role"
+        self.assertIn("role not known until apply", check(p, boundaries()).skipped[0])
+
+    def test_a_policy_is_deleted_by_the_plan_is_not_checked(self):
+        p = plan(policy({"Effect": "Allow", "Action": "s3:*", "Resource": "*"}))
+        p["resource_changes"][1]["change"]["actions"] = ["delete"]
+
+        self.assertEqual(0, check(p, boundaries()).checked)
+
+
+class MainTest(unittest.TestCase):
+    def run_main(self, plan_document, read_boundary):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            status = main(io.StringIO(json.dumps(plan_document)), read_boundary)
+        return status, out.getvalue()
+
+    def test_the_plan_read_from_the_input_passes_or_fails(self):
+        within = plan(policy({"Effect": "Allow", "Action": "dynamodb:UpdateItem", "Resource": TABLE}))
+        status, out = self.run_main(within, boundaries())
+        self.assertEqual(0, status, out)
+        self.assertIn("1 permissions of the role policies allowed", out)
+
+        beyond = plan(policy({"Effect": "Allow", "Action": "dynamodb:GetItem", "Resource": TABLE}), attachments=["arn:aws:iam::aws:policy/x"])
+        status, out = self.run_main(beyond, boundaries())
+        self.assertEqual(1, status)
+        self.assertIn("::error::aws_iam_role_policy.p0", out)
+        self.assertIn("skipped: aws_iam_role_policy_attachment.a0", out)
+        self.assertIn("make bootstrap", out)
+
+    def test_a_boundary_not_read_fails(self):
+        def denied(arn):
+            raise subprocess.CalledProcessError(254, ["aws"], stderr="AccessDenied\n")
+
+        status, out = self.run_main(plan(policy({"Effect": "Allow", "Action": "s3:GetObject", "Resource": "*"})), denied)
+
+        self.assertEqual(1, status)
+        self.assertIn("::error::boundary not read: AccessDenied", out)
 
 
 if __name__ == "__main__":

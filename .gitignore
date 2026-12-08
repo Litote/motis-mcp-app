@@ -64,6 +64,8 @@ web/eval/results/
 
 ### Test coverage ###
 coverage/
+.coverage
+infra/scripts/coverage.xml
 
 ### Docker Compose ###
 .env

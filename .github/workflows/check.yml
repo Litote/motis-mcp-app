@@ -63,7 +63,7 @@ jobs:
         if: inputs.sonar-on-code-changes-only
         id: detect-changes
         with:
-          pattern: '\.(kt|kts|gradle|yml|yaml|toml|ts|tsx|mjs|cjs|html|css|tf)$'
+          pattern: '\.(kt|kts|gradle|yml|yaml|toml|ts|tsx|mjs|cjs|html|css|tf|py)$'
 
       # libresvg.so, the rasterizer of the images (native/resvg): without it, the tests of the rasterization are skipped
       # (RenderTest, SharedImagesTest). Without cache: nothing a pull request could put in the cache of the release.
@@ -85,6 +85,16 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           npm run coverage
+
+      # the scripts of infra/ (Python), with their coverage for SonarCloud: coverage pinned by the hash of its wheel, in a
+      # virtual environment (the Python of the runner is externally managed)
+      - name: Infra scripts tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --require-hashes --only-binary :all: -r infra/scripts/requirements-dev.txt
+          "$RUNNER_TEMP/venv/bin/python" -m coverage run --branch --source infra/scripts --omit 'infra/scripts/test_*' \
+            -m unittest discover -s infra/scripts -v
+          "$RUNNER_TEMP/venv/bin/python" -m coverage xml -o infra/scripts/coverage.xml
 
       # on a release: fails if the quality gate is not OK, so nothing is published
       - uses: Litote/ci/.github/actions/sonar-gradle@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
