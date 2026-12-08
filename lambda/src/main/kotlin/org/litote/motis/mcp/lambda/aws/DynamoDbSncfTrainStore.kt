@@ -75,12 +75,17 @@ class DynamoDbSncfTrainStore(
         }
 
     override suspend fun writeFeedTime(attribute: String, time: Instant) {
-        client.updateItem {
-            tableName = table
-            key = mapOf(K to AttributeValue.S(META))
-            expressionAttributeNames = mapOf("#a" to attribute)
-            updateExpression = "SET #a = :t"
-            expressionAttributeValues = mapOf(":t" to AttributeValue.N(time.epochSeconds.toString()))
+        try {
+            client.updateItem {
+                tableName = table
+                key = mapOf(K to AttributeValue.S(META))
+                expressionAttributeNames = mapOf("#a" to attribute)
+                updateExpression = "SET #a = :t"
+                conditionExpression = "attribute_not_exists(#a) OR #a < :t"
+                expressionAttributeValues = mapOf(":t" to AttributeValue.N(time.epochSeconds.toString()))
+            }
+        } catch (_: ConditionalCheckFailedException) {
+            // a later feed written already, by a refresh overlapping this one
         }
     }
 

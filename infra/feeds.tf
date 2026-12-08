@@ -252,9 +252,10 @@ resource "aws_cloudwatch_metric_alarm" "feeds_errors" {
   alarm_actions = [aws_sns_topic.alerts.arn]
 }
 
-# Writes of the trains throttled for 15 minutes beyond the capacity of the table and its reserve of 5 minutes: the
-# refresh retries them (a train written late), but the capacity no longer suffices. A full write of the trains (a first
-# refresh, a state lost) is throttled for a minute or two at most, under the threshold.
+# Writes of the trains throttled for 30 minutes beyond the capacity of the table and its reserve of 5 minutes: the
+# refresh retries them (a train written late), but the capacity no longer suffices. Two periods of 15 minutes in a row:
+# a full write of the trains (a first refresh, a state lost), throttled for a few minutes, raises one at most (each
+# retry of the client counts).
 resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
   alarm_name        = "${var.name}-sncf-trains-write-throttles"
   alarm_description = "Writes of the SNCF trains throttled: raise the write capacity of ${aws_dynamodb_table.sncf_trains.name}."
@@ -264,7 +265,8 @@ resource "aws_cloudwatch_metric_alarm" "sncf_trains_write_throttles" {
   dimensions          = { TableName = aws_dynamodb_table.sncf_trains.name }
   statistic           = "Sum"
   period              = 900
-  evaluation_periods  = 1
+  evaluation_periods  = 2
+  datapoints_to_alarm = 2
   threshold           = 100
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"

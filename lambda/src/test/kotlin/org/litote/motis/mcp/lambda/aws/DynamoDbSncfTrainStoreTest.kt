@@ -74,8 +74,12 @@ class DynamoDbSncfTrainStoreTest {
             assertEquals(listOf<Byte>(2), item.getValue("tr").asB().toList())
             assertEquals("1800000000", item.getValue("expiresAt").asN())
 
-            store.writeFeedTime("trAt", Instant.fromEpochSeconds(1_799_999_990))
-            assertEquals("1799999990", client.item("meta")!!.getValue("trAt").asN())
+            val feed = "trAt${System.nanoTime()}"
+            store.writeFeedTime(feed, Instant.fromEpochSeconds(1_799_999_990))
+            assertEquals("1799999990", client.item("meta")!!.getValue(feed).asN())
+            // an earlier feed, of a refresh overlapping: the time does not go back
+            store.writeFeedTime(feed, Instant.fromEpochSeconds(1_799_999_930))
+            assertEquals("1799999990", client.item("meta")!!.getValue(feed).asN())
         }
 
     @Test

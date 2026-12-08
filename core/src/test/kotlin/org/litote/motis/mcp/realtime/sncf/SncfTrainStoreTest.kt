@@ -15,6 +15,8 @@ import org.litote.motis.mcp.realtime.EntitySelector
 import org.litote.motis.mcp.realtime.FeedEntity
 import org.litote.motis.mcp.realtime.FeedMessage
 import org.litote.motis.mcp.realtime.GtfsAlert
+import org.litote.motis.mcp.realtime.FeedStore
+import org.litote.motis.mcp.realtime.FeedStoreTimeoutException
 import org.litote.motis.mcp.realtime.InMemoryFeedStore
 import org.litote.motis.mcp.realtime.StoredFeed
 import org.litote.motis.mcp.realtime.TripDescriptor
@@ -22,11 +24,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TestTimeSource
 
 class SncfTrainStoreTest {
     private fun resource(path: String): ByteArray = SncfTrainStoreTest::class.java.getResource(path)!!.readBytes()
@@ -95,7 +100,7 @@ class SncfTrainStoreTest {
     }
 
     @Test
-    fun `an alert is written once by its id, the ids of their alerts in each train, an alert without id skipped`() {
+    fun `an alert is written once by its id, the ids of their alerts in each train, an alert without id or sharing it by its hash`() {
         val feed =
             FeedMessage(
                 entity =
@@ -103,23 +108,25 @@ class SncfTrainStoreTest {
                         FeedEntity(id = "a1", alert = alert("6201", "886865")),
                         FeedEntity(id = "a2", alert = alert("6201")),
                         FeedEntity(id = "", alert = alert("1234")),
+                        FeedEntity(id = "d", alert = alert("5")),
+                        FeedEntity(id = "d", alert = alert("6")),
+                        FeedEntity(id = "none", alert = alert()),
                     ),
             )
 
         val items = SncfTrainItems.alerts(feed)
 
-        assertEquals(
-            setOf(
-                SncfTrainAttribute(SncfTrainItems.alertKey("a1"), SncfTrainItems.ALERT),
-                SncfTrainAttribute(SncfTrainItems.alertKey("a2"), SncfTrainItems.ALERT),
-                attribute("6201", SncfTrainItems.ALERT_IDS),
-                attribute("886865", SncfTrainItems.ALERT_IDS),
-            ),
-            items.keys,
-        )
-        val ids = ProtoBuf.decodeFromByteArray(SncfTrainItems.AlertIds.serializer(), items.getValue(attribute("6201", SncfTrainItems.ALERT_IDS))).ids
-        assertEquals(listOf("a1", "a2"), ids)
+        fun ids(number: String) = ProtoBuf.decodeFromByteArray(SncfTrainItems.AlertIds.serializer(), items.getValue(attribute(number, SncfTrainItems.ALERT_IDS))).ids
+        assertEquals(listOf("a1", "a2"), ids("6201"))
+        assertEquals(listOf("a1"), ids("886865"))
+        val noId = ids("1234").single()
+        assertTrue(noId.startsWith("~"), noId)
+        assertEquals(listOf(ids("5").single(), ids("6").single()).distinct().size, 2)
+        assertTrue(ids("5").single().startsWith("d~"))
+        // an alert informing no train is not written
+        assertEquals(5, items.keys.count { it.attribute == SncfTrainItems.ALERT })
         assertEquals(alert("6201"), ProtoBuf.decodeFromByteArray(GtfsAlert.serializer(), items.getValue(SncfTrainAttribute("alert#a2", SncfTrainItems.ALERT))))
+        assertEquals(items.keys, SncfTrainItems.alerts(feed).keys)
     }
 
     private fun items(vararg values: Pair<String, String>) = values.associate { (number, value) -> attribute(number, SncfTrainItems.TRIP_UPDATES) to value.encodeToByteArray() }
@@ -158,12 +165,15 @@ class SncfTrainStoreTest {
             val publisher = SncfTrainPublisher(flaky, feeds, clock)
 
             val first = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
-            assertTrue(first.contains("1 failed") && first.endsWith("(throttled)"), first)
+            assertTrue(first.contains("1 failed") && first.contains("feed time not written") && first.endsWith("(throttled)"), first)
             assertEquals(mapOf(attribute("1", "tu") to "a"), stored())
+            // a feed written in part: its time not written, the calls ignore it once too old
+            assertNull(trains.feedTimes["tuAt"])
 
             failing = emptySet()
             publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
             assertEquals(mapOf(attribute("1", "tu") to "a", attribute("2", "tu") to "b"), stored())
+            assertEquals(clock.now(), trains.feedTimes["tuAt"])
         }
 
     @Test
@@ -173,11 +183,72 @@ class SncfTrainStoreTest {
             val all = items("1" to "a", "2" to "b", "3" to "c")
 
             val first = publisher.publish(SncfFeed.TRIP_UPDATES, all, clock.now())
-            assertTrue(first.contains("2 set") && first.contains("1 deferred"), first)
+            assertTrue(first.contains("2 set") && first.contains("1 deferred") && first.contains("feed time not written"), first)
             assertEquals(2, trains.attributes.size)
 
             publisher.publish(SncfFeed.TRIP_UPDATES, all, clock.now())
             assertEquals(3, trains.attributes.size)
+            assertEquals(clock.now(), trains.feedTimes["tuAt"])
+        }
+
+    @Test
+    fun `the removals are written first, then the attributes never written, then the oldest ones`() =
+        runBlocking {
+            SncfTrainPublisher(trains, feeds, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b"), clock.now())
+            clock.now += 1.minutes
+            val publisher = SncfTrainPublisher(trains, feeds, clock, maxWrites = 2)
+
+            // 1 removed, 2 changed, 3 new: the removal and the new one first
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("2" to "B", "3" to "c"), clock.now())
+            assertEquals(mapOf(attribute("2", "tu") to "b", attribute("3", "tu") to "c"), stored())
+
+            publisher.publish(SncfFeed.TRIP_UPDATES, items("2" to "B", "3" to "c"), clock.now())
+            assertEquals(mapOf(attribute("2", "tu") to "B", attribute("3", "tu") to "c"), stored())
+        }
+
+    @Test
+    fun `no batch of writes starts beyond the budget of a refresh, the others left to the next ones`() =
+        runBlocking {
+            val time = TestTimeSource()
+            val slow =
+                object : SncfTrainStore by trains {
+                    override suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite {
+                        time += 20.seconds
+                        return trains.write(set, removed, expiresAt)
+                    }
+                }
+            val publisher = SncfTrainPublisher(slow, feeds, clock, batch = 1, budget = 30.seconds, timeSource = time)
+
+            val first = publisher.publish(SncfFeed.TRIP_UPDATES, items("1" to "a", "2" to "b", "3" to "c"), clock.now())
+
+            assertTrue(first.contains("2 set") && first.contains("1 deferred"), first)
+            assertEquals(2, trains.attributes.size)
+        }
+
+    @Test
+    fun `nothing is written when the trains written cannot be read, the removals would be lost`() =
+        runBlocking {
+            SncfTrainPublisher(trains, feeds, clock).publish(SncfFeed.TRIP_UPDATES, items("1" to "a"), clock.now())
+            val failing =
+                object : FeedStore by feeds {
+                    override suspend fun read(key: String): StoredFeed? = throw FeedStoreTimeoutException(1.seconds)
+                }
+
+            val result = SncfTrainPublisher(trains, failing, clock).publish(SncfFeed.TRIP_UPDATES, items("2" to "b"), clock.now() + 1.minutes)
+
+            assertTrue(result.startsWith("not written"), result)
+            assertEquals(mapOf(attribute("1", "tu") to "a"), stored())
+            assertEquals(clock.now(), trains.feedTimes["tuAt"])
+        }
+
+    @Test
+    fun `the time of a feed never goes back, two refreshes overlapping`() =
+        runBlocking {
+            trains.writeFeedTime("tuAt", clock.now())
+
+            trains.writeFeedTime("tuAt", clock.now() - 1.minutes)
+
+            assertEquals(clock.now(), trains.feedTimes["tuAt"])
         }
 
     @Test

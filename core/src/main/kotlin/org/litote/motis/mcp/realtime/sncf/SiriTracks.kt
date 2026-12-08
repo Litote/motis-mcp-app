@@ -31,7 +31,7 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
     fun byTrain(): Map<String, TrackIndex> =
         journeys
             .filterValues { list -> list.any { j -> j.departures.values.any { it != null } || j.arrivals.values.any { it != null } } }
-            .mapValues { (number, list) -> TrackIndex(mapOf(number to list.sortedBy { j -> (j.departures.keys + j.arrivals.keys).minOrNull() })) }
+            .mapValues { (number, list) -> TrackIndex(mapOf(number to list.sortedWith(JOURNEY_ORDER))) }
 
     /** [stopTime] with the track of its journey, null when it has one or when no journey, or more than one, matches. */
     fun patch(stopTime: StopTime): StopTime? {
@@ -92,6 +92,12 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
     )
 
     companion object {
+        /** A total order of the journeys of a train: the same journeys give the same encoding, whatever their order. */
+        private val JOURNEY_ORDER: Comparator<Journey> =
+            compareBy<Journey> { j -> (j.departures.keys + j.arrivals.keys).minOrNull() }
+                .thenBy { j -> j.departures.entries.sortedBy { it.key }.toString() }
+                .thenBy { j -> j.arrivals.entries.sortedBy { it.key }.toString() }
+
         /** Reads an index written by [encode]. */
         fun decode(bytes: ByteArray): TrackIndex =
             ProtoBuf.decodeFromByteArray(Encoded.serializer(), bytes).let { encoded ->

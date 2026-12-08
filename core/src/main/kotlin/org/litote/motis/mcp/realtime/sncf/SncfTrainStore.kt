@@ -14,14 +14,19 @@ import org.litote.motis.mcp.realtime.FeedStore
 import org.litote.motis.mcp.realtime.GtfsAlert
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
 private val logger = KotlinLogging.logger {}
+
+/** The first 8 bytes of the SHA-256 of [bytes]. */
+internal fun hashOf(bytes: ByteArray): Long = ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(bytes)).long
 
 /** The [attribute] of the item [key] of a [SncfTrainStore], e.g. the trip updates (`tu`) of the train `train#6201`. */
 data class SncfTrainAttribute(val key: String, val attribute: String)
@@ -41,7 +46,10 @@ interface SncfTrainStore {
      */
     suspend fun write(set: Map<SncfTrainAttribute, ByteArray>, removed: Set<SncfTrainAttribute>, expiresAt: Instant): SncfTrainWrite
 
-    /** Sets the time of the feed in [attribute] of the item `meta`, once its trains are written. Fails when not written. */
+    /**
+     * Sets the time of the feed in [attribute] of the item `meta`, once all its trains are written, unless a later one is
+     * there already (two refreshes of a feed overlapping): it never goes back. Fails when not written.
+     */
     suspend fun writeFeedTime(attribute: String, time: Instant)
 }
 
@@ -57,7 +65,7 @@ class InMemorySncfTrainStore : SncfTrainStore {
     }
 
     override suspend fun writeFeedTime(attribute: String, time: Instant) {
-        feedTimes[attribute] = time
+        feedTimes.merge(attribute, time, ::maxOf)
     }
 }
 
@@ -108,16 +116,24 @@ internal object SncfTrainItems {
         index.byTrain().map { (number, train) -> SncfTrainAttribute(trainKey(number), TRACKS) to train.encode() }.toMap()
 
     /**
-     * The alerts of [feed], each one by its id (an alert without one is skipped), and the ids of the alerts of each train
-     * they inform.
+     * The alerts of [feed] informing a train, each one by its id (an alert without one, or sharing it with another one,
+     * by the hash of its content), and the ids of the alerts of each train they inform.
      */
     fun alerts(feed: FeedMessage): Map<SncfTrainAttribute, ByteArray> {
-        val alerts = feed.entity.mapNotNull { e -> e.alert?.takeIf { e.id.isNotEmpty() }?.let { e.id to it } }
+        val entities = feed.entity.mapNotNull { e -> e.alert?.let { e.id to it } }
+        val counts = entities.groupingBy { it.first }.eachCount()
+        val alerts =
+            entities.map { (id, alert) ->
+                val bytes = ProtoBuf.encodeToByteArray(GtfsAlert.serializer(), alert)
+                val unique = if (id.isNotEmpty() && counts.getValue(id) == 1) id else "$id~${"%016x".format(hashOf(bytes))}"
+                Triple(unique, alert, bytes)
+            }
         val byTrain =
             alerts
-                .flatMap { (id, alert) -> alert.informedEntity.mapNotNull { s -> s.trip?.let { SncfTrains.feedNumber(it.tripId) } }.distinct().map { it to id } }
+                .flatMap { (id, alert, _) -> alert.informedEntity.mapNotNull { s -> s.trip?.let { SncfTrains.feedNumber(it.tripId) } }.distinct().map { it to id } }
                 .groupBy({ it.first }, { it.second })
-        return alerts.associate { (id, alert) -> SncfTrainAttribute(alertKey(id), ALERT) to ProtoBuf.encodeToByteArray(GtfsAlert.serializer(), alert) } +
+        val informing = byTrain.values.flatten().toSet()
+        return alerts.filter { it.first in informing }.associate { (id, _, bytes) -> SncfTrainAttribute(alertKey(id), ALERT) to bytes } +
             byTrain.map { (number, ids) ->
                 SncfTrainAttribute(trainKey(number), ALERT_IDS) to ProtoBuf.encodeToByteArray(AlertIds.serializer(), AlertIds(ids.distinct().sorted()))
             }
@@ -131,10 +147,17 @@ internal object SncfTrainItems {
 /**
  * Writes the trains of each feed refreshed to the [trains], only those changed since the last write: the attributes
  * written ([Written]: their hash and when) are kept in the [feeds] store with the feeds. An attribute is written again
- * after [rewriteAfter], before the [ttl] of its item ends; an attribute not written (failed, or beyond [maxWrites] by
- * refresh) is not in it, written again by the next refresh.
+ * after [rewriteAfter], before the [ttl] of its item ends.
  *
- * After the trains, the time of the feed, in the item `meta`: a call reading the trains ignores those of a feed too old.
+ * The writes go by [batch], within [budget] and [maxWrites] by refresh: the removals first (a train gone from the feed
+ * must not be served), then the attributes never written, then the oldest ones. An attribute not written (failed, or
+ * beyond the budget) keeps its previous state, if any, and is written again by the next refresh.
+ *
+ * Only when all the trains are written, the time of the feed in the item `meta`: a call ignores the trains of a feed too
+ * old by it, so a feed written in part ages there until a refresh writes all of it.
+ *
+ * The state of the attributes written unreadable (S3 failing), nothing is written: the removals would be lost. Unreadable
+ * because not decoded (a change of its format), it is replaced, the trains removed since its write left to the TTL.
  */
 class SncfTrainPublisher(
     private val trains: SncfTrainStore,
@@ -143,6 +166,9 @@ class SncfTrainPublisher(
     private val ttl: Duration = 24.hours,
     private val rewriteAfter: Duration = 12.hours,
     private val maxWrites: Int = MAX_WRITES,
+    private val batch: Int = BATCH,
+    private val budget: Duration = BUDGET,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
     /** The hashes of the attributes of a feed written, and when (epoch seconds). */
     @Serializable
@@ -158,47 +184,81 @@ class SncfTrainPublisher(
 
     private class State(val hash: Long, val at: Instant)
 
+    /** A state of the attributes written not read: none written. */
+    private class StateNotRead(cause: Exception) : Exception(cause.toString(), cause)
+
     /** What the trains of [feed] were changed by [items], of the feed of [feedTime]: a line for the logs. */
     internal suspend fun publish(feed: SncfFeed, items: Map<SncfTrainAttribute, ByteArray>, feedTime: Instant): String {
-        val start = TimeSource.Monotonic.markNow()
+        val start = timeSource.markNow()
         val now = clock.now()
-        val written = read(feed)
+        val written =
+            try {
+                read(feed)
+            } catch (e: StateNotRead) {
+                return "not written, the trains written unknown (${e.message})"
+            }
         val hashes = items.mapValues { (_, bytes) -> hash(bytes) }
+        val removed = (written.keys - items.keys).sortedWith(BY_KEY)
         val set =
-            items
-                .filter { (attribute, _) -> written[attribute]?.let { it.hash != hashes[attribute] || now - it.at > rewriteAfter } ?: true }
-        val removed = written.keys - items.keys
-        // the first ones: the others written by the next refreshes
-        val setNow = set.entries.take(maxWrites).associate { it.key to it.value }
-        val removedNow = removed.take((maxWrites - setNow.size).coerceAtLeast(0)).toSet()
-        val result = trains.write(setNow, removedNow, now + ttl)
+            items.keys
+                .filter { a -> written[a]?.let { it.hash != hashes[a] || now - it.at > rewriteAfter } ?: true }
+                .sortedWith(compareBy<SncfTrainAttribute> { written[it]?.at }.then(BY_KEY))
+        // the removals first, then the attributes never written (no state), then the oldest ones
+        val pending = removed.map { it to null } + set.map { it to items.getValue(it) }
+        val done = mutableListOf<SncfTrainAttribute>()
+        val failed = mutableSetOf<SncfTrainAttribute>()
+        var units = 0.0
+        var error: String? = null
+        for (chunk in pending.take(maxWrites).chunked(batch)) {
+            if (start.elapsedNow() > budget) break
+            val result =
+                trains.write(
+                    chunk.mapNotNull { (a, v) -> v?.let { a to it } }.toMap(),
+                    chunk.filter { it.second == null }.map { it.first }.toSet(),
+                    now + ttl,
+                )
+            done += chunk.map { it.first }
+            failed += result.failed
+            units += result.units
+            error = error ?: result.error
+        }
+        val removedNow = removed.filter { it in done && it !in failed }.toSet()
+        val setNow = set.filter { it in done && it !in failed }
         // an attribute not written (failed or deferred) keeps its previous state, if any: changed or old, written again
-        val next =
-            written.filterKeys { it !in removedNow || it in result.failed } +
-                setNow.keys.filter { it !in result.failed }.associateWith { State(hashes.getValue(it), now) }
+        val next = written - removedNow + setNow.associateWith { State(hashes.getValue(it), now) }
         feeds.write(writtenKey(feed), encode(next))
-        trains.writeFeedTime(SncfTrainItems.attribute(feed) + "At", feedTime)
-        val deferred = set.size - setNow.size + removed.size - removedNow.size
-        return "${items.size} attributes, ${setNow.size} set, ${removedNow.size} removed, ${result.failed.size} failed" +
+        val deferred = pending.size - done.size
+        val complete = failed.isEmpty() && deferred == 0
+        if (complete) trains.writeFeedTime(SncfTrainItems.attribute(feed) + "At", feedTime)
+        return "${items.size} attributes, ${setNow.size} set, ${removedNow.size} removed, ${failed.size} failed" +
             (if (deferred > 0) ", $deferred deferred" else "") +
-            ", ${"%.1f".format(result.units)} units in ${start.elapsedNow()}" +
-            (result.error?.let { " ($it)" } ?: "")
+            (if (complete) "" else ", feed time not written") +
+            ", ${String.format(Locale.ROOT, "%.1f", units)} units in ${start.elapsedNow()}" +
+            (error?.let { " ($it)" } ?: "")
     }
 
-    /** The attributes written of [feed]: none when unknown (all written again). */
-    private suspend fun read(feed: SncfFeed): Map<SncfTrainAttribute, State> =
-        try {
-            feeds.read(writtenKey(feed))?.let { stored ->
-                ProtoBuf.decodeFromByteArray(Written.serializer(), stored.bytes).entries.associate {
-                    SncfTrainAttribute(it.key, it.attribute) to State(it.hash, Instant.fromEpochSeconds(it.at))
-                }
-            }.orEmpty()
-        } catch (e: CancellationException) {
-            throw e
+    /**
+     * The attributes written of [feed], none when never written; [StateNotRead] when not read (to retry), none when not
+     * decoded (replaced).
+     */
+    private suspend fun read(feed: SncfFeed): Map<SncfTrainAttribute, State> {
+        val stored =
+            try {
+                feeds.read(writtenKey(feed)) ?: return emptyMap()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                throw StateNotRead(e)
+            }
+        return try {
+            ProtoBuf.decodeFromByteArray(Written.serializer(), stored.bytes).entries.associate {
+                SncfTrainAttribute(it.key, it.attribute) to State(it.hash, Instant.fromEpochSeconds(it.at))
+            }
         } catch (e: Exception) {
-            logger.warn { "SNCF ${feed.id}: trains written unknown ($e), all written again" }
+            logger.error { "SNCF ${feed.id}: trains written not decoded ($e), all written again, those removed left to the TTL" }
             emptyMap()
         }
+    }
 
     private fun encode(state: Map<SncfTrainAttribute, State>): ByteArray =
         ProtoBuf.encodeToByteArray(
@@ -213,9 +273,20 @@ class SncfTrainPublisher(
          */
         const val MAX_WRITES: Int = 1000
 
+        /** Writes of a batch: the budget is checked between two batches. */
+        const val BATCH: Int = 100
+
+        /**
+         * Time of the writes of a refresh, no batch started beyond it: the refresh ends well within its minute (the
+         * timeout of the function, and the next refresh of the feed).
+         */
+        val BUDGET: Duration = 30.seconds
+
         /** Key of the attributes written of [feed] in the store of the feeds. */
         fun writtenKey(feed: SncfFeed): String = "sncf/trains-written-${feed.id}.pb"
 
-        private fun hash(bytes: ByteArray): Long = ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(bytes)).long
+        private val BY_KEY = compareBy<SncfTrainAttribute>({ it.key }, { it.attribute })
+
+        private fun hash(bytes: ByteArray): Long = hashOf(bytes)
     }
 }
