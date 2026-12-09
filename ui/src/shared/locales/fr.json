@@ -9,6 +9,7 @@
   "refresh": "Actualiser à l'heure actuelle",
   "share": "Partager : lien, image, intégration",
   "showForm": "Afficher le formulaire",
+  "localTime": "Heure locale à {stop}",
   "report.button": "Signaler un problème",
   "report.title": "Signaler un problème",
   "report.description": "Qu'est-ce qui ne va pas ?",

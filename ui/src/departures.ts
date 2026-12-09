@@ -114,7 +114,6 @@ const app = startView("MOTIS departures", {
       show(trip, true);
     } else if (current) show(current, false);
     void loadOpposite();
-    tickClock();
   },
   refresh,
 });
@@ -246,22 +245,21 @@ function backToArrivals(): void {
   else void reload({});
 }
 
-// ─── Clock of the fullscreen boards, in the time zone of the station ───────────
+// ─── Clock of the boards, in the time zone of the station ───────────────────────
 
 const clock = document.createElement("span");
-clock.className = "clock fullscreen-only";
-(document.getElementById("refresh") ?? document.getElementById("fullscreen"))?.before(clock);
+clock.className = "clock";
+// first of the header after its titles, left of all its buttons
+document.querySelector("header > .titles")?.after(clock);
 let clockTimer: ReturnType<typeof setInterval> | undefined;
+/** The station of the last board shown: its time is kept while one of its trips is shown. */
+let clockStop: PlaceDto | undefined;
 
 function tickClock(): void {
-  if (!isFullscreen()) {
-    clearInterval(clockTimer);
-    clockTimer = undefined;
-    return;
-  }
   clockTimer ??= setInterval(tickClock, 10_000);
-  const tz = current?.kind === "departures" ? current.stop.tz : undefined;
-  clock.textContent = time(new Date().toISOString(), tz);
+  if (current?.kind === "departures") clockStop = current.stop;
+  clock.textContent = time(new Date().toISOString(), clockStop?.tz);
+  clock.title = clockStop ? t("localTime", { stop: clockStop.name }) : "";
 }
 
 /**
@@ -450,13 +448,13 @@ function renderBoard(data: DeparturesResult): void {
   const direction = (b: DeparturesResult) => t(b.arriveBy ? "departures.arrivals" : "departures.departures");
   const directions = boards.map(direction).join(" · ");
   subtitle.textContent = `${directions}${firstDay}`;
+  tickClock();
   if (!isFullscreen()) {
     renderToolbarAnd(data, boards, `<div data-board="0">${boardHtml(data)}</div>`);
     mountCountryBoards(content);
     placeTrains();
     return;
   }
-  tickClock();
   const columns = boards
     .map(
       (b, i) => `
@@ -980,9 +978,11 @@ style.textContent = `
 
   table.board tr.open td { background: var(--accent-soft); }
 
+  .clock { font-size: var(--font-text-sm-size); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
   /* fullscreen: the departures and the arrivals side by side, in bigger type, each scrolling on its own; the trip
      opened beside them; on a phone, one below the other, the trip first */
-  .clock { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  :root[data-display-mode="fullscreen"] .clock { font-size: 20px; font-weight: 700; }
   .boards { display: grid; gap: 10px; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .board-column { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
   .board-head { margin: 0; font-size: var(--font-heading-sm-size); font-weight: 600; }

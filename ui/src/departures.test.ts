@@ -84,6 +84,10 @@ describe("departures view", () => {
     });
     await flush();
     expect(trains()).toHaveLength(2);
+    // the clock of the station also inline, left of the buttons of the header
+    expect($(".clock").textContent).toMatch(/^\d\d:\d\d$/);
+    expect($(".clock").title).toBe("Local time in Lyon Part Dieu");
+    expect($(".clock").previousElementSibling?.className).toBe("titles");
     expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["Trains", "RER A", "Bus"]);
     expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
     expect(tabs()[1].querySelector("svg")).not.toBeNull();
@@ -1310,8 +1314,9 @@ describe("departures view", () => {
       ]);
       expect(columns()).toHaveLength(2);
       expect($(".trip-panel strong").textContent).toBe("TGV INOUI 6633 → Lyon Perrache");
-      // the clock before the buttons of the header
-      expect($(".clock").nextElementSibling?.id).toBe("refresh");
+      // the clock left of all the buttons of the header, the local time of the station in its tooltip
+      expect($(".clock").previousElementSibling?.className).toBe("titles");
+      expect($(".clock").title).toBe("Local time in Lyon Part Dieu");
     });
 
     it("draws the other board again on its own when it comes after the board", async () => {

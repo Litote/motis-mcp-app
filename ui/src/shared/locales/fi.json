@@ -9,6 +9,7 @@
   "refresh": "Päivitä nykyhetkeen",
   "share": "Jaa: linkki, kuva, upotus",
   "showForm": "Näytä lomake",
+  "localTime": "Paikallinen aika: {stop}",
   "report.button": "Ilmoita ongelmasta",
   "report.title": "Ilmoita ongelmasta",
   "report.description": "Mikä meni vikaan?",
