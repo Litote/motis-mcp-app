@@ -189,6 +189,22 @@ export const SHOW_FORM_CONTEXT_KEY = "errance/showForm";
 
 const formButton = () => document.getElementById("form") as HTMLButtonElement | null;
 
+/** Adds the button of the form to the header of the view, before its share button: hidden until its page hides its form. */
+function addFormButton(): void {
+  const share = shareButton();
+  if (!share || formButton()) return;
+  const button = document.createElement("button");
+  button.id = "form";
+  button.type = "button";
+  button.className = "ghost icon";
+  button.hidden = true;
+  button.title = "Show the form";
+  button.dataset.i18nTitle = "showForm";
+  button.innerHTML =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  share.before(button);
+}
+
 /** The page of the view shows the view only: its button to show the form. */
 let formHidden = false;
 
@@ -270,6 +286,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
     }),
     (message) => setStatus(message),
   );
+  addFormButton();
   // static texts in the language of the browser until the host gives its locale
   translateDocument();
   if (statusEl()?.dataset.kind === "loading") setStatus(t("loading"), "loading");

@@ -87,6 +87,7 @@ describe("rentals view", () => {
 
     app.onhostcontextchanged?.({ "errance/formHidden": true });
     expect($("#form").hidden).toBe(false);
+    expect($("#form").title).toBe("Show the form");
     $("#form").click();
     expect(app.updateModelContext).toHaveBeenLastCalledWith({ structuredContent: { "errance/showForm": true } });
 
