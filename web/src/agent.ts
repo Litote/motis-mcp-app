@@ -39,22 +39,28 @@ export interface AgentSettings {
 
 export { setViewContext } from "./viewContext";
 
-export function systemPrompt(
-  instructions: string,
-  now: Date = new Date(),
-  position: UserPosition | null = currentPosition(),
-): string {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const parts = [
+/**
+ * The system prompt: the same from one question to the next, the context of the question (date, position, views) in
+ * the user message ([questionContext]): a model in the browser computes the system prompt and the tools once (cache of
+ * the prompt prefix), not for each question.
+ */
+export function systemPrompt(instructions: string): string {
+  return [
     instructions,
-    `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}).`,
     "Interactive views (maps, departure boards, itineraries) are shown to the user below your tool calls, with every " +
       "result line. Do not reproduce these lists or tables: answer in a few sentences with the key facts (best " +
       "option, next times, transfers), the user reads the details in the views.",
-    "Answer in the language of the latest user message, not in the language of the place names or of the tool results.",
+    "Answer in the language of the latest question of the user, not in the language of the context in brackets before " +
+      "it, of the place names or of the tool results.",
     "Pass that language (ISO 639-1 code, e.g. fr) as the 'language' argument of the tools: the names of the stations are " +
       "then given in it (fr, es, en, nl, de, it), e.g. Gérone and not Girona for a French user.",
-  ];
+  ].join("\n\n");
+}
+
+/** The context of the question, in brackets before it ([withContext]): the date, the position, the views. */
+export function questionContext(now: Date = new Date(), position: UserPosition | null = currentPosition()): string {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const parts = [`Current date and time: ${now.toISOString()} (user time zone: ${timeZone}).`];
   if (position) {
     parts.push(
       `Current position of the user: ${formatPosition(position)} (accuracy ${Math.round(position.accuracy)} m). ` +
@@ -64,7 +70,16 @@ export function systemPrompt(
   }
   const viewContexts = viewContextTexts();
   if (viewContexts.length) parts.push("Context from the views the user interacted with:\n" + viewContexts.join("\n"));
-  return parts.join("\n\n");
+  return `[${parts.join("\n")}]`;
+}
+
+/** [chat] with [context] before the text of its last user message (the earlier ones as they were written). */
+export function withContext<M extends { role: string; content?: unknown }>(chat: readonly M[], context: string): M[] {
+  let last = -1;
+  chat.forEach((message, i) => {
+    if (message.role === "user") last = i;
+  });
+  return chat.map((message, i) => (i === last ? { ...message, content: `${context}\n\n${String(message.content ?? "")}` } : message));
 }
 
 /**
@@ -194,7 +209,10 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
       if (!key) throw new Error(t("error.logInFirst"));
       const mcp = await connectMcp();
       const tools = modelTools(mcp);
-      const chat: ChatMessage[] = [{ role: "system", content: systemPrompt(mcp.instructions) }, ...toChatMessages(messages)];
+      const chat: ChatMessage[] = [
+        { role: "system", content: systemPrompt(mcp.instructions) },
+        ...withContext(toChatMessages(messages), questionContext()),
+      ];
       // Parts of the answer: completed steps, then the step being streamed
       const done: ThreadAssistantMessagePart[] = [];
       // models that answered (fallback ones included), shown with the message
