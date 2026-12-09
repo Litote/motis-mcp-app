@@ -9,6 +9,7 @@
   "refresh": "Frissítés az aktuális időpontra",
   "share": "Megosztás: hivatkozás, kép, beágyazás",
   "showForm": "Űrlap megjelenítése",
+  "localTime": "Helyi idő: {stop}",
   "report.button": "Probléma jelentése",
   "report.title": "Probléma jelentése",
   "report.description": "Mi nem működött?",
