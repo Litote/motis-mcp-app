@@ -10,10 +10,11 @@ import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
+private val json = Json { ignoreUnknownKeys = true }
+
 class StopTimeMapperTest {
     private val stopTime =
-        Json { ignoreUnknownKeys = true }
-            .decodeFromString<TimetableClient.StoptimesResponseBody>(
+        json.decodeFromString<TimetableClient.StoptimesResponseBody>(
                 StopTimeMapperTest::class.java.getResource("/motis/stoptimes.json")!!.readText(),
             ).stopTimes
             .first()
@@ -78,8 +79,7 @@ class StopTimeMapperTest {
     @Test
     fun `a train leg does not start before its scheduled time, nor leave its stops early`() {
         val leg =
-            Json { ignoreUnknownKeys = true }
-                .decodeFromString<RoutingClient.PlanResponseBody>(javaClass.getResource("/motis/plan.json")!!.readText())
+            json.decodeFromString<RoutingClient.PlanResponseBody>(javaClass.getResource("/motis/plan.json")!!.readText())
                 .itineraries
                 .flatMap { it.legs }
                 .first { it.tripId != null }

@@ -46,6 +46,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
+private val json = Json { ignoreUnknownKeys = true }
+
 class SncfRealtimeOverlayTest {
     private val time = TestTimeSource()
     private var feedRequests = 0
@@ -53,7 +55,7 @@ class SncfRealtimeOverlayTest {
     /** Departures of Lyon Part Dieu recorded from Transitous, without real time for the SNCF, and the SNCF feed then. */
     private val stopTimesJson = resource("/realtime/stoptimes-sncf.json").decodeToString()
     private val stopTimes =
-        Json { ignoreUnknownKeys = true }.decodeFromString<TimetableClient.StoptimesResponseBody>(stopTimesJson).stopTimes
+        json.decodeFromString<TimetableClient.StoptimesResponseBody>(stopTimesJson).stopTimes
     private val recordedFeed = resource("/realtime/sncf-trip-updates.pb")
 
     private fun resource(path: String): ByteArray = SncfRealtimeOverlayTest::class.java.getResource(path)!!.readBytes()
@@ -72,7 +74,7 @@ class SncfRealtimeOverlayTest {
     /** Departures recorded with the SIRI feed of the SNCF (trimmed to their trains), a few minutes later. */
     private val tracksStopTimesJson = resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()
     private val tracksStopTimes =
-        Json { ignoreUnknownKeys = true }.decodeFromString<TimetableClient.StoptimesResponseBody>(tracksStopTimesJson).stopTimes
+        json.decodeFromString<TimetableClient.StoptimesResponseBody>(tracksStopTimesJson).stopTimes
     private val recordedSiri = resource("/realtime/sncf-siri-et.xml")
 
     /** Overlay answering [answer] for the GTFS-RT feed and [siri] for the SIRI one: null for an unavailable feed. */

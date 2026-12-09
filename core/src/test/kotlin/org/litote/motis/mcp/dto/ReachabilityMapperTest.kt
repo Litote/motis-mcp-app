@@ -5,10 +5,11 @@ import org.litote.motis.client.model.Reachable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+private val json = Json { ignoreUnknownKeys = true }
+
 class ReachabilityMapperTest {
     private val reachable =
-        Json { ignoreUnknownKeys = true }
-            .decodeFromString<Reachable>(ReachabilityMapperTest::class.java.getResource("/motis/onetoall.json")!!.readText())
+        json.decodeFromString<Reachable>(ReachabilityMapperTest::class.java.getResource("/motis/onetoall.json")!!.readText())
 
     @Test
     fun `stop names in capitals get the mixed case, places without stop keep their name`() {
