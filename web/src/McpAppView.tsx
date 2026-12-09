@@ -33,6 +33,10 @@ export interface McpAppViewProps {
    * line opened…), or [initial], the call of the page before the user acts (with what the view resolved: a stop id…).
    */
   onShared?(tool: string, args: Record<string, unknown>, initial: boolean): void;
+  /** On its page, the page shows the view only, without its form: the view shows a button to show it again. */
+  formHidden?: boolean;
+  /** On its page, the view asks the page to show its form again. */
+  onShowForm?(): void;
 }
 
 /** Host context key of a view on its own page (PAGE_CONTEXT_KEY of ui/src/shared/app.ts). */
@@ -40,6 +44,12 @@ const PAGE_CONTEXT_KEY = "errance/page";
 
 /** Key of the call shown by a view in its `ui/update-model-context` (SHARED_CONTEXT_KEY of ui/src/shared/app.ts). */
 const SHARED_CONTEXT_KEY = "errance/shared";
+
+/** Host context key of a page showing the view only (FORM_HIDDEN_CONTEXT_KEY of ui/src/shared/app.ts). */
+const FORM_HIDDEN_CONTEXT_KEY = "errance/formHidden";
+
+/** Key of a view asking its page to show its form again (SHOW_FORM_CONTEXT_KEY of ui/src/shared/app.ts). */
+const SHOW_FORM_CONTEXT_KEY = "errance/showForm";
 
 /** The tool call `{ tool, args }` given by a view: it is not trusted (sandbox), checked. */
 function sharedCall(value: unknown): { tool: string; args: Record<string, unknown>; initial: boolean } | undefined {
@@ -117,7 +127,7 @@ function createBridge(
         containerDimensions: { maxHeight: 6000 },
         displayMode: "inline",
         availableDisplayModes: ["inline", "fullscreen"],
-        ...(props.page ? { [PAGE_CONTEXT_KEY]: true } : {}),
+        ...(props.page ? { [PAGE_CONTEXT_KEY]: true, [FORM_HIDDEN_CONTEXT_KEY]: props.formHidden === true } : {}),
       },
     },
   );
@@ -137,6 +147,10 @@ function createBridge(
   };
   bridge.onupdatemodelcontext = ({ content, structuredContent }) => {
     // the call shown by the view on its page: not a context for a model
+    if (structuredContent && SHOW_FORM_CONTEXT_KEY in structuredContent) {
+      if (props.page) props.onShowForm?.();
+      return Promise.resolve({});
+    }
     if (structuredContent && SHARED_CONTEXT_KEY in structuredContent) {
       const shared = sharedCall(structuredContent[SHARED_CONTEXT_KEY]);
       if (shared && props.page) props.onShared?.(shared.tool, shared.args, shared.initial);
@@ -246,6 +260,11 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
   useEffect(() => {
     void bridgeRef.current?.sendHostContextChange({ locale: locale() });
   }, [language]);
+
+  // on its page, the form shown or hidden by the page, also in the view already shown (its button to show the form)
+  useEffect(() => {
+    if (props.page) void bridgeRef.current?.sendHostContextChange({ [FORM_HIDDEN_CONTEXT_KEY]: props.formHidden === true });
+  }, [props.page, props.formHidden]);
 
   // the theme chosen in the chat (or the one of the system, when it changes), also in the views already shown
   useEffect(() => {

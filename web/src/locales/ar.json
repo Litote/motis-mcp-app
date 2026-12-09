@@ -137,6 +137,8 @@
   "viewer.unavailable": "الخادم غير متاح: {error}",
   "viewer.unknown": "طريقة عرض غير معروفة: {view}",
   "viewer.share": "مشاركة",
+  "viewer.hideForm": "إخفاء النموذج",
+  "viewer.hideFormTitle": "عرض الواجهة فقط، دون النموذج والخيارات",
   "viewer.link": "الرابط",
   "viewer.copyLink": "نسخ الرابط",
   "viewer.copied": "تم النسخ",

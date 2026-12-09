@@ -149,6 +149,26 @@ describe("McpAppView", () => {
     expect(mocks.setViewContext).not.toHaveBeenCalled();
   });
 
+  it("tells the view whether its page hides its form, and gives the page its request to show it", async () => {
+    const { AppBridge } = await import("@modelcontextprotocol/ext-apps/app-bridge");
+    const onShowForm = vi.fn();
+    const view = (formHidden: boolean) => (
+      <McpAppView toolCallId="call-1" toolName="departures" args={{ stop: "Lyon" }} result={RESULT} onMessage={vi.fn()} page formHidden={formHidden} onShowForm={onShowForm} />
+    );
+    const { rerender } = render(view(true));
+    await waitFor(() => expect(frame().src).not.toBe(""));
+    window.dispatchEvent(new MessageEvent("message", { source: frame().contentWindow, data: { method: "ui/notifications/sandbox-proxy-ready" } }));
+    await waitFor(() => expect(mocks.bridges.at(-1)?.sendToolResult).toHaveBeenCalled());
+    const bridge = mocks.bridges.at(-1)!;
+    expect(vi.mocked(AppBridge).mock.calls.at(-1)![3]?.hostContext).toMatchObject({ "errance/page": true, "errance/formHidden": true });
+
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/showForm": true } });
+    expect(onShowForm).toHaveBeenCalledTimes(1);
+    expect(mocks.setViewContext).not.toHaveBeenCalled();
+    rerender(view(false));
+    expect(bridge.sendHostContextChange).toHaveBeenLastCalledWith({ "errance/formHidden": false });
+  });
+
   it("takes a structured context of a view on its page only", async () => {
     const { AppBridge } = await import("@modelcontextprotocol/ext-apps/app-bridge");
     await renderView();

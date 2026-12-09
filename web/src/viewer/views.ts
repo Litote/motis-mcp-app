@@ -104,7 +104,7 @@ export const VIEWS: Record<string, ViewDefinition> = {
 };
 
 /** Arguments of the URL that are not arguments of the tool: the display of the page. */
-export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed", "share"]);
+export const PAGE_PARAMETERS = new Set(["view", "lang", "theme", "embed", "share", "form"]);
 
 /**
  * Arguments of a tool call of the model left out of its link: the position of the user is not shared, nor the bounds of
@@ -238,7 +238,7 @@ export function complete(view: ViewDefinition, tool: Tool, args: Record<string, 
 }
 
 /** Arguments of a page URL that are not those of its tool (view: the page of the dev server). */
-const PAGE_PARAMS = new Set(["lang", "embed", "theme", "share", "view"]);
+const PAGE_PARAMS = new Set(["lang", "embed", "theme", "share", "view", "form"]);
 
 /**
  * True when the URL [params] gives what [view] needs to call its tool (before the tools of the server are known, as

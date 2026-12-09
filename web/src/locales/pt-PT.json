@@ -133,6 +133,8 @@
   "viewer.unavailable": "Servidor indisponível: {error}",
   "viewer.unknown": "Vista desconhecida: {view}",
   "viewer.share": "Partilhar",
+  "viewer.hideForm": "Ocultar o formulário",
+  "viewer.hideFormTitle": "Mostrar apenas a vista, sem o formulário nem as opções",
   "viewer.link": "Ligação",
   "viewer.copyLink": "Copiar a ligação",
   "viewer.copied": "Copiado",

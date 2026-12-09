@@ -1,7 +1,8 @@
 /**
  * Page of a view without an assistant (`/v/<view>?<arguments>`): a form of the arguments of its tool, the view of its
  * result, and what to share it (its link, its images, the code to embed it). With `embed=1`, the view only, for an
- * iframe of another site: its height is sent to the parent page (`errance:resize`).
+ * iframe of another site: its height is sent to the parent page (`errance:resize`). With `form=0`, the view only too, on
+ * the page itself: a button of the view shows the form again.
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
@@ -14,6 +15,9 @@ import { PlaceInput } from "./PlaceInput";
 import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, placeName, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
+
+/** Parameter of the URL of a page showing the view only, without its form nor its options: `form=0`. */
+export const FORM_PARAMETER = "form";
 
 /** Message sent to the parent page of an embedded view when its height changes. */
 export const RESIZE_MESSAGE = "errance:resize";
@@ -311,6 +315,8 @@ export function Viewer() {
   const name = viewName(location) ?? "departures";
   const view = VIEWS[name];
   const embedded = params.get("embed") === "1";
+  // the view only, without the form nor the options (form=0): until the view asks for its form again
+  const formHidden = params.get(FORM_PARAMETER) === "0";
   const [title, setTitle] = useState(DEFAULT_TITLE);
   const [mcp, setMcp] = useState<McpServer | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -427,8 +433,10 @@ export function Viewer() {
     const definition = server?.tools.get(tool);
     if (!definition || sameArguments(viewArguments(VIEWS[currentView], definition, currentParams), changed)) return;
     const next = query(changed, currentParams.get("lang") ?? undefined);
-    const theme = currentParams.get("theme");
-    if (theme) next.set("theme", theme);
+    for (const kept of ["theme", FORM_PARAMETER]) {
+      const value = currentParams.get(kept);
+      if (value) next.set(kept, value);
+    }
     window.history.replaceState(null, "", pageUrl(currentView, next));
     // the query as written (with the view of the dev server, viewer.html?view=…)
     const written = new URLSearchParams(window.location.search);
@@ -441,6 +449,23 @@ export function Viewer() {
     if (changedFields.length > 0) setValues((values) => ({ ...values, ...Object.fromEntries(changedFields) }));
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   }, []);
+
+  /** Shows the form of the page, or hides it ([hidden]): the view only. The same view, without calling its tool again. */
+  const setFormHidden = useCallback(
+    (hidden: boolean) => {
+      const next = new URLSearchParams(state.current.params);
+      if (hidden) next.set(FORM_PARAMETER, "0");
+      else next.delete(FORM_PARAMETER);
+      window.history.replaceState(null, "", pageUrl(state.current.name, next));
+      const written = new URLSearchParams(window.location.search);
+      // the call of the view is the same: its URL changed only by the display of the page
+      followed.current = written.toString();
+      state.current = { ...state.current, params: written };
+      setLocation({ pathname: window.location.pathname, search: window.location.search });
+    },
+    [],
+  );
+  const showForm = useCallback(() => setFormHidden(false), [setFormHidden]);
 
   if (!view) return <p className="message-error">{t("viewer.unknown", { view: name })}</p>;
 
@@ -517,6 +542,8 @@ export function Viewer() {
             // embedded in another site, the view shares its page
             page={!embedded}
             onShared={follow}
+            formHidden={formHidden}
+            onShowForm={showForm}
           />
         </Suspense>
       )}
@@ -540,6 +567,11 @@ export function Viewer() {
     );
   }
 
+  // the view only while it is shown (or loading): an error, a place to choose, a form to fill are shown with the form
+  if (formHidden && (loading || (call && !call.result.isError))) {
+    return <div className="viewer viewer-form-hidden">{viewPart}</div>;
+  }
+
   return (
     <div className="viewer">
       <header className="viewer-header">
@@ -556,6 +588,11 @@ export function Viewer() {
               </button>
             ))}
         </nav>
+        {call && !call.result.isError && (
+          <button type="button" title={t("viewer.hideFormTitle")} onClick={() => setFormHidden(true)}>
+            {t("viewer.hideForm")}
+          </button>
+        )}
         <ThemeButton />
         <LanguagePicker />
       </header>

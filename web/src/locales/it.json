@@ -133,6 +133,8 @@
   "viewer.unavailable": "Server non disponibile: {error}",
   "viewer.unknown": "Vista sconosciuta: {view}",
   "viewer.share": "Condividi",
+  "viewer.hideForm": "Nascondi il modulo",
+  "viewer.hideFormTitle": "Mostra solo la vista, senza modulo né opzioni",
   "viewer.link": "Link",
   "viewer.copyLink": "Copia il link",
   "viewer.copied": "Copiato",

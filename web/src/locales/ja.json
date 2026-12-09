@@ -132,6 +132,8 @@
   "viewer.unavailable": "サーバーに接続できません: {error}",
   "viewer.unknown": "不明なビュー: {view}",
   "viewer.share": "共有",
+  "viewer.hideForm": "フォームを非表示",
+  "viewer.hideFormTitle": "フォームとオプションなしでビューのみを表示",
   "viewer.link": "リンク",
   "viewer.copyLink": "リンクをコピー",
   "viewer.copied": "コピーしました",

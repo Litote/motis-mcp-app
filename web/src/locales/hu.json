@@ -133,6 +133,8 @@
   "viewer.unavailable": "A szerver nem érhető el: {error}",
   "viewer.unknown": "Ismeretlen nézet: {view}",
   "viewer.share": "Megosztás",
+  "viewer.hideForm": "Űrlap elrejtése",
+  "viewer.hideFormTitle": "Csak a nézet, űrlap és beállítások nélkül",
   "viewer.link": "Hivatkozás",
   "viewer.copyLink": "Hivatkozás másolása",
   "viewer.copied": "Másolva",

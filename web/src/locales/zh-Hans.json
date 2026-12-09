@@ -132,6 +132,8 @@
   "viewer.unavailable": "服务器不可用：{error}",
   "viewer.unknown": "未知视图：{view}",
   "viewer.share": "分享",
+  "viewer.hideForm": "隐藏表单",
+  "viewer.hideFormTitle": "仅显示视图，不显示表单和选项",
   "viewer.link": "链接",
   "viewer.copyLink": "复制链接",
   "viewer.copied": "已复制",

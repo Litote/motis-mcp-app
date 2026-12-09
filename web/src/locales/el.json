@@ -133,6 +133,8 @@
   "viewer.unavailable": "Ο διακομιστής δεν είναι διαθέσιμος: {error}",
   "viewer.unknown": "Άγνωστη προβολή: {view}",
   "viewer.share": "Κοινοποίηση",
+  "viewer.hideForm": "Απόκρυψη της φόρμας",
+  "viewer.hideFormTitle": "Μόνο η προβολή, χωρίς τη φόρμα και τις επιλογές",
   "viewer.link": "Σύνδεσμος",
   "viewer.copyLink": "Αντιγραφή συνδέσμου",
   "viewer.copied": "Αντιγράφηκε",

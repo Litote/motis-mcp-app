@@ -133,6 +133,8 @@
   "viewer.unavailable": "Server unavailable: {error}",
   "viewer.unknown": "Unknown view: {view}",
   "viewer.share": "Share",
+  "viewer.hideForm": "Hide the form",
+  "viewer.hideFormTitle": "Show the view only, without the form and the options",
   "viewer.link": "Link",
   "viewer.copyLink": "Copy the link",
   "viewer.copied": "Copied",

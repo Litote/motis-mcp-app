@@ -134,6 +134,8 @@
   "viewer.unavailable": "Server indisponibil: {error}",
   "viewer.unknown": "Vizualizare necunoscută: {view}",
   "viewer.share": "Partajează",
+  "viewer.hideForm": "Ascunde formularul",
+  "viewer.hideFormTitle": "Afișează doar vizualizarea, fără formular și opțiuni",
   "viewer.link": "Link",
   "viewer.copyLink": "Copiază linkul",
   "viewer.copied": "Copiat",

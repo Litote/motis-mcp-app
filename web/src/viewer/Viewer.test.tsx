@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   loadConfig: vi.fn(),
   // the call shown by the view, told to its page
   onShared: undefined as ((tool: string, args: Record<string, unknown>, initial: boolean) => void) | undefined,
+  // the view asks its page to show the form again
+  onShowForm: undefined as (() => void) | undefined,
 }));
 
 vi.mock("../mcp", async (importOriginal) => ({
@@ -21,11 +23,26 @@ vi.mock("../config", async (importOriginal) => ({
   loadConfig: mocks.loadConfig,
 }));
 vi.mock("../McpAppView", () => ({
-  McpAppView: ({ toolName, args, page, onShared }: { toolName: string; args: Record<string, unknown>; page?: boolean; onShared?: typeof mocks.onShared }) => {
+  McpAppView: ({
+    toolName,
+    args,
+    page,
+    onShared,
+    formHidden,
+    onShowForm,
+  }: {
+    toolName: string;
+    args: Record<string, unknown>;
+    page?: boolean;
+    onShared?: typeof mocks.onShared;
+    formHidden?: boolean;
+    onShowForm?: () => void;
+  }) => {
     mocks.onShared = onShared;
+    mocks.onShowForm = onShowForm;
     return (
     <p>
-      view of {toolName} {JSON.stringify(args)} {page ? "on its page" : "embedded"}
+      view of {toolName} {JSON.stringify(args)} {page ? "on its page" : "embedded"}{formHidden ? " without its form" : ""}
     </p>
     );
   },
@@ -316,6 +333,44 @@ describe("Viewer", () => {
     act(() => mocks.onShared!("departures", { stop: "Lyon", stopId: "s1", via: "Grenoble" }, false));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     expect(vi.mocked(fetch).mock.calls[1][0].toString()).toContain("via=Grenoble");
+  });
+
+  it("hides its form and options, the view only, until the view asks for the form again, without calling the tool again", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon");
+    await screen.findByText(/view of departures/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide the form" }));
+    expect(window.location.search).toBe("?stop=Lyon&form=0");
+    expect(screen.getByText(/without its form/)).toBeDefined();
+    expect(screen.queryByLabelText("Stop or station")).toBeNull();
+    expect(screen.queryByText("Share")).toBeNull();
+    expect(screen.queryByRole("navigation")).toBeNull();
+
+    // the URL followed by the view keeps the page without its form
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+    act(() => mocks.onShared!("departures", { stop: "Lyon", via: "Grenoble" }, false));
+    expect(new URLSearchParams(window.location.search).get("form")).toBe("0");
+
+    act(() => mocks.onShowForm!());
+    expect(window.location.search).toBe("?stop=Lyon&via=Grenoble");
+    expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
+    expect(screen.queryByText(/without its form/)).toBeNull();
+    expect(mocks.callTool).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens without its form when asked by its URL, the form shown with an error of the tool", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&form=0");
+    expect(await screen.findByText(/without its form/)).toBeDefined();
+    expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon", language: "en" }, expect.any(AbortSignal));
+    expect(screen.queryByLabelText("Stop or station")).toBeNull();
+    cleanup();
+
+    mocks.callTool.mockResolvedValue({ ...result("No stop found"), isError: true });
+    open("/v/departures?stop=Nowhere&form=0");
+    expect(await screen.findByText("No stop found")).toBeDefined();
+    expect(screen.getByLabelText("Stop or station")).toBeDefined();
   });
 
   it("applies the changes of the user to the arguments of the page", () => {

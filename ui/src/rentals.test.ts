@@ -79,6 +79,27 @@ describe("rentals view", () => {
     expect(app.openLink).toHaveBeenLastCalledWith({ url: "https://errance.example.org/v/rentals?place=Ch%C3%A2telet&radiusKm=1&lang=en&share=1" });
   });
 
+  it("asks its page without its form to show it again, the button hidden once the form is shown", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("rentals", "https://errance.example.org");
+    await app.toolResult({ place: "Châtelet", radiusKm: 1 }, fixture("rentals"));
+    expect($("#form").hidden).toBe(true);
+
+    app.onhostcontextchanged?.({ "errance/formHidden": true });
+    expect($("#form").hidden).toBe(false);
+    $("#form").click();
+    expect(app.updateModelContext).toHaveBeenLastCalledWith({ structuredContent: { "errance/showForm": true } });
+
+    app.onhostcontextchanged?.({ "errance/formHidden": false });
+    expect($("#form").hidden).toBe(true);
+  });
+
+  it("has no button of the form out of its page", async () => {
+    const app = await loadView("rentals", "https://errance.example.org");
+    app.onhostcontextchanged?.({ "errance/formHidden": true });
+    expect($("#form").hidden).toBe(true);
+  });
+
   it("tells its page the area shown, with the providers left shown, instead of a share button", async () => {
     FakeApp.nextOnPage = true;
     const app = await loadView("rentals", "https://errance.example.org");

@@ -135,6 +135,8 @@
   "viewer.unavailable": "Serwer niedostępny: {error}",
   "viewer.unknown": "Nieznany widok: {view}",
   "viewer.share": "Udostępnij",
+  "viewer.hideForm": "Ukryj formularz",
+  "viewer.hideFormTitle": "Pokaż tylko widok, bez formularza i opcji",
   "viewer.link": "Link",
   "viewer.copyLink": "Kopiuj link",
   "viewer.copied": "Skopiowano",

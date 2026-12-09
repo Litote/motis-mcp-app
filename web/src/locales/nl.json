@@ -133,6 +133,8 @@
   "viewer.unavailable": "Server niet bereikbaar: {error}",
   "viewer.unknown": "Onbekende weergave: {view}",
   "viewer.share": "Delen",
+  "viewer.hideForm": "Formulier verbergen",
+  "viewer.hideFormTitle": "Alleen de weergave tonen, zonder formulier en opties",
   "viewer.link": "Link",
   "viewer.copyLink": "Link kopiëren",
   "viewer.copied": "Gekopieerd",

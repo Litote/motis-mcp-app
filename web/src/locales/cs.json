@@ -134,6 +134,8 @@
   "viewer.unavailable": "Server není dostupný: {error}",
   "viewer.unknown": "Neznámé zobrazení: {view}",
   "viewer.share": "Sdílet",
+  "viewer.hideForm": "Skrýt formulář",
+  "viewer.hideFormTitle": "Zobrazit jen pohled, bez formuláře a možností",
   "viewer.link": "Odkaz",
   "viewer.copyLink": "Kopírovat odkaz",
   "viewer.copied": "Zkopírováno",
