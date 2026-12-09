@@ -14,6 +14,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -53,6 +54,24 @@ class ToolSupportTest {
         // nor in the schema of the result given to the model
         val schema = OutputSchema(DeparturesResult.serializer()).schema.toString()
         assertFalse(schema.contains("\"train\"") || schema.contains("\"board\"") || schema.contains("TrainDto"), schema)
+    }
+
+    @Test
+    fun `the times of a result are given with the offset of the time zone of their place, not in UTC`() {
+        val result =
+            DeparturesResult(
+                stop = PlaceDto(name = "Porchefontaine", lat = 0.0, lon = 0.0, tz = "Europe/Paris"),
+                arriveBy = false,
+                stopTimes = listOf(stopTime("BUS", "171", "Rive Gauche").copy(time = "2026-12-09T17:35:00Z", scheduledTime = "2026-12-09T17:29:00Z")),
+            )
+        val structured = ToolOutput.of("text", DeparturesResult.serializer(), result).structured!!.toString()
+        assertTrue(structured.contains("\"time\":\"2026-12-09T18:35:00+01:00\""), structured)
+        assertTrue(structured.contains("\"scheduledTime\":\"2026-12-09T18:29:00+01:00\""), structured)
+        assertFalse(structured.contains(":00Z\""), structured)
+        // in summer, the offset of daylight saving time; without a time zone, UTC as it was
+        val paris = java.time.ZoneId.of("Europe/Paris")
+        assertEquals(JsonPrimitive("2026-07-01T12:00:00+02:00"), ToolOutput.localTimes(JsonPrimitive("2026-07-01T10:00:00Z"), paris))
+        assertEquals(JsonPrimitive("2026-07-01T10:00:00Z"), ToolOutput.localTimes(JsonPrimitive("2026-07-01T10:00:00Z"), null))
     }
 
     @Test

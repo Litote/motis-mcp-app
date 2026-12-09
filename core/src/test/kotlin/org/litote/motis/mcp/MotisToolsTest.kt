@@ -526,7 +526,7 @@ class MotisToolsTest {
             val first = result.data(DeparturesResult.serializer()).stopTimes.first()
             assertEquals("6633", first.trainNumber)
             // previous stops of an arrival
-            assertEquals(listOf(StopCallDto("Paris Gare de Lyon Hall 1 - 2", "2026-10-12T19:00:00Z")), first.stops)
+            assertEquals(listOf(StopCallDto("Paris Gare de Lyon Hall 1 - 2", "2026-10-12T21:00:00+02:00")), first.stops)
         }
     }
 
