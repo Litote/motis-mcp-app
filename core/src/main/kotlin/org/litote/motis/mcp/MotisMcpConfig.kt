@@ -134,10 +134,17 @@ data class MotisMcpConfig(
             userAgent = base.userAgent,
             engine = engine,
             json = base.json,
-            client = base.client.measured(::motisEndpoint),
-            exceptionLogger = { logger.warn(this) { "MOTIS API call failed: $this" } },
+            // the guard first: a request it does not send is not measured
+            client = upstreamGuard.install(base.client).measured(::motisEndpoint),
+            exceptionLogger = {
+                // a paused call is logged once, at the start of the pause, by the guard
+                if (this is UpstreamPausedException) logger.debug { message } else logger.warn(this) { "MOTIS API call failed: $this" }
+            },
         )
     }
+
+    /** Pause of the calls to MOTIS when it asks to slow down, shared by the clients of [clientConfiguration]. */
+    private val upstreamGuard = UpstreamGuard("MOTIS", ::motisEndpoint)
 
     /**
      * The `User-Agent` of the MOTIS clients, without keeping a client (e.g. the refresh of the feeds, which does not call

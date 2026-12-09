@@ -113,11 +113,22 @@ variable "reserved_concurrency" {
 variable "rate_limit_per_minute" {
   description = "Tool calls a minute of a client (IPv4 address, IPv6 /64) on one Lambda instance, in memory: the effective limit is up to reserved_concurrency times higher. The connectors of Claude.ai and ChatGPT call from their servers: their users share a few addresses. 0: no limit."
   type        = number
-  default     = 30
+  default     = 100
 
   validation {
     condition     = var.rate_limit_per_minute >= 0 && floor(var.rate_limit_per_minute) == var.rate_limit_per_minute
     error_message = "rate_limit_per_minute must be a positive integer or 0."
+  }
+}
+
+variable "upstream_requests_alarm_per_minute" {
+  description = "Requests a minute to MOTIS (on average over 5 minutes) above which an alarm is sent (alerts.tf)."
+  type        = number
+  default     = 300
+
+  validation {
+    condition     = var.upstream_requests_alarm_per_minute > 0
+    error_message = "upstream_requests_alarm_per_minute must be positive."
   }
 }
 
