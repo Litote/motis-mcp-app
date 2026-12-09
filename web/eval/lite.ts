@@ -35,14 +35,18 @@ export function liteOptionsFromEnv(env: Record<string, string | undefined>): Lit
 }
 
 /**
- * The profile of the models in the browser: the 3 tools answering most questions, short descriptions, the rare
- * parameters left out, results of 1500 characters: a first request of about 1500 tokens with Gemma 4 E2B.
+ * The profile of the models in the browser: every tool the model may call (not report_problem, of the views), short
+ * descriptions, the rare parameters left out (the bounds of an area: a place and a radius instead), results of 1500
+ * characters. The system prompt and the tools are the same for each question: their state is computed once.
  */
 export const BROWSER_PROFILE: LiteOptions = {
-  tools: ["plan_journey", "departures", "search_places"],
+  tools: ["plan_journey", "departures", "search_places", "explore_area", "route_details", "trip_details", "reachability", "rentals", "data_sources", "server_info"],
   toolChars: 150,
   paramChars: 100,
-  drop: ["count", "limit", "maxWalkMinutes", "walkingSpeed", "transferMargin", "bike", "maxTransfers", "near", "types", "via"],
+  drop: [
+    "count", "limit", "maxWalkMinutes", "walkingSpeed", "transferMargin", "bike", "maxTransfers", "near", "types", "via",
+    "minLat", "minLon", "maxLat", "maxLon", "providers", "withVehicles",
+  ],
   require: [],
   resultChars: 1500,
 };

@@ -48,13 +48,13 @@ const FRENCH = /\b(prochains?|départs?|vous|pour aller|voie|trajet)\b/i;
 
 /** Words of an answer in each language. */
 const WORDS: Record<Lang, RegExp> = {
-  fr: /\b(vous|départs?|trajet|arrivée|train|correspondance|prochains?)\b/i,
-  en: /\b(the|you|departures?|train|arrive|leave|next|from)\b/i,
-  de: /\b(und|nach|mit|Uhr|Abfahrt(en)?|Ankunft|Zug|umsteigen|Sie)\b/i,
-  es: /\b(salidas?|próxim[oa]s?|hacia|tren(es)?|llegada|usted|para)\b/i,
-  it: /\b(treno|treni|partenza|arrivo|alle|binario|cambio|partenze)\b/i,
-  nl: /\b(vertrek(ken)?|aankomst|trein|naar|uur|overstappen|je|u)\b/i,
-  pt: /\b(partidas?|próxim[oa]s?|comboios?|chegada|para|linha)\b/i,
+  fr: /\b(vous|départs?|trajet|arrivée|train|correspondance|prochains?|les|des|est|sont|ligne|arrêts?)\b/i,
+  en: /\b(the|you|departures?|train|arrive|leave|next|from|is|are|line|stops?)\b/i,
+  de: /\b(und|nach|mit|Uhr|Abfahrt(en)?|Ankunft|Zug|umsteigen|Sie|der|die|das|ist|sind|Linie)\b/i,
+  es: /\b(salidas?|próxim[oa]s?|hacia|tren(es)?|llegada|usted|para|los|las|hay|está|línea|paradas?)\b/i,
+  it: /\b(treno|treni|partenza|arrivo|alle|binario|cambio|partenze|il|gli|sono|linea|fermate?)\b/i,
+  nl: /\b(vertrek(ken)?|aankomst|trein|naar|uur|overstappen|je|u|het|een|zijn|lijn|haltes?)\b/i,
+  pt: /\b(partidas?|próxim[oa]s?|comboios?|chegada|para|linha|os|as|há|são|paragens?)\b/i,
 };
 
 const inLanguage = (lang: Lang, answer: string) => WORDS[lang].test(answer) && (lang === "fr" || !FRENCH.test(answer));
@@ -72,6 +72,28 @@ function faithful(answer: string, sources: string): string[] {
     ...(items > 3 ? [`${items} items`] : []),
     ...(unknown.length ? [`times not in the results: ${unknown.join(" ")}`] : []),
   ];
+}
+
+/**
+ * The lines of an explore_area result: `- 924170: TRAM A` (routeIdx, mode, name), the first one of each name, not the
+ * routes of several lines (`19, 19/29`): the line the user names is the first one of its name.
+ */
+function routes(result: string): { routeIdx: number; name: string }[] {
+  const seen = new Set<string>();
+  return [...result.matchAll(/^- (\d+): [A-Z_]+ (.+)$/gm)]
+    .map((m) => ({ routeIdx: Number(m[1]), name: m[2].trim() }))
+    .filter((r) => !/[,/]/.test(r.name) && !seen.has(r.name) && seen.add(r.name));
+}
+
+/**
+ * The trains of a departures result: their destination (its station, without `Hall 1 - 2`) and their trip, the first
+ * one of each destination (the next train to it).
+ */
+function trains(result: string): { dest: string; tripId: string; realTimeTripId?: string }[] {
+  const seen = new Set<string>();
+  return [...result.matchAll(/^- \d\d:\d\d (?:\([^)]*\) )?(?:RAIL|REGIONAL_RAIL|REGIONAL_FAST_RAIL|HIGHSPEED_RAIL|LONG_DISTANCE|NIGHT_RAIL|SUBURBAN) .+?→ (.+?)(?: \(real time[^)]*\))?(?: track \S+)?(?: alerts \[[^\]]*\])? (?:realTimeTripId="([^"]+)" )?tripId="([^"]+)"(?: realTimeTripId="([^"]+)")?/gm)]
+    .map((m) => ({ dest: m[1].replace(/ Hall .*$/, "").trim(), tripId: m[3], realTimeTripId: m[2] ?? m[4] }))
+    .filter((t) => !seen.has(t.dest) && seen.add(t.dest));
 }
 
 /** Candidates of an ambiguity error of the server: area and the argument to retry with. */
@@ -133,7 +155,15 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   if (kind === "ambiguous_ask") parts.push("Ask the user which one they mean, naming up to 3 of the candidates.");
   if (kind === "wheelchair") parts.push("Say that these itineraries are the wheelchair accessible ones.");
   if (kind === "departures_mode") parts.push("Tell only the departures of the mode asked.");
-  if (kind !== "departures" && kind !== "departures_mode" && !kind.startsWith("ambiguous"))
+  if (kind === "explore_area" || kind === "explore_modes") parts.push("Name a few of the lines and stops: the map shows them all.");
+  if (kind === "route_details") parts.push("Say where the line goes, its terminus and a few main stops: the map shows it.");
+  if (kind === "trip_details") parts.push("Tell the departure time, the arrival at the destination and a few main stops.");
+  if (kind === "reachability") parts.push("Tell a few places reachable in time: the map shows them all.");
+  if (kind === "rentals") parts.push("Tell the providers and the nearest stations with vehicles, or that there are none.");
+  if (kind === "search_places") parts.push("Give the id of the main stop(s), or name the stations found.");
+  if (kind === "data_sources") parts.push("Name the main data feeds or operators and their license.");
+  if (kind === "server_info") parts.push("Answer the question with the version, real time and shared mobility as the result gives them.");
+  if (["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "trip_details"].includes(kind))
     parts.push("If service alerts concern the trip, mention them in one short sentence.");
   return parts.join(" ");
 }
@@ -243,11 +273,36 @@ describe("fine-tuning data", () => {
         if (!first.isError) return "not ambiguous";
         const retried = await run(c.call.tool, { ...c.call.args, [chosen.argument]: chosen.value });
         if (retried.isError) return `retry failed: ${retried.text.slice(0, 100)}`;
+      } else if (c.promptOf) {
+        // the question told from the result of the first call (the call itself the same): a line of the area, then
+        // its route; a train of the station, then its trip
+        const probe = resultText(await callTool(mcp, c.call.tool, c.call.args));
+        let next: { tool: string; args: Record<string, unknown> };
+        if (c.kind === "route_details") {
+          const found = routes(probe);
+          if (!found.length) return "no line";
+          const line = found[Math.floor(rnd() * found.length)];
+          prompt = c.prompt = c.promptOf({ line: line.name });
+          next = { tool: "route_details", args: { routeIdx: line.routeIdx, language: c.lang } };
+        } else {
+          const found = trains(probe).slice(0, 8);
+          if (!found.length) return "no train";
+          const train = found[Math.floor(rnd() * found.length)];
+          prompt = c.prompt = c.promptOf({ dest: train.dest });
+          next = { tool: "trip_details", args: { tripId: train.tripId, ...(train.realTimeTripId ? { realTimeTripId: train.realTimeTripId } : {}), language: c.lang } };
+        }
+        messages.push({ role: "user", content: prompt });
+        const first = await run(c.call.tool, c.call.args);
+        if (first.isError) return `tool error: ${first.text.slice(0, 100)}`;
+        const second = await run(next.tool, next.args);
+        if (second.isError) return `tool error: ${second.text.slice(0, 100)}`;
       } else {
         messages.push({ role: "user", content: prompt });
         const first = await run(c.call.tool, c.call.args);
         if (c.kind === "ambiguous_ask" && !first.isError) return "not ambiguous";
         if (c.kind !== "ambiguous_ask" && first.isError) return `tool error: ${first.text.slice(0, 100)}`;
+        // no line of the mode asked around the place: nothing to learn
+        if (c.kind === "explore_modes" && !routes(first.text).length) return "no line of the mode";
       }
       const record = (answer: string): RunRecord => ({ calls, answer, complete: true, steps: calls.length + 1 });
       // the time of the question too (`à 9h`, `17 uur`), as the arguments give it
