@@ -113,7 +113,7 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
             viewFields: Set<String> = emptySet(),
             modelFields: Map<String, JsonElement> = emptyMap(),
         ): ToolOutput {
-            val full = dtoJson.encodeToJsonElement(serializer, value).jsonObject
+            val full = localTimes(dtoJson.encodeToJsonElement(serializer, value), null).jsonObject
             val view = JsonObject(full.filterKeys { it in viewFields })
             val modelPart = JsonObject(full.mapNotNull { (key, v) -> (if (key in viewFields) modelFields[key] else v)?.let { key to it } }.toMap())
             val (structured, patch) = split(modelPart, VIEW_KEYS)
@@ -152,6 +152,37 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
                 }
                 else -> element to null
             }
+
+        /**
+         * [element] with its UTC instants (`2026-12-09T17:35:00Z`) written with the offset of the time zone of their place
+         * (`2026-12-09T18:35:00+01:00`): the same instants, but a model reading the result takes the UTC ones for local
+         * times. The zone of an object is its `tz`, else that of one of its fields (the `stop` of a board, the `from` of a
+         * leg), else the [zone] of the object containing it; the instants without any stay in UTC.
+         */
+        internal fun localTimes(element: JsonElement, zone: java.time.ZoneId?): JsonElement =
+            when (element) {
+                is JsonObject -> {
+                    val own =
+                        (element["tz"] ?: element.values.firstNotNullOfOrNull { (it as? JsonObject)?.get("tz") })
+                            ?.let { (it as? JsonPrimitive)?.contentOrNull }
+                            ?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() }
+                            ?: zone
+                    JsonObject(element.mapValues { (_, v) -> localTimes(v, own) })
+                }
+                is JsonArray -> JsonArray(element.map { localTimes(it, zone) })
+                is JsonPrimitive ->
+                    if (zone != null && element.isString && UTC_INSTANT.matches(element.content)) {
+                        JsonPrimitive(
+                            java.time.Instant.parse(element.content).atZone(zone).toOffsetDateTime()
+                                .format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                        )
+                    } else {
+                        element
+                    }
+            }
+
+        /** An ISO instant in UTC, as MOTIS and the DTOs write them. */
+        private val UTC_INSTANT = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z""")
 
         /** [structured] with the [patch] of [split] put back. */
         fun merge(structured: JsonElement, patch: JsonElement?): JsonElement =

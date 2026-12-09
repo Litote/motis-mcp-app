@@ -167,7 +167,7 @@ class MotisMcpServerTest {
             val departure = board["stopTimes"]!!.jsonArray.single().jsonObject
             assertEquals("T1", departure["line"]?.jsonPrimitive?.content)
             assertEquals("#0055A4", departure["routeColor"]?.jsonPrimitive?.content)
-            assertEquals("2026-10-09T18:57:00Z", departure["time"]?.jsonPrimitive?.content)
+            assertEquals("2026-10-09T20:57:00+02:00", departure["time"]?.jsonPrimitive?.content)
 
             // times in the summary are local to the stop
             val text = (result.content.single() as TextContent).text
