@@ -55,9 +55,9 @@ locals {
     | parse @message /SNCF (?<feed>\S+) trains: (?<result>.*)/
     | parse result /(?<units>[\d.]+) units/
     | parse result /(?<state>[\d.]+) of the state/
-    | parse result /(?<deferred>\d+) deferred/
+    | parse result /(?<deferred_writes>\d+) deferred/
     | fields units + coalesce(state, 0) as total
-    | stats count(*) as refreshes, count(units) as published, avg(total) as avg_units, pct(total, 95) as p95_units, max(total) as max_units, sum(deferred) as deferred by feed
+    | stats count(*) as refreshes, count(units) as published, avg(total) as avg_units, pct(total, 95) as p95_units, max(total) as max_units, sum(deferred_writes) as deferred by feed
     | sort feed
   EOT
 
