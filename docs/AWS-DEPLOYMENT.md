@@ -307,16 +307,17 @@ the [kill switch](#budget-and-kill-switch), the Lambda checks each request befor
   Claude.ai and ChatGPT call from their servers: their users share a few addresses, keep the limit wide. The load
   sent to MOTIS does not depend on it: a Lambda instance runs one tool call at a time, so at most the reserved
   concurrency of tool calls call MOTIS at once, whatever the number of clients.
-- **MOTIS (Transitous)**: when MOTIS answers 429 (rate limit) or 503 (overloaded), its calls are paused for its
-  `Retry-After` (30 s without one, 10 min at most), per instance: the tool calls fail at once with an error asking to
+- **MOTIS (Transitous)**: when MOTIS asks to slow down, by a 429 (rate limit) or a 503 with a `Retry-After`
+  (overloaded), its calls are paused for its `Retry-After` (30 s without one or with 0, 10 min at most), per instance: the tool calls fail at once with an error asking to
   retry, without a request to MOTIS (`UpstreamGuard.kt`). The requests of a process to MOTIS are also bounded to 16 at
-  once (`MAX_REQUESTS_PER_HOST`).
+  once (`MAX_REQUESTS_PER_HOST`). A 503 without `Retry-After` is a failure of a moment, like a 502: the calls go on, an
+  optional request failed (e.g. a reverse geocoding) does not fail the next tool calls.
 
 Each rejection is logged with a marker (`ORIGIN_REJECTED` once a minute per instance, `RATE_LIMITED` once per client and
 per minute, with a pseudonym of the client: no IP address), counted by a metric filter (`infra/alerts.tf`). The alarms
 `<name>-origin-rejected` and `<name>-rate-limited` go off at the first one in 5 minutes and notify the SNS topic
 `<name>-alerts`, like those of MOTIS: `<name>-upstream-paused` (MOTIS asked to slow down, `UPSTREAM_PAUSED` once per
-pause and per instance), `<name>-upstream-error` (5 requests to MOTIS failed in 5 minutes: 429, 5xx or no response,
+pause and per instance), `<name>-upstream-error` (5 requests to MOTIS failed in 5 minutes: 429, 502, 503, 504 or no response,
 `UPSTREAM_ERROR`) and `<name>-upstream-requests` (more than `upstream_requests_alarm_per_minute` requests a minute to
 MOTIS on average over 5 minutes, default 300, metric `UpstreamRequests`: the endpoints of MOTIS in the lines of the
 logger `org.litote.motis.mcp.upstream`), with an e-mail to `budget_alert_email` (to confirm from the e-mail sent by AWS after the first deploy).

@@ -137,8 +137,8 @@ data class MotisMcpConfig(
             // the guard first: a request it does not send is not measured
             client = upstreamGuard.install(base.client).measured(::motisEndpoint),
             exceptionLogger = {
-                // a paused call is logged once, at the start of the pause, by the guard
-                if (this is UpstreamPausedException) logger.debug { message } else logger.warn(this) { "MOTIS API call failed: $this" }
+                // already logged by the guard: a request without response, or not sent (paused)
+                if (this is UpstreamGuardException) logger.debug(this) { message } else logger.warn(this) { "MOTIS API call failed: $this" }
             },
         )
     }

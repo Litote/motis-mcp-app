@@ -275,8 +275,8 @@ resource "aws_cloudwatch_dashboard" "lambda" {
           yAxis = { left = { min = 0 } }
         }
       },
-      # Requests to MOTIS (Transitous) of the tool calls (alerts.tf): sent, failed (429, 5xx, no response), and the pauses
-      # of the calls asked by MOTIS (429 or 503, UpstreamGuard.kt)
+      # Requests to MOTIS (Transitous) of the tool calls (alerts.tf): sent, failed (429, 502, 503, 504, no response), and
+      # the pauses of the calls asked by MOTIS (429, or 503 with a Retry-After, UpstreamGuard.kt)
       {
         type   = "metric"
         x      = 12

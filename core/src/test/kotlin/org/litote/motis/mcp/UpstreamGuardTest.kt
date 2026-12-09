@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class UpstreamGuardTest {
@@ -71,45 +72,65 @@ class UpstreamGuardTest {
         }
 
     @Test
-    fun `a 503 without Retry-After pauses the calls for the default pause`() =
+    fun `a 503 with a Retry-After of 0 pauses the calls for the default pause`() =
         runBlocking {
-            answer(HttpStatusCode.ServiceUnavailable)
+            answer(HttpStatusCode.ServiceUnavailable, "0")
             stoptimes()
 
             now += DEFAULT_UPSTREAM_PAUSE.inWholeMilliseconds - 1
             assertFailsWith<UpstreamPausedException> { stoptimes() }
             now += 1
             assertEquals(200, stoptimes().status.value)
+            assertEquals("UPSTREAM_PAUSED: MOTIS stoptimes answered HTTP status 503: calls paused for 30 s", logs.last())
         }
 
     @Test
-    fun `a Retry-After is bounded by the longest pause`() =
+    fun `a 503 without Retry-After is a failure that does not pause the calls`() =
         runBlocking {
-            answer(HttpStatusCode.TooManyRequests, "86400")
-            stoptimes()
-
-            now += MAX_UPSTREAM_PAUSE.inWholeMilliseconds
+            answer(HttpStatusCode.ServiceUnavailable)
+            assertEquals(503, stoptimes().status.value)
             assertEquals(200, stoptimes().status.value)
+
+            assertEquals(listOf("UPSTREAM_ERROR: MOTIS stoptimes: HTTP status 503"), logs)
         }
 
     @Test
-    fun `the other failures are logged without a pause`() =
+    fun `a Retry-After is bounded by the longest pause, even too large for the milliseconds`() =
+        runBlocking {
+            for (retryAfter in listOf("86400", "9300000000000000")) {
+                answer(HttpStatusCode.TooManyRequests, retryAfter)
+                stoptimes()
+                now += MAX_UPSTREAM_PAUSE.inWholeMilliseconds - 1
+                assertFailsWith<UpstreamPausedException> { stoptimes() }
+                now += 1
+                assertEquals(200, stoptimes().status.value)
+            }
+        }
+
+    @Test
+    fun `the other failures are logged without a pause, not the errors of MOTIS`() =
         runBlocking {
             answer(HttpStatusCode.BadGateway)
+            answer(HttpStatusCode.GatewayTimeout)
+            // MOTIS answers a request it cannot handle with a 500 and an error body: not a server down
+            answer(HttpStatusCode.InternalServerError)
             answer(HttpStatusCode.NotFound)
             assertEquals(502, stoptimes().status.value)
+            assertEquals(504, stoptimes().status.value)
+            assertEquals(500, stoptimes().status.value)
             assertEquals(404, stoptimes().status.value)
             assertEquals(200, stoptimes().status.value)
 
-            assertEquals(listOf("UPSTREAM_ERROR: MOTIS stoptimes: HTTP status 502"), logs)
+            assertEquals(listOf("UPSTREAM_ERROR: MOTIS stoptimes: HTTP status 502", "UPSTREAM_ERROR: MOTIS stoptimes: HTTP status 504"), logs)
         }
 
     @Test
-    fun `a request without response is logged and its exception kept`() =
+    fun `a request without response is logged, its exception as the cause`() =
         runBlocking {
             answers += { throw IOException("connection reset") }
-            assertFailsWith<IOException> { stoptimes() }
+            val failure = assertFailsWith<UpstreamUnansweredException> { stoptimes() }
 
+            assertIs<IOException>(failure.cause)
             assertEquals(listOf("UPSTREAM_ERROR: MOTIS stoptimes: no response (IOException)"), logs)
         }
 

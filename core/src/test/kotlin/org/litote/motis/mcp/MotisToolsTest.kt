@@ -187,8 +187,8 @@ class MotisToolsTest {
             MockMotis { request ->
                 when {
                     request.url.encodedPath != "/api/v1/reverse-geocode" -> respondJson(fixture(FIXTURES.getValue(request.url.encodedPath)))
-                    // a MOTIS failure (not a 429 nor a 503, which pause the calls: UpstreamGuardTest), then no place there
-                    reverseCalls++ == 0 -> respondJson("", HttpStatusCode.BadGateway)
+                    // a MOTIS failure (a 503 without Retry-After: the next calls go on, UpstreamGuardTest), then no place there
+                    reverseCalls++ == 0 -> respondJson("", HttpStatusCode.ServiceUnavailable)
                     reverseCalls == 2 -> respondJson("[]")
                     else -> respondJson(fixture("reverse"))
                 }
@@ -1924,7 +1924,7 @@ class MotisToolsTest {
         val motis =
             MockMotis { request ->
                 when {
-                    // not a 429 nor a 503, which pause the calls (UpstreamGuardTest)
+                    // not a 429, which pauses the calls (UpstreamGuardTest)
                     request.url.encodedPath == "/api/v1/geocode" && request.url.parameters["type"] == null ->
                         respondJson("", HttpStatusCode.BadGateway)
                     request.url.encodedPath == "/api/v1/geocode" ->

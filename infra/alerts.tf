@@ -7,10 +7,10 @@
 #     pseudonym of the client, no IP address)
 #   - problem report: a problem reported from a view or the web chat (ProblemReports.kt), to read in the bucket of
 #     reports.tf; not an abuse, but the same alarm
-#   - upstream error: requests to MOTIS (Transitous) failed (429, 5xx, no response), from 5 in 5 minutes: a server
-#     down or overloaded, one failure now and then is not worth an e-mail
-#   - upstream paused: MOTIS asked to slow down (429 or 503), its calls paused for its Retry-After (logged once per
-#     pause and per instance): the load sent to it is too high
+#   - upstream error: requests to MOTIS (Transitous) failed (429, 502, 503, 504, no response), from 5 in 5 minutes: a
+#     server down or overloaded, one failure now and then is not worth an e-mail
+#   - upstream paused: MOTIS asked to slow down (429, or 503 with a Retry-After), its calls paused for its Retry-After
+#     (logged once per pause and per instance): the load sent to it is too high
 
 locals {
   alarm_namespace = var.name
@@ -37,13 +37,13 @@ locals {
       marker      = "UPSTREAM_ERROR"
       metric      = "UpstreamErrors"
       threshold   = 5
-      description = "Requests to MOTIS (${var.motis_base_url}) failed (429, 5xx, no response): see the logs of ${aws_cloudwatch_log_group.lambda.name}."
+      description = "Requests to MOTIS (${var.motis_base_url}) failed (429, 502, 503, 504, no response): see the logs of ${aws_cloudwatch_log_group.lambda.name}."
     }
     upstream-paused = {
       marker      = "UPSTREAM_PAUSED"
       metric      = "UpstreamPaused"
       threshold   = 1
-      description = "MOTIS (${var.motis_base_url}) asked to slow down (429 or 503): its calls were paused. Lower the load sent to it (rate_limit_per_minute, reserved_concurrency)."
+      description = "MOTIS (${var.motis_base_url}) asked to slow down (429, or 503 with a Retry-After): its calls were paused. Lower the load sent to it: reserved_concurrency (the tool calls calling it at once)."
     }
   }
 }
