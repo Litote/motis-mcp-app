@@ -13,6 +13,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.time.Instant
 
+private val json = Json { ignoreUnknownKeys = true }
+
 class TrainEndTest {
     private fun at(hhmm: String) = Instant.parse("2026-11-30T$hhmm:00Z")
 
@@ -105,7 +107,7 @@ class TrainEndTest {
     @Test
     fun `ends the next stops of a train of a board at its announced destination`() {
         val fixture = TrainEndTest::class.java.getResource("/motis/stoptimes.json")!!.readText()
-        val body = Json { ignoreUnknownKeys = true }.decodeFromString(TimetableClient.StoptimesResponseBody.serializer(), fixture)
+        val body = json.decodeFromString(TimetableClient.StoptimesResponseBody.serializer(), fixture)
         // the destination is also the end of the trip for MOTIS, its next stops going on (November 2026)
         val train: StopTime = body.stopTimes.first().copy(headsign = "MARSEILLE-SAINT-CHARLES", tripTo = marseille, nextStops = loop)
 
