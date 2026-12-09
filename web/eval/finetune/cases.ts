@@ -24,7 +24,16 @@ export interface Case {
     | "departures"
     | "departures_mode"
     | "ambiguous_city"
-    | "ambiguous_ask";
+    | "ambiguous_ask"
+    | "explore_area"
+    | "explore_modes"
+    | "route_details"
+    | "reachability"
+    | "trip_details"
+    | "rentals"
+    | "search_places"
+    | "data_sources"
+    | "server_info";
   lang: Lang;
   prompt: string;
   /** Current date and time given to the model (system prompt). */
@@ -35,6 +44,11 @@ export interface Case {
    * The prompt of `ambiguous_city` is written once the candidates are known (see [ambiguousCityPrompt]).
    */
   ambiguous?: { name: string; city?: string };
+  /**
+   * The prompt of a question told from the result of the first call (route_details: a line of explore_area,
+   * trip_details: a departure), written once it is known.
+   */
+  promptOf?: (values: Record<string, string>) => string;
 }
 
 /** Pseudo-random numbers from [seed] (mulberry32): the same data for the same seed. */
@@ -228,8 +242,151 @@ export function ambiguousCityPrompt(lang: Lang, stop: string, city: string): str
   return AMBIGUOUS_CITY[lang].replace("{stop}", stop).replace("{city}", city);
 }
 
+/** [template] with [values] ("de le Capitole" said "du Capitole"). */
 const fill = (template: string, values: Record<string, string>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? `{${key}}`);
+  template
+    .replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? `{${key}}`)
+    .replace(/\b(de|à) le /g, (_, word: string) => (word === "de" ? "du " : "au "));
+
+/**
+ * Cities of the questions about an area (not those of the evaluation): a place in the center and the modes of their
+ * lines (for route_details and the lines of a mode).
+ */
+const CITIES: { city: string; spots: string[]; modes: ("TRAM" | "SUBWAY" | "BUS")[] }[] = [
+  { city: "Strasbourg", spots: ["la place Kléber", "Homme de Fer", "la gare de Strasbourg"], modes: ["TRAM", "BUS"] },
+  { city: "Montpellier", spots: ["la place de la Comédie", "Corum", "la gare Saint-Roch"], modes: ["TRAM", "BUS"] },
+  { city: "Bordeaux", spots: ["la place de la Victoire", "Quinconces", "la gare Saint-Jean"], modes: ["TRAM", "BUS"] },
+  { city: "Nantes", spots: ["Commerce", "la place Royale", "la gare de Nantes"], modes: ["TRAM", "BUS"] },
+  { city: "Grenoble", spots: ["la place Victor Hugo", "Notre-Dame Musée", "la gare de Grenoble"], modes: ["TRAM", "BUS"] },
+  { city: "Toulouse", spots: ["le Capitole", "Jean Jaurès", "la gare Matabiau"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Lille", spots: ["la Grand-Place", "Rihour", "la gare Lille Flandres"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Marseille", spots: ["le Vieux-Port", "Castellane", "la gare Saint-Charles"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Nice", spots: ["la place Masséna", "Jean Médecin", "la gare de Nice Ville"], modes: ["TRAM", "BUS"] },
+  { city: "Rennes", spots: ["République", "Sainte-Anne", "la gare de Rennes"], modes: ["SUBWAY", "BUS"] },
+  { city: "Berlin", spots: ["Alexanderplatz", "Potsdamer Platz", "Hackescher Markt"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "München", spots: ["Marienplatz", "Stachus", "Odeonsplatz"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Amsterdam", spots: ["Dam", "Leidseplein", "Museumplein"], modes: ["TRAM", "SUBWAY", "BUS"] },
+  { city: "Bruxelles", spots: ["la Grand-Place", "la Bourse", "Porte de Namur"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Barcelona", spots: ["Plaça de Catalunya", "Sagrada Família", "Passeig de Gràcia"], modes: ["SUBWAY", "BUS"] },
+  { city: "Milano", spots: ["Piazza del Duomo", "Cadorna", "Porta Venezia"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Wien", spots: ["Stephansplatz", "Karlsplatz", "Schwedenplatz"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Zürich", spots: ["Paradeplatz", "Bellevue", "Central"], modes: ["TRAM", "BUS"] },
+  { city: "Lisboa", spots: ["Rossio", "Marquês de Pombal", "Cais do Sodré"], modes: ["SUBWAY", "TRAM", "BUS"] },
+  { city: "Porto", spots: ["Avenida dos Aliados", "Trindade", "São Bento"], modes: ["SUBWAY", "BUS"] },
+  { city: "Genève", spots: ["Plainpalais", "Bel-Air", "Cornavin"], modes: ["TRAM", "BUS"] },
+  { city: "Köln", spots: ["Neumarkt", "Dom/Hbf", "Rudolfplatz"], modes: ["TRAM", "BUS"] },
+];
+
+/** A spot of a city without its French article, as a name: "la place Kléber" → "Place Kléber". */
+const bare = (spot: string) => {
+  const name = spot.replace(/^(la |le |l')/, "");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+/** Names of the modes in the questions, by language: singular and plural. */
+const MODE_NAMES: Record<Lang, Record<"TRAM" | "SUBWAY" | "BUS", [string, string]>> = {
+  fr: { TRAM: ["tram", "tram"], SUBWAY: ["métro", "métro"], BUS: ["bus", "bus"] },
+  en: { TRAM: ["tram", "tram"], SUBWAY: ["metro", "metro"], BUS: ["bus", "bus"] },
+  de: { TRAM: ["Straßenbahn", "Straßenbahn"], SUBWAY: ["U-Bahn", "U-Bahn"], BUS: ["Bus", "Bus"] },
+  es: { TRAM: ["tranvía", "tranvía"], SUBWAY: ["metro", "metro"], BUS: ["autobús", "autobús"] },
+  it: { TRAM: ["tram", "tram"], SUBWAY: ["metro", "metropolitana"], BUS: ["autobus", "autobus"] },
+  nl: { TRAM: ["tram", "tram"], SUBWAY: ["metro", "metro"], BUS: ["bus", "bus"] },
+  pt: { TRAM: ["elétrico", "elétrico"], SUBWAY: ["metro", "metro"], BUS: ["autocarro", "autocarro"] },
+};
+
+const EXPLORE_AREA: Record<Lang, string[]> = {
+  fr: ["Quelles lignes passent autour de {spot} à {city} ?", "Quels arrêts et quelles lignes y a-t-il près de {spot}, à {city} ?", "Montre-moi les transports autour de {spot} à {city}"],
+  en: ["Which lines run around {bare} in {city}?", "What stops and lines are there near {bare}, {city}?", "Show me the public transport around {bare} in {city}"],
+  de: ["Welche Linien fahren rund um {bare} in {city}?", "Welche Haltestellen und Linien gibt es bei {bare} in {city}?"],
+  es: ["¿Qué líneas pasan cerca de {bare} en {city}?", "¿Qué paradas y líneas hay alrededor de {bare}, en {city}?"],
+  it: ["Quali linee passano intorno a {bare} a {city}?", "Quali fermate e linee ci sono vicino a {bare}, a {city}?"],
+  nl: ["Welke lijnen rijden rond {bare} in {city}?", "Welke haltes en lijnen zijn er bij {bare} in {city}?"],
+  pt: ["Que linhas passam perto de {bare} em {city}?", "Que paragens e linhas há à volta de {bare}, em {city}?"],
+};
+
+/** The lines of a mode around a place: with a radius ({km}) or not. */
+const EXPLORE_MODES: Record<Lang, [string, string]> = {
+  fr: ["Quelles lignes de {mode} passent à moins de {km} km de {spot} à {city} ?", "Quels arrêts de {mode} y a-t-il près de {spot}, à {city} ?"],
+  en: ["Which {mode} lines run within {km} km of {bare} in {city}?", "Which {mode} stops are there near {bare}, {city}?"],
+  de: ["Welche {mode}linien fahren im Umkreis von {km} km um {bare} in {city}?", "Welche {mode}haltestellen gibt es bei {bare} in {city}?"],
+  es: ["¿Qué líneas de {mode} pasan a menos de {km} km de {bare} en {city}?", "¿Qué paradas de {mode} hay cerca de {bare}, en {city}?"],
+  it: ["Quali linee di {mode} passano entro {km} km da {bare} a {city}?", "Quali fermate di {mode} ci sono vicino a {bare}, a {city}?"],
+  nl: ["Welke {mode}lijnen rijden binnen {km} km van {bare} in {city}?", "Welke {mode}haltes zijn er bij {bare} in {city}?"],
+  pt: ["Que linhas de {mode} passam a menos de {km} km de {bare} em {city}?", "Que paragens de {mode} há perto de {bare}, em {city}?"],
+};
+
+/** A line of a mode ({mode} {line}) in a city: explore_area of the mode, then route_details of the line. */
+const ROUTE_DETAILS: Record<Lang, string[]> = {
+  fr: ["Montre-moi la ligne {line} du {mode} de {city} sur une carte", "Par où passe le {mode} {line} à {city} ?", "Quels arrêts dessert la ligne {line} du {mode} à {city} ?"],
+  en: ["Show me {mode} line {line} in {city} on a map", "Where does the {line} {mode} go in {city}?", "Which stops does {mode} line {line} serve in {city}?"],
+  de: ["Zeig mir die {mode} {line} in {city} auf der Karte", "Welche Haltestellen hat die {mode} {line} in {city}?"],
+  es: ["Muéstrame la línea {line} del {mode} de {city} en un mapa", "¿Por dónde pasa el {mode} {line} en {city}?"],
+  it: ["Mostrami la linea {line} del {mode} di {city} sulla mappa", "Dove passa il {mode} {line} a {city}?"],
+  nl: ["Laat {mode}lijn {line} in {city} op de kaart zien", "Welke haltes heeft {mode} {line} in {city}?"],
+  pt: ["Mostra-me a linha {line} do {mode} de {city} no mapa", "Por onde passa o {mode} {line} em {city}?"],
+};
+
+const REACHABILITY: Record<Lang, string[]> = {
+  fr: ["Où peut-on aller en {min} minutes en transports depuis {spot} à {city} ?", "Jusqu'où puis-je aller en {min} min depuis {spot}, à {city} ?"],
+  en: ["Where can I go in {min} minutes by public transport from {bare} in {city}?", "How far can I get within {min} min from {bare}, {city}?"],
+  de: ["Wohin komme ich in {min} Minuten mit den Öffis von {bare} in {city}?", "Wie weit komme ich in {min} Minuten ab {bare} in {city}?"],
+  es: ["¿Adónde puedo ir en {min} minutos en transporte público desde {bare} en {city}?"],
+  it: ["Dove posso arrivare in {min} minuti con i mezzi da {bare} a {city}?"],
+  nl: ["Waar kom ik in {min} minuten met het OV vanaf {bare} in {city}?"],
+  pt: ["Onde posso ir em {min} minutos de transportes desde {bare} em {city}?"],
+};
+
+/** The stops of the next train from a station to a destination: departures, then trip_details of its trip. */
+const TRIP_DETAILS: Record<Lang, string[]> = {
+  fr: ["Quels arrêts dessert le prochain train de {stop} vers {dest} ?", "Où s'arrête le prochain train pour {dest} au départ de {stop} ?"],
+  en: ["Which stops does the next train from {stop} to {dest} serve?", "Where does the next train to {dest} from {stop} stop?"],
+  de: ["Wo hält der nächste Zug von {stop} nach {dest}?"],
+  es: ["¿En qué paradas para el próximo tren de {stop} a {dest}?"],
+  it: ["Dove ferma il prossimo treno da {stop} per {dest}?"],
+  nl: ["Waar stopt de volgende trein van {stop} naar {dest}?"],
+  pt: ["Onde para o próximo comboio de {stop} para {dest}?"],
+};
+
+const RENTALS: Record<Lang, string[]> = {
+  fr: ["Vélos en libre-service près de {spot} à {city}", "Y a-t-il des trottinettes à louer autour de {spot}, à {city} ?", "Où trouver un vélo partagé près de {spot} à {city} ?"],
+  en: ["Shared bikes near {bare} in {city}", "Are there scooters to rent around {bare}, {city}?", "Where can I find a shared bike near {bare} in {city}?"],
+  de: ["Leihräder in der Nähe von {bare} in {city}", "Gibt es E-Scooter zum Mieten bei {bare} in {city}?"],
+  es: ["Bicicletas compartidas cerca de {bare} en {city}", "¿Hay patinetes de alquiler cerca de {bare}, en {city}?"],
+  it: ["Bici in condivisione vicino a {bare} a {city}", "Ci sono monopattini a noleggio vicino a {bare}, a {city}?"],
+  nl: ["Deelfietsen bij {bare} in {city}", "Zijn er deelsteps te huur bij {bare} in {city}?"],
+  pt: ["Bicicletas partilhadas perto de {bare} em {city}", "Há trotinetes para alugar perto de {bare}, em {city}?"],
+};
+
+/** Places searched themselves: the id of a stop ({stop}) or the stations of a city ({city}). */
+const SEARCH_PLACES: Record<Lang, [string, string]> = {
+  fr: ["Quel est l'identifiant de l'arrêt {stop} ?", "Quelles gares y a-t-il à {city} ?"],
+  en: ["What is the stop id of {stop}?", "Which stations are there in {city}?"],
+  de: ["Was ist die Haltestellen-ID von {stop}?", "Welche Bahnhöfe gibt es in {city}?"],
+  es: ["¿Cuál es el identificador de la parada {stop}?", "¿Qué estaciones hay en {city}?"],
+  it: ["Qual è l'identificativo della fermata {stop}?", "Quali stazioni ci sono a {city}?"],
+  nl: ["Wat is de halte-ID van {stop}?", "Welke stations zijn er in {city}?"],
+  pt: ["Qual é o identificador da paragem {stop}?", "Que estações há em {city}?"],
+};
+
+const DATA_SOURCES: Record<Lang, string[]> = {
+  fr: ["Qui fournit les données de transport à {city} ?", "Sous quelle licence sont les horaires des transports de {city} ?", "Quels opérateurs et quelles sources de données couvrent {city} ?"],
+  en: ["Who provides the transit data in {city}?", "Under which license are the timetables of {city}?", "Which operators and data feeds cover {city}?"],
+  de: ["Woher kommen die Fahrplandaten in {city}?", "Welche Verkehrsbetriebe und Datenquellen decken {city} ab?"],
+  es: ["¿De dónde vienen los datos de transporte de {city}?", "¿Qué operadores y fuentes de datos cubren {city}?"],
+  it: ["Da dove vengono i dati dei trasporti di {city}?", "Quali operatori e fonti di dati coprono {city}?"],
+  nl: ["Waar komen de OV-gegevens van {city} vandaan?", "Welke vervoerders en databronnen dekken {city}?"],
+  pt: ["De onde vêm os dados de transportes de {city}?", "Que operadores e fontes de dados cobrem {city}?"],
+};
+
+const SERVER_INFO: Record<Lang, string[]> = {
+  fr: ["Le serveur a-t-il des données en temps réel ?", "Ce serveur MOTIS donne-t-il les vélos partagés ?", "Quelles sont les limites de ce serveur ?"],
+  en: ["Does the server have real-time data?", "Which MOTIS version runs here, and does it have shared mobility?", "What are the limits of this server?"],
+  de: ["Hat der Server Echtzeitdaten?", "Welche MOTIS-Version läuft auf dem Server?"],
+  es: ["¿El servidor tiene datos en tiempo real?", "¿Qué versión de MOTIS usa el servidor?"],
+  it: ["Il server ha dati in tempo reale?", "Quale versione di MOTIS usa il server?"],
+  nl: ["Heeft de server realtimegegevens?", "Welke MOTIS-versie draait de server?"],
+  pt: ["O servidor tem dados em tempo real?", "Que versão do MOTIS usa o servidor?"],
+};
 
 /** `YYYY-MM-DD` of [date] in [tz], and its day of the week. */
 function localDay(date: Date, tz: string): { iso: string; weekday: number } {
@@ -255,16 +412,26 @@ const LANGS: Lang[] = ["fr", "fr", "fr", "en", "en", "de", "es", "it", "nl", "pt
 export function cases(count: number, seed: number, start: Date = new Date()): Case[] {
   const rnd = random(seed);
   const kinds: [Case["kind"], number][] = [
-    ["arrive_by", 0.12],
-    ["depart_at", 0.14],
-    ["journey", 0.12],
-    ["wheelchair", 0.06],
-    ["whole_day", 0.1],
-    ["last_evening", 0.06],
-    ["departures", 0.12],
-    ["departures_mode", 0.08],
-    ["ambiguous_city", 0.12],
-    ["ambiguous_ask", 0.08],
+    // the questions of plan_journey and departures (the most common), then those of the other tools
+    ["arrive_by", 0.07],
+    ["depart_at", 0.08],
+    ["journey", 0.07],
+    ["wheelchair", 0.04],
+    ["whole_day", 0.06],
+    ["last_evening", 0.04],
+    ["departures", 0.07],
+    ["departures_mode", 0.05],
+    ["ambiguous_city", 0.07],
+    ["ambiguous_ask", 0.05],
+    ["explore_area", 0.06],
+    ["explore_modes", 0.05],
+    ["route_details", 0.05],
+    ["reachability", 0.05],
+    ["trip_details", 0.06],
+    ["rentals", 0.05],
+    ["search_places", 0.04],
+    ["data_sources", 0.03],
+    ["server_info", 0.01],
   ];
   const kindOf = () => {
     let r = rnd();
@@ -318,6 +485,56 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         const prompt = kind === "ambiguous_ask" ? fill(pick(rnd, DEPARTURES[lang]), { stop }) : "";
         return { id, kind, lang, now: start, prompt, call: { tool: "departures", args: { stop, language: lang } }, ambiguous: { name: stop } };
       }
+    }
+    const area = pick(rnd, CITIES);
+    const spot = pick(rnd, area.spots);
+    // the place as an argument: the spot and its city (the spot alone is ambiguous)
+    const place = `${bare(spot)}, ${area.city}`;
+    const at = { spot: lang === "fr" ? spot : bare(spot), bare: bare(spot), city: area.city };
+    switch (kind) {
+      case "explore_area":
+        return { id, kind, lang, now: start, prompt: fill(pick(rnd, EXPLORE_AREA[lang]), at), call: { tool: "explore_area", args: { place, language: lang } } };
+      case "explore_modes": {
+        const mode = pick(rnd, area.modes);
+        const km = pick(rnd, [1, 2, 3, 5]);
+        const radius = rnd() < 0.6;
+        const prompt = fill(EXPLORE_MODES[lang][radius ? 0 : 1], { ...at, mode: MODE_NAMES[lang][mode][1], km: String(km) });
+        return { id, kind, lang, now: start, prompt, call: { tool: "explore_area", args: { place, ...(radius ? { radiusKm: km } : {}), modes: [mode], language: lang } } };
+      }
+      case "route_details": {
+        const mode = pick(rnd, area.modes.filter((m) => m !== "BUS"));
+        const template = pick(rnd, ROUTE_DETAILS[lang]);
+        return {
+          id, kind, lang, now: start, prompt: "",
+          call: { tool: "explore_area", args: { place: area.city, radiusKm: 5, modes: [mode], language: lang } },
+          promptOf: (values) => fill(template, { city: area.city, mode: MODE_NAMES[lang][mode][0], line: values.line }),
+        };
+      }
+      case "reachability": {
+        const min = pick(rnd, [10, 15, 20, 30, 45, 60]);
+        const prompt = fill(pick(rnd, REACHABILITY[lang]), { ...at, min: String(min) });
+        return { id, kind, lang, now: start, prompt, call: { tool: "reachability", args: { place, maxTravelTimeMinutes: min, language: lang } } };
+      }
+      case "trip_details": {
+        const stop = pick(rnd, STATIONS);
+        const template = pick(rnd, TRIP_DETAILS[lang]);
+        return {
+          id, kind, lang, now: start, prompt: "", call: { tool: "departures", args: { stop, language: lang } },
+          promptOf: (values) => fill(template, { stop, dest: values.dest }),
+        };
+      }
+      case "rentals":
+        return { id, kind, lang, now: start, prompt: fill(pick(rnd, RENTALS[lang]), at), call: { tool: "rentals", args: { place, language: lang } } };
+      case "search_places": {
+        const station = rnd() < 0.5;
+        const text = station ? pick(rnd, STATIONS) : area.city;
+        const prompt = fill(SEARCH_PLACES[lang][station ? 0 : 1], { stop: text, city: text });
+        return { id, kind, lang, now: start, prompt, call: { tool: "search_places", args: { text, language: lang } } };
+      }
+      case "data_sources":
+        return { id, kind, lang, now: start, prompt: fill(pick(rnd, DATA_SOURCES[lang]), at), call: { tool: "data_sources", args: { place: area.city } } };
+      case "server_info":
+        return { id, kind, lang, now: start, prompt: pick(rnd, SERVER_INFO[lang]), call: { tool: "server_info", args: {} } };
     }
   });
 }
