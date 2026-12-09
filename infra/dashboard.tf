@@ -105,7 +105,7 @@ resource "aws_cloudwatch_log_metric_filter" "tool_duration" {
 }
 
 resource "aws_cloudwatch_dashboard" "lambda" {
-  depends_on = [aws_cloudwatch_log_metric_filter.cold_start, aws_cloudwatch_log_metric_filter.tool_duration]
+  depends_on = [aws_cloudwatch_log_metric_filter.cold_start, aws_cloudwatch_log_metric_filter.tool_duration, aws_cloudwatch_log_metric_filter.upstream_requests, aws_cloudwatch_log_metric_filter.abuse]
 
   dashboard_name = var.name
   dashboard_body = jsonencode({
@@ -256,7 +256,7 @@ resource "aws_cloudwatch_dashboard" "lambda" {
         type   = "metric"
         x      = 0
         y      = 34
-        width  = 24
+        width  = 12
         height = 6
         properties = {
           title  = "Errors"
@@ -273,6 +273,28 @@ resource "aws_cloudwatch_dashboard" "lambda" {
             ["AWS/Lambda", "Throttles", "FunctionName", aws_lambda_function.mcp.function_name, { label = "Throttles" }],
           ]
           yAxis = { left = { min = 0 } }
+        }
+      },
+      # Requests to MOTIS (Transitous) of the tool calls (alerts.tf): sent, failed (429, 502, 503, 504, no response), and
+      # the pauses of the calls asked by MOTIS (429, or 503 with a Retry-After, UpstreamGuard.kt)
+      {
+        type   = "metric"
+        x      = 12
+        y      = 34
+        width  = 12
+        height = 6
+        properties = {
+          title  = "Requests to MOTIS (Transitous)"
+          region = var.aws_region
+          view   = "timeSeries"
+          period = local.dashboard_period
+          stat   = "Sum"
+          metrics = [
+            [local.alarm_namespace, "UpstreamRequests", { label = "Requests" }],
+            [local.alarm_namespace, "UpstreamErrors", { label = "Failed", yAxis = "right" }],
+            [local.alarm_namespace, "UpstreamPaused", { label = "Pauses", yAxis = "right" }],
+          ]
+          yAxis = { left = { min = 0 }, right = { min = 0 } }
         }
       },
       # Capacity of the table of the SNCF trains (feeds.tf): the units consumed a second, on average over each period,

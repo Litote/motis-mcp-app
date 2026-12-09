@@ -1,0 +1,123 @@
+package org.litote.motis.mcp
+
+import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.plugin
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.http.HttpHeaders
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+private val logger = KotlinLogging.logger {}
+
+/** Markers of the log lines counted by the CloudWatch metric filters of the alarms (infra/alerts.tf). */
+internal const val UPSTREAM_ERROR_MARKER = "UPSTREAM_ERROR"
+internal const val UPSTREAM_PAUSED_MARKER = "UPSTREAM_PAUSED"
+
+/** Pause of the calls after a 429 or a 503 without a `Retry-After`. */
+internal val DEFAULT_UPSTREAM_PAUSE = 30.seconds
+
+/** Longest pause of the calls, whatever the `Retry-After` asks: the server is tried again by then. */
+internal val MAX_UPSTREAM_PAUSE = 10.minutes
+
+/** A failure of a request seen by an [UpstreamGuard], already logged by it. */
+sealed class UpstreamGuardException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+/** A request not sent: the server asked to slow down, the calls are paused for [retryAfterSeconds]. */
+class UpstreamPausedException(val server: String, val retryAfterSeconds: Long) :
+    UpstreamGuardException("$server calls paused for $retryAfterSeconds s: the server asked to slow down")
+
+/** A request without response (network error, timeout), its exception as [cause]. */
+class UpstreamUnansweredException(server: String, endpoint: String, cause: Exception) :
+    UpstreamGuardException("$server $endpoint: no response ($cause)", cause)
+
+/** Statuses of a server unavailable or overloaded, counted as failures: not its other errors (a 500 of MOTIS answers a request it cannot handle). */
+private val FAILURE_STATUSES = setOf(429, 502, 503, 504)
+
+/**
+ * Circuit breaker of the calls to a server ([server], e.g. MOTIS): when it asks to slow down, its calls are paused for
+ * the time of its `Retry-After` (seconds or HTTP date; [defaultPause] when 0 or in the past, at most [maxPause]): the
+ * requests of the pause fail at once with an [UpstreamPausedException], without being sent. It asks to slow down by a
+ * 429 (rate limit), or by a 503 with a `Retry-After` (overloaded): a 503 without one is a failure of a moment, like a
+ * 502, which does not stop the other calls (an optional request failed, e.g. a reverse geocoding, does not fail the
+ * next tool calls). The server is not retried by this client: a tool call fails, and the model or the user retries later.
+ *
+ * The pause is in memory, per process (per Lambda instance): each instance learns it from its own next request. The
+ * concurrent requests are bounded by the engine (see [upstreamLimits]).
+ *
+ * Logged with a marker counted by an alarm (no argument of the request, only its [endpoint]):
+ * - [UPSTREAM_ERROR_MARKER]: each failed request (429, 502, 503, 504, no response, thrown as an
+ *   [UpstreamUnansweredException]);
+ * - [UPSTREAM_PAUSED_MARKER]: each start of a pause.
+ */
+internal class UpstreamGuard(
+    private val server: String,
+    private val endpoint: (HttpRequestBuilder) -> String,
+    private val defaultPause: Duration = DEFAULT_UPSTREAM_PAUSE,
+    private val maxPause: Duration = MAX_UPSTREAM_PAUSE,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val log: (String) -> Unit = { message -> logger.warn { message } },
+) {
+    /** End of the pause (epoch milliseconds), in the past when the calls are not paused. */
+    private val pausedUntil = AtomicLong(0)
+
+    /** Installs the guard on [client], before the interceptors installed later (a request not sent is not measured). */
+    fun install(client: HttpClient): HttpClient =
+        client.apply {
+            plugin(HttpSend).intercept { request ->
+                checkNotPaused()
+                val name = endpoint(request)
+                val call =
+                    try {
+                        execute(request)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log("$UPSTREAM_ERROR_MARKER: $server $name: no response (${e::class.simpleName})")
+                        throw UpstreamUnansweredException(server, name, e)
+                    }
+                answered(name, call.response.status.value, call.response.headers[HttpHeaders.RetryAfter])
+                call
+            }
+        }
+
+    private fun checkNotPaused() {
+        val now = clock()
+        val until = pausedUntil.get()
+        if (now < until) throw UpstreamPausedException(server, (until - now + 999) / 1000)
+    }
+
+    private fun answered(name: String, status: Int, retryAfter: String?) {
+        if (status !in FAILURE_STATUSES) return
+        log("$UPSTREAM_ERROR_MARKER: $server $name: HTTP status $status")
+        if (status == 429 || (status == 503 && retryAfter != null)) pause(name, status, retryAfter)
+    }
+
+    private fun pause(name: String, status: Int, retryAfter: String?) {
+        val now = clock()
+        val asked = retryAfter?.let { retryAfterMillis(it, now) }?.takeIf { it > 0 } ?: defaultPause.inWholeMilliseconds
+        val pause = asked.coerceAtMost(maxPause.inWholeMilliseconds)
+        val until = now + pause
+        val previous = pausedUntil.getAndAccumulate(until, ::maxOf)
+        // logged once per pause: the concurrent requests answered the same are in the same pause
+        if (previous <= now) log("$UPSTREAM_PAUSED_MARKER: $server $name answered HTTP status $status: calls paused for ${(pause + 999) / 1000} s")
+    }
+
+    companion object {
+        /** The delay of a `Retry-After` (seconds, or an HTTP date) from [now], null when unreadable. */
+        internal fun retryAfterMillis(value: String, now: Long): Long? {
+            val text = value.trim()
+            // bounded before the conversion: a huge value does not overflow to a short pause
+            text.toLongOrNull()?.let { return if (it >= 0) it.coerceAtMost(Long.MAX_VALUE / 1000) * 1000 else null }
+            return runCatching { ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() - now }
+                .getOrNull()
+                ?.coerceAtLeast(0)
+        }
+    }
+}

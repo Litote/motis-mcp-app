@@ -118,6 +118,11 @@ The [Transitous usage policy](https://transitous.org/api/) requires a way of con
 `MOTIS_APP_CONTACT` (e-mail address or website URL) is mandatory with Transitous. With another MOTIS server
 (`MOTIS_BASE_URL`), it is optional: the website of the project is sent instead.
 
+The server spares the MOTIS server: at most 16 requests to it at once, and when it asks to slow down, by a 429 (rate
+limit) or a 503 with a `Retry-After` (overloaded), no request to it for the time of its `Retry-After` (30 s without one,
+10 min at most), the tool calls failing at once with an error asking to retry. Each failed request and each pause is logged as a warning, with the
+markers `UPSTREAM_ERROR` and `UPSTREAM_PAUSED`.
+
 ```bash
 # stdio (Claude Desktop, Claude Code…)
 docker run -i --rm -e MOTIS_APP_CONTACT=you@example.org ghcr.io/litote/motis-mcp-app

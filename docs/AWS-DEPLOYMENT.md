@@ -90,7 +90,7 @@ GitHub configuration:
 | variable (optional)          | `RESERVED_CONCURRENCY`                          | default 10; `-1` while the account concurrency quota is below 20 (new accounts: 10) |
 | variable (optional)          | `MONTHLY_BUDGET_USD`                            | monthly budget of the kill switch, default 20, see [Budget and kill switch](#budget-and-kill-switch) |
 | variable (optional)          | `BUDGET_ALERT_EMAIL`                            | e-mail address of the budget and abuse alerts        |
-| variable (optional)          | `RATE_LIMIT_PER_MINUTE`                         | tool calls a minute of a client, default 30, `0`: no limit, see [Abuse protection](#abuse-protection) |
+| variable (optional)          | `RATE_LIMIT_PER_MINUTE`                         | tool calls a minute of a client, default 100, `0`: no limit, see [Abuse protection](#abuse-protection) |
 | environment                  | `production`                                    | deployment branch policy: `main` only                |
 
 The endpoint uses the **stateless** Streamable HTTP mode: successive requests of a client may reach different Lambda
@@ -300,22 +300,34 @@ the [kill switch](#budget-and-kill-switch), the Lambda checks each request befor
   `terraform apply -replace=random_password.origin_secret` (the requests fail until the distribution is deployed, a
   few minutes).
 - **Rate limit**: the tool calls (`tools/call`) of a client above `rate_limit_per_minute` a minute (GitHub variable
-  `RATE_LIMIT_PER_MINUTE`, default 30, `0`: no limit) get a tool error asking to retry, before any MOTIS call. The
+  `RATE_LIMIT_PER_MINUTE`, default 100, `0`: no limit) get a tool error asking to retry, before any MOTIS call. The
   client is the address of `CloudFront-Viewer-Address` (forwarded by the origin request policy), its /64 network for
   IPv6. The counters are in memory, per Lambda instance: the requests of a client are spread over the instances, so
   the effective limit is up to the reserved concurrency times higher, and a cold start resets them. The connectors of
-  Claude.ai and ChatGPT call from their servers: their users share a few addresses, keep the limit wide.
+  Claude.ai and ChatGPT call from their servers: their users share a few addresses, keep the limit wide. The load
+  sent to MOTIS does not depend on it: a Lambda instance runs one tool call at a time, so at most the reserved
+  concurrency of tool calls call MOTIS at once, whatever the number of clients.
+- **MOTIS (Transitous)**: when MOTIS asks to slow down, by a 429 (rate limit) or a 503 with a `Retry-After`
+  (overloaded), its calls are paused for its `Retry-After` (30 s without one or with 0, 10 min at most), per instance: the tool calls fail at once with an error asking to
+  retry, without a request to MOTIS (`UpstreamGuard.kt`). The requests of a process to MOTIS are also bounded to 16 at
+  once (`MAX_REQUESTS_PER_HOST`). A 503 without `Retry-After` is a failure of a moment, like a 502: the calls go on, an
+  optional request failed (e.g. a reverse geocoding) does not fail the next tool calls.
 
 Each rejection is logged with a marker (`ORIGIN_REJECTED` once a minute per instance, `RATE_LIMITED` once per client and
 per minute, with a pseudonym of the client: no IP address), counted by a metric filter (`infra/alerts.tf`). The alarms
 `<name>-origin-rejected` and `<name>-rate-limited` go off at the first one in 5 minutes and notify the SNS topic
-`<name>-alerts`, with an e-mail to `budget_alert_email` (to confirm from the e-mail sent by AWS after the first deploy).
+`<name>-alerts`, like those of MOTIS: `<name>-upstream-paused` (MOTIS asked to slow down, `UPSTREAM_PAUSED` once per
+pause and per instance), `<name>-upstream-error` (5 requests to MOTIS failed in 5 minutes: 429, 502, 503, 504 or no response,
+`UPSTREAM_ERROR`) and `<name>-upstream-requests` (more than `upstream_requests_alarm_per_minute` requests a minute to
+MOTIS on average over 5 minutes, default 300, metric `UpstreamRequests`: the endpoints of MOTIS in the lines of the
+logger `org.litote.motis.mcp.upstream`), with an e-mail to `budget_alert_email` (to confirm from the e-mail sent by AWS after the first deploy).
 A notification is sent when an alarm goes off, not again until it is back to OK.
 
 The dashboard `<name>` (`infra/dashboard.tf`, URL in the output `dashboard_url`) shows the calls, the duration
 (min/average/max), the duration of the tool calls (p50/p95/max, metric `ToolDuration`, see [Log level](#log-level)), the calls and duration by tool and by data source, the requests by MCP method and the connections by client software (Logs Insights tables), the cold starts (count and init duration: a metric filter on the `Init Duration` of the `REPORT` lines of the
-logs, the metric `InitDuration`) and the errors (handler errors, 5xx of the function URL, throttles). It stays in the
-free tier of CloudWatch (3 dashboards, 10 custom metrics and 10 alarms a month: 4 metrics and 2 alarms here).
+logs, the metric `InitDuration`), the errors (handler errors, 5xx of the function URL, throttles) and the requests to
+MOTIS (sent, failed, pauses). The free tier of CloudWatch has 3 dashboards, 10 custom metrics and 10 alarms a month:
+9 metrics and 11 alarms here, the alarm beyond it about 0.10 USD a month.
 
 The metric filters, the alarms, their topic and the dashboard need permissions of the deploy and plan roles created by `bootstrap/`: on
 an account bootstrapped before, run `make bootstrap` before the next deploy.
