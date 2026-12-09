@@ -57,7 +57,7 @@ locals {
     | parse result /(?<state>[\d.]+) of the state/
     | parse result /(?<deferred_writes>\d+) deferred/
     | fields units + coalesce(state, 0) as total
-    | stats count(*) as refreshes, count(units) as published, avg(total) as avg_units, pct(total, 95) as p95_units, max(total) as max_units, sum(deferred_writes) as deferred by feed
+    | stats count(*) as refreshes, count(units) as published, avg(total) as avg_units, pct(total, 95) as p95_units, max(total) as max_units, max(deferred_writes) as max_deferred by feed
     | sort feed
   EOT
 
@@ -341,7 +341,8 @@ resource "aws_cloudwatch_dashboard" "lambda" {
         }
       },
       # By feed: the units of a refresh, against its budget (SncfTrainPublisher.UNITS_PER_REFRESH: 400, whatever the
-      # period of the feed); deferred: writes left to the next refreshes
+      # period of the feed); max_deferred: the most writes left to the next refreshes by one of them (a sum would count a
+      # write deferred again by each refresh until written)
       {
         type   = "log"
         x      = 0
