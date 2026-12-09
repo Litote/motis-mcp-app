@@ -251,6 +251,26 @@
     }
   },
   "meta/muse-ember-1.1:free": {
+    "alerts": {
+      "ok": true,
+      "seconds": 4.3,
+      "date": "2026-12-09"
+    },
+    "ambiguous": {
+      "ok": true,
+      "seconds": 5.5,
+      "date": "2026-12-09"
+    },
+    "arrive_by": {
+      "ok": true,
+      "seconds": 5.1,
+      "date": "2026-12-09"
+    },
+    "data_sources": {
+      "ok": true,
+      "seconds": 8.1,
+      "date": "2026-12-09"
+    },
     "departures": {
       "ok": true,
       "seconds": 4.8,
@@ -260,6 +280,16 @@
       "ok": true,
       "seconds": 13.9,
       "date": "2026-12-08"
+    },
+    "fastest_of_day": {
+      "ok": false,
+      "seconds": 15.3,
+      "date": "2026-12-09"
+    },
+    "local_time": {
+      "ok": true,
+      "seconds": 5.5,
+      "date": "2026-12-09"
     },
     "plan_journey": {
       "ok": true,
@@ -286,10 +316,35 @@
       "seconds": 5.9,
       "date": "2026-12-08"
     },
+    "server_info": {
+      "ok": true,
+      "seconds": 3.6,
+      "date": "2026-12-09"
+    },
+    "station board": {
+      "ok": true,
+      "seconds": 4.9,
+      "date": "2026-12-09"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 4.2,
+      "date": "2026-12-09"
+    },
+    "tram_only": {
+      "ok": true,
+      "seconds": 4.4,
+      "date": "2026-12-09"
+    },
     "trip_details": {
       "ok": true,
       "seconds": 4.6,
       "date": "2026-12-08"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 5.9,
+      "date": "2026-12-09"
     }
   },
   "nvidia/nemotron-3-ultra-550b-a55b:free": {
