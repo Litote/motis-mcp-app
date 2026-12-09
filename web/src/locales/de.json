@@ -133,6 +133,8 @@
   "viewer.unavailable": "Server nicht erreichbar: {error}",
   "viewer.unknown": "Unbekannte Ansicht: {view}",
   "viewer.share": "Teilen",
+  "viewer.hideForm": "Formular ausblenden",
+  "viewer.hideFormTitle": "Nur die Ansicht zeigen, ohne Formular und Optionen",
   "viewer.link": "Link",
   "viewer.copyLink": "Link kopieren",
   "viewer.copied": "Kopiert",

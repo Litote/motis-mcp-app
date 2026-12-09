@@ -133,6 +133,8 @@
   "viewer.unavailable": "Sunucuya ulaşılamıyor: {error}",
   "viewer.unknown": "Bilinmeyen görünüm: {view}",
   "viewer.share": "Paylaş",
+  "viewer.hideForm": "Formu gizle",
+  "viewer.hideFormTitle": "Yalnızca görünümü göster, form ve seçenekler olmadan",
   "viewer.link": "Bağlantı",
   "viewer.copyLink": "Bağlantıyı kopyala",
   "viewer.copied": "Kopyalandı",

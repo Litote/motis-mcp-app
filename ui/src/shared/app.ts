@@ -146,6 +146,8 @@ function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
   }
   if (ctx.displayMode) setDisplayMode(ctx.displayMode, handlers);
   if (PAGE_CONTEXT_KEY in ctx) onPage = ctx[PAGE_CONTEXT_KEY] === true;
+  if (FORM_HIDDEN_CONTEXT_KEY in ctx) formHidden = ctx[FORM_HIDDEN_CONTEXT_KEY] === true;
+  updateFormButton();
   updateShare();
   sendShared();
 }
@@ -175,6 +177,42 @@ export const PAGE_CONTEXT_KEY = "errance/page";
  * call of the page as the view shows it before the user acts in it (with what it resolved: a stop id, the tab of a station…).
  */
 export const SHARED_CONTEXT_KEY = "errance/shared";
+
+/**
+ * The host context key telling that the page of the view (/v) shows the view only, without its form (`form=0`): the view
+ * shows a button to show the form again.
+ */
+export const FORM_HIDDEN_CONTEXT_KEY = "errance/formHidden";
+
+/** Key of the structured content of `ui/update-model-context` asking the page of the view to show its form again. */
+export const SHOW_FORM_CONTEXT_KEY = "errance/showForm";
+
+const formButton = () => document.getElementById("form") as HTMLButtonElement | null;
+
+/** Adds the button of the form to the header of the view, before its share button: hidden until its page hides its form. */
+function addFormButton(): void {
+  const share = shareButton();
+  if (!share || formButton()) return;
+  const button = document.createElement("button");
+  button.id = "form";
+  button.type = "button";
+  button.className = "ghost icon";
+  button.hidden = true;
+  button.title = "Show the form";
+  button.dataset.i18nTitle = "showForm";
+  button.innerHTML =
+    '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  share.before(button);
+}
+
+/** The page of the view shows the view only: its button to show the form. */
+let formHidden = false;
+
+/** Shows the button of the form when the view is on its page without its form, and the page can be told. */
+function updateFormButton(): void {
+  const button = formButton();
+  if (button) button.hidden = !onPage || !formHidden || !connectedApp?.getHostCapabilities()?.updateModelContext?.structuredContent;
+}
 
 /** The tool of each kind of result with a page. */
 const TOOL_OF_KIND: Record<string, string> = {
@@ -248,6 +286,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
     }),
     (message) => setStatus(message),
   );
+  addFormButton();
   // static texts in the language of the browser until the host gives its locale
   translateDocument();
   if (statusEl()?.dataset.kind === "loading") setStatus(t("loading"), "loading");
@@ -308,6 +347,12 @@ export function startView(name: string, handlers: ViewHandlers): App {
     const origin = shareOrigin();
     const url = origin && sharedCall.tool ? shareLink(origin, sharedCall.tool, sharedCall.args, language()) : undefined;
     if (url) app.openLink({ url }).catch(() => window.open(url, "_blank", "noopener"));
+  });
+  // the form of the page asked back: told to the page, which shows it
+  formButton()?.addEventListener("click", () => {
+    app.updateModelContext({ structuredContent: { [SHOW_FORM_CONTEXT_KEY]: true } }).catch(() => {
+      // refused by the host: the page keeps the view only
+    });
   });
   // the links (of the alerts) are opened by the host: the sandbox of the view may block them
   document.addEventListener("click", (event) => {

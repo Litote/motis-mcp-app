@@ -135,6 +135,8 @@
   "viewer.unavailable": "Сервер недоступен: {error}",
   "viewer.unknown": "Неизвестное представление: {view}",
   "viewer.share": "Поделиться",
+  "viewer.hideForm": "Скрыть форму",
+  "viewer.hideFormTitle": "Показать только вид, без формы и параметров",
   "viewer.link": "Ссылка",
   "viewer.copyLink": "Копировать ссылку",
   "viewer.copied": "Скопировано",

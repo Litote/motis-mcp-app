@@ -133,6 +133,8 @@
   "viewer.unavailable": "Servern är inte tillgänglig: {error}",
   "viewer.unknown": "Okänd vy: {view}",
   "viewer.share": "Dela",
+  "viewer.hideForm": "Dölj formuläret",
+  "viewer.hideFormTitle": "Visa bara vyn, utan formulär och alternativ",
   "viewer.link": "Länk",
   "viewer.copyLink": "Kopiera länken",
   "viewer.copied": "Kopierad",

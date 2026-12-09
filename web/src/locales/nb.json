@@ -133,6 +133,8 @@
   "viewer.unavailable": "Serveren er utilgjengelig: {error}",
   "viewer.unknown": "Ukjent visning: {view}",
   "viewer.share": "Del",
+  "viewer.hideForm": "Skjul skjemaet",
+  "viewer.hideFormTitle": "Vis bare visningen, uten skjema og valg",
   "viewer.link": "Lenke",
   "viewer.copyLink": "Kopier lenken",
   "viewer.copied": "Kopiert",

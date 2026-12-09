@@ -133,6 +133,8 @@
   "viewer.unavailable": "Palvelin ei ole käytettävissä: {error}",
   "viewer.unknown": "Tuntematon näkymä: {view}",
   "viewer.share": "Jaa",
+  "viewer.hideForm": "Piilota lomake",
+  "viewer.hideFormTitle": "Näytä vain näkymä, ilman lomaketta ja valintoja",
   "viewer.link": "Linkki",
   "viewer.copyLink": "Kopioi linkki",
   "viewer.copied": "Kopioitu",

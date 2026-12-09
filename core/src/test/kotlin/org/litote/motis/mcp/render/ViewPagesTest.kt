@@ -18,7 +18,7 @@ class ViewPagesTest {
 
     @Test
     fun `the page of a departures board has the image of the board as link preview, at a time rounded to 5 minutes`() {
-        val answer = pages.page("departures", parameters("stop" to "Lyon Part-Dieu", "lang" to "fr", "embed" to "1", "count" to "3"), "https://errance.litote.org")
+        val answer = pages.page("departures", parameters("stop" to "Lyon Part-Dieu", "lang" to "fr", "embed" to "1", "form" to "0", "count" to "3"), "https://errance.litote.org")
         assertEquals(HttpStatusCode.OK, answer.status)
         assertEquals(ViewPages.PAGE_CACHE_SECONDS, answer.cacheSeconds)
         val html = answer.text

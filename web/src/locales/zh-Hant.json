@@ -132,6 +132,8 @@
   "viewer.unavailable": "伺服器無法使用：{error}",
   "viewer.unknown": "未知的檢視：{view}",
   "viewer.share": "分享",
+  "viewer.hideForm": "隱藏表單",
+  "viewer.hideFormTitle": "僅顯示檢視，不顯示表單和選項",
   "viewer.link": "連結",
   "viewer.copyLink": "複製連結",
   "viewer.copied": "已複製",

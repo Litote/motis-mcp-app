@@ -132,6 +132,8 @@
   "viewer.unavailable": "서버를 사용할 수 없습니다: {error}",
   "viewer.unknown": "알 수 없는 보기: {view}",
   "viewer.share": "공유",
+  "viewer.hideForm": "양식 숨기기",
+  "viewer.hideFormTitle": "양식과 옵션 없이 보기만 표시",
   "viewer.link": "링크",
   "viewer.copyLink": "링크 복사",
   "viewer.copied": "복사됨",
