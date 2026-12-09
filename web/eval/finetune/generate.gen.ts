@@ -23,7 +23,7 @@ vi.mock("../../src/config", () => ({
 vi.stubGlobal("window", { location: new URL("http://localhost:5173/") });
 
 const { connectMcp, callTool, modelTools, resultText } = await import("../../src/mcp");
-const { systemPrompt } = await import("../../src/agent");
+const { questionContext, systemPrompt, withContext } = await import("../../src/agent");
 
 const env = process.env;
 const count = Number(env.GEN_COUNT ?? 50);
@@ -169,13 +169,13 @@ async function finalAnswer(
 }
 
 /** The samples of a conversation: one per message of the model, the conversation up to it (arguments as objects). */
-function samples(messages: Message[], tools: unknown[]): string[] {
+function samples(messages: Message[], tools: unknown[], context: string): string[] {
   const asObjects = messages.map((m) =>
     m.role === "assistant" && m.tool_calls
       ? { ...m, tool_calls: m.tool_calls.map((c) => ({ ...c, function: { ...c.function, arguments: JSON.parse(c.function.arguments) } })) }
       : m,
   );
-  return asObjects.flatMap((m, i) => (m.role === "assistant" ? [JSON.stringify({ messages: asObjects.slice(0, i + 1), tools })] : []));
+  return asObjects.flatMap((m, i) => (m.role === "assistant" ? [JSON.stringify({ messages: withContext(asObjects.slice(0, i + 1), context), tools })] : []));
 }
 
 describe("fine-tuning data", () => {
@@ -206,7 +206,7 @@ describe("fine-tuning data", () => {
       if (typeof status === "string") continue;
       counts.kept++;
       // the split by case: the samples of a conversation in the same set
-      write(rnd() < 0.1 ? "valid" : "train", samples(status, tools));
+      write(rnd() < 0.1 ? "valid" : "train", samples(status, tools, questionContext(c.now, null)));
     }
     // MLX-LM needs a validation set
     if (!counts.valid) write("valid", readFileSync(`${out}/train.jsonl`, "utf8").split("\n").filter(Boolean).slice(0, 1));
@@ -216,7 +216,8 @@ describe("fine-tuning data", () => {
     /** The conversation of [c], or why it was left out. */
     async function generate(c: Case): Promise<Message[] | string> {
       let callId = 0;
-      const messages: Message[] = [{ role: "system", content: systemPrompt(mcp.instructions, c.now, null) }];
+      // the context before the last question, as the agent gives it (withContext): added to each sample, not stored
+      const messages: Message[] = [{ role: "system", content: systemPrompt(mcp.instructions) }];
       const calls: RunRecord["calls"] = [];
       const run = async (tool: string, args: Record<string, unknown>) => {
         const id = `call_${++callId}`;
@@ -257,7 +258,7 @@ describe("fine-tuning data", () => {
       // only the departures the model sees in its (cut) results: else it would learn to tell times it has not seen
       const expected = found && found.filter((t) => calls.at(-1)!.result.includes(t));
       if (expected && !expected.length) return `${found!.join(" ")} not in the cut result`;
-      const answer = await finalAnswer(messages, tools, hint(c.kind, c.lang, expected), (a) =>
+      const answer = await finalAnswer(withContext(messages, questionContext(c.now, null)), tools, hint(c.kind, c.lang, expected), (a) =>
         [
           ...faithful(a, sources),
           ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
