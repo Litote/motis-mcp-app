@@ -7,7 +7,8 @@
  * Output (GEN_OUT, default eval/finetune/out): train.jsonl, valid.jsonl in the `tools` format of MLX-LM, one sample per
  * message of the model (its prefix as prompt: `--mask-prompt` learns the last message only), and cases.jsonl (status of
  * each case). Environment: GEN_COUNT (default 50), GEN_SEED (default 1), GEN_BASE_URL (default
- * http://localhost:8080/v1), GEN_MODEL (default gemma-4-E2B-it-Q4_K_M), EVAL_MCP_URL (default http://localhost:3001/mcp).
+ * http://localhost:8080/v1), GEN_MODEL (default gemma-4-E2B-it-Q4_K_M), EVAL_MCP_URL (default http://localhost:3001/mcp),
+ * GEN_CACHE (the results of the tool calls kept between the generations, see toolCache.ts; default: none).
  *
  * `npm run gen`
  */
@@ -16,6 +17,7 @@ import { describe, it, vi } from "vitest";
 import { handlesAmbiguity, type RunRecord } from "../checks";
 import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
 import { ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
+import { ToolCache } from "./toolCache";
 
 vi.mock("../../src/config", () => ({
   loadConfig: () => Promise.resolve({ mcpUrl: process.env.EVAL_MCP_URL ?? "http://localhost:3001/mcp", sandboxUrl: "", hostOrigins: [] }),
@@ -31,6 +33,8 @@ const seed = Number(env.GEN_SEED ?? 1);
 const baseUrl = (env.GEN_BASE_URL ?? "http://localhost:8080/v1").replace(/\/$/, "");
 const model = env.GEN_MODEL ?? "gemma-4-E2B-it-Q4_K_M";
 const out = env.GEN_OUT ?? "eval/finetune/out";
+/** The results of the tool calls of the previous generations (see ToolCache): GEN_CACHE, a JSONL file. */
+const toolCache = new ToolCache(env.GEN_CACHE);
 
 interface ToolCallMessage {
   id: string;
@@ -100,12 +104,21 @@ function trains(result: string): { dest: string; tripId: string; realTimeTripId?
  * [callTool], called again while MOTIS is unavailable: the server pauses its calls for 30 s when MOTIS answers 429 or
  * 503 (rate limit of Transitous), each call failing at once meanwhile. Waited for rather than the case left out.
  */
-async function callPaced(...args: Parameters<typeof callTool>): ReturnType<typeof callTool> {
-  for (let attempt = 0; ; attempt++) {
-    const result = await callTool(...args);
-    if (!(result.isError === true && /unreachable|retry in a moment/i.test(resultText(result))) || attempt === 10) return result;
-    await new Promise((resolve) => setTimeout(resolve, 35_000));
-  }
+async function callPaced(mcp: Parameters<typeof callTool>[0], tool: string, args: Record<string, unknown>): ReturnType<typeof callTool> {
+  const unavailable = (result: Awaited<ReturnType<typeof callTool>>) =>
+    result.isError === true && /unreachable|retry in a moment|Tool call failed/i.test(resultText(result));
+  return toolCache.get(
+    tool,
+    args,
+    async () => {
+      for (let attempt = 0; ; attempt++) {
+        const result = await callTool(mcp, tool, args);
+        if (!unavailable(result) || attempt === 10) return result;
+        await new Promise((resolve) => setTimeout(resolve, 35_000));
+      }
+    },
+    (result) => !unavailable(result),
+  );
 }
 
 /** Candidates of an ambiguity error of the server: area and the argument to retry with. */
@@ -235,7 +248,7 @@ describe("fine-tuning data", () => {
       counts[file] += lines.length;
     };
     let failure: unknown;
-    for (const c of cases(count, seed)) {
+    for (const c of cases(count, seed, toolCache.start)) {
       let status: Message[] | string;
       try {
         status = await generate(c);
@@ -252,6 +265,8 @@ describe("fine-tuning data", () => {
     }
     // MLX-LM needs a validation set
     if (!counts.valid) write("valid", readFileSync(`${out}/train.jsonl`, "utf8").split("\n").filter(Boolean).slice(0, 1));
+    // the calls to the server, for the summary of the workflow (the logs of the test not shown)
+    writeFileSync(`${out}/tool-calls.json`, JSON.stringify({ cache: toolCache.hits, server: toolCache.misses }));
     console.log(`${counts.kept}/${counts.cases} cases kept: ${counts.train} train and ${counts.valid} valid samples in ${out}`);
     if (failure) throw failure;
 
