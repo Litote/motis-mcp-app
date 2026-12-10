@@ -25,6 +25,7 @@ export interface Case {
     | "departures_mode"
     | "ambiguous_city"
     | "ambiguous_ask"
+    | "ambiguous_journey"
     | "explore_area"
     | "explore_modes"
     | "route_details"
@@ -239,6 +240,23 @@ const AMBIGUOUS_CITY: Record<Lang, string> = {
   pt: "Próximas partidas na paragem {stop} em {city}",
 };
 
+/** Stop names of the cities of a country, for a journey between two of them in one city. */
+const JOURNEY_NAMES = [
+  ["Victor Hugo", "République", "Hôtel de Ville", "Jean Jaurès", "Gambetta", "Liberté", "Gare", "Mairie", "Saint-Charles", "Pasteur", "Foch", "Carnot"],
+  ["Rathaus", "Bahnhof", "Marktplatz", "Hauptbahnhof", "Post", "Kirche", "Schillerplatz", "Goetheplatz", "Bismarckplatz", "Friedhof"],
+];
+
+/** A journey between two stops of a city, the origin a name of several cities: the city told after them. */
+const AMBIGUOUS_JOURNEY: Record<Lang, string[]> = {
+  fr: ["Comment aller de {from} à {to} à {city} ?", "Trajet de {from} à {to}, à {city}"],
+  en: ["How do I get from {from} to {to} in {city}?", "Route from {from} to {to}, in {city}"],
+  de: ["Wie komme ich in {city} von {from} nach {to}?"],
+  es: ["¿Cómo voy de {from} a {to} en {city}?"],
+  it: ["Come vado da {from} a {to} a {city}?"],
+  nl: ["Hoe kom ik in {city} van {from} naar {to}?"],
+  pt: ["Como vou de {from} para {to} em {city}?"],
+};
+
 export function ambiguousCityPrompt(lang: Lang, stop: string, city: string): string {
   return AMBIGUOUS_CITY[lang].replace("{stop}", stop).replace("{city}", city);
 }
@@ -417,15 +435,16 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
   const kinds: [Case["kind"], number][] = [
     // the questions of plan_journey and departures (the most common), then those of the other tools
     ["arrive_by", 0.07],
-    ["depart_at", 0.08],
+    ["depart_at", 0.06],
     ["journey", 0.07],
     ["wheelchair", 0.04],
-    ["whole_day", 0.06],
+    ["whole_day", 0.05],
     ["last_evening", 0.04],
-    ["departures", 0.11],
+    ["departures", 0.10],
     ["departures_mode", 0.03],
-    ["ambiguous_city", 0.07],
+    ["ambiguous_city", 0.05],
     ["ambiguous_ask", 0.05],
+    ["ambiguous_journey", 0.06],
     ["explore_area", 0.06],
     ["explore_modes", 0.04],
     ["route_details", 0.04],
@@ -488,6 +507,17 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         const prompt = kind === "ambiguous_ask" ? fill(pick(rnd, DEPARTURES[lang]), { stop }) : "";
         return { id, kind, lang, now: start, prompt, call: { tool: "departures", args: { stop, language: lang } }, ambiguous: { name: stop } };
       }
+    }
+    if (kind === "ambiguous_journey") {
+      // the destination searched near the origin: the one of its city once the origin is the right one
+      const names = pick(rnd, JOURNEY_NAMES);
+      const from = pick(rnd, names);
+      const to = pick(rnd, names.filter((name) => name !== from));
+      const template = pick(rnd, AMBIGUOUS_JOURNEY[lang]);
+      return {
+        id, kind, lang, now: start, prompt: "", call: { tool: "plan_journey", args: { from, to, language: lang } }, ambiguous: { name: from },
+        promptOf: (values) => fill(template, { from, to, city: values.city }),
+      };
     }
     const area = pick(rnd, CITIES);
     const spot = pick(rnd, area.spots);
