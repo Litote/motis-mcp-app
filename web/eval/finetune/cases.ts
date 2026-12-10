@@ -218,14 +218,15 @@ const DEPARTURES_MODE: Record<Lang, Record<keyof typeof MODE_STOPS, string>> = {
   pt: { SUBWAY: "Próximos metros em {stop}", TRAM: "Próximos elétricos em {stop}", BUS: "Próximos autocarros em {stop}" },
 };
 
+/** The whole board of a stop: no mode nor line in the arguments (the user named none). */
 const DEPARTURES: Record<Lang, string[]> = {
-  fr: ["Prochains départs à {stop}", "Quels trains partent bientôt de {stop} ?"],
-  en: ["Next departures from {stop}", "What leaves {stop} soon?"],
-  de: ["Nächste Abfahrten ab {stop}"],
-  es: ["Próximas salidas en {stop}"],
-  it: ["Prossime partenze da {stop}"],
-  nl: ["Volgende vertrekken vanaf {stop}"],
-  pt: ["Próximas partidas em {stop}"],
+  fr: ["Prochains départs à {stop}", "Quels trains partent bientôt de {stop} ?", "Quels sont les prochains départs de {stop} ?", "Tableau des départs de {stop}", "Qu'est-ce qui part de {stop} maintenant ?"],
+  en: ["Next departures from {stop}", "What leaves {stop} soon?", "What are the next departures at {stop}?", "Departure board of {stop}", "Show me the departures from {stop}"],
+  de: ["Nächste Abfahrten ab {stop}", "Was fährt als Nächstes ab {stop}?", "Abfahrtstafel von {stop}"],
+  es: ["Próximas salidas en {stop}", "¿Qué sale pronto de {stop}?", "Panel de salidas de {stop}"],
+  it: ["Prossime partenze da {stop}", "Cosa parte adesso da {stop}?", "Tabellone delle partenze di {stop}"],
+  nl: ["Volgende vertrekken vanaf {stop}", "Wat vertrekt er straks van {stop}?", "Vertrekbord van {stop}"],
+  pt: ["Próximas partidas em {stop}", "O que sai agora de {stop}?", "Painel de partidas de {stop}"],
 };
 
 const AMBIGUOUS_CITY: Record<Lang, string> = {
@@ -358,14 +359,16 @@ const RENTALS: Record<Lang, string[]> = {
 };
 
 /** Places searched themselves: the id of a stop ({stop}) or the stations of a city ({city}). */
-const SEARCH_PLACES: Record<Lang, [string, string]> = {
-  fr: ["Quel est l'identifiant de l'arrêt {stop} ?", "Quelles gares y a-t-il à {city} ?"],
-  en: ["What is the stop id of {stop}?", "Which stations are there in {city}?"],
-  de: ["Was ist die Haltestellen-ID von {stop}?", "Welche Bahnhöfe gibt es in {city}?"],
-  es: ["¿Cuál es el identificador de la parada {stop}?", "¿Qué estaciones hay en {city}?"],
-  it: ["Qual è l'identificativo della fermata {stop}?", "Quali stazioni ci sono a {city}?"],
-  nl: ["Wat is de halte-ID van {stop}?", "Welke stations zijn er in {city}?"],
-  pt: ["Qual é o identificador da paragem {stop}?", "Que estações há em {city}?"],
+const SEARCH_PLACES: Record<Lang, [string[], string[]]> = {
+  fr: [["Quel est l'identifiant de l'arrêt {stop} ?", "Donne-moi l'id MOTIS de la gare {stop}", "Quel est le stopId de {stop} dans MOTIS ?", "Coordonnées et identifiant de {stop}"],
+    ["Quelles gares y a-t-il à {city} ?", "Liste les gares de {city}"]],
+  en: [["What is the stop id of {stop}?", "Give me the MOTIS id of {stop} station", "What is the stopId of {stop} in MOTIS?", "Coordinates and id of {stop}"],
+    ["Which stations are there in {city}?", "List the stations of {city}"]],
+  de: [["Was ist die Haltestellen-ID von {stop}?", "Welche MOTIS-ID hat {stop}?"], ["Welche Bahnhöfe gibt es in {city}?"]],
+  es: [["¿Cuál es el identificador de la parada {stop}?", "¿Qué id tiene {stop} en MOTIS?"], ["¿Qué estaciones hay en {city}?"]],
+  it: [["Qual è l'identificativo della fermata {stop}?", "Qual è l'id MOTIS di {stop}?"], ["Quali stazioni ci sono a {city}?"]],
+  nl: [["Wat is de halte-ID van {stop}?", "Wat is het MOTIS-id van {stop}?"], ["Welke stations zijn er in {city}?"]],
+  pt: [["Qual é o identificador da paragem {stop}?", "Qual é o id MOTIS de {stop}?"], ["Que estações há em {city}?"]],
 };
 
 const DATA_SOURCES: Record<Lang, string[]> = {
@@ -419,17 +422,17 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     ["wheelchair", 0.04],
     ["whole_day", 0.06],
     ["last_evening", 0.04],
-    ["departures", 0.07],
-    ["departures_mode", 0.05],
+    ["departures", 0.11],
+    ["departures_mode", 0.03],
     ["ambiguous_city", 0.07],
     ["ambiguous_ask", 0.05],
     ["explore_area", 0.06],
-    ["explore_modes", 0.05],
-    ["route_details", 0.05],
+    ["explore_modes", 0.04],
+    ["route_details", 0.04],
     ["reachability", 0.05],
     ["trip_details", 0.06],
-    ["rentals", 0.05],
-    ["search_places", 0.04],
+    ["rentals", 0.04],
+    ["search_places", 0.05],
     ["data_sources", 0.03],
     ["server_info", 0.01],
   ];
@@ -526,9 +529,9 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "rentals":
         return { id, kind, lang, now: start, prompt: fill(pick(rnd, RENTALS[lang]), at), call: { tool: "rentals", args: { place, language: lang } } };
       case "search_places": {
-        const station = rnd() < 0.5;
+        const station = rnd() < 0.7;
         const text = station ? pick(rnd, STATIONS) : area.city;
-        const prompt = fill(SEARCH_PLACES[lang][station ? 0 : 1], { stop: text, city: text });
+        const prompt = fill(pick(rnd, SEARCH_PLACES[lang][station ? 0 : 1]), { stop: text, city: text });
         return { id, kind, lang, now: start, prompt, call: { tool: "search_places", args: { text, language: lang } } };
       }
       case "data_sources":
