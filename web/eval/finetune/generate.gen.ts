@@ -163,7 +163,7 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   if (kind === "search_places") parts.push("Give the id of the main stop(s), or name the stations found.");
   if (kind === "data_sources") parts.push("Name the main data feeds or operators and their license.");
   if (kind === "server_info") parts.push("Answer the question with the version, real time and shared mobility as the result gives them.");
-  if (["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "trip_details"].includes(kind))
+  if (["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "trip_details", "ambiguous_journey"].includes(kind))
     parts.push("If service alerts concern the trip, mention them in one short sentence.");
   return parts.join(" ");
 }
@@ -261,17 +261,23 @@ describe("fine-tuning data", () => {
       };
       let lastStructured: unknown;
       let prompt = c.prompt;
-      if (c.kind === "ambiguous_city") {
+      if (c.kind === "ambiguous_city" || c.kind === "ambiguous_journey") {
         // the city of the question: one of the candidates of the server, then retried with it
         const probe = await callTool(mcp, c.call.tool, c.call.args);
-        const listed = candidates(resultText(probe));
+        // the stops only, not the places of the geocoder (`République du Mali@16.37,-2.29`)
+        const listed = candidates(resultText(probe)).filter((candidate) => !candidate.value.includes("@"));
         if (!probe.isError || !listed.length) return "not ambiguous";
         const chosen = listed[Math.floor(rnd() * listed.length)];
-        prompt = c.prompt = ambiguousCityPrompt(c.lang, c.ambiguous!.name, chosen.area.split(" - ")[0]);
+        const city = chosen.area.split(" - ")[0];
+        prompt = c.prompt = c.promptOf ? c.promptOf({ city }) : ambiguousCityPrompt(c.lang, c.ambiguous!.name, city);
         messages.push({ role: "user", content: prompt });
         const first = await run(c.call.tool, c.call.args);
         if (!first.isError) return "not ambiguous";
-        const retried = await run(c.call.tool, { ...c.call.args, [chosen.argument]: chosen.value });
+        const args = { ...c.call.args, [chosen.argument]: chosen.value };
+        let retried = await run(c.call.tool, args);
+        // the destination of a journey ambiguous too: its candidate of the same area, the city of the question
+        const other = retried.isError && c.kind === "ambiguous_journey" ? candidates(retried.text).find((candidate) => candidate.argument !== chosen.argument && candidate.area === chosen.area) : undefined;
+        if (other) retried = await run(c.call.tool, { ...args, [other.argument]: other.value });
         if (retried.isError) return `retry failed: ${retried.text.slice(0, 100)}`;
       } else if (c.promptOf) {
         // the question told from the result of the first call (the call itself the same): a line of the area, then
