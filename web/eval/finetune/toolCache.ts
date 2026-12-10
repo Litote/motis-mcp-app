@@ -2,7 +2,9 @@
  * The results of the tool calls of the fine-tuning data kept between two generations (GEN_CACHE, a JSONL file): the
  * same templates and places give the same calls, asked again to MOTIS (Transitous) only when new. The results depend
  * on the time they were asked at: the cases of a generation using the cache are dated from the start of the first one
- * (its first line), so that their dates and their results agree. Delete the file for results of the day.
+ * (its first line), the dates of their questions (tomorrow at 9) giving the same calls; a case without a date in its
+ * call (the departures now) dated from the time of its result ([ToolCache.at]), asked by an earlier generation or later
+ * than the start. A cache older than its maximum age is started again (the timetables of MOTIS cover a year around today).
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { CallToolResult } from "@modelcontextprotocol/client";
@@ -45,25 +47,30 @@ function kept(result: CallToolResult): CallToolResult {
 export class ToolCache {
   /** The start of the cases: that of the first generation of the cache. */
   readonly start: Date;
-  private readonly results = new Map<string, CallToolResult>();
+  private readonly results = new Map<string, { result: CallToolResult; at: string }>();
+  /** The time of the result last given by [get], asked then. */
+  at = new Date();
   hits = 0;
   misses = 0;
 
-  /** The cache of [path] (none: nothing kept), started at [now] when new. */
+  /** The cache of [path] (none: nothing kept), started at [now] when new or older than [maxDays]. */
   constructor(
     private readonly path: string | undefined,
     now: Date = new Date(),
+    maxDays = 30,
   ) {
-    if (!path || !existsSync(path)) {
+    const header = path && existsSync(path) ? readFileSync(path, "utf8").split("\n", 1)[0] : undefined;
+    const started = header ? new Date(JSON.parse(header).start) : undefined;
+    if (!path || !started || now.getTime() - started.getTime() > maxDays * 86_400_000) {
       this.start = now;
       if (path) writeFileSync(path, `${JSON.stringify({ start: now.toISOString() })}\n`);
       return;
     }
-    const [header, ...lines] = readFileSync(path, "utf8").split("\n").filter(Boolean);
-    this.start = new Date(JSON.parse(header).start);
-    for (const line of lines) {
-      const { key, result } = JSON.parse(line);
-      this.results.set(key, result);
+    this.start = started;
+    for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean).slice(1)) {
+      const { key, result, at } = JSON.parse(line);
+      // a result kept without its time: that of the start
+      this.results.set(key, { result, at: at ?? started.toISOString() });
     }
   }
 
@@ -73,14 +80,17 @@ export class ToolCache {
     const cached = this.results.get(key);
     if (cached) {
       this.hits++;
-      return cached;
+      this.at = new Date(cached.at);
+      return cached.result;
     }
     this.misses++;
+    const at = new Date();
     const result = await call();
+    this.at = at;
     if (!keep(result)) return result;
-    const stored = kept(result);
+    const stored = { result: kept(result), at: at.toISOString() };
     this.results.set(key, stored);
-    if (this.path) appendFileSync(this.path, `${JSON.stringify({ key, result: stored })}\n`);
+    if (this.path) appendFileSync(this.path, `${JSON.stringify({ key, ...stored })}\n`);
     return result;
   }
 }
