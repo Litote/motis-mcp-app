@@ -105,7 +105,10 @@ export function evaluate(record: RunRecord, expectation: Expectation): CheckResu
   for (const { tool, label, check } of expectation.args ?? []) {
     const calls = record.calls.filter((call) => call.tool === tool);
     const call = calls.find((c) => !c.isError) ?? calls[0];
-    results.push({ label: `${tool}: ${label}`, ok: call !== undefined && safely(() => check(call.args)) });
+    // with the tool errors allowed (an ambiguous place retried with the id of a candidate): any call of the tool, the
+    // place as the user said it in the first one
+    const ok = expectation.allowToolErrors ? calls.some((c) => safely(() => check(c.args))) : call !== undefined && safely(() => check(call.args));
+    results.push({ label: `${tool}: ${label}`, ok });
   }
   for (const { label, check } of expectation.answer ?? []) {
     results.push({ label: `answer: ${label}`, ok: safely(() => check(record.answer)) });

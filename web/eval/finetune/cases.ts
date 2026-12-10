@@ -101,6 +101,66 @@ const JOURNEYS: { from: string; to: string; tz: string }[] = [
   { from: "Milano Centrale", to: "Torino Porta Nuova", tz: "Europe/Rome" },
 ];
 
+/**
+ * Journeys between two cities named alone, asked in a few words ("un Paris Nantes", "Lyon → Marseille"): the cities as
+ * the user names them in the arguments (not the pairs of the evaluation).
+ */
+const CITY_PAIRS: { from: string; to: string; tz: string }[] = [
+  { from: "Paris", to: "Lille", tz: "Europe/Paris" },
+  { from: "Paris", to: "Bordeaux", tz: "Europe/Paris" },
+  { from: "Lyon", to: "Marseille", tz: "Europe/Paris" },
+  { from: "Marseille", to: "Nice", tz: "Europe/Paris" },
+  { from: "Bordeaux", to: "Toulouse", tz: "Europe/Paris" },
+  { from: "Rennes", to: "Brest", tz: "Europe/Paris" },
+  { from: "Strasbourg", to: "Metz", tz: "Europe/Paris" },
+  { from: "Dijon", to: "Besançon", tz: "Europe/Paris" },
+  { from: "Montpellier", to: "Nîmes", tz: "Europe/Paris" },
+  { from: "Tours", to: "Poitiers", tz: "Europe/Paris" },
+  { from: "Nancy", to: "Metz", tz: "Europe/Paris" },
+  { from: "Rouen", to: "Le Havre", tz: "Europe/Paris" },
+  { from: "Berlin", to: "Hamburg", tz: "Europe/Berlin" },
+  { from: "Köln", to: "Bonn", tz: "Europe/Berlin" },
+  { from: "München", to: "Augsburg", tz: "Europe/Berlin" },
+  { from: "Bern", to: "Basel", tz: "Europe/Zurich" },
+  { from: "Lausanne", to: "Genève", tz: "Europe/Zurich" },
+  { from: "Roma", to: "Napoli", tz: "Europe/Rome" },
+  { from: "Bruxelles", to: "Liège", tz: "Europe/Brussels" },
+  { from: "Amsterdam", to: "Utrecht", tz: "Europe/Amsterdam" },
+  { from: "Porto", to: "Coimbra", tz: "Europe/Lisbon" },
+  { from: "Madrid", to: "Toledo", tz: "Europe/Madrid" },
+];
+
+/** The questions of [CITY_PAIRS], by kind: a journey now, at an hour, over a whole day. */
+const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string[]>> = {
+  journey: {
+    fr: ["Un {from} {to}, comment faire ?", "{from} → {to}, comment y aller ?", "{from} {to} en train ?", "{from}-{to} en transports"],
+    en: ["{from} to {to} by train?", "{from} → {to}, how?", "{from}-{to} by public transport"],
+    de: ["{from} - {to} mit dem Zug?", "{from} → {to}, wie?"],
+    es: ["¿{from} - {to} en tren?", "{from} → {to}, ¿cómo?"],
+    it: ["{from} - {to} in treno?", "{from} → {to}, come?"],
+    nl: ["{from} - {to} met de trein?", "{from} → {to}, hoe?"],
+    pt: ["{from} - {to} de comboio?", "{from} → {to}, como?"],
+  },
+  depart_at: {
+    fr: ["Un {from} {to} {day} vers {hour} ?", "{from} → {to} {day} à {hour}"],
+    en: ["{from} → {to} {day} around {hour}?", "{from}-{to} {day} at {hour}"],
+    de: ["{from} - {to} {day} gegen {hour}?"],
+    es: ["¿{from} - {to} {day} sobre las {hour}?"],
+    it: ["{from} - {to} {day} verso le {hour}?"],
+    nl: ["{from} - {to} {day} rond {hour}?"],
+    pt: ["{from} - {to} {day} por volta das {hour}?"],
+  },
+  whole_day: {
+    fr: ["Le {from} {to} le plus rapide {day}, sur toute la journée ?", "Quel est le trajet le plus rapide {day} sur la journée pour un {from} {to} ?"],
+    en: ["Fastest {from} → {to} {day}, over the whole day?", "The quickest {from}-{to} {day}, all day long?"],
+    de: ["Schnellste Verbindung {from} - {to} {day}, den ganzen Tag?"],
+    es: ["¿El {from} - {to} más rápido {day}, en todo el día?"],
+    it: ["Il {from} - {to} più veloce {day}, in tutta la giornata?"],
+    nl: ["Snelste {from} - {to} {day}, over de hele dag?"],
+    pt: ["O {from} - {to} mais rápido {day}, ao longo do dia?"],
+  },
+};
+
 /** Stations for their departures. */
 const STATIONS = [
   "Lyon Perrache", "Paris Gare du Nord", "Paris Montparnasse", "Marseille Saint-Charles", "Bordeaux Saint-Jean",
@@ -357,14 +417,17 @@ const REACHABILITY: Record<Lang, string[]> = {
 
 /** The stops of the next train from a station to a destination: departures, then trip_details of its trip. */
 const TRIP_DETAILS: Record<Lang, string[]> = {
-  fr: ["Quels arrêts dessert le prochain train de {stop} vers {dest} ?", "Où s'arrête le prochain train pour {dest} au départ de {stop} ?"],
-  en: ["Which stops does the next train from {stop} to {dest} serve?", "Where does the next train to {dest} from {stop} stop?"],
-  de: ["Wo hält der nächste Zug von {stop} nach {dest}?"],
-  es: ["¿En qué paradas para el próximo tren de {stop} a {dest}?"],
-  it: ["Dove ferma il prossimo treno da {stop} per {dest}?"],
-  nl: ["Waar stopt de volgende trein van {stop} naar {dest}?"],
-  pt: ["Onde para o próximo comboio de {stop} para {dest}?"],
+  fr: ["Quels arrêts dessert le prochain {train} de {stop} vers {dest} ?", "Où s'arrête le prochain {train} pour {dest} au départ de {stop} ?", "Par où passe le prochain {train} {stop} → {dest} ?"],
+  en: ["Which stops does the next {train} from {stop} to {dest} serve?", "Where does the next {train} to {dest} from {stop} stop?"],
+  de: ["Wo hält der nächste {train} von {stop} nach {dest}?"],
+  es: ["¿En qué paradas para el próximo {train} de {stop} a {dest}?"],
+  it: ["Dove ferma il prossimo {train} da {stop} per {dest}?"],
+  nl: ["Waar stopt de volgende {train} van {stop} naar {dest}?"],
+  pt: ["Onde para o próximo {train} de {stop} para {dest}?"],
 };
+
+/** "train" in each language: a train of no known type (TGV, TER, ICE). */
+export const TRAIN_WORD: Record<Lang, string> = { fr: "train", en: "train", de: "Zug", es: "tren", it: "treno", nl: "trein", pt: "comboio" };
 
 const RENTALS: Record<Lang, string[]> = {
   fr: ["Vélos en libre-service près de {spot} à {city}", "Y a-t-il des trottinettes à louer autour de {spot}, à {city} ?", "Où trouver un vélo partagé près de {spot} à {city} ?"],
@@ -390,13 +453,15 @@ const SEARCH_PLACES: Record<Lang, [string[], string[]]> = {
 };
 
 const DATA_SOURCES: Record<Lang, string[]> = {
-  fr: ["Qui fournit les données de transport à {city} ?", "Sous quelle licence sont les horaires des transports de {city} ?", "Quels opérateurs et quelles sources de données couvrent {city} ?"],
-  en: ["Who provides the transit data in {city}?", "Under which license are the timetables of {city}?", "Which operators and data feeds cover {city}?"],
-  de: ["Woher kommen die Fahrplandaten in {city}?", "Welche Verkehrsbetriebe und Datenquellen decken {city} ab?"],
-  es: ["¿De dónde vienen los datos de transporte de {city}?", "¿Qué operadores y fuentes de datos cubren {city}?"],
-  it: ["Da dove vengono i dati dei trasporti di {city}?", "Quali operatori e fonti di dati coprono {city}?"],
-  nl: ["Waar komen de OV-gegevens van {city} vandaan?", "Welke vervoerders en databronnen dekken {city}?"],
-  pt: ["De onde vêm os dados de transportes de {city}?", "Que operadores e fontes de dados cobrem {city}?"],
+  fr: ["Qui fournit les données de transport à {city} ?", "Sous quelle licence sont les horaires des transports de {city} ?", "Quels opérateurs et quelles sources de données couvrent {city} ?",
+    "D'où viennent les horaires des bus de {city}, et qui gère le réseau ?", "Qui exploite les transports en commun de {city} ?", "Quelle compagnie fait rouler les trams de {city}, et d'où viennent ses horaires ?"],
+  en: ["Who provides the transit data in {city}?", "Under which license are the timetables of {city}?", "Which operators and data feeds cover {city}?",
+    "Where do the bus timetables of {city} come from, and who runs the network?", "Who operates public transport in {city}?"],
+  de: ["Woher kommen die Fahrplandaten in {city}?", "Welche Verkehrsbetriebe und Datenquellen decken {city} ab?", "Wer betreibt den Nahverkehr in {city}, und woher kommen die Fahrpläne?"],
+  es: ["¿De dónde vienen los datos de transporte de {city}?", "¿Qué operadores y fuentes de datos cubren {city}?", "¿Quién gestiona el transporte público de {city}?"],
+  it: ["Da dove vengono i dati dei trasporti di {city}?", "Quali operatori e fonti di dati coprono {city}?", "Chi gestisce i trasporti pubblici di {city}?"],
+  nl: ["Waar komen de OV-gegevens van {city} vandaan?", "Welke vervoerders en databronnen dekken {city}?", "Wie exploiteert het openbaar vervoer in {city}?"],
+  pt: ["De onde vêm os dados de transportes de {city}?", "Que operadores e fontes de dados cobrem {city}?", "Quem gere os transportes públicos de {city}?"],
 };
 
 const SERVER_INFO: Record<Lang, string[]> = {
@@ -445,14 +510,14 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     ["ambiguous_city", 0.05],
     ["ambiguous_ask", 0.05],
     ["ambiguous_journey", 0.06],
-    ["explore_area", 0.06],
+    ["explore_area", 0.05],
     ["explore_modes", 0.04],
     ["route_details", 0.04],
     ["reachability", 0.05],
     ["trip_details", 0.06],
     ["rentals", 0.04],
     ["search_places", 0.05],
-    ["data_sources", 0.03],
+    ["data_sources", 0.04],
     ["server_info", 0.01],
   ];
   const kindOf = () => {
@@ -466,7 +531,9 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // the current date: from now to 2 days later, between 06:00 and 20:00 UTC
     const now = new Date(start.getTime() + Math.floor(rnd() * 3) * 86_400_000);
     now.setUTCHours(6 + Math.floor(rnd() * 14), Math.floor(rnd() * 60), 0, 0);
-    const journey = pick(rnd, JOURNEYS);
+    // a third of the journeys now, at an hour or over a day asked in a few words, between two cities
+    const compact = (kind === "journey" || kind === "depart_at" || kind === "whole_day") && rnd() < 0.35 ? kind : undefined;
+    const journey = pick(rnd, compact ? CITY_PAIRS : JOURNEYS);
     const today = localDay(now, journey.tz);
     // tomorrow, or a day of the week 2 to 6 days later
     const inDays = rnd() < 0.6 ? 1 : 2 + Math.floor(rnd() * 5);
@@ -480,13 +547,13 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "arrive_by":
         return { id, kind, lang, now, prompt: fill(pick(rnd, ARRIVE_BY[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00`, arriveBy: true } } };
       case "depart_at":
-        return { id, kind, lang, now, prompt: fill(pick(rnd, DEPART_AT[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00` } } };
+        return { id, kind, lang, now, prompt: fill(pick(rnd, compact ? COMPACT.depart_at[lang] : DEPART_AT[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00` } } };
       case "journey":
-        return { id, kind, lang, now, prompt: fill(pick(rnd, JOURNEY[lang]), values), call: { tool: "plan_journey", args: journeyArgs } };
+        return { id, kind, lang, now, prompt: fill(pick(rnd, compact ? COMPACT.journey[lang] : JOURNEY[lang]), values), call: { tool: "plan_journey", args: journeyArgs } };
       case "wheelchair":
         return { id, kind, lang, now, prompt: fill(pick(rnd, WHEELCHAIR[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, wheelchair: true } } };
       case "whole_day":
-        return { id, kind, lang, now, prompt: fill(pick(rnd, WHOLE_DAY[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T04:00`, until: `${dayIso}T23:59` } } };
+        return { id, kind, lang, now, prompt: fill(pick(rnd, compact ? COMPACT.whole_day[lang] : WHOLE_DAY[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T04:00`, until: `${dayIso}T23:59` } } };
       case "last_evening": {
         const tomorrow = addDays(today.iso, 1);
         return { id, kind, lang, now, prompt: fill(LAST_EVENING[lang], values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${tomorrow}T18:00`, until: `${tomorrow}T23:59` } } };
@@ -553,7 +620,7 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         const template = pick(rnd, TRIP_DETAILS[lang]);
         return {
           id, kind, lang, now: start, prompt: "", call: { tool: "departures", args: { stop, language: lang } },
-          promptOf: (values) => fill(template, { stop, dest: values.dest }),
+          promptOf: (values) => fill(template, { stop, dest: values.dest, train: values.train || TRAIN_WORD[lang] }),
         };
       }
       case "rentals":
