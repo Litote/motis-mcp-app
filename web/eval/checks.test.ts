@@ -61,6 +61,18 @@ describe("evaluation checks", () => {
     expect(failed(record(), { tools: ["departures"], args: [{ tool: "departures", label: "Lyon", check: (a) => a.stop === "Lyon Part-Dieu" }] })).toEqual([]);
   });
 
+  it("checks the arguments of any call of the tool when its errors are allowed: the place said, then retried by its id", () => {
+    const r = record({
+      calls: [
+        { tool: "plan_journey", args: { from: "Bellecour", to: "Part-Dieu" }, isError: true, result: "ambiguous" },
+        { tool: "plan_journey", args: { from: "fr-lyon-tcl_S5002", to: "Part-Dieu" }, isError: false, result: "1. 12:04" },
+      ],
+    });
+    const args = [{ tool: "plan_journey", label: "from Bellecour", check: (a: Record<string, unknown>) => String(a.from).includes("Bellecour") }];
+    expect(failed(r, { tools: ["plan_journey"], allowToolErrors: true, args })).toEqual([]);
+    expect(failed(r, { tools: ["plan_journey"], args })).toEqual(["no tool error", "plan_journey: from Bellecour"]);
+  });
+
   it("reports what a run missed", () => {
     const r = record({
       calls: [{ tool: "departures", args: {}, isError: true, result: "Invalid argument" }],
