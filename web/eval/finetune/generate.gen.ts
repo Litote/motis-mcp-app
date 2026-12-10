@@ -65,14 +65,14 @@ const inLanguage = (lang: Lang, answer: string) => WORDS[lang].test(answer) && (
 
 /**
  * The answer a model should learn: short (the views show the details, the model should not repeat them: a list of 3
- * items at most, 800 characters), and every time it gives (`08:46`) found in the tool results or the question (a time
+ * items at most, 600 characters), and every time it gives (`08:46`) found in the tool results or the question (a time
  * made up is the worst answer).
  */
 function faithful(answer: string, sources: string): string[] {
   const items = answer.split("\n").filter((line) => /^\s*([-*•]|\d+\.)\s/.test(line)).length;
   const unknown = answerTimes(answer).filter((t) => !sources.includes(t));
   return [
-    ...(answer.length > 800 ? [`${answer.length} chars`] : []),
+    ...(answer.length > 600 ? [`${answer.length} chars`] : []),
     ...(items > 3 ? [`${items} items`] : []),
     ...(unknown.length ? [`times not in the results: ${unknown.join(" ")}`] : []),
   ];
@@ -93,12 +93,23 @@ function routes(result: string): { routeIdx: number; name: string }[] {
  * The trains of a departures result: their destination (its station, without `Hall 1 - 2`) and their trip, the first
  * one of each destination (the next train to it).
  */
-function trains(result: string): { dest: string; tripId: string; realTimeTripId?: string }[] {
+function trains(result: string): { dest: string; type?: string; tripId: string; realTimeTripId?: string }[] {
   const seen = new Set<string>();
-  return [...result.matchAll(/^- \d\d:\d\d (?:\([^)]*\) )?(?:RAIL|REGIONAL_RAIL|REGIONAL_FAST_RAIL|HIGHSPEED_RAIL|LONG_DISTANCE|NIGHT_RAIL|SUBURBAN) .+?→ (.+?)(?: \(real time[^)]*\))?(?: track \S+)?(?: alerts \[[^\]]*\])? (?:realTimeTripId="([^"]+)" )?tripId="([^"]+)"(?: realTimeTripId="([^"]+)")?/gm)]
-    .map((m) => ({ dest: m[1].replace(/ Hall .*$/, "").trim(), tripId: m[3], realTimeTripId: m[2] ?? m[4] }))
+  return [...result.matchAll(/^- \d\d:\d\d (?:\([^)]*\) )?(?:RAIL|REGIONAL_RAIL|REGIONAL_FAST_RAIL|HIGHSPEED_RAIL|LONG_DISTANCE|NIGHT_RAIL|SUBURBAN) (\S+).*?→ (.+?)(?: \(real time[^)]*\))?(?: track \S+)?(?: alerts \[[^\]]*\])? (?:realTimeTripId="([^"]+)" )?tripId="([^"]+)"(?: realTimeTripId="([^"]+)")?/gm)]
+    .map((m) => ({
+      dest: m[2].replace(/ Hall .*$/, "").trim(),
+      type: TRAIN_TYPES.has(m[1]) ? m[1] : undefined,
+      tripId: m[4],
+      realTimeTripId: m[3] ?? m[5],
+    }))
     .filter((t) => !seen.has(t.dest) && seen.add(t.dest));
 }
+
+/** Types of trains a user names (the first word of their line): "le prochain TGV". */
+const TRAIN_TYPES = new Set(["TGV", "TER", "ICE", "IC", "EC", "RE", "RB", "IR", "RJ", "RJX", "Intercités", "OUIGO", "Eurostar", "Frecciarossa", "AVE", "Thalys"]);
+
+/** Big cities said instead of their station ("vers Paris" for Paris Montparnasse). */
+const BIG_CITIES = ["Paris", "Lyon", "Marseille", "Lille", "Bordeaux", "Toulouse", "Nantes", "Strasbourg", "Berlin", "München", "Hamburg", "Köln", "Frankfurt", "Wien", "Zürich", "Milano", "Roma", "Madrid", "Barcelona", "Lisboa", "Bruxelles", "Amsterdam"];
 
 /**
  * [callTool], called again while MOTIS is unavailable: the server pauses its calls for 30 s when MOTIS answers 429 or
@@ -327,7 +338,12 @@ describe("fine-tuning data", () => {
           const found = trains(probe).slice(0, 8);
           if (!found.length) return "no train";
           const train = found[Math.floor(rnd() * found.length)];
-          prompt = c.prompt = c.promptOf({ dest: train.dest });
+          // the destination as a user says it: its city, half of the time, for a big city when this train is the next
+          // one to it (not one to another station of the city before it)
+          const inCity = (dest: string, name: string) => dest.startsWith(`${name} `) || dest.startsWith(`${name}-`);
+          const city = BIG_CITIES.find((name) => inCity(train.dest, name));
+          const nextToCity = city && found.find((t) => inCity(t.dest, city)) === train;
+          prompt = c.prompt = c.promptOf({ dest: nextToCity && rnd() < 0.5 ? city : train.dest, train: train.type ?? "" });
           next = { tool: "trip_details", args: { tripId: train.tripId, ...(train.realTimeTripId ? { realTimeTripId: train.realTimeTripId } : {}), language: c.lang } };
         }
         messages.push({ role: "user", content: prompt });
