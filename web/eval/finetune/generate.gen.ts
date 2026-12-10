@@ -280,6 +280,9 @@ describe("fine-tuning data", () => {
         const id = `call_${++callId}`;
         messages.push({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name: tool, arguments: JSON.stringify(args) } }] });
         const result = await callPaced(mcp, tool, args);
+        // a question without a date (the departures now): the case dated from the time of its result, asked by this
+        // generation or an earlier one (see ToolCache)
+        if (!calls.length && typeof args.time !== "string") c.now = toolCache.at;
         lastStructured = result.structuredContent;
         const text = liteResult(resultText(result), BROWSER_PROFILE);
         messages.push({ role: "tool", tool_call_id: id, content: text });
