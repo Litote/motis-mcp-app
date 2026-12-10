@@ -48,6 +48,9 @@ COPY core/build.gradle.kts core/
 COPY docker/build.gradle.kts docker/
 # included by settings.gradle.kts: their build file is enough
 COPY lambda/build.gradle.kts lambda/
+COPY lambda-common/build.gradle.kts lambda-common/
+COPY lambda-feeds/build.gradle.kts lambda-feeds/
+COPY lambda-mcp/build.gradle.kts lambda-mcp/
 COPY tools/station-names/build.gradle.kts tools/station-names/
 # the Gradle distribution and the dependencies of the server in a layer of their own, which only the build files
 # change: reused from the cache of the CI (ci.yml) when only the sources change

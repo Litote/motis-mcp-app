@@ -8,7 +8,7 @@ import kotlinx.serialization.json.Json
 
 /** Lambda payloads: unknown fields of the events are ignored, defaults of the responses are always written. */
 @OptIn(ExperimentalSerializationApi::class)
-internal val lambdaJson: Json =
+val lambdaJson: Json =
     Json {
         ignoreUnknownKeys = true
         explicitNulls = false

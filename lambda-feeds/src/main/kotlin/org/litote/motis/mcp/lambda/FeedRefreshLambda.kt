@@ -11,7 +11,7 @@ import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
 private val logger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.FeedRefreshLambda") }
 
 /** Handler of the function refreshing the feeds (the `handler` of the Lambda, given in `_HANDLER`). */
-internal const val REFRESH_HANDLER = "refresh"
+const val REFRESH_HANDLER = "refresh"
 
 /** Event of EventBridge Scheduler: the [feed] to refresh, an [SncfFeed.id]. */
 @Serializable

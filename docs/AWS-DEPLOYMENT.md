@@ -22,7 +22,7 @@ make logs
 ```
 
 `make apply` deploys the zip in `lambda/build/libs/` as it is: it refuses a zip older than the last commit of the server
-(`core/`, `lambda/`, `ui/`, Gradle files), which would replace the function deployed by CI with an old one. Run
+(`core/`, `lambda*/`, `ui/`, Gradle files), which would replace the function deployed by CI with an old one. Run
 `make build` first, or `ALLOW_STALE_ZIP=1 make apply` to deploy it anyway.
 
 `bootstrap/` keeps a local state (gitignored): keep `infra/bootstrap/terraform.tfstate`. It reuses the GitHub OIDC
@@ -53,7 +53,7 @@ The Lambda runs on **arm64** (Graviton, cheaper than x86_64) by default, Terrafo
 
 ### Continuous deployment
 
-`.github/workflows/deploy-lambda.yml` (paths `core/`, `lambda/`, `ui/`, `web/`, `infra/`, Gradle files):
+`.github/workflows/deploy-lambda.yml` (paths `core/`, `lambda*/`, `ui/`, `web/`, `infra/`, Gradle files):
 
 | Event            | Jobs                                                                                    |
 |------------------|-----------------------------------------------------------------------------------------|
@@ -109,7 +109,7 @@ The endpoint has no authentication: bound the load on MOTIS and the cost with `r
 ### Storage of the function
 
 What outlives a tool call is kept in AWS, the resources created by Terraform (`infra/main.tf`, `infra/feeds.tf`) and given
-to the function in its environment. These settings are read by the Lambda only (`lambda/…/aws/AwsConfig.kt`): the
+to the function in its environment. These settings are read by the Lambda only (`lambda-common/…/aws/AwsConfig.kt`): the
 [MCP server](MCP-SERVER.md) run as a process (Docker image, from source) keeps everything in memory or in its logs.
 
 | Variable                     | Without it                       |                                              |
