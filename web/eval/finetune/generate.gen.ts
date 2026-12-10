@@ -96,6 +96,18 @@ function trains(result: string): { dest: string; tripId: string; realTimeTripId?
     .filter((t) => !seen.has(t.dest) && seen.add(t.dest));
 }
 
+/**
+ * [callTool], called again while MOTIS is unavailable: the server pauses its calls for 30 s when MOTIS answers 429 or
+ * 503 (rate limit of Transitous), each call failing at once meanwhile. Waited for rather than the case left out.
+ */
+async function callPaced(...args: Parameters<typeof callTool>): ReturnType<typeof callTool> {
+  for (let attempt = 0; ; attempt++) {
+    const result = await callTool(...args);
+    if (!(result.isError === true && /unreachable|retry in a moment/i.test(resultText(result))) || attempt === 10) return result;
+    await new Promise((resolve) => setTimeout(resolve, 35_000));
+  }
+}
+
 /** Candidates of an ambiguity error of the server: area and the argument to retry with. */
 function candidates(result: string): { area: string; argument: string; value: string }[] {
   return [...result.matchAll(/^- .+? — (.+?) \(-?[\d.]+,-?[\d.]+\): (\w+)="([^"]+)"$/gm)].map((m) => ({ area: m[1], argument: m[2], value: m[3] }));
@@ -252,7 +264,7 @@ describe("fine-tuning data", () => {
       const run = async (tool: string, args: Record<string, unknown>) => {
         const id = `call_${++callId}`;
         messages.push({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name: tool, arguments: JSON.stringify(args) } }] });
-        const result = await callTool(mcp, tool, args);
+        const result = await callPaced(mcp, tool, args);
         lastStructured = result.structuredContent;
         const text = liteResult(resultText(result), BROWSER_PROFILE);
         messages.push({ role: "tool", tool_call_id: id, content: text });
@@ -263,7 +275,7 @@ describe("fine-tuning data", () => {
       let prompt = c.prompt;
       if (c.kind === "ambiguous_city" || c.kind === "ambiguous_journey") {
         // the city of the question: one of the candidates of the server, then retried with it
-        const probe = await callTool(mcp, c.call.tool, c.call.args);
+        const probe = await callPaced(mcp, c.call.tool, c.call.args);
         // the stops only, not the places of the geocoder (`République du Mali@16.37,-2.29`)
         const listed = candidates(resultText(probe)).filter((candidate) => !candidate.value.includes("@"));
         if (!probe.isError || !listed.length) return "not ambiguous";
@@ -282,7 +294,7 @@ describe("fine-tuning data", () => {
       } else if (c.promptOf) {
         // the question told from the result of the first call (the call itself the same): a line of the area, then
         // its route; a train of the station, then its trip
-        const probe = resultText(await callTool(mcp, c.call.tool, c.call.args));
+        const probe = resultText(await callPaced(mcp, c.call.tool, c.call.args));
         let next: { tool: string; args: Record<string, unknown> };
         if (c.kind === "route_details") {
           const found = routes(probe);
