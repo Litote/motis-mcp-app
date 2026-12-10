@@ -290,6 +290,9 @@ class MotisGateway(
     internal val stationLines =
         TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines", keep = { it.isNotEmpty() })
 
+    /** The trip ids given recently, for a trip id copied with another start time (see [RecentTrips]). */
+    private val recentTrips = RecentTrips()
+
     /**
      * Countries of the railway stations by coordinates (the same station in two feeds); not cached when unknown (a
      * transient MOTIS failure).
@@ -661,6 +664,7 @@ class MotisGateway(
 
     suspend fun stopTimes(query: StopTimesQuery): StopTimes {
         val stopTimes = withOverlays(fetchStopTimes(query))
+        recentTrips.remember(stopTimes.body.stopTimes.asSequence().map { it.tripId })
         if (alertSources.isEmpty()) return stopTimes
         val withAlerts = alertSources.fold(stopTimes.body.stopTimes) { acc, source -> source.addToStopTimes(acc, query.language) }
         return stopTimes.copy(body = stopTimes.body.copy(stopTimes = withAlerts))
@@ -816,7 +820,17 @@ class MotisGateway(
      * MOTIS), e.g. the Trenitalia trains Paris → Lyon and Lyon → Paris of the same train set, shown as one round trip under
      * the number of the first one.
      */
-    suspend fun trip(tripId: String, language: List<String>? = null): Itinerary {
+    suspend fun trip(tripId: String, language: List<String>? = null): Itinerary =
+        try {
+            fetchTrip(tripId, language)
+        } catch (e: MotisToolException) {
+            // a trip id copied with another start time (see RecentTrips): the trip given recently
+            val given = recentTrips.resolve(tripId) ?: throw e
+            logger.info { "Trip $tripId not found: $given instead" }
+            fetchTrip(given, language)
+        }
+
+    private suspend fun fetchTrip(tripId: String, language: List<String>?): Itinerary {
         val body =
             withLatinNames(language, Itinerary::names, Itinerary::romanized) {
                 timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = it).bodyOrFail()
@@ -866,6 +880,7 @@ class MotisGateway(
                         language = language,
                     ).bodyOrFail()
             }.let { repairShapes(it) { withRepairedShapes(it) } }
+        recentTrips.remember(body.itineraries.asSequence().flatMap { it.legs }.mapNotNull { it.tripId })
         return body.copy(itineraries = withAlerts(borrowShapes(body.itineraries), query.language), direct = withAlerts(body.direct, query.language))
     }
 
