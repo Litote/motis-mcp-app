@@ -20,10 +20,21 @@ describe("ToolCache", () => {
     expect((await first.get("departures", { language: "fr", stop: "Nantes" }, call, () => true)).content).toEqual(text("result 1").content);
     expect(calls).toBe(1);
 
+    const asked = first.at;
     const next = new ToolCache(file, new Date("2026-12-12T08:00:00Z"));
     expect(next.start).toEqual(start);
     await next.get("departures", { stop: "Nantes", language: "fr" }, call, () => true);
     expect([calls, next.hits, next.misses]).toEqual([1, 1, 0]);
+    // the time of the result, not of this generation: the departures of then
+    expect(next.at).toEqual(asked);
+  });
+
+  it("starts again a cache older than its maximum age", async () => {
+    const file = path();
+    await new ToolCache(file, new Date("2026-11-01T08:00:00Z")).get("server_info", {}, async () => text("v1"), () => true);
+    const next = new ToolCache(file, new Date("2026-12-12T08:00:00Z"));
+    expect(next.start).toEqual(new Date("2026-12-12T08:00:00Z"));
+    expect((await next.get("server_info", {}, async () => text("v2"), () => true)).content).toEqual(text("v2").content);
   });
 
   it("does not keep a result refused, nor the shapes of the itineraries", async () => {
