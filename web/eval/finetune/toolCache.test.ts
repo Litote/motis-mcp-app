@@ -29,12 +29,16 @@ describe("ToolCache", () => {
     expect(next.at).toEqual(asked);
   });
 
-  it("starts again a cache older than its maximum age", async () => {
+  it("keeps an old cache, counting the calls with a date asked to the server", async () => {
     const file = path();
-    await new ToolCache(file, new Date("2026-11-01T08:00:00Z")).get("server_info", {}, async () => text("v1"), () => true);
-    const next = new ToolCache(file, new Date("2026-12-12T08:00:00Z"));
-    expect(next.start).toEqual(new Date("2026-12-12T08:00:00Z"));
-    expect((await next.get("server_info", {}, async () => text("v2"), () => true)).content).toEqual(text("v2").content);
+    const start = new Date("2026-11-01T08:00:00Z");
+    await new ToolCache(file, start).get("server_info", {}, async () => text("v1"), () => true);
+    const next = new ToolCache(file, new Date("2027-03-01T08:00:00Z"));
+    expect(next.start).toEqual(start);
+    expect((await next.get("server_info", {}, async () => text("v2"), () => true)).content).toEqual(text("v1").content);
+    await next.get("plan_journey", { from: "A", to: "B", time: "2026-11-02T09:00" }, async () => text("1. A → B"), () => true);
+    await next.get("departures", { stop: "A" }, async () => text("- 09:00"), () => true);
+    expect([next.misses, next.datedMisses]).toEqual([2, 1]);
   });
 
   it("does not keep a result refused, nor the shapes of the itineraries", async () => {

@@ -266,7 +266,10 @@ describe("fine-tuning data", () => {
     // MLX-LM needs a validation set
     if (!counts.valid) write("valid", readFileSync(`${out}/train.jsonl`, "utf8").split("\n").filter(Boolean).slice(0, 1));
     // the calls to the server, for the summary of the workflow (the logs of the test not shown)
-    writeFileSync(`${out}/tool-calls.json`, JSON.stringify({ cache: toolCache.hits, server: toolCache.misses }));
+    writeFileSync(
+      `${out}/tool-calls.json`,
+      JSON.stringify({ cache: toolCache.hits, server: toolCache.misses, datedServer: toolCache.datedMisses, cacheStart: toolCache.start.toISOString() }),
+    );
     console.log(`${counts.kept}/${counts.cases} cases kept: ${counts.train} train and ${counts.valid} valid samples in ${out}`);
     if (failure) throw failure;
 
