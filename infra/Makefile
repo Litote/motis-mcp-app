@@ -99,7 +99,7 @@ certificate:
 	$(TF) output certificate_validation_records
 
 # Sources of the Lambda zip: a zip older than their last commit would deploy an old function (ALLOW_STALE_ZIP=1 to skip)
-ZIP_SOURCES := core lambda ui gradle build.gradle.kts settings.gradle.kts gradle.properties
+ZIP_SOURCES := core lambda lambda-common lambda-feeds lambda-mcp ui gradle build.gradle.kts settings.gradle.kts gradle.properties
 
 .PHONY: check-zip
 check-zip:

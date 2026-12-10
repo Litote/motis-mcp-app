@@ -24,9 +24,12 @@ core/     Kotlin MCP server, shared by the two deliverables: no AWS, no HTTP eng
   apps/AppResources   ui:// resources (text/html;profile=mcp-app), CSP, tool _meta.ui
 docker/   the server as a process (stdio, Streamable HTTP on Ktor CIO): the Docker image (Dockerfile), installDist
 ui/       views (TypeScript, Vite, Leaflet), each bundled in a single HTML file
-lambda/   AWS Lambda entry point (GraalVM native): function URL events run through a Ktor engine without socket
-  aws/                the stores of the Lambda in DynamoDB and S3, configured from the environment (AwsConfig)
+lambda/   AWS Lambda executable (GraalVM native): its handler chooses the function (Main.kt), native-image metadata
   smoke-test/         smoke test of the native executable (`:lambda:smokeTest`, MOTIS mocked by MockMotisServer.kt)
+lambda-common/  what the functions share: the loop of the runtime, the function URL events
+  aws/                the stores of the Lambda in DynamoDB and S3, configured from the environment (AwsConfig)
+lambda-mcp/     the MCP function: function URL events run through a Ktor engine without socket, RequestGuard
+lambda-feeds/   the refresh of the SNCF feeds (infra/feeds.tf)
 infra/    Terraform (Lambda, function URL, web chat on S3 + CloudFront) and Makefile (native build in Docker, deploy)
 web/      web chat (OpenRouter, assistant-ui): agent loop in the browser, views in a sandbox
   nginx/              Docker image of the web chat (nginx + njs), smoke test
@@ -89,7 +92,7 @@ chore/update-motis-client
 
 No test needs network access:
 
-- `core/`, `docker/`, `lambda/`: the MCP tools against a mocked MOTIS API (Ktor `MockEngine`), with answers recorded from Transitous
+- `core/`, `docker/`, `lambda*/`: the MCP tools against a mocked MOTIS API (Ktor `MockEngine`), with answers recorded from Transitous
   (`core/src/test/resources/motis`);
 - `ui/` (vitest, jsdom): the views, loaded with a fake MCP Apps host, rendering results of the server
   (`ui/src/test/*.json`);

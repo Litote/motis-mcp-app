@@ -13,4 +13,7 @@ rootProject.name = "motis-mcp-app"
 include(":core")
 include(":docker")
 include(":lambda")
+include(":lambda-common")
+include(":lambda-feeds")
+include(":lambda-mcp")
 include(":tools:station-names")
