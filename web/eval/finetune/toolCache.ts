@@ -4,7 +4,8 @@
  * on the time they were asked at: the cases of a generation using the cache are dated from the start of the first one
  * (its first line), the dates of their questions (tomorrow at 9) giving the same calls; a case without a date in its
  * call (the departures now) dated from the time of its result ([ToolCache.at]), asked by an earlier generation or later
- * than the start. A cache older than its maximum age is started again (the timetables of MOTIS cover a year around today).
+ * than the start. A call with a date not in the cache asks MOTIS the date of an old cache, maybe out of its timetables
+ * (about a month before today): counted in [datedMisses], for a warning (Generate: refresh_cache to start it again).
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { CallToolResult } from "@modelcontextprotocol/client";
@@ -52,20 +53,20 @@ export class ToolCache {
   at = new Date();
   hits = 0;
   misses = 0;
+  /** Calls with a date asked to the server: dated from the start of the cache, maybe long ago. */
+  datedMisses = 0;
 
-  /** The cache of [path] (none: nothing kept), started at [now] when new or older than [maxDays]. */
+  /** The cache of [path] (none: nothing kept), started at [now] when new. */
   constructor(
     private readonly path: string | undefined,
     now: Date = new Date(),
-    maxDays = 30,
   ) {
-    const header = path && existsSync(path) ? readFileSync(path, "utf8").split("\n", 1)[0] : undefined;
-    const started = header ? new Date(JSON.parse(header).start) : undefined;
-    if (!path || !started || now.getTime() - started.getTime() > maxDays * 86_400_000) {
+    if (!path || !existsSync(path)) {
       this.start = now;
       if (path) writeFileSync(path, `${JSON.stringify({ start: now.toISOString() })}\n`);
       return;
     }
+    const started = new Date(JSON.parse(readFileSync(path, "utf8").split("\n", 1)[0]).start);
     this.start = started;
     for (const line of readFileSync(path, "utf8").split("\n").filter(Boolean).slice(1)) {
       const { key, result, at } = JSON.parse(line);
@@ -84,6 +85,7 @@ export class ToolCache {
       return cached.result;
     }
     this.misses++;
+    if (typeof args.time === "string") this.datedMisses++;
     const at = new Date();
     const result = await call();
     this.at = at;
