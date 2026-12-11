@@ -48,12 +48,14 @@ class PythonReader {
 
   private string(quote: string): string {
     let out = "";
-    for (this.i++; this.s[this.i] !== quote; this.i++) {
+    this.i++;
+    while (this.s[this.i] !== quote) {
       if (this.ended()) throw new Error("unterminated string");
-      if (this.s[this.i] === "\\") {
-        const escaped = this.s[++this.i];
+      const c = this.s[this.i++];
+      if (c === "\\") {
+        const escaped = this.s[this.i++];
         out += ESCAPES[escaped] ?? escaped;
-      } else out += this.s[this.i];
+      } else out += c;
     }
     this.i++;
     return out;
