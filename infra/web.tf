@@ -16,13 +16,14 @@ locals {
   # CloudFront certificate: the custom domain one, or the default *.cloudfront.net one
   acm_certificate_arn = local.custom_domain ? aws_acm_certificate_validation.web[0].certificate_arn : null
 
-  # Scripts of the app only; models and MCP (same origin) called from the browser; views only in the sandbox frames
+  # Scripts of the app only (and the WebAssembly of the model in the browser); models (OpenRouter, or the files of the
+  # model in the browser on Hugging Face) and MCP (same origin) called from the browser; views only in the sandbox frames
   app_csp = join("; ", [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
-    "connect-src 'self' https://openrouter.ai",
+    "connect-src 'self' https://openrouter.ai https://huggingface.co https://*.hf.co",
     "frame-src ${local.sandbox_origin}",
     "object-src 'none'",
     "base-uri 'none'",

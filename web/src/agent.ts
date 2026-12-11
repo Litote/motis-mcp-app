@@ -15,6 +15,8 @@ import { t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
 import { streamChat, type ChatDelta, type ChatMessage, type ChatToolCall } from "./openrouter";
+import { isBrowserModel, streamBrowserChat } from "./browserModel";
+import { BROWSER_PROFILE, liteResult, liteTools } from "./lite";
 
 /**
  * Model calls per user message: bounds the loop, and the consumption of the free quota (2 to 3 calls usually). The last
@@ -206,9 +208,13 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }) {
       const key = settings.key();
-      if (!key) throw new Error(t("error.logInFirst"));
+      // the model in the browser: the prompt it was trained with (lite.ts), no OpenRouter account
+      const browser = isBrowserModel(settings.model());
+      if (!key && !browser) throw new Error(t("error.logInFirst"));
       const mcp = await connectMcp();
-      const tools = modelTools(mcp);
+      const tools = browser ? liteTools(modelTools(mcp), BROWSER_PROFILE) : modelTools(mcp);
+      const toolResultText = (result: CallToolResult) =>
+        browser ? liteResult(resultText(result), BROWSER_PROFILE) : resultText(result);
       const chat: ChatMessage[] = [
         { role: "system", content: systemPrompt(mcp.instructions) },
         ...withContext(toChatMessages(messages), questionContext()),
@@ -218,7 +224,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
       // models that answered (fallback ones included), shown with the message
       const models: string[] = [];
       const requested = settings.model();
-      const fallbacks = settings.fallbackModels();
+      const fallbacks = browser ? [] : settings.fallbackModels();
       // set when a fallback model answered instead of the selected one: the chat says so
       const metadata = () => ({ custom: { models: [...models], fallbackFrom: fallbackFrom(models, requested, fallbacks) } });
       const addModel = (model: string | undefined) => {
@@ -256,12 +262,14 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
             wake?.();
           };
           const request = {
-            model: settings.model(),
-            fallbackModels: settings.fallbackModels(),
+            model: requested,
+            fallbackModels: fallbacks,
             messages: stepChat,
             tools: last ? [] : tools,
           };
-          const completion = streamChat(key, request, abortSignal, onDelta).finally(() => {
+          const completion = (
+            browser ? streamBrowserChat(request, abortSignal, onDelta) : streamChat(key!, request, abortSignal, onDelta)
+          ).finally(() => {
             finished = true;
             wake?.();
           });
@@ -300,7 +308,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
             toolCalls.map((call) => callTool(mcp, call.function.name, { ...parseArguments(call.function.arguments) }, abortSignal)),
           );
           results.forEach((toolResult, i) => {
-            chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(resultText(toolResult)) });
+            chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(toolResultText(toolResult)) });
           });
           done.push(
             ...running.map((part) => {

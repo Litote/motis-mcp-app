@@ -84,6 +84,8 @@ export default defineConfig({
   // same origins as the dev server: the built public/config.json applies
   // and the pages /v of the views (their script, /viewer/viewer.js, is in the build)
   preview: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/img": "http://localhost:3001", "/v/": "http://localhost:3001" } },
+  // the worker of the model in the browser (browserModel/worker.ts): an ES module, as it is started
+  worker: { format: "es" },
   build: {
     rolldownOptions: {
       // viewer: the views without an assistant, loaded by the pages /v of the server at a stable path (its CSS inlined)
