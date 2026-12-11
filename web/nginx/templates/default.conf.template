@@ -31,7 +31,7 @@ server {
     resolver ${NGINX_LOCAL_RESOLVERS} valid=30s ipv6=off;
 
     # Scripts of the app only; models and MCP called from the browser; views only in the sandbox frames
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://openrouter.ai ${MCP_URL}; frame-src ${SANDBOX_ORIGIN}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://openrouter.ai https://huggingface.co https://*.hf.co ${MCP_URL}; frame-src ${SANDBOX_ORIGIN}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
 

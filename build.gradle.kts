@@ -62,6 +62,8 @@ sonar {
         // Translations: the dictionaries of each language have the same keys; jpeg.ts: the same file in ui/ and web/,
         // built apart
         property("sonar.cpd.exclusions", "**/i18n.ts,**/jpeg.ts")
+        // the worker of the model in the browser: Transformers.js on WebGPU, run in a browser only (checked there)
+        property("sonar.coverage.exclusions", "web/src/browserModel/worker.ts")
         // vitest coverage (npm run coverage in ui/ and web/)
         property("sonar.javascript.lcov.reportPaths", "ui/coverage/lcov.info,web/coverage/lcov.info")
         // coverage of the unittest tests of the scripts of infra/ (check.yml)

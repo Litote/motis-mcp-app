@@ -10,11 +10,13 @@ import type {
   ToolCallMessagePart,
 } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { callTool, connectMcp, modelTools, resultText } from "./mcp";
-import { t } from "./i18n";
+import { callTool, connectMcp, modelTools, resultText, type McpServer } from "./mcp";
+import { language, t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
-import { streamChat, type ChatDelta, type ChatMessage, type ChatToolCall } from "./openrouter";
+import { streamChat, type ChatDelta, type ChatMessage, type ChatRequest, type ChatTool, type ChatToolCall } from "./openrouter";
+import { isBrowserModel, streamBrowserChat } from "./browserModel";
+import { BROWSER_PROFILE, liteResult, liteTools } from "./lite";
 
 /**
  * Model calls per user message: bounds the loop, and the consumption of the free quota (2 to 3 calls usually). The last
@@ -39,21 +41,34 @@ export interface AgentSettings {
 
 export { setViewContext } from "./viewContext";
 
-export function systemPrompt(
-  instructions: string,
-  now: Date = new Date(),
-  position: UserPosition | null = currentPosition(),
-): string {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const parts = [
+/**
+ * The system prompt: the same from one question to the next, the context of the question (date, position, views) in
+ * the user message ([questionContext]): a model in the browser computes the system prompt and the tools once (cache of
+ * the prompt prefix), not for each question.
+ */
+export function systemPrompt(instructions: string): string {
+  return [
     instructions,
-    `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}).`,
     "Interactive views (maps, departure boards, itineraries) are shown to the user below your tool calls, with every " +
       "result line. Do not reproduce these lists or tables: answer in a few sentences with the key facts (best " +
       "option, next times, transfers), the user reads the details in the views.",
-    "Answer in the language of the latest user message, not in the language of the place names or of the tool results.",
+    "Answer in the language of the latest question of the user, not in the language of the context in brackets before " +
+      "it, of the place names or of the tool results.",
     "Pass that language (ISO 639-1 code, e.g. fr) as the 'language' argument of the tools: the names of the stations are " +
       "then given in it (fr, es, en, nl, de, it), e.g. Gérone and not Girona for a French user.",
+  ].join("\n\n");
+}
+
+/** The context of the question, in brackets before it ([withContext]): the date, the position, the views. */
+export function questionContext(
+  now: Date = new Date(),
+  position: UserPosition | null = currentPosition(),
+  lang: string = language(),
+): string {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // the language of the interface: that of the answer when the question has no words of a language (two city names)
+  const parts = [
+    `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}). Language of the user interface: ${lang}.`,
   ];
   if (position) {
     parts.push(
@@ -64,7 +79,16 @@ export function systemPrompt(
   }
   const viewContexts = viewContextTexts();
   if (viewContexts.length) parts.push("Context from the views the user interacted with:\n" + viewContexts.join("\n"));
-  return parts.join("\n\n");
+  return `[${parts.join("\n")}]`;
+}
+
+/** [chat] with [context] before the text of its last user message (the earlier ones as they were written). */
+export function withContext<M extends { role: string; content?: unknown }>(chat: readonly M[], context: string): M[] {
+  let last = -1;
+  chat.forEach((message, i) => {
+    if (message.role === "user") last = i;
+  });
+  return chat.map((message, i) => (i === last ? { ...message, content: `${context}\n\n${typeof message.content === "string" ? message.content : ""}` } : message));
 }
 
 /**
@@ -110,6 +134,16 @@ export function toChatMessages(messages: readonly ThreadMessage[]): ChatMessage[
     }
   }
   return chat;
+}
+
+/**
+ * The last question of [chat] alone. For the model in the browser, trained on single questions: given an earlier
+ * exchange, even as text only, it repeated its tool for the next question (departures again for a journey asked after
+ * departures), and answered in the language of the earlier questions.
+ */
+export function lastQuestion(chat: readonly ChatMessage[]): ChatMessage[] {
+  const last = chat.findLastIndex((message) => message.role === "user");
+  return last < 0 ? [...chat] : chat.slice(last);
 }
 
 /** An assistant turn: text and tool call parts, in order, become assistant(tool_calls) + tool messages. */
@@ -187,20 +221,53 @@ function noAnswerNotice(parts: ThreadAssistantMessagePart[]): void {
   }
 }
 
+/** How a model is called: OpenRouter, or the model in the browser with the prompt it was trained with (lite.ts). */
+interface Backend {
+  tools(mcp: McpServer): ChatTool[];
+  resultText(result: CallToolResult): string;
+  /** The conversation so far, as the model is given it. */
+  history(chat: ChatMessage[]): ChatMessage[];
+  fallbacks: string[];
+  complete(request: ChatRequest, signal: AbortSignal, onDelta: (delta: ChatDelta) => void): Promise<ChatDelta>;
+}
+
+function backend(settings: AgentSettings): Backend {
+  const key = settings.key();
+  if (isBrowserModel(settings.model())) {
+    return {
+      tools: (mcp) => liteTools(modelTools(mcp), BROWSER_PROFILE),
+      resultText: (result) => liteResult(resultText(result), BROWSER_PROFILE),
+      history: lastQuestion,
+      fallbacks: [],
+      complete: streamBrowserChat,
+    };
+  }
+  if (!key) throw new Error(t("error.logInFirst"));
+  return {
+    tools: modelTools,
+    resultText,
+    history: (chat) => chat,
+    fallbacks: settings.fallbackModels(),
+    complete: (request, signal, onDelta) => streamChat(key, request, signal, onDelta),
+  };
+}
+
 export function createAgent(settings: AgentSettings): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }) {
-      const key = settings.key();
-      if (!key) throw new Error(t("error.logInFirst"));
+      const model = backend(settings);
       const mcp = await connectMcp();
-      const tools = modelTools(mcp);
-      const chat: ChatMessage[] = [{ role: "system", content: systemPrompt(mcp.instructions) }, ...toChatMessages(messages)];
+      const tools = model.tools(mcp);
+      const chat: ChatMessage[] = [
+        { role: "system", content: systemPrompt(mcp.instructions) },
+        ...withContext(model.history(toChatMessages(messages)), questionContext()),
+      ];
       // Parts of the answer: completed steps, then the step being streamed
       const done: ThreadAssistantMessagePart[] = [];
       // models that answered (fallback ones included), shown with the message
       const models: string[] = [];
       const requested = settings.model();
-      const fallbacks = settings.fallbackModels();
+      const fallbacks = model.fallbacks;
       // set when a fallback model answered instead of the selected one: the chat says so
       const metadata = () => ({ custom: { models: [...models], fallbackFrom: fallbackFrom(models, requested, fallbacks) } });
       const addModel = (model: string | undefined) => {
@@ -238,12 +305,12 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
             wake?.();
           };
           const request = {
-            model: settings.model(),
-            fallbackModels: settings.fallbackModels(),
+            model: requested,
+            fallbackModels: fallbacks,
             messages: stepChat,
             tools: last ? [] : tools,
           };
-          const completion = streamChat(key, request, abortSignal, onDelta).finally(() => {
+          const completion = model.complete(request, abortSignal, onDelta).finally(() => {
             finished = true;
             wake?.();
           });
@@ -282,7 +349,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
             toolCalls.map((call) => callTool(mcp, call.function.name, { ...parseArguments(call.function.arguments) }, abortSignal)),
           );
           results.forEach((toolResult, i) => {
-            chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(resultText(toolResult)) });
+            chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(model.resultText(toolResult)) });
           });
           done.push(
             ...running.map((part) => {

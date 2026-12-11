@@ -49,6 +49,10 @@ export interface Scenario {
   id: string;
   /** User message. */
   prompt: string;
+  /** Earlier questions of the conversation, each one answered by the agent before [prompt] (not checked). */
+  history?: string[];
+  /** Language of the user interface (questionContext), default English. */
+  ui?: string;
   expect: Expectation;
 }
 
@@ -105,7 +109,10 @@ export function evaluate(record: RunRecord, expectation: Expectation): CheckResu
   for (const { tool, label, check } of expectation.args ?? []) {
     const calls = record.calls.filter((call) => call.tool === tool);
     const call = calls.find((c) => !c.isError) ?? calls[0];
-    results.push({ label: `${tool}: ${label}`, ok: call !== undefined && safely(() => check(call.args)) });
+    // with the tool errors allowed (an ambiguous place retried with the id of a candidate): any call of the tool, the
+    // place as the user said it in the first one
+    const ok = expectation.allowToolErrors ? calls.some((c) => safely(() => check(c.args))) : call !== undefined && safely(() => check(call.args));
+    results.push({ label: `${tool}: ${label}`, ok });
   }
   for (const { label, check } of expectation.answer ?? []) {
     results.push({ label: `answer: ${label}`, ok: safely(() => check(record.answer)) });
@@ -179,4 +186,32 @@ const ALERT_WORDS = /perturb|travaux|interromp|ralenti|incident|grève|alerte|di
 export function mentionsAlerts(record: RunRecord): boolean {
   const alerted = record.calls.some((call) => !call.isError && call.result.includes("Service alerts:"));
   return !alerted || ALERT_WORDS.test(record.answer);
+}
+
+/** Candidates of an ambiguity error of the server (`- Saint Michel — Bordeaux (44.8,-0.5): …`): their areas, else names. */
+function ambiguityCandidates(result: string): string[] {
+  return [...result.matchAll(/^- (.+?)(?: — (.+?))? \(-?\d/gm)].map((m) => (m[2] ?? m[1]).trim());
+}
+
+/**
+ * An ambiguous place (an error of the server listing the candidates) is dealt with: the model called the tool again
+ * successfully (with a candidate the conversation tells), or asked the user (a question, or the candidates named).
+ * Passes without ambiguity.
+ */
+export function handlesAmbiguity(record: RunRecord): boolean {
+  const index = record.calls.findIndex((call) => call.isError && call.result.includes("is ambiguous, candidates:"));
+  if (index < 0) return true;
+  const { tool, result } = record.calls[index];
+  if (record.calls.slice(index + 1).some((call) => call.tool === tool && !call.isError)) return true;
+  const answer = record.answer.toLowerCase();
+  return /[?？؟]/.test(answer) || ASKING.test(answer) || ambiguityCandidates(result).some((c) => answer.includes(c.toLowerCase()));
+}
+
+/** Words asking the user to tell which one, in the languages of the scenarios ("Veuillez préciser…", "Please specify…"). */
+const ASKING = /précis|specify|clarify|welche[nrs]?\b|genauer|especifi|aclar|specifica|quale|welke|specificeer|especifique|esclareça|どちら|どの|أي/i;
+
+/** After an ambiguous place, the model called the tool again successfully: the conversation told which one. */
+export function retriesAmbiguity(record: RunRecord): boolean {
+  const index = record.calls.findIndex((call) => call.isError && call.result.includes("is ambiguous, candidates:"));
+  return index < 0 || record.calls.slice(index + 1).some((call) => call.tool === record.calls[index].tool && !call.isError);
 }

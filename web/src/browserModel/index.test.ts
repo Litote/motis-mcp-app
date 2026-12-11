@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FromWorker, ToWorker } from "./protocol";
+
+/** The worker of the model, played by the test: the messages it is sent, the answers it gives. */
+class FakeWorker {
+  static last: FakeWorker;
+  readonly sent: ToWorker[] = [];
+  onmessage: ((event: MessageEvent<FromWorker>) => void) | null = null;
+  onerror: ((event: ErrorEvent) => void) | null = null;
+  terminated = false;
+  constructor() {
+    FakeWorker.last = this;
+  }
+  postMessage(message: ToWorker) {
+    this.sent.push(message);
+  }
+  terminate() {
+    this.terminated = true;
+  }
+  answer(message: FromWorker) {
+    this.onmessage?.({ data: message } as MessageEvent<FromWorker>);
+  }
+}
+
+vi.stubGlobal("Worker", FakeWorker);
+
+/** A fresh module: its worker and its state not shared between the tests. */
+async function browserModel() {
+  vi.resetModules();
+  return import("./index");
+}
+
+afterEach(() => localStorage.clear());
+
+describe("browserModel", () => {
+  it("loads the model once, its progress and its readiness given to the views", async () => {
+    const { loadBrowserModel, useBrowserModelState } = await browserModel();
+    const { result } = renderHook(() => useBrowserModelState());
+    expect(result.current).toEqual({ status: "idle" });
+    act(() => loadBrowserModel());
+    act(() => loadBrowserModel());
+    const worker = FakeWorker.last;
+    expect(worker.sent).toEqual([{ type: "load" }]);
+    act(() => worker.answer({ type: "progress", loaded: 50, total: 200 }));
+    expect(result.current).toEqual({ status: "loading", loaded: 50, total: 200 });
+    act(() => worker.answer({ type: "ready" }));
+    expect(result.current).toEqual({ status: "ready" });
+    act(() => worker.answer({ type: "progress", loaded: 200, total: 200 }));
+    expect(result.current).toEqual({ status: "ready" });
+  });
+
+  it("starts a new worker after a failed loading", async () => {
+    const { loadBrowserModel, useBrowserModelState } = await browserModel();
+    const { result } = renderHook(() => useBrowserModelState());
+    act(() => loadBrowserModel());
+    const first = FakeWorker.last;
+    act(() => first.answer({ type: "error", message: "no WebGPU adapter" }));
+    expect(result.current).toEqual({ status: "error", message: "no WebGPU adapter" });
+    act(() => loadBrowserModel());
+    expect(first.terminated).toBe(true);
+    expect(FakeWorker.last).not.toBe(first);
+    act(() => FakeWorker.last.onerror?.({ message: "" } as ErrorEvent));
+    expect(result.current).toEqual({ status: "error", message: "worker error" });
+  });
+
+  it("prepares the prompt prefix", async () => {
+    const { prepareBrowserModel } = await browserModel();
+    prepareBrowserModel("Be brief.", []);
+    expect(FakeWorker.last.sent).toEqual([{ type: "load" }, { type: "prepare", system: "Be brief.", tools: [] }]);
+  });
+
+  it("streams a completion: the text up to the tool calls, then the calls", async () => {
+    const { streamBrowserChat, BROWSER_MODEL } = await browserModel();
+    const deltas: unknown[] = [];
+    const completion = streamBrowserChat({ messages: [{ role: "user", content: "Next tram?" }], tools: [] }, new AbortController().signal, (d) =>
+      deltas.push(structuredClone(d)),
+    );
+    const worker = FakeWorker.last;
+    const request = worker.sent.find((m) => m.type === "complete")!;
+    expect(request).toMatchObject({ messages: [{ role: "user", content: "Next tram?" }], maxTokens: 1024 });
+    const id = (request as { id: number }).id;
+    worker.answer({ type: "delta", id, output: "I look.<|tool_call_start|>[depar" });
+    worker.answer({ type: "done", id, output: "I look.<|tool_call_start|>[departures(stop='Lyon')]<|tool_call_end|>" });
+    const result = await completion;
+    expect(deltas[0]).toEqual({ text: "I look.", toolCalls: [], model: BROWSER_MODEL });
+    expect(result.text).toBe("I look.");
+    expect(result.toolCalls.map((c) => [c.function.name, c.function.arguments])).toEqual([["departures", '{"stop":"Lyon"}']]);
+  });
+
+  it("interrupts the generation when stopped by the user, and rejects the errors of the worker", async () => {
+    const { streamBrowserChat } = await browserModel();
+    const controller = new AbortController();
+    const stopped = streamBrowserChat({ messages: [], tools: [] }, controller.signal, () => {});
+    const worker = FakeWorker.last;
+    const id = (worker.sent.find((m) => m.type === "complete") as { id: number }).id;
+    controller.abort();
+    expect(worker.sent.at(-1)).toEqual({ type: "abort", id });
+    worker.answer({ type: "done", id, output: "partial" });
+    await expect(stopped).rejects.toThrow();
+
+    const failed = streamBrowserChat({ messages: [], tools: [] }, new AbortController().signal, () => {});
+    const next = (worker.sent.at(-1) as { id: number }).id;
+    worker.answer({ type: "error", id: next, message: "out of memory" });
+    await expect(failed).rejects.toThrow("out of memory");
+    await expect(streamBrowserChat({ messages: [], tools: [] }, controller.signal, () => {})).rejects.toThrow();
+  });
+
+  it("supported with WebGPU and 16-bit floats in the shaders only", async () => {
+    const gpu = (features: string[] | null) => ({ requestAdapter: async () => (features ? { features: new Set(features) } : null) });
+    for (const [value, expected] of [
+      [gpu(["shader-f16"]), true],
+      [gpu([]), false],
+      [gpu(null), false],
+      [{ requestAdapter: () => Promise.reject(new Error("blocked")) }, false],
+      [undefined, false],
+    ] as const) {
+      vi.stubGlobal("navigator", { ...navigator, gpu: value });
+      const { browserModelSupported } = await browserModel();
+      expect(await browserModelSupported()).toBe(expected);
+    }
+    vi.unstubAllGlobals();
+    vi.stubGlobal("Worker", FakeWorker);
+  });
+
+  it("remembers the choice of the model in the browser without an account", async () => {
+    const { chooseBrowserOnly, isBrowserOnly, leaveBrowserOnly, isBrowserModel, BROWSER_MODEL } = await browserModel();
+    expect(isBrowserOnly()).toBe(false);
+    chooseBrowserOnly();
+    expect(isBrowserOnly()).toBe(true);
+    leaveBrowserOnly();
+    expect(isBrowserOnly()).toBe(false);
+    expect(isBrowserModel(BROWSER_MODEL)).toBe(true);
+    expect(isBrowserModel("openai/gpt-5")).toBe(false);
+  });
+});

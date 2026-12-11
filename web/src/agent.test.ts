@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadAssistantMessagePart, ThreadMessage } from "@assistant-ui/react";
-import { assistantMessages, parseArguments, setViewContext, systemPrompt, toChatMessages, withoutToolCalls } from "./agent";
+import {
+  assistantMessages,
+  lastQuestion,
+  parseArguments,
+  questionContext,
+  setViewContext,
+  systemPrompt,
+  toChatMessages,
+  withContext,
+  withoutToolCalls,
+} from "./agent";
 import type { ChatMessage } from "./openrouter";
 
 const result = (text: string) => ({ content: [{ type: "text", text }] });
@@ -95,19 +105,65 @@ describe("parseArguments", () => {
 });
 
 describe("systemPrompt", () => {
-  it("adds the date, and the context sent by the views", () => {
+  it("is the same from one question to the next: no date, position or view context", () => {
     setViewContext("c1", "Selected stop: Bellecour");
-    const prompt = systemPrompt("Server instructions.", new Date("2026-10-10T08:00:00Z"));
+    const prompt = systemPrompt("Server instructions.");
     expect(prompt).toContain("Server instructions.");
-    expect(prompt).toContain("2026-10-10T08:00:00.000Z");
-    expect(prompt).toContain("Selected stop: Bellecour");
+    expect(prompt).not.toContain("Current date");
+    expect(prompt).not.toContain("Bellecour");
     setViewContext("c1", null);
-    expect(systemPrompt("x")).not.toContain("Bellecour");
+    expect(systemPrompt("Server instructions.")).toBe(prompt);
+  });
+});
+
+describe("questionContext", () => {
+  it("gives the date, and the context sent by the views", () => {
+    setViewContext("c1", "Selected stop: Bellecour");
+    const context = questionContext(new Date("2026-10-10T08:00:00Z"), null);
+    expect(context).toMatch(/^\[Current date and time: 2026-10-10T08:00:00.000Z .*Selected stop: Bellecour\]$/s);
+    setViewContext("c1", null);
+    expect(questionContext(new Date(), null)).not.toContain("Bellecour");
   });
 
   it("gives the position of the user when shared", () => {
-    const prompt = systemPrompt("x", new Date(), { lat: 45.760512, lon: 4.859734, accuracy: 35.4 });
-    expect(prompt).toContain("Current position of the user: 45.7605,4.8597 (accuracy 35 m).");
-    expect(systemPrompt("x", new Date(), null)).not.toContain("position of the user");
+    const context = questionContext(new Date(), { lat: 45.760512, lon: 4.859734, accuracy: 35.4 });
+    expect(context).toContain("Current position of the user: 45.7605,4.8597 (accuracy 35 m).");
+    expect(questionContext(new Date(), null)).not.toContain("position of the user");
+  });
+
+  it("gives the language of the interface", () => {
+    expect(questionContext(new Date(), null, "fr")).toContain("Language of the user interface: fr.");
+  });
+});
+
+describe("withContext", () => {
+  it("puts the context before the last user message only", () => {
+    const chat = withContext(
+      [
+        { role: "system", content: "s" },
+        { role: "user", content: "a" },
+        { role: "assistant", content: "b" },
+        { role: "user", content: "c" },
+        { role: "assistant", content: "d" },
+      ],
+      "[ctx]",
+    );
+    expect(chat.map((m) => m.content)).toEqual(["s", "a", "b", "[ctx]\n\nc", "d"]);
+  });
+});
+
+describe("lastQuestion", () => {
+  it("keeps the last question alone, not the earlier exchanges", () => {
+    const call = { id: "c1", type: "function" as const, function: { name: "departures", arguments: '{"stop":"Lyon"}' } };
+    expect(
+      lastQuestion([
+        { role: "user", content: "Next departures from Lyon" },
+        { role: "assistant", content: null, tool_calls: [call] },
+        { role: "tool", tool_call_id: "c1", content: "12:04 T1" },
+        { role: "assistant", content: "T1 at 12:04." },
+        { role: "user", content: "paris nantes" },
+      ]),
+    ).toEqual([{ role: "user", content: "paris nantes" }]);
+    expect(lastQuestion([])).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
-import { completeLogin, getKey, setKey as storeKey, startLogin } from "./openrouter";
+import { completeLogin, getKey, setKey as storeKey, setSelectedModel, startLogin } from "./openrouter";
+import { BROWSER_MODEL, BROWSER_MODEL_MB, browserModelSupported, chooseBrowserOnly, isBrowserOnly } from "./browserModel";
 import { DEFAULT_TITLE, loadConfig } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
@@ -48,7 +49,24 @@ const viewLink = (view: string, args: Record<string, unknown> = {}) =>
 const homeReportContext = (): string =>
   [`page: ${window.location.origin}${window.location.pathname} (home)`, `language: ${locale()}`, `browser: ${navigator.userAgent}`].join("\n");
 
-function Login({ error, instance }: Readonly<{ error: string | null; instance: Instance }>) {
+/** The chat with the model in the browser, without an OpenRouter account: offered when the browser can run it. */
+function BrowserModelChoice({ onChoose }: Readonly<{ onChoose(): void }>) {
+  const [supported, setSupported] = useState(false);
+  useEffect(() => {
+    browserModelSupported().then(setSupported, () => setSupported(false));
+  }, []);
+  if (!supported) return null;
+  return (
+    <div className="home-browser-model">
+      <p>{t("home.browserModel", { mb: BROWSER_MODEL_MB })}</p>
+      <button type="button" onClick={onChoose}>
+        {t("login.browserModel")}
+      </button>
+    </div>
+  );
+}
+
+function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | null; instance: Instance; onBrowserModel(): void }>) {
   const [pasted, setPasted] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -159,6 +177,7 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
           />
           <button type="submit">{t("login.useKey")}</button>
         </form>
+        <BrowserModelChoice onChoose={onBrowserModel} />
       </details>
       <p className="home-attribution">
         {t("home.attribution.before")}
@@ -184,6 +203,8 @@ export function App() {
   // the texts of the whole page follow the language chosen
   useLanguage();
   const [key, setKey] = useState(getKey);
+  // the model in the browser chosen without an OpenRouter account
+  const [browserOnly, setBrowserOnly] = useState(isBrowserOnly);
   const [error, setError] = useState<string | null>(null);
   const instance = useInstance();
 
@@ -194,11 +215,16 @@ export function App() {
     );
   }, []);
 
-  return key ? (
+  const chooseBrowserModel = () => {
+    chooseBrowserOnly();
+    setSelectedModel(BROWSER_MODEL);
+    setBrowserOnly(true);
+  };
+  return key || browserOnly ? (
     <Suspense fallback={<div className="loading">{t("loading")}</div>}>
       <Chat apiKey={key} />
     </Suspense>
   ) : (
-    <Login error={error} instance={instance} />
+    <Login error={error} instance={instance} onBrowserModel={chooseBrowserModel} />
   );
 }
