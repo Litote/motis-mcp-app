@@ -88,8 +88,10 @@ const LINE_CHARS = 200;
 export function liteResult(text: string, options: LiteOptions): string {
   if (text.length <= options.resultChars) return text;
   const lines = text.split("\n").map((line) => (line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line));
-  const rank = (line: string, index: number) =>
-    index === 0 || /^\d+\. /.test(line) || /^[A-Z][a-z]+: /.test(line) ? 0 : /^\S/.test(line) ? 1 : 2;
+  const rank = (line: string, index: number) => {
+    if (index === 0 || /^\d+\. /.test(line) || /^[A-Z][a-z]+: /.test(line)) return 0;
+    return /^\S/.test(line) ? 1 : 2;
+  };
   const order = lines.map((line, index) => ({ index, rank: rank(line, index) })).sort((a, b) => a.rank - b.rank || a.index - b.index);
   const kept = new Set<number>();
   let chars = 0;

@@ -41,4 +41,15 @@ describe("toolCalls", () => {
     expect(streamedText("Le prochain train.<|im_")).toBe("Le prochain train.");
     expect(streamedText("Je cherche.<|tool_call_start|>[departures(stop='Ly")).toBe("Je cherche.");
   });
+
+  it("reads dicts, tuples, a call without brackets, and refuses the unterminated ones", () => {
+    expect(parsePythonCalls("rentals(place={'lat': 48.8, 'lon': 2.3}, modes=('BIKE',), note=\"a\\tb\\n\")")).toEqual([
+      ["rentals", { place: { lat: 48.8, lon: 2.3 }, modes: ["BIKE"], note: "a\tb\n" }],
+    ]);
+    expect(() => parsePythonCalls("[departures(stop='Lyon)]")).toThrow("unterminated string");
+    expect(() => parsePythonCalls("[departures(stop=['Lyon'")).toThrow("unterminated");
+    expect(() => parsePythonCalls("[departures]")).toThrow("no arguments");
+    expect(() => parsePythonCalls("[departures(stop 'Lyon')]")).toThrow("= expected");
+    expect(() => parsePythonCalls("[(stop='Lyon')]")).toThrow("unexpected");
+  });
 });

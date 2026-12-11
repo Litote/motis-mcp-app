@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, setSelectedModel, startLogin } from "./openrouter";
-import { BROWSER_MODEL, BROWSER_MODEL_MB, browserModelSupported, isBrowserOnly, setBrowserOnly } from "./browserModel";
+import { BROWSER_MODEL, BROWSER_MODEL_MB, browserModelSupported, chooseBrowserOnly, isBrowserOnly } from "./browserModel";
 import { DEFAULT_TITLE, loadConfig } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
@@ -204,7 +204,7 @@ export function App() {
   useLanguage();
   const [key, setKey] = useState(getKey);
   // the model in the browser chosen without an OpenRouter account
-  const [browserOnly, setBrowserOnlyState] = useState(isBrowserOnly);
+  const [browserOnly, setBrowserOnly] = useState(isBrowserOnly);
   const [error, setError] = useState<string | null>(null);
   const instance = useInstance();
 
@@ -216,9 +216,9 @@ export function App() {
   }, []);
 
   const chooseBrowserModel = () => {
-    setBrowserOnly(true);
+    chooseBrowserOnly();
     setSelectedModel(BROWSER_MODEL);
-    setBrowserOnlyState(true);
+    setBrowserOnly(true);
   };
   return key || browserOnly ? (
     <Suspense fallback={<div className="loading">{t("loading")}</div>}>

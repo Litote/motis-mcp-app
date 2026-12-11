@@ -39,10 +39,17 @@ interface Loaded {
   model: PreTrainedModel;
   template: Template;
   tokens: TemplateTokens;
-  eos: number[];
 }
 
 let loading: Promise<Loaded> | undefined;
+
+/** [load] called again when the CDN of Hugging Face fails a download (now and then): the files already cached kept. */
+function retried<T>(load: () => Promise<T>, attempts = 5): Promise<T> {
+  return load().catch((e: unknown) => {
+    if (attempts <= 1 || !/NetworkError|network error|Failed to fetch/i.test(String(e))) throw e;
+    return retried(load, attempts - 1);
+  });
+}
 
 function load(): Promise<Loaded> {
   loading ??= (async () => {
@@ -51,19 +58,13 @@ function load(): Promise<Loaded> {
     const progress = (p: ProgressInfo) => {
       if (p.status === "progress_total") post({ type: "progress", loaded: p.loaded, total: p.total });
     };
-    // the CDN of Hugging Face fails a download now and then: again, the files already in the cache kept
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const options = { revision: BROWSER_MODEL_REVISION, progress_callback: progress };
-        const tokenizer = await AutoTokenizer.from_pretrained(BROWSER_MODEL_REPO, options);
-        const model = await AutoModelForCausalLM.from_pretrained(BROWSER_MODEL_REPO, { ...options, device: "webgpu", dtype: "q4f16" });
-        const eos = [model.generation_config?.eos_token_id ?? tokenizer.eos_token_id].flat().map(Number);
-        const tokens = { bos: tokenizer.bos_token ?? "", eos: tokenizer.eos_token ?? "" };
-        return { tokenizer, model, template: chatTemplate(await template.text()), tokens, eos };
-      } catch (e) {
-        if (attempt === 5 || !/NetworkError|network error|Failed to fetch/i.test(String(e))) throw e;
-      }
-    }
+    const options = { revision: BROWSER_MODEL_REVISION, progress_callback: progress };
+    const [tokenizer, model] = await Promise.all([
+      retried(() => AutoTokenizer.from_pretrained(BROWSER_MODEL_REPO, options)),
+      retried(() => AutoModelForCausalLM.from_pretrained(BROWSER_MODEL_REPO, { ...options, device: "webgpu", dtype: "q4f16" })),
+    ]);
+    const tokens = { bos: tokenizer.bos_token ?? "", eos: tokenizer.eos_token ?? "" };
+    return { tokenizer, model, template: chatTemplate(await template.text()), tokens };
   })();
   return loading;
 }
@@ -88,7 +89,7 @@ function prefixState({ model, tokenizer }: Loaded, text: string): Promise<Prefix
       const inputs = tokenizer(text, { add_special_tokens: false });
       const cache = new DynamicCache({});
       await model.generate({ ...inputs, max_new_tokens: 1, past_key_values: cache });
-      for (const tensor of Object.values(cache) as Tensor[]) await tensor.ort_tensor.getData(true);
+      await Promise.all((Object.values(cache) as Tensor[]).map((tensor) => tensor.ort_tensor.getData(true)));
       return { ids: (inputs.input_ids as Tensor).tolist()[0].map(Number), state: { ...cache } as Record<string, Tensor> };
     })();
     prefix.catch(() => prefixes.delete(text));
