@@ -315,7 +315,84 @@ export const SCENARIOS: Scenario[] = [
       ],
     },
   },
+  // conversations: the tool of the last question, not that of the earlier one; a question following a journey
+  {
+    id: "history_new_tool",
+    history: ["Prochains départs à Lyon Part-Dieu"],
+    prompt: "Paris Nantes",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "from Paris", check: mentions(["from"], "paris") },
+        { tool: "plan_journey", label: "to Nantes", check: mentions(["to"], "nantes") },
+      ],
+      answer: [inFrench()],
+    },
+  },
+  {
+    id: "follow_up_back",
+    history: ["Comment aller de Lyon Part-Dieu à Grenoble ?"],
+    prompt: "Et le retour ?",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "from Grenoble", check: mentions(["from"], "grenoble") },
+        { tool: "plan_journey", label: "to Lyon", check: mentions(["to"], "lyon") },
+      ],
+    },
+  },
+  {
+    id: "follow_up_morning",
+    history: ["Itinéraire de Caen à Rouen"],
+    prompt: "Et demain matin ?",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Caen → Rouen", check: (a) => mentions(["from"], "caen")(a) && mentions(["to"], "rouen")(a) },
+        {
+          tool: "plan_journey",
+          label: "tomorrow morning",
+          check: (a) => {
+            const time = argLocalDateTime(a.time, TZ);
+            return time?.startsWith(tomorrow(TZ)) === true && Number(time.slice(11, 13)) >= 5 && Number(time.slice(11, 13)) <= 11;
+          },
+        },
+      ],
+    },
+  },
+  // two city names alone: the answer in the language of the interface
+  {
+    id: "bare_ui_fr",
+    prompt: "Lille Amiens",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [{ tool: "plan_journey", label: "Lille → Amiens", check: (a) => mentions(["from"], "lille")(a) && mentions(["to"], "amiens")(a) }],
+      answer: [inFrench()],
+    },
+  },
+  {
+    id: "bare_ui_en",
+    prompt: "Lyon Dijon",
+    ui: "en",
+    expect: {
+      tools: ["plan_journey"],
+      args: [{ tool: "plan_journey", label: "Lyon → Dijon", check: (a) => mentions(["from"], "lyon")(a) && mentions(["to"], "dijon")(a) }],
+      answer: [inLanguage("English", /\b(the|journey|train|takes|leaves|minutes|with)\b/i)],
+    },
+  },
 ];
+
+/** An answer of a journey in French: its words, not English ones. */
+function inFrench(): { label: string; check: (a: string) => boolean } {
+  return {
+    label: "in French",
+    check: (a) => /\b(trajet|train|correspondances?|départs?|minutes|le plus|itinéraires?)\b/i.test(a) && !/\b(the|journey|takes|fastest)\b/i.test(a),
+  };
+}
 
 /** French words of an answer: an answer in another language should not have them (beyond the place names). */
 const FRENCH = /\b(prochains?|départs?|vous|pour aller|voie)\b/i;

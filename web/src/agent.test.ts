@@ -130,6 +130,10 @@ describe("questionContext", () => {
     expect(context).toContain("Current position of the user: 45.7605,4.8597 (accuracy 35 m).");
     expect(questionContext(new Date(), null)).not.toContain("position of the user");
   });
+
+  it("gives the language of the interface", () => {
+    expect(questionContext(new Date(), null, "fr")).toContain("Language of the user interface: fr.");
+  });
 });
 
 describe("withContext", () => {
