@@ -153,7 +153,10 @@ export function isBrowserOnly(): boolean {
   return localStorage.getItem(BROWSER_ONLY_KEY) === "1";
 }
 
-export function setBrowserOnly(on: boolean): void {
-  if (on) localStorage.setItem(BROWSER_ONLY_KEY, "1");
-  else localStorage.removeItem(BROWSER_ONLY_KEY);
+export function chooseBrowserOnly(): void {
+  localStorage.setItem(BROWSER_ONLY_KEY, "1");
+}
+
+export function leaveBrowserOnly(): void {
+  localStorage.removeItem(BROWSER_ONLY_KEY);
 }

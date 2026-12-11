@@ -10,11 +10,11 @@ import type {
   ToolCallMessagePart,
 } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { callTool, connectMcp, modelTools, resultText } from "./mcp";
+import { callTool, connectMcp, modelTools, resultText, type McpServer } from "./mcp";
 import { t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
-import { streamChat, type ChatDelta, type ChatMessage, type ChatToolCall } from "./openrouter";
+import { streamChat, type ChatDelta, type ChatMessage, type ChatRequest, type ChatTool, type ChatToolCall } from "./openrouter";
 import { isBrowserModel, streamBrowserChat } from "./browserModel";
 import { BROWSER_PROFILE, liteResult, liteTools } from "./lite";
 
@@ -81,7 +81,7 @@ export function withContext<M extends { role: string; content?: unknown }>(chat:
   chat.forEach((message, i) => {
     if (message.role === "user") last = i;
   });
-  return chat.map((message, i) => (i === last ? { ...message, content: `${context}\n\n${String(message.content ?? "")}` } : message));
+  return chat.map((message, i) => (i === last ? { ...message, content: `${context}\n\n${typeof message.content === "string" ? message.content : ""}` } : message));
 }
 
 /**
@@ -204,17 +204,39 @@ function noAnswerNotice(parts: ThreadAssistantMessagePart[]): void {
   }
 }
 
+/** How a model is called: OpenRouter, or the model in the browser with the prompt it was trained with (lite.ts). */
+interface Backend {
+  tools(mcp: McpServer): ChatTool[];
+  resultText(result: CallToolResult): string;
+  fallbacks: string[];
+  complete(request: ChatRequest, signal: AbortSignal, onDelta: (delta: ChatDelta) => void): Promise<ChatDelta>;
+}
+
+function backend(settings: AgentSettings): Backend {
+  const key = settings.key();
+  if (isBrowserModel(settings.model())) {
+    return {
+      tools: (mcp) => liteTools(modelTools(mcp), BROWSER_PROFILE),
+      resultText: (result) => liteResult(resultText(result), BROWSER_PROFILE),
+      fallbacks: [],
+      complete: streamBrowserChat,
+    };
+  }
+  if (!key) throw new Error(t("error.logInFirst"));
+  return {
+    tools: modelTools,
+    resultText,
+    fallbacks: settings.fallbackModels(),
+    complete: (request, signal, onDelta) => streamChat(key, request, signal, onDelta),
+  };
+}
+
 export function createAgent(settings: AgentSettings): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }) {
-      const key = settings.key();
-      // the model in the browser: the prompt it was trained with (lite.ts), no OpenRouter account
-      const browser = isBrowserModel(settings.model());
-      if (!key && !browser) throw new Error(t("error.logInFirst"));
+      const model = backend(settings);
       const mcp = await connectMcp();
-      const tools = browser ? liteTools(modelTools(mcp), BROWSER_PROFILE) : modelTools(mcp);
-      const toolResultText = (result: CallToolResult) =>
-        browser ? liteResult(resultText(result), BROWSER_PROFILE) : resultText(result);
+      const tools = model.tools(mcp);
       const chat: ChatMessage[] = [
         { role: "system", content: systemPrompt(mcp.instructions) },
         ...withContext(toChatMessages(messages), questionContext()),
@@ -224,7 +246,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
       // models that answered (fallback ones included), shown with the message
       const models: string[] = [];
       const requested = settings.model();
-      const fallbacks = browser ? [] : settings.fallbackModels();
+      const fallbacks = model.fallbacks;
       // set when a fallback model answered instead of the selected one: the chat says so
       const metadata = () => ({ custom: { models: [...models], fallbackFrom: fallbackFrom(models, requested, fallbacks) } });
       const addModel = (model: string | undefined) => {
@@ -267,9 +289,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
             messages: stepChat,
             tools: last ? [] : tools,
           };
-          const completion = (
-            browser ? streamBrowserChat(request, abortSignal, onDelta) : streamChat(key!, request, abortSignal, onDelta)
-          ).finally(() => {
+          const completion = model.complete(request, abortSignal, onDelta).finally(() => {
             finished = true;
             wake?.();
           });
@@ -308,7 +328,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
             toolCalls.map((call) => callTool(mcp, call.function.name, { ...parseArguments(call.function.arguments) }, abortSignal)),
           );
           results.forEach((toolResult, i) => {
-            chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(toolResultText(toolResult)) });
+            chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(model.resultText(toolResult)) });
           });
           done.push(
             ...running.map((part) => {
