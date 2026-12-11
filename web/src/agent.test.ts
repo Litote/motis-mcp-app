@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ThreadAssistantMessagePart, ThreadMessage } from "@assistant-ui/react";
 import {
   assistantMessages,
+  lastQuestion,
   parseArguments,
   questionContext,
   setViewContext,
@@ -144,5 +145,21 @@ describe("withContext", () => {
       "[ctx]",
     );
     expect(chat.map((m) => m.content)).toEqual(["s", "a", "b", "[ctx]\n\nc", "d"]);
+  });
+});
+
+describe("lastQuestion", () => {
+  it("keeps the last question alone, not the earlier exchanges", () => {
+    const call = { id: "c1", type: "function" as const, function: { name: "departures", arguments: '{"stop":"Lyon"}' } };
+    expect(
+      lastQuestion([
+        { role: "user", content: "Next departures from Lyon" },
+        { role: "assistant", content: null, tool_calls: [call] },
+        { role: "tool", tool_call_id: "c1", content: "12:04 T1" },
+        { role: "assistant", content: "T1 at 12:04." },
+        { role: "user", content: "paris nantes" },
+      ]),
+    ).toEqual([{ role: "user", content: "paris nantes" }]);
+    expect(lastQuestion([])).toEqual([]);
   });
 });
