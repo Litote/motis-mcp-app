@@ -34,8 +34,19 @@ export interface Case {
     | "rentals"
     | "search_places"
     | "data_sources"
-    | "server_info";
+    | "server_info"
+    | "follow_up";
+  /** The language of the question, and of the answer. */
   lang: Lang;
+  /**
+   * The language of the user interface (questionContext), set by [cases]: mostly that of the question, else another one
+   * (the answer still in that of the question); that of a question without words of a language ([bare]).
+   */
+  ui?: Lang;
+  /** A question without words of a language (two city names): answered in the language of the interface. */
+  bare?: boolean;
+  /** An earlier question of the conversation, and its call: [prompt] follows it (follow_up). */
+  before?: { prompt: string; call: ExpectedCall };
   prompt: string;
   /** Current date and time given to the model (system prompt). */
   now: Date;
@@ -158,6 +169,40 @@ const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string
     it: ["Il {from} - {to} più veloce {day}, in tutta la giornata?"],
     nl: ["Snelste {from} - {to} {day}, over de hele dag?"],
     pt: ["O {from} - {to} mais rápido {day}, ao longo do dia?"],
+  },
+};
+
+/** The questions of [CITY_PAIRS] without words of a language: the language of the interface tells that of the answer. */
+const BARE = ["{from} {to}", "{from} → {to}", "{from} - {to}", "{from}-{to}?", "{from} {to} ?"];
+
+/** A question following a journey: the same one tomorrow morning, the other way, tomorrow at an hour. */
+const FOLLOW_UP: Record<"morning" | "back" | "hour", Record<Lang, string[]>> = {
+  morning: {
+    fr: ["Et demain matin ?", "Et pour demain matin ?"],
+    en: ["And tomorrow morning?", "What about tomorrow morning?"],
+    de: ["Und morgen früh?"],
+    es: ["¿Y mañana por la mañana?"],
+    it: ["E domani mattina?"],
+    nl: ["En morgenochtend?"],
+    pt: ["E amanhã de manhã?"],
+  },
+  back: {
+    fr: ["Et dans l'autre sens ?", "Et le retour ?"],
+    en: ["And the other way?", "And back?"],
+    de: ["Und zurück?", "Und in die andere Richtung?"],
+    es: ["¿Y la vuelta?"],
+    it: ["E il ritorno?"],
+    nl: ["En terug?"],
+    pt: ["E o regresso?"],
+  },
+  hour: {
+    fr: ["Et demain vers {hour} ?"],
+    en: ["And tomorrow around {hour}?"],
+    de: ["Und morgen gegen {hour}?"],
+    es: ["¿Y mañana sobre las {hour}?"],
+    it: ["E domani verso le {hour}?"],
+    nl: ["En morgen rond {hour}?"],
+    pt: ["E amanhã por volta das {hour}?"],
   },
 };
 
@@ -499,13 +544,13 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
   const rnd = random(seed);
   const kinds: [Case["kind"], number][] = [
     // the questions of plan_journey and departures (the most common), then those of the other tools
-    ["arrive_by", 0.07],
+    ["arrive_by", 0.06],
     ["depart_at", 0.06],
-    ["journey", 0.07],
+    ["journey", 0.06],
     ["wheelchair", 0.04],
     ["whole_day", 0.05],
     ["last_evening", 0.04],
-    ["departures", 0.10],
+    ["departures", 0.08],
     ["departures_mode", 0.03],
     ["ambiguous_city", 0.05],
     ["ambiguous_ask", 0.05],
@@ -516,23 +561,34 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     ["reachability", 0.05],
     ["trip_details", 0.06],
     ["rentals", 0.04],
-    ["search_places", 0.05],
+    ["search_places", 0.04],
     ["data_sources", 0.04],
     ["server_info", 0.01],
+    // a journey, then a question following it
+    ["follow_up", 0.05],
   ];
   const kindOf = () => {
     let r = rnd();
     for (const [kind, weight] of kinds) if ((r -= weight) < 0) return kind;
     return kinds[0][0];
   };
-  return Array.from({ length: count }, (_, i) => {
+  /** The language of the interface of [c]: that of its question, a quarter of the time another one. */
+  const withInterface = (c: Case): Case => ({
+    ...c,
+    ui: c.bare || rnd() < 0.75 ? c.lang : pick(rnd, LANGS.filter((l) => l !== c.lang)),
+  });
+  return Array.from({ length: count }, (_, i) => withInterface(caseOf(i)));
+
+  function caseOf(i: number): Case {
     const kind = kindOf();
     const lang = pick(rnd, LANGS);
     // the current date: from now to 2 days later, between 06:00 and 20:00 UTC
     const now = new Date(start.getTime() + Math.floor(rnd() * 3) * 86_400_000);
     now.setUTCHours(6 + Math.floor(rnd() * 14), Math.floor(rnd() * 60), 0, 0);
-    // a third of the journeys now, at an hour or over a day asked in a few words, between two cities
-    const compact = (kind === "journey" || kind === "depart_at" || kind === "whole_day") && rnd() < 0.35 ? kind : undefined;
+    // a third of the journeys at an hour or over a day asked in a few words, between two cities; half of the journeys
+    // now (two city names alone in 6 of 10 of them, see BARE)
+    const compactShare = kind === "journey" ? 0.5 : 0.35;
+    const compact = (kind === "journey" || kind === "depart_at" || kind === "whole_day" || kind === "follow_up") && rnd() < compactShare ? kind : undefined;
     const journey = pick(rnd, compact ? CITY_PAIRS : JOURNEYS);
     const today = localDay(now, journey.tz);
     // tomorrow, or a day of the week 2 to 6 days later
@@ -548,8 +604,22 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         return { id, kind, lang, now, prompt: fill(pick(rnd, ARRIVE_BY[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00`, arriveBy: true } } };
       case "depart_at":
         return { id, kind, lang, now, prompt: fill(pick(rnd, compact ? COMPACT.depart_at[lang] : DEPART_AT[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00` } } };
-      case "journey":
-        return { id, kind, lang, now, prompt: fill(pick(rnd, compact ? COMPACT.journey[lang] : JOURNEY[lang]), values), call: { tool: "plan_journey", args: journeyArgs } };
+      case "journey": {
+        const bare = compact !== undefined && rnd() < 0.6;
+        const templates = bare ? BARE : compact ? COMPACT.journey[lang] : JOURNEY[lang];
+        return { id, kind, lang, now, bare, prompt: fill(pick(rnd, templates), values), call: { tool: "plan_journey", args: journeyArgs } };
+      }
+      case "follow_up": {
+        const first = { prompt: fill(pick(rnd, compact ? COMPACT.journey[lang] : JOURNEY[lang]), values), call: { tool: "plan_journey", args: journeyArgs } };
+        const tomorrow = addDays(today.iso, 1);
+        const which = pick(rnd, ["morning", "back", "hour"] as const);
+        const prompt = fill(pick(rnd, FOLLOW_UP[which][lang]), values);
+        const args =
+          which === "back"
+            ? { from: journey.to, to: journey.from, language: lang }
+            : { ...journeyArgs, time: `${tomorrow}T${which === "morning" ? "08" : pad(hour)}:00` };
+        return { id, kind, lang, now, prompt, before: first, call: { tool: "plan_journey", args } };
+      }
       case "wheelchair":
         return { id, kind, lang, now, prompt: fill(pick(rnd, WHEELCHAIR[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, wheelchair: true } } };
       case "whole_day":
@@ -636,5 +706,6 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "server_info":
         return { id, kind, lang, now: start, prompt: pick(rnd, SERVER_INFO[lang]), call: { tool: "server_info", args: {} } };
     }
-  });
+    throw new Error(`no case of ${kind}`);
+  }
 }

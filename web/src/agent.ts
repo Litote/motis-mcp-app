@@ -11,7 +11,7 @@ import type {
 } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { callTool, connectMcp, modelTools, resultText, type McpServer } from "./mcp";
-import { t } from "./i18n";
+import { language, t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
 import { streamChat, type ChatDelta, type ChatMessage, type ChatRequest, type ChatTool, type ChatToolCall } from "./openrouter";
@@ -60,9 +60,16 @@ export function systemPrompt(instructions: string): string {
 }
 
 /** The context of the question, in brackets before it ([withContext]): the date, the position, the views. */
-export function questionContext(now: Date = new Date(), position: UserPosition | null = currentPosition()): string {
+export function questionContext(
+  now: Date = new Date(),
+  position: UserPosition | null = currentPosition(),
+  lang: string = language(),
+): string {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const parts = [`Current date and time: ${now.toISOString()} (user time zone: ${timeZone}).`];
+  // the language of the interface: that of the answer when the question has no words of a language (two city names)
+  const parts = [
+    `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}). Language of the user interface: ${lang}.`,
+  ];
   if (position) {
     parts.push(
       `Current position of the user: ${formatPosition(position)} (accuracy ${Math.round(position.accuracy)} m). ` +

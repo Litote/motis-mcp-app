@@ -49,6 +49,10 @@ export interface Scenario {
   id: string;
   /** User message. */
   prompt: string;
+  /** Earlier questions of the conversation, each one answered by the agent before [prompt] (not checked). */
+  history?: string[];
+  /** Language of the user interface (questionContext), default English. */
+  ui?: string;
   expect: Expectation;
 }
 
