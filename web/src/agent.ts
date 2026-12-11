@@ -129,6 +129,16 @@ export function toChatMessages(messages: readonly ThreadMessage[]): ChatMessage[
   return chat;
 }
 
+/**
+ * The last question of [chat] alone. For the model in the browser, trained on single questions: given an earlier
+ * exchange, even as text only, it repeated its tool for the next question (departures again for a journey asked after
+ * departures), and answered in the language of the earlier questions.
+ */
+export function lastQuestion(chat: readonly ChatMessage[]): ChatMessage[] {
+  const last = chat.findLastIndex((message) => message.role === "user");
+  return last < 0 ? [...chat] : chat.slice(last);
+}
+
 /** An assistant turn: text and tool call parts, in order, become assistant(tool_calls) + tool messages. */
 export function assistantMessages(parts: readonly ThreadAssistantMessagePart[]): ChatMessage[] {
   const chat: ChatMessage[] = [];
@@ -208,6 +218,8 @@ function noAnswerNotice(parts: ThreadAssistantMessagePart[]): void {
 interface Backend {
   tools(mcp: McpServer): ChatTool[];
   resultText(result: CallToolResult): string;
+  /** The conversation so far, as the model is given it. */
+  history(chat: ChatMessage[]): ChatMessage[];
   fallbacks: string[];
   complete(request: ChatRequest, signal: AbortSignal, onDelta: (delta: ChatDelta) => void): Promise<ChatDelta>;
 }
@@ -218,6 +230,7 @@ function backend(settings: AgentSettings): Backend {
     return {
       tools: (mcp) => liteTools(modelTools(mcp), BROWSER_PROFILE),
       resultText: (result) => liteResult(resultText(result), BROWSER_PROFILE),
+      history: lastQuestion,
       fallbacks: [],
       complete: streamBrowserChat,
     };
@@ -226,6 +239,7 @@ function backend(settings: AgentSettings): Backend {
   return {
     tools: modelTools,
     resultText,
+    history: (chat) => chat,
     fallbacks: settings.fallbackModels(),
     complete: (request, signal, onDelta) => streamChat(key, request, signal, onDelta),
   };
@@ -239,7 +253,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
       const tools = model.tools(mcp);
       const chat: ChatMessage[] = [
         { role: "system", content: systemPrompt(mcp.instructions) },
-        ...withContext(toChatMessages(messages), questionContext()),
+        ...withContext(model.history(toChatMessages(messages)), questionContext()),
       ];
       // Parts of the answer: completed steps, then the step being streamed
       const done: ThreadAssistantMessagePart[] = [];
