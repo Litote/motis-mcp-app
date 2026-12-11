@@ -7,6 +7,7 @@ const mcp = vi.hoisted(() => ({
   callTool: vi.fn(),
 }));
 const openrouter = vi.hoisted(() => ({ streamChat: vi.fn() }));
+const browserModel = vi.hoisted(() => ({ streamBrowserChat: vi.fn() }));
 
 vi.mock("./mcp", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./mcp")>()),
@@ -18,7 +19,13 @@ vi.mock("./openrouter", async (importOriginal) => ({
   streamChat: openrouter.streamChat,
 }));
 
+vi.mock("./browserModel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./browserModel")>()),
+  streamBrowserChat: browserModel.streamBrowserChat,
+}));
+
 const { createAgent } = await import("./agent");
+const { BROWSER_MODEL } = await import("./browserModel");
 
 const server = {
   instructions: "MOTIS server.",
@@ -218,5 +225,29 @@ describe("createAgent", () => {
 
   it("requires a key", async () => {
     await expect(run({ ...settings(), key: () => null })).rejects.toThrow("Log in with OpenRouter first.");
+  });
+
+  it("runs the model in the browser without an OpenRouter key: the tools and their results of its profile", async () => {
+    mcp.connectMcp.mockResolvedValue({
+      ...server,
+      tools: new Map([
+        ["departures", { name: "departures", description: "Departures. More details.", inputSchema: { type: "object", properties: { stop: {}, count: {} } } }],
+        ["report_problem", { name: "report_problem", description: "Report", inputSchema: { type: "object" } }],
+      ]),
+    });
+    mcp.callTool.mockResolvedValue({ content: [{ type: "text", text: `Departures\n${"line\n".repeat(600)}` }] });
+    const call = { id: "c1", type: "function" as const, function: { name: "departures", arguments: '{"stop":"Lyon"}' } };
+    browserModel.streamBrowserChat
+      .mockImplementationOnce(async () => ({ text: "", toolCalls: [call] }))
+      .mockImplementationOnce(async () => ({ text: "12:04", toolCalls: [] }));
+    const results = await run({ key: () => null, model: () => BROWSER_MODEL, fallbackModels: () => ["fallback"] });
+    expect(openrouter.streamChat).not.toHaveBeenCalled();
+    const [first] = browserModel.streamBrowserChat.mock.calls[0] as [{ tools: { function: { name: string; description: string; parameters: { properties: object } } }[] }];
+    expect(first.tools.map((t) => t.function.name)).toEqual(["departures"]);
+    expect(first.tools[0].function.description).toBe("Departures.");
+    expect(Object.keys(first.tools[0].function.parameters.properties)).toEqual(["stop"]);
+    const [second] = browserModel.streamBrowserChat.mock.calls[1] as [{ messages: { role: string; content: string }[] }];
+    expect(second.messages.at(-1)!.content.length).toBeLessThanOrEqual(1600);
+    expect(results.at(-1)!.content!.at(-1)).toEqual({ type: "text", text: "12:04" });
   });
 });

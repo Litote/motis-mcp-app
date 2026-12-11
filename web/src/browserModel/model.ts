@@ -1,0 +1,17 @@
+/**
+ * The model in the browser: LFM2.5-350M of Liquid AI fine-tuned for the tools of this application (fine-tuning
+ * repository of the project), its ONNX export on Hugging Face, at a fixed revision (the prompt profile it was trained
+ * with: lite.ts BROWSER_PROFILE).
+ */
+export const BROWSER_MODEL_REPO = "litote/LFM2.5-350M-motis-ONNX";
+export const BROWSER_MODEL_REVISION = "3342eaf803e65417aa1493012794113366746c11";
+/** Its id in the model picker, apart from the models of OpenRouter. */
+export const BROWSER_MODEL = "browser/LFM2.5-350M-motis";
+/** Its name in the picker. */
+export const BROWSER_MODEL_NAME = "LFM2.5 350M MOTIS";
+/** Size of the download, in MB (shown before it). */
+export const BROWSER_MODEL_MB = 260;
+
+export function isBrowserModel(model: string): boolean {
+  return model === BROWSER_MODEL;
+}
