@@ -37,7 +37,7 @@ import {
   isBrowserModel,
   loadBrowserModel,
   prepareBrowserModel,
-  setBrowserOnly,
+  leaveBrowserOnly,
   useBrowserModelState,
 } from "./browserModel";
 import { BROWSER_PROFILE, liteTools } from "./lite";
@@ -164,9 +164,7 @@ function BrowserModelStatus() {
   if (state.status === "loading") {
     const percent = state.total ? Math.floor((100 * state.loaded) / state.total) : 0;
     return (
-      <span className="browser-model-status" role="status">
-        {t("browserModel.loading", { percent })}
-      </span>
+      <output className="browser-model-status">{t("browserModel.loading", { percent })}</output>
     );
   }
   if (state.status === "error") {
@@ -373,7 +371,7 @@ export default function Chat({ apiKey }: Readonly<{ apiKey: string | null }>) {
               type="button"
               onClick={() => {
                 // back to the home page, to log in with OpenRouter (then its recommended model)
-                setBrowserOnly(false);
+                leaveBrowserOnly();
                 setSelectedModel(null);
                 window.location.reload();
               }}
