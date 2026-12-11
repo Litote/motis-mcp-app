@@ -578,6 +578,31 @@
       "ok": true,
       "seconds": 33.6,
       "date": "2026-12-10"
+    },
+    "plan_journey": {
+      "ok": true,
+      "seconds": 84.9,
+      "date": "2026-12-11"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 42.7,
+      "date": "2026-12-11"
+    },
+    "rentals": {
+      "ok": false,
+      "seconds": 36.2,
+      "date": "2026-12-11"
+    },
+    "route_details": {
+      "ok": false,
+      "seconds": 112.2,
+      "date": "2026-12-11"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 168.4,
+      "date": "2026-12-11"
     }
   },
   "stealth/tinsel-alpha": {
