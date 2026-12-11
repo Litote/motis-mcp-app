@@ -199,7 +199,7 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   if (kind === "search_places") parts.push("Give the id of the main stop(s), or name the stations found.");
   if (kind === "data_sources") parts.push("Name the main data feeds or operators and their license.");
   if (kind === "server_info") parts.push("Answer the question with the version, real time and shared mobility as the result gives them.");
-  if (["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "trip_details", "ambiguous_journey"].includes(kind))
+  if (["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "trip_details", "ambiguous_journey", "follow_up"].includes(kind))
     parts.push("If service alerts concern the trip, mention them in one short sentence.");
   return parts.join(" ");
 }
@@ -234,14 +234,17 @@ async function finalAnswer(
   return null;
 }
 
-/** The samples of a conversation: one per message of the model, the conversation up to it (arguments as objects). */
-function samples(messages: Message[], tools: unknown[], context: string): string[] {
+/**
+ * The samples of a conversation: one per message of the model from [from] (the earlier exchange of another case before
+ * it, learnt with that case), the conversation up to it (arguments as objects).
+ */
+function samples(messages: Message[], tools: unknown[], context: string, from: number): string[] {
   const asObjects = messages.map((m) =>
     m.role === "assistant" && m.tool_calls
       ? { ...m, tool_calls: m.tool_calls.map((c) => ({ ...c, function: { ...c.function, arguments: JSON.parse(c.function.arguments) } })) }
       : m,
   );
-  return asObjects.flatMap((m, i) => (m.role === "assistant" ? [JSON.stringify({ messages: withContext(asObjects.slice(0, i + 1), context), tools })] : []));
+  return asObjects.flatMap((m, i) => (m.role === "assistant" && i >= from ? [JSON.stringify({ messages: withContext(asObjects.slice(0, i + 1), context), tools })] : []));
 }
 
 describe("fine-tuning data", () => {
@@ -259,10 +262,17 @@ describe("fine-tuning data", () => {
       counts[file] += lines.length;
     };
     let failure: unknown;
+    /**
+     * Exchanges of the cases kept (one question, one call, its answer), put before a quarter of the next cases: the
+     * model chooses the tool of the last question, in its language, not those of the earlier ones.
+     */
+    const earlier: { kind: Case["kind"]; messages: Message[] }[] = [];
     for (const c of cases(count, seed, toolCache.start)) {
+      const others = earlier.filter((e) => e.kind !== c.kind);
+      const history = !c.before && others.length && rnd() < 0.25 ? others[Math.floor(rnd() * others.length)].messages : [];
       let status: Message[] | string;
       try {
-        status = await generate(c);
+        status = await generate(c, history);
       } catch (e) {
         // the model server down (e.g. GPU device lost): the cases done so far are kept, then the test fails
         failure = e;
@@ -272,7 +282,13 @@ describe("fine-tuning data", () => {
       if (typeof status === "string") continue;
       counts.kept++;
       // the split by case: the samples of a conversation in the same set
-      write(rnd() < 0.1 ? "valid" : "train", samples(status, tools, questionContext(c.now, null)));
+      write(rnd() < 0.1 ? "valid" : "train", samples(status, tools, questionContext(c.now, null, c.ui ?? c.lang), 1 + history.length));
+      // a case of one call, not after another one: an exchange to put before the next ones
+      const exchange = status.slice(1 + history.length);
+      if (!history.length && exchange.filter((m) => m.role === "tool").length === 1) {
+        earlier.push({ kind: c.kind, messages: exchange });
+        if (earlier.length > 100) earlier.shift();
+      }
     }
     // MLX-LM needs a validation set
     if (!counts.valid) write("valid", readFileSync(`${out}/train.jsonl`, "utf8").split("\n").filter(Boolean).slice(0, 1));
@@ -285,10 +301,12 @@ describe("fine-tuning data", () => {
     if (failure) throw failure;
 
     /** The conversation of [c], or why it was left out. */
-    async function generate(c: Case): Promise<Message[] | string> {
+    async function generate(c: Case, history: Message[]): Promise<Message[] | string> {
       let callId = 0;
+      // the context of the question: its date set by the first call of a case without one (see run)
+      const context = () => questionContext(c.now, null, c.ui ?? c.lang);
       // the context before the last question, as the agent gives it (withContext): added to each sample, not stored
-      const messages: Message[] = [{ role: "system", content: systemPrompt(mcp.instructions) }];
+      const messages: Message[] = [{ role: "system", content: systemPrompt(mcp.instructions) }, ...history];
       const calls: RunRecord["calls"] = [];
       const run = async (tool: string, args: Record<string, unknown>) => {
         const id = `call_${++callId}`;
@@ -352,6 +370,18 @@ describe("fine-tuning data", () => {
         const second = await run(next.tool, next.args);
         if (second.isError) return `tool error: ${second.text.slice(0, 100)}`;
       } else {
+        if (c.before) {
+          // the journey the question follows, and its answer
+          messages.push({ role: "user", content: c.before.prompt });
+          const earlierCall = await run(c.before.call.tool, c.before.call.args);
+          if (earlierCall.isError) return `tool error: ${earlierCall.text.slice(0, 100)}`;
+          const earlierAnswer = await finalAnswer(withContext(messages, context()), tools, hint("journey", c.lang, null), (a) => [
+            ...faithful(a, [earlierCall.text, c.before!.prompt].join("\n")),
+            ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
+          ]);
+          if (earlierAnswer === null) return `refused (${refused})`;
+          messages.push({ role: "assistant", content: earlierAnswer });
+        }
         messages.push({ role: "user", content: prompt });
         const first = await run(c.call.tool, c.call.args);
         if (c.kind === "ambiguous_ask" && !first.isError) return "not ambiguous";
@@ -368,7 +398,7 @@ describe("fine-tuning data", () => {
       // only the departures the model sees in its (cut) results: else it would learn to tell times it has not seen
       const expected = found && found.filter((t) => calls.at(-1)!.result.includes(t));
       if (expected && !expected.length) return `${found!.join(" ")} not in the cut result`;
-      const answer = await finalAnswer(withContext(messages, questionContext(c.now, null)), tools, hint(c.kind, c.lang, expected), (a) =>
+      const answer = await finalAnswer(withContext(messages, context()), tools, hint(c.kind, c.lang, expected), (a) =>
         [
           ...faithful(a, sources),
           ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),

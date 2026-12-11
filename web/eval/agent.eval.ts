@@ -80,6 +80,13 @@ vi.mock("../src/openrouter", async (importOriginal) => {
  * EVAL_LITE_REQUIRE (comma-separated tool.parameter declared required, e.g. departures.stop: with a constrained decoding
  * of the tool calls, the model can no longer leave them out).
  */
+/** The language of the interface of the scenario being run (Scenario.ui). */
+let uiLanguage = "en";
+vi.mock("../src/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/i18n")>()),
+  language: () => uiLanguage,
+}));
+
 vi.mock("../src/mcp", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/mcp")>();
   /**
@@ -154,10 +161,26 @@ async function run(model: string, scenario: Scenario): Promise<RunRecord> {
   // the request of the chat, its fallbacks included: a request OpenRouter refuses fails the runs
   const fallbacks = freeFallbackModels(model, listed);
   const agent = createAgent({ key: () => key ?? null, model: () => model, fallbackModels: () => fallbacks });
-  const message = { role: "user", content: [{ type: "text", text: scenario.prompt }] } as unknown as ThreadMessage;
-  const options = { messages: [message], abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
-  const before = streamChat.calls;
+  uiLanguage = scenario.ui ?? "en";
+  const user = (text: string) => ({ role: "user", content: [{ type: "text", text }] }) as unknown as ThreadMessage;
+  const thread: ThreadMessage[] = [];
   let last: ChatModelRunResult | undefined;
+  // the earlier questions, answered by the agent: the conversation the last one follows
+  for (const earlier of scenario.history ?? []) {
+    thread.push(user(earlier));
+    last = undefined;
+    const earlierOptions = { messages: [...thread], abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
+    try {
+      for await (const result of agent.run(earlierOptions) as AsyncGenerator<ChatModelRunResult>) last = result;
+    } catch (e) {
+      return toRecord([], false, 0, `earlier question: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    thread.push({ role: "assistant", content: last?.content ?? [] } as unknown as ThreadMessage);
+  }
+  thread.push(user(scenario.prompt));
+  const options = { messages: thread, abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
+  const before = streamChat.calls;
+  last = undefined;
   try {
     for await (const result of agent.run(options) as AsyncGenerator<ChatModelRunResult>) last = result;
     const steps = streamChat.calls - before;
