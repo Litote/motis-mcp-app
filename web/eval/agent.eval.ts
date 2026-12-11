@@ -82,11 +82,23 @@ vi.mock("../src/openrouter", async (importOriginal) => {
  */
 vi.mock("../src/mcp", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/mcp")>();
-  if (process.env.EVAL_LITE !== "1") return actual;
+  /**
+   * A tool called again while the server pauses its calls to MOTIS (30 s after a 429 or a 503 of Transitous, each call
+   * failing at once meanwhile): the model judged on its calls, not on the rate limit of the day. Up to 3 times.
+   */
+  const callTool: typeof actual.callTool = async (...args) => {
+    for (let attempt = 0; ; attempt++) {
+      const result = await actual.callTool(...args);
+      if (!(result.isError === true && /MOTIS server unreachable/.test(actual.resultText(result))) || attempt === 3) return result;
+      await new Promise((resolve) => setTimeout(resolve, 35_000));
+    }
+  };
+  if (process.env.EVAL_LITE !== "1") return { ...actual, callTool };
   const { liteOptionsFromEnv, liteResult, liteTools } = await import("./lite");
   const options = liteOptionsFromEnv(process.env);
   return {
     ...actual,
+    callTool,
     modelTools: (mcp: Parameters<typeof actual.modelTools>[0]) => liteTools(actual.modelTools(mcp), options),
     resultText: (result: Parameters<typeof actual.resultText>[0]) => liteResult(actual.resultText(result), options),
   };
