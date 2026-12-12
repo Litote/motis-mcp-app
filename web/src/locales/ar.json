@@ -153,7 +153,6 @@
   "viewer.overloaded": "خوادم {server} مثقلة بالطلبات: أعد المحاولة بعد قليل.",
   "viewer.retryIn": "محاولة جديدة بعد {seconds} ث…",
   "viewer.retry": "إعادة المحاولة",
-  "viewer.assistant": "اسأل روبوت {title}",
   "viewer.placeType.PLACE": "مدينة أو مكان",
   "viewer.placeType.STOP": "محطة",
   "viewer.placeType.ADDRESS": "عنوان",

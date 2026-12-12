@@ -149,7 +149,6 @@
   "viewer.overloaded": "Palvelun {server} palvelimet ovat ylikuormitettuja: yritä hetken päästä uudelleen.",
   "viewer.retryIn": "Uusi yritys {seconds} s kuluttua…",
   "viewer.retry": "Yritä uudelleen",
-  "viewer.assistant": "Kysy botilta {title}",
   "viewer.placeType.PLACE": "Kaupunki tai paikka",
   "viewer.placeType.STOP": "Pysäkki",
   "viewer.placeType.ADDRESS": "Osoite",

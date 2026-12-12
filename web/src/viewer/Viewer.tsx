@@ -698,9 +698,6 @@ export function Viewer() {
         />
       )}
       {viewPart}
-      <p className="viewer-assistant">
-        <a href="/">{t("viewer.assistant", { title })}</a>
-      </p>
     </div>
   );
 }

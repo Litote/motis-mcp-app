@@ -149,7 +149,6 @@
   "viewer.overloaded": "A(z) {server} szerverei túlterheltek: próbálja újra egy kis idő múlva.",
   "viewer.retryIn": "Új próbálkozás {seconds} mp múlva…",
   "viewer.retry": "Újra",
-  "viewer.assistant": "Kérdezze a(z) {title} botot",
   "viewer.placeType.PLACE": "Település vagy hely",
   "viewer.placeType.STOP": "Megálló",
   "viewer.placeType.ADDRESS": "Cím",

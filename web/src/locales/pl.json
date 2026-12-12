@@ -151,7 +151,6 @@
   "viewer.overloaded": "Serwery {server} są przeciążone: spróbuj ponownie za chwilę.",
   "viewer.retryIn": "Ponowna próba za {seconds} s…",
   "viewer.retry": "Spróbuj ponownie",
-  "viewer.assistant": "Zapytaj bota {title}",
   "viewer.placeType.PLACE": "Miejscowość lub miejsce",
   "viewer.placeType.STOP": "Przystanek",
   "viewer.placeType.ADDRESS": "Adres",

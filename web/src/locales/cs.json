@@ -150,7 +150,6 @@
   "viewer.overloaded": "Servery {server} jsou přetížené: zkuste to za chvíli znovu.",
   "viewer.retryIn": "Nový pokus za {seconds} s…",
   "viewer.retry": "Zkusit znovu",
-  "viewer.assistant": "Zeptat se bota {title}",
   "viewer.placeType.PLACE": "Město nebo místo",
   "viewer.placeType.STOP": "Zastávka",
   "viewer.placeType.ADDRESS": "Adresa",

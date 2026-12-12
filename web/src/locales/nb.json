@@ -149,7 +149,6 @@
   "viewer.overloaded": "Serverne til {server} er overbelastet: prøv igjen om et øyeblikk.",
   "viewer.retryIn": "Nytt forsøk om {seconds} s…",
   "viewer.retry": "Prøv igjen",
-  "viewer.assistant": "Spør boten {title}",
   "viewer.placeType.PLACE": "By eller sted",
   "viewer.placeType.STOP": "Holdeplass",
   "viewer.placeType.ADDRESS": "Adresse",
