@@ -6,7 +6,7 @@ import "leaflet/dist/leaflet.css";
 import { namedFlavor } from "@protomaps/basemaps";
 import { type Feature, labelRules, leafletLayer, LineSymbolizer, linear, type PaintRule, paintRules } from "protomaps-leaflet";
 import { currentTheme } from "./app";
-import { FRANCE_BOUNDS, tileInsideFrance } from "./france";
+import { tileInsideFrance } from "./france";
 import { hostLocale } from "./i18n";
 
 // protomaps-leaflet extends the global L when its layer is created
@@ -82,6 +82,17 @@ function mapConfig(): MapConfig {
 /** Pane of the rail overlay: above the tiles (200), below the itineraries and markers (400), out of the dark filter. */
 const RAIL_PANE = "rails";
 
+/**
+ * Extent of the railways of the French overlay (IGN), [[south, west], [north, east]]: Europe up to zoom 12 (the IGN
+ * draws there the railways of EuroGlobalMap), France only beyond (BD TOPO, the tiles abroad missing). Limited to
+ * France, the overlay drew the railways of the neighbouring countries in the tiles crossing its border, cut at their
+ * edges (no railway north of Hanover nor east of Brunswick at zoom 6).
+ */
+const FRENCH_OVERLAY_BOUNDS: [[number, number], [number, number]] = [
+  [34, -25],
+  [71.6, 45],
+];
+
 /** Class of the French overlay tiles: inverted in dark theme, like the map (dark lines). */
 const FRENCH_TILE_CLASS = "rail-france";
 
@@ -120,8 +131,8 @@ const VECTOR_RAILWAYS_MIN_ZOOM = 12;
 /**
  * Layer of the rail overlays (null without any): both areas combined per tile, or a single one.
  *
- * Over the [vector] maps, which draw the railways from zoom 12, only the French overlay (plain lines) is kept, below:
- * recolored like the railways of the vector maps (the world one has colors and labels).
+ * Over the [vector] maps, which draw the railways from zoom 12, only the French overlay (plain lines, all of Europe at
+ * these zooms) is kept, below: recolored like the railways of the vector maps (the world one has colors and labels).
  */
 export function railLayer(overlays: RailOverlay[], vector = false): L.TileLayer | null {
   if (vector) {
@@ -133,7 +144,7 @@ export function railLayer(overlays: RailOverlay[], vector = false): L.TileLayer 
           minZoom: overlay.minZoom,
           maxZoom: VECTOR_RAILWAYS_MIN_ZOOM - 1,
           maxNativeZoom: overlay.maxNativeZoom,
-          bounds: L.latLngBounds(FRANCE_BOUNDS),
+          bounds: L.latLngBounds(FRENCH_OVERLAY_BOUNDS),
           className: MONO_TILE_CLASS,
           // the IGN lines are thicker than the ones of the vector maps
           opacity: 0.7,
@@ -160,7 +171,7 @@ export function railLayer(overlays: RailOverlay[], vector = false): L.TileLayer 
     ...options,
     minZoom: overlay.minZoom,
     maxNativeZoom: overlay.maxNativeZoom,
-    ...(overlay.area === "france" ? { bounds: L.latLngBounds(FRANCE_BOUNDS), className: FRENCH_TILE_CLASS } : {}),
+    ...(overlay.area === "france" ? { bounds: L.latLngBounds(FRENCH_OVERLAY_BOUNDS), className: FRENCH_TILE_CLASS } : {}),
   });
 }
 

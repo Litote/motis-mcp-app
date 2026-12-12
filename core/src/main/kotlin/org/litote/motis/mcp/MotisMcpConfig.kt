@@ -355,7 +355,10 @@ enum class RailOverlay(
     val minZoom: Int,
     val maxNativeZoom: Int,
 ) {
-    /** Railways of the BD TOPO, open data of the IGN (Géoplateforme, no key): France only, zoom 6 to 18. */
+    /**
+     * Railways of the IGN, open data (Géoplateforme, no key), zoom 6 to 18: Europe up to zoom 12 (EuroGlobalMap), France
+     * only beyond (BD TOPO).
+     */
     IGN(
         "ign",
         "https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&STYLE=normal&TILEMATRIXSET=PM" +

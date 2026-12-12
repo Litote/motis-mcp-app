@@ -93,13 +93,17 @@ describe("railLayer", () => {
     expect(layer.createTile(BRUSSELS, done).classList.contains("rail-france")).toBe(false);
   });
 
-  it("limits a single French overlay to France", () => {
+  it("limits a single French overlay to Europe, where it has railways", () => {
     const layer = railLayer([IGN])!;
+    const bounds = layer.options.bounds as L.LatLngBounds;
 
     expect(layer.options.minZoom).toBe(6);
     expect(layer.options.className).toBe("rail-france");
-    expect((layer.options.bounds as L.LatLngBounds).contains(L.latLng(48.8566, 2.3522))).toBe(true);
-    expect((layer.options.bounds as L.LatLngBounds).contains(L.latLng(52.52, 13.405))).toBe(false);
+    expect(bounds.contains(L.latLng(48.8566, 2.3522))).toBe(true); // Paris
+    expect(bounds.contains(L.latLng(53.0793, 8.8017))).toBe(true); // Bremen
+    expect(bounds.contains(L.latLng(52.1205, 11.6276))).toBe(true); // Magdeburg
+    expect(bounds.contains(L.latLng(60.1699, 24.9384))).toBe(true); // Helsinki
+    expect(bounds.contains(L.latLng(40.7128, -74.006))).toBe(false); // New York
   });
 
   it("keeps only the French overlay over the vector maps, below their railways, as plain lines", () => {
@@ -111,6 +115,7 @@ describe("railLayer", () => {
     expect(layer.options.opacity).toBe(0.7);
     expect(layer.getAttribution?.()).toBe("IGN");
     expect((layer.options.bounds as L.LatLngBounds).contains(L.latLng(48.8566, 2.3522))).toBe(true);
+    expect((layer.options.bounds as L.LatLngBounds).contains(L.latLng(53.0793, 8.8017))).toBe(true); // Bremen
     expect(railLayer([ORM], true)).toBeNull();
   });
 
