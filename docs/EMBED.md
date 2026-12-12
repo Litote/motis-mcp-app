@@ -77,8 +77,17 @@ with its text alternative as its description.
   loading="lazy"></iframe>
 ```
 
-The embedded page shows the view and a link to its full page. The view itself runs in a sandboxed frame of another
-origin, as in the chat: it cannot reach the embedding site, which cannot reach it either.
+The embedded page shows the view and, under it, a credit line: a link to its full page (**View on Errance**) and the
+source of the data (**Data Transitous**, linked to https://transitous.org/sources/ as the
+[usage policy of Transitous](https://transitous.org/api/) requires; the host of the MOTIS server for another one, given
+by its `server_info` tool). The images write the source the same way in their footer (`data Transitous`, in their
+language). The view itself runs in a sandboxed frame of another origin, as in the chat: it cannot reach the embedding
+site, which cannot reach it either.
+
+The page `/v/embed` ([errance.litote.org/v/embed](https://errance.litote.org/v/embed)) tells the sites how to embed
+the views, in every language of the web app, with the address of the server (`web/src/viewer/EmbedHelp.tsx`): it is
+linked from the **Share** panel, under the embed code, and from the footer of the home page of the chat (**Embed in your
+site**).
 
 ### Height
 

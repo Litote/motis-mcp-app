@@ -30,6 +30,7 @@
   "close": "关闭",
   "transfers_other": "换乘 {count} 次",
   "track": "{track} 站台",
+  "dataSource": "数据：{source}",
   "departures.title": "出发",
   "departures.departures": "出发",
   "departures.arrivals": "到达",

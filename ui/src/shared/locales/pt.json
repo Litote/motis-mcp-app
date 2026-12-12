@@ -31,6 +31,7 @@
   "transfers_one": "{count} baldeação",
   "transfers_other": "{count} baldeações",
   "track": "plataforma {track}",
+  "dataSource": "dados {source}",
   "departures.title": "Partidas",
   "departures.departures": "Partidas",
   "departures.arrivals": "Chegadas",

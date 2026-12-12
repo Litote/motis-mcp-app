@@ -173,6 +173,8 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
             <a href="/privacy.html">{t("legal.privacy")}</a> · <a href="/terms.html">{t("legal.terms")}</a> ·{" "}
           </>
         )}
+        {/* the page telling the sites how to embed the views (web/src/viewer/EmbedHelp.tsx) */}
+        <a href="/v/embed">{t("legal.embed")}</a> ·{" "}
         <a href="https://github.com/Litote/motis-mcp-app">{t("legal.source")}</a> ·{" "}
         <ReportButton link context={homeReportContext} />
       </p>

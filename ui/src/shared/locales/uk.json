@@ -33,6 +33,7 @@
   "transfers_many": "{count} пересадок",
   "transfers_other": "{count} пересадки",
   "track": "колія {track}",
+  "dataSource": "дані: {source}",
   "departures.title": "Відправлення",
   "departures.departures": "Відправлення",
   "departures.arrivals": "Прибуття",

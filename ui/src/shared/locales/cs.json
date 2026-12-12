@@ -32,6 +32,7 @@
   "transfers_few": "{count} přestupy",
   "transfers_other": "{count} přestupů",
   "track": "kolej {track}",
+  "dataSource": "data: {source}",
   "departures.title": "Odjezdy",
   "departures.departures": "Odjezdy",
   "departures.arrivals": "Příjezdy",

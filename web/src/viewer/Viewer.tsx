@@ -23,8 +23,54 @@ export const FORM_PARAMETER = "form";
 /** Message sent to the parent page of an embedded view when its height changes. */
 export const RESIZE_MESSAGE = "errance:resize";
 
+/** The page telling how to embed the views in a site (`/v/embed`, EmbedHelp.tsx). */
+export const EMBED_HELP = "embed";
+
+/** The sources of the data of Transitous, to be linked by the sites using it (https://transitous.org/api/). */
+export const TRANSITOUS_SOURCES = "https://transitous.org/sources/";
+
+/** The source of the data of an embedded view: its name, and the page of its sources when there is one. */
+export interface DataSource {
+  name: string;
+  url?: string;
+}
+
+/**
+ * The source of the data of the MOTIS server at [baseUrl] (server_info): Transitous and its sources, else the host of
+ * the server, as the footer of the images (SharedImages.sourceOf).
+ */
+export function dataSource(baseUrl: unknown): DataSource | null {
+  if (typeof baseUrl !== "string") return null;
+  const host = /^https?:\/\/([^/:]+)/.exec(baseUrl)?.[1]?.toLowerCase();
+  if (!host) return null;
+  return host === "transitous.org" || host.endsWith(".transitous.org") ? { name: "Transitous", url: TRANSITOUS_SOURCES } : { name: host };
+}
+
+/** The source of the data of [mcp], asked to its server_info tool; null without it. */
+function useDataSource(mcp: McpServer | null, wanted: boolean): DataSource | null {
+  const [source, setSource] = useState<DataSource | null>(null);
+  useEffect(() => {
+    if (!wanted || !mcp?.tools.has("server_info")) return;
+    let active = true;
+    void callTool(mcp, "server_info", {}).then((result) => {
+      if (!active || result.isError) return;
+      let info = result.structuredContent as { baseUrl?: unknown } | undefined;
+      try {
+        info ??= JSON.parse(resultText(result)) as { baseUrl?: unknown };
+      } catch {
+        return;
+      }
+      setSource(dataSource(info?.baseUrl));
+    });
+    return () => {
+      active = false;
+    };
+  }, [mcp, wanted]);
+  return source;
+}
+
 /** URL of the page of [view] with [params]: `/v/<view>`, or viewer.html?view= on the dev server. */
-function pageUrl(view: string, params: URLSearchParams): string {
+export function pageUrl(view: string, params: URLSearchParams): string {
   if (window.location.pathname.startsWith("/v/")) return withQuery(`/v/${view}`, params);
   const dev = new URLSearchParams(params);
   dev.set("view", view);
@@ -239,7 +285,7 @@ function formValues(view: ViewDefinition, params: URLSearchParams, chosen: Recor
   );
 }
 
-function CopyButton({ text, label }: Readonly<{ text: string; label: string }>) {
+export function CopyButton({ text, label }: Readonly<{ text: string; label: string }>) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -319,6 +365,9 @@ function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string
         <textarea readOnly rows={3} value={iframe} aria-label={t("viewer.embed")} />
         <CopyButton text={iframe} label={t("viewer.copyEmbed")} />
       </div>
+      <p className="viewer-share-help">
+        <a href={pageUrl(EMBED_HELP, new URLSearchParams({ lang }))} target="_blank" rel="noreferrer">{t("viewer.embedHelp")}</a>
+      </p>
     </details>
   );
 }
@@ -395,6 +444,7 @@ export function Viewer() {
   const state = useRef({ call, name, params, mcp });
   state.current = { call, name, params, mcp };
   useParentResize(embedded);
+  const source = useDataSource(mcp, embedded);
 
   useEffect(() => {
     loadConfig().then((config) => setTitle(config.title?.trim() || DEFAULT_TITLE), () => {});
@@ -631,8 +681,20 @@ export function Viewer() {
         {viewPart}
         <p className="viewer-credit">
           <a href={full} target="_blank" rel="noreferrer">
-            {title} ↗
+            {t("viewer.creditSite", { site: title })} ↗
           </a>
+          {source && (
+            <>
+              {" · "}
+              {source.url ? (
+                <a href={source.url} target="_blank" rel="noreferrer">
+                  {t("viewer.creditData", { source: source.name })}
+                </a>
+              ) : (
+                t("viewer.creditData", { source: source.name })
+              )}
+            </>
+          )}
         </p>
       </div>
     );

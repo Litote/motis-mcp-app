@@ -48,7 +48,7 @@ vi.mock("../McpAppView", () => ({
   },
 }));
 
-const { Viewer, parentOrigin, withChanges } = await import("./Viewer");
+const { TRANSITOUS_SOURCES, Viewer, dataSource, parentOrigin, withChanges } = await import("./Viewer");
 const { suggestions, typeName } = await import("./PlaceInput");
 
 const tool = (name: string, properties: Tool["inputSchema"]["properties"], required?: string[]): Tool => ({
@@ -641,7 +641,7 @@ describe("Viewer", () => {
     // its share button shares its page
     expect(await screen.findByText(/view of departures .* embedded/)).toBeDefined();
     expect(screen.queryByText("Show")).toBeNull();
-    expect(screen.getByRole("link", { name: "Errance ↗" }).getAttribute("href")).toBe("/v/departures?stop=Lyon&lang=en");
+    expect(screen.getByRole("link", { name: "View on Errance ↗" }).getAttribute("href")).toBe("/v/departures?stop=Lyon&lang=en");
   });
 
   it("shows a loader while it connects to the server and calls the tool, not the hint of its form", async () => {
@@ -680,11 +680,42 @@ describe("Viewer", () => {
     expect(screen.getByText(/Fill in the form/)).toBeDefined();
   });
 
+  it("credits the source of the data of an embedded view, Transitous linked to its sources", async () => {
+    const tools = new Map(TOOLS).set("server_info", tool("server_info", {}));
+    mocks.connectMcp.mockResolvedValue({ client: {}, instructions: "", tools, resources: new Map() });
+    mocks.callTool.mockImplementation((_mcp: unknown, name: string) =>
+      Promise.resolve(name === "server_info" ? { content: [{ type: "text", text: '{"baseUrl":"https://api.transitous.org/"}' }] } : result("3 departures")),
+    );
+    open("/v/departures?stop=Lyon&embed=1&lang=en");
+
+    const data = await screen.findByRole("link", { name: "Data Transitous" });
+    expect(data.getAttribute("href")).toBe(TRANSITOUS_SOURCES);
+    expect(screen.getByRole("link", { name: "View on Errance ↗" })).toBeDefined();
+  });
+
+  it("asks the source of the data only for an embedded view", async () => {
+    const tools = new Map(TOOLS).set("server_info", tool("server_info", {}));
+    mocks.connectMcp.mockResolvedValue({ client: {}, instructions: "", tools, resources: new Map() });
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+
+    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    expect(mocks.callTool).not.toHaveBeenCalledWith(expect.anything(), "server_info", expect.anything());
+  });
+
+  it("links the page telling how to embed a view from its share panel", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+
+    expect(await screen.findByText(/view of departures/)).toBeDefined();
+    expect(screen.getByRole("link", { name: "How to embed it?" }).getAttribute("href")).toBe("/v/embed?lang=en");
+  });
+
   it("opens a view of the dev server from viewer.html", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     open("/viewer.html?view=departures&stop=Lyon&embed=1");
     expect(await screen.findByText(/view of departures/)).toBeDefined();
-    expect(screen.getByRole("link", { name: "Errance ↗" }).getAttribute("href")).toBe("/viewer.html?view=departures&stop=Lyon");
+    expect(screen.getByRole("link", { name: "View on Errance ↗" }).getAttribute("href")).toBe("/viewer.html?view=departures&stop=Lyon");
   });
 });
 
@@ -741,5 +772,14 @@ describe("suggestions", () => {
     expect(typeName({ value: "Gare", type: "STOP", modes: ["REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "BUS"] })).toBe("Stop · Regional, Bus");
     expect(typeName({ value: "Rue", type: "ADDRESS" })).toBe("Address");
     expect(typeName({ value: "?" })).toBeUndefined();
+  });
+});
+
+describe("dataSource", () => {
+  it("is Transitous, linked to its sources, for its servers, else the host of the MOTIS server", () => {
+    expect(dataSource("https://api.transitous.org/")).toEqual({ name: "Transitous", url: TRANSITOUS_SOURCES });
+    expect(dataSource("https://motis.example.org:8080/api")).toEqual({ name: "motis.example.org" });
+    expect(dataSource("not a url")).toBeNull();
+    expect(dataSource(undefined)).toBeNull();
   });
 });

@@ -31,6 +31,7 @@
   "transfers_one": "{count} byte",
   "transfers_other": "{count} byten",
   "track": "spår {track}",
+  "dataSource": "data {source}",
   "departures.title": "Avgångar",
   "departures.departures": "Avgångar",
   "departures.arrivals": "Ankomster",

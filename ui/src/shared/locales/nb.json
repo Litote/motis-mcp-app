@@ -31,6 +31,7 @@
   "transfers_one": "{count} bytte",
   "transfers_other": "{count} bytter",
   "track": "spor {track}",
+  "dataSource": "data {source}",
   "departures.title": "Avganger",
   "departures.departures": "Avganger",
   "departures.arrivals": "Ankomster",

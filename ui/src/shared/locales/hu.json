@@ -31,6 +31,7 @@
   "transfers_one": "{count} átszállás",
   "transfers_other": "{count} átszállás",
   "track": "vágány: {track}",
+  "dataSource": "adatok: {source}",
   "departures.title": "Indulások",
   "departures.departures": "Indulások",
   "departures.arrivals": "Érkezések",

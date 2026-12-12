@@ -35,6 +35,7 @@
   "transfers_many": "{count} تبديلًا",
   "transfers_other": "{count} تبديل",
   "track": "الرصيف {track}",
+  "dataSource": "البيانات: {source}",
   "departures.title": "المغادرات",
   "departures.departures": "المغادرات",
   "departures.arrivals": "الوصول",

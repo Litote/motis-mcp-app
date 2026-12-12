@@ -87,6 +87,9 @@ class SharedImages(
     /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
     val drawsImages: Boolean get() = resvg != null
 
+    /** The source of the data in the footer of an image, in its language: `data Transitous`. */
+    private fun dataSource(messages: Messages): String? = source?.let { messages.t("dataSource", "source" to it) }
+
     /** What an image is drawn from: the result of the tool, the URL and how the image is asked. */
     private class Drawing(val result: CallToolResult, val parameters: Parameters, val layout: Layout, val theme: Theme, val messages: Messages, val at: Instant)
 
@@ -143,7 +146,7 @@ class SharedImages(
                             d.messages,
                             d.at,
                             site,
-                            source,
+                            dataSource(d.messages),
                             maxRows = departuresRows(d.parameters, d.layout),
                             via = d.parameters.text("via"),
                             theme = d.theme,
@@ -210,7 +213,7 @@ class SharedImages(
                             d.messages,
                             asked ?: d.at,
                             site,
-                            source,
+                            dataSource(d.messages),
                             maxRows = journeyRows(d.parameters, d.layout),
                             selected = chosenItinerary(d.parameters),
                             theme = d.theme,

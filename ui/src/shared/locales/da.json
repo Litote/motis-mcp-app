@@ -31,6 +31,7 @@
   "transfers_one": "{count} skift",
   "transfers_other": "{count} skift",
   "track": "spor {track}",
+  "dataSource": "data {source}",
   "departures.title": "Afgange",
   "departures.departures": "Afgange",
   "departures.arrivals": "Ankomster",
