@@ -6,7 +6,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":lambda-common"))
+    api(project(":lambda:common"))
     implementation(libs.mcp.server)
     implementation(libs.motis.client)
     implementation(libs.ktor.server.core)

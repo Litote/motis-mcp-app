@@ -6,7 +6,7 @@ plugins {
 }
 
 dependencies {
-    api(project(":lambda-common"))
+    api(project(":lambda:common"))
     implementation(libs.kotlin.logging)
 
     testImplementation(kotlin("test"))
