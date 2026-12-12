@@ -44,7 +44,7 @@ function firstSentence(text: string | undefined, max: number): string {
   // the end of the first sentence: not the colon of "true: ..." nor the period of "e.g."
   const end = flat.search(/(?<!\b(?:e\.g|i\.e|etc))\.(\s|$)/);
   const sentence = end > 0 ? flat.slice(0, end + 1) : flat;
-  return sentence.length > max ? `${sentence.slice(0, max - 1)}…` : sentence;
+  return sentence.length > max ? `${cutText(sentence, max - 1)}…` : sentence;
 }
 
 type Schema = { properties?: Record<string, { description?: string }>; required?: string[] };
@@ -77,6 +77,15 @@ export function liteTools(tools: ChatTool[], options: LiteOptions): ChatTool[] {
 }
 
 /** Characters of a line kept at most (a long alert, a long list of stops). */
+/**
+ * The first [length] UTF-16 code units of [text], one less if they would end in the middle of a character (an emoji):
+ * a lone surrogate makes the JSON of a request invalid.
+ */
+export function cutText(text: string, length: number): string {
+  const end = length > 0 && length < text.length && /[\uD800-\uDBFF]/.test(text[length - 1]) ? length - 1 : length;
+  return text.slice(0, end);
+}
+
 const LINE_CHARS = 200;
 
 /**
@@ -87,7 +96,7 @@ const LINE_CHARS = 200;
  */
 export function liteResult(text: string, options: LiteOptions): string {
   if (text.length <= options.resultChars) return text;
-  const lines = text.split("\n").map((line) => (line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line));
+  const lines = text.split("\n").map((line) => (line.length > LINE_CHARS ? `${cutText(line, LINE_CHARS)}…` : line));
   const rank = (line: string, index: number) => {
     if (index === 0 || /^\d+\. /.test(line) || /^[A-Z][a-z]+: /.test(line)) return 0;
     return /^\S/.test(line) ? 1 : 2;

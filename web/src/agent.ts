@@ -16,7 +16,7 @@ import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
 import { streamChat, type ChatDelta, type ChatMessage, type ChatRequest, type ChatTool, type ChatToolCall } from "./openrouter";
 import { isBrowserModel, streamBrowserChat } from "./browserModel";
-import { BROWSER_PROFILE, liteResult, liteTools } from "./lite";
+import { BROWSER_PROFILE, cutText, liteResult, liteTools } from "./lite";
 
 /**
  * Model calls per user message: bounds the loop, and the consumption of the free quota (2 to 3 calls usually). The last
@@ -198,7 +198,7 @@ export function assistantMessages(parts: readonly ThreadAssistantMessagePart[]):
 }
 
 function truncate(text: string): string {
-  return text.length > MAX_RESULT_CHARS ? text.slice(0, MAX_RESULT_CHARS) + "\n[truncated]" : text;
+  return text.length > MAX_RESULT_CHARS ? cutText(text, MAX_RESULT_CHARS) + "\n[truncated]" : text;
 }
 
 export function parseArguments(json: string): ToolArgs {

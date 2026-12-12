@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BROWSER_PROFILE, liteResult } from "./lite";
+import { BROWSER_PROFILE, cutText, liteResult } from "./lite";
 
 describe("liteResult", () => {
   const options = { ...BROWSER_PROFILE, resultChars: 300 };
@@ -20,5 +20,20 @@ describe("liteResult", () => {
     expect(cut).not.toContain("[1] Works");
     expect(cut.length).toBeLessThanOrEqual(300 + 40);
     expect(cut).toMatch(/\[… \d+ lines left out\]$/);
+  });
+});
+
+describe("cutText", () => {
+  it("does not cut a character in two", () => {
+    expect(cutText("ab🚆cd", 3)).toBe("ab");
+    expect(cutText("ab🚆cd", 4)).toBe("ab🚆");
+    expect(cutText("abc", 5)).toBe("abc");
+  });
+
+  it("keeps whole the characters of the long lines of a result", () => {
+    const text = ["Summary", ..."x".repeat(40).split("").map(() => "a".repeat(199) + "🚆 end")].join("\n");
+    const lite = liteResult(text, BROWSER_PROFILE);
+    expect(JSON.parse(JSON.stringify(lite))).toBe(lite);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(lite)).toBe(false);
   });
 });
