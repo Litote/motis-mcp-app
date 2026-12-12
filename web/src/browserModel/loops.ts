@@ -16,5 +16,10 @@ export function endsInLoop(text: string): boolean {
 export function cutLoop(text: string): string {
   const loop = LOOP.exec(text);
   if (!loop) return text;
-  return text.slice(0, loop.index + loop[1].length).replace(/[\s,;:-]+$/, "") + "…";
+  let end = loop.index + loop[1].length;
+  while (end > 0 && SEPARATORS.has(text[end - 1])) end--;
+  return text.slice(0, end) + "…";
 }
+
+/** The characters removed at the end of a text cut: those between the pieces of a list. */
+const SEPARATORS = new Set([" ", "\n", "\t", ",", ";", ":", "-"]);
