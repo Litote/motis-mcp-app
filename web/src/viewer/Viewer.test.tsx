@@ -251,12 +251,12 @@ describe("Viewer", () => {
     await screen.findByText(/view of plan_journey/);
 
     act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon" }, true));
-    // the third itinerary chosen by the user
-    act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon", itinerary: "2026-12-07T10:07:00Z/2026-12-07T12:48:00Z" }, false));
-    await waitFor(() => expect(window.location.search).toBe("?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z%2F2026-12-07T12%3A48%3A00Z&lang=en"));
+    // the second itinerary chosen by the user
+    act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon", itinerary: "2" }, false));
+    await waitFor(() => expect(window.location.search).toBe("?from=Paris&to=Avignon&itinerary=2&lang=en"));
     fireEvent.click(screen.getByText("Share"));
     expect(screen.getByText("Image (whole board)").getAttribute("href")).toBe(
-      `${window.location.origin}/img/journey.png?from=Paris&to=Avignon&itinerary=2026-12-07T10%3A07%3A00Z%2F2026-12-07T12%3A48%3A00Z&lang=en&layout=full`,
+      `${window.location.origin}/img/journey.png?from=Paris&to=Avignon&itinerary=2&lang=en&layout=full`,
     );
     expect(mocks.callTool).toHaveBeenCalledOnce();
 

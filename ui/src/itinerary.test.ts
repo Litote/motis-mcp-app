@@ -631,10 +631,15 @@ describe("itinerary view", () => {
     expect(app.callServerTool.mock.calls.at(-1)?.[0].arguments).not.toHaveProperty("itinerary");
   });
 
-  it("selects a direct itinerary of its link by its mode, and one with an offset", async () => {
+  it("selects the itinerary of its link by its rank, a direct one by its mode, and one of an older link by its times", async () => {
     const app = await loadView("itinerary");
+    await app.toolResult({ itinerary: "2" }, journey());
+    expect($("#itineraries li.selected").dataset.index).toBe("1");
+
     await app.toolResult({ itinerary: "WALK" }, journey());
     expect($("#itineraries li.selected").dataset.index).toBe("3");
+
+    // an older link, with an offset
 
     await app.toolResult({ itinerary: "2026-10-12T23:14:00 02:00/2026-10-12T23:38:00+02:00" }, journey());
     expect($("#itineraries li.selected").dataset.index).toBe("1");
@@ -649,6 +654,10 @@ describe("itinerary view", () => {
     // a link edited by hand
     await app.toolResult({ itinerary: "2026-10-12T21:14:00Z" }, journey());
     expect($("#itineraries li.selected").dataset.index).toBe("0");
+
+    // a rank beyond the itineraries by public transport: not the direct one after them
+    await app.toolResult({ itinerary: "4" }, journey());
+    expect($("#itineraries li.selected").dataset.index).toBe("0");
   });
 
   it("forgets the itinerary of its link when the result has none", async () => {
@@ -662,7 +671,7 @@ describe("itinerary view", () => {
     expect($("#itineraries li.selected").dataset.index).toBe("0");
   });
 
-  it("tells its page the itinerary chosen by the user, by its scheduled departure and arrival", async () => {
+  it("tells its page the itinerary chosen by the user, by its rank", async () => {
     FakeApp.nextOnPage = true;
     const app = await loadView("itinerary", "https://errance.example.org");
     const shared = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/shared"] as { args: Record<string, unknown>; initial: boolean });
@@ -673,8 +682,8 @@ describe("itinerary view", () => {
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     $<HTMLElement>('#itineraries li[data-index="1"]').click();
     await flush();
-    // the bus of the second one is late: its scheduled times name it
-    expect(shared().at(-1)).toMatchObject({ args: { from: "A", to: "B", itinerary: "2026-10-12T21:14:00Z/2026-10-12T21:38:00Z" }, initial: false });
+    // a link leaving now shows the second itinerary when opened, not a bus gone since
+    expect(shared().at(-1)).toMatchObject({ args: { from: "A", to: "B", itinerary: "2" }, initial: false });
 
     // a direct one, by its mode: its times are those of the request
     $<HTMLElement>('#itineraries li[data-index="3"]').click();

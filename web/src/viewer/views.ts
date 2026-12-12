@@ -36,7 +36,7 @@ export interface ViewDefinition {
   listed: boolean;
   /**
    * Arguments of the URL for the view, not for its tool: what the user chose in it (the itinerary of a journey, by its
-   * departure), given to the view with the arguments of the tool, and to its images.
+   * rank), given to the view with the arguments of the tool, and to its images.
    */
   viewArguments?: string[];
 }
