@@ -8,6 +8,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -17,9 +18,11 @@ import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.FEED_ENGINE
 import org.litote.motis.client.model.Itinerary
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Collections
+import javax.xml.stream.XMLStreamException
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -34,6 +37,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
 class SncfFeedsTest {
@@ -64,7 +68,27 @@ class SncfFeedsTest {
         client: HttpClient = client(),
         baseUrl: String = SNCF_FEED_BASE_URL,
         clock: Clock = feedClock,
-    ) = SncfFeedRefresher(client, "tests", SncfTrainPublisher(trains, clock), baseUrl, clock, retryDelay = Duration.ZERO)
+        downloadBudget: Duration = SNCF_FEED_DOWNLOAD_BUDGET,
+        retryMinimum: Duration = SNCF_FEED_RETRY_MINIMUM,
+        timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    ) = SncfFeedRefresher(client, "tests", SncfTrainPublisher(trains, clock), baseUrl, clock, Duration.ZERO, downloadBudget, retryMinimum, timeSource)
+
+    /** Client failing the first request of [feed] with [failure] (after [before]), answering the others as [client]. */
+    private fun failingOnce(feed: SncfFeed, failure: Exception, before: suspend () -> Unit = {}): HttpClient {
+        val feeds = mapOf(SncfFeed.TRIP_UPDATES to recordedFeed, SncfFeed.TRACKS to recordedSiri, SncfFeed.ALERTS to recordedFeed)
+        var failed = false
+        return HttpClient(
+            MockEngine { request ->
+                requests += request.url.toString()
+                if (request.url.toString() == feed.url() && !failed) {
+                    failed = true
+                    before()
+                    throw failure
+                }
+                respond(feeds.getValue(SncfFeed.entries.first { it.url() == request.url.toString() }))
+            },
+        )
+    }
 
     /** The time of the [feed] whose trains were published, null when none were. */
     private fun published(feed: SncfFeed): Instant? = trains.feedTimes[SncfTrainItems.attribute(feed) + "At"]
@@ -163,6 +187,78 @@ class SncfFeedsTest {
             assertNull(published(SncfFeed.ALERTS))
             assertEquals(listOf(SncfFeed.TRIP_UPDATES, SncfFeed.TRIP_UPDATES, SncfFeed.TRACKS, SncfFeed.TRACKS, SncfFeed.ALERTS).map { it.url() }, requests)
         }
+
+    @Test
+    fun `a feed whose download failed early is downloaded once again`() =
+        runBlocking {
+            refresher(failingOnce(SncfFeed.TRACKS, IOException("Connection reset"))).refresh(SncfFeed.TRACKS)
+
+            assertTrue(published(SncfFeed.TRACKS) != null)
+            assertEquals(listOf(SncfFeed.TRACKS, SncfFeed.TRACKS).map { it.url() }, requests)
+        }
+
+    @Test
+    fun `a feed whose download failed too late in the refresh is not downloaded again, the trains still written in time`() =
+        runBlocking {
+            val time = TestTimeSource()
+            val late = failingOnce(SncfFeed.TRACKS, IOException("Socket timeout has expired")) { time += SNCF_FEED_DOWNLOAD_BUDGET - SNCF_FEED_RETRY_MINIMUM + 1.seconds }
+
+            assertFailsWith<IOException> { refresher(late, timeSource = time).refresh(SncfFeed.TRACKS) }
+
+            assertNull(published(SncfFeed.TRACKS))
+            assertEquals(listOf(SncfFeed.TRACKS.url()), requests)
+        }
+
+    @Test
+    fun `the second download of a feed ends within the time of the downloads of the refresh`() =
+        runBlocking {
+            val slow =
+                HttpClient(
+                    MockEngine { request ->
+                        requests += request.url.toString()
+                        if (requests.size == 1) throw IOException("Connection reset")
+                        delay(10.seconds)
+                        respond(recordedFeed)
+                    },
+                )
+
+            val (error, duration) =
+                measureTimedValue {
+                    assertFailsWith<SncfFeedTimeoutException> {
+                        refresher(slow, downloadBudget = 500.milliseconds, retryMinimum = 100.milliseconds).refresh(SncfFeed.TRIP_UPDATES)
+                    }
+                }
+
+            assertTrue(error.message!!.contains("not ended within"), error.message)
+            assertTrue(duration < 5.seconds, "$duration")
+            assertEquals(2, requests.size)
+            assertNull(published(SncfFeed.TRIP_UPDATES))
+        }
+
+    @Test
+    fun `a download is done again after an error of the server, a network error or a SIRI feed cut, not after another error`() {
+        val cut = XMLStreamException("ParseError at [row,col]:[1,20333727]\nMessage: XML document structures must start and end within the same entity.")
+
+        assertEquals("HTTP status 503", retryReason(SncfFeedHttpException(503)))
+        assertNull(retryReason(SncfFeedHttpException(404)))
+        assertEquals("network error (IOException: Socket closed)", retryReason(IllegalStateException(IOException("Socket closed"))))
+        assertEquals("XML cut (ParseError at [row,col]:[1,20333727])", retryReason(cut))
+        assertNull(retryReason(IllegalStateException("no journey in the SIRI feed")))
+    }
+
+    @Test
+    fun `the progress of a download tells whether its response came and when its body was last read`() {
+        val time = TestTimeSource()
+        val progress = DownloadProgress(time)
+        assertEquals("no response", progress.toString())
+
+        time += 300.milliseconds
+        progress.responded()
+        progress.body(ByteArray(1000).inputStream()).use { it.readBytes() }
+        time += 10.seconds
+
+        assertEquals("response in 300ms, 1000 bytes read, the last ones 10s ago", progress.toString())
+    }
 
     @Test
     fun `a feed answered twice with an error of the server is not published`() =
