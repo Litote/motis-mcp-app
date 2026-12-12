@@ -123,6 +123,7 @@ class SharedImagesTest {
             assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters()).status)
             assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters("stop" to "Lyon", "at" to "tomorrow")).status)
             assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters("stop" to "Lyon", "layout" to "huge")).status)
+            assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters("stop" to "Lyon", "theme" to "blue")).status)
             assertEquals(HttpStatusCode.BadRequest, images.answer("departures", "txt", parameters("stop" to "Lyon", "count" to "1000")).status)
             assertTrue(motis.requests.isEmpty())
         }

@@ -26,19 +26,6 @@ enum class Layout(val value: String) {
     }
 }
 
-/** Colors of the generic board, those of the light theme of the views (ui/src/shared/style.css). */
-private object Colors {
-    const val BACKGROUND = "#ffffff"
-    const val STRIPE = "#f4f5f7"
-    const val TEXT = "#1b1d21"
-    const val SECONDARY = "#5c6370"
-    const val DANGER = "#c92a2a"
-    const val SUCCESS = "#2b8a3e"
-    const val WARNING = "#b35c00"
-    const val BORDER = "#d0d4da"
-    const val BADGE = "#5c6370"
-}
-
 /** Sizes of a [Layout], in pixels. */
 private class Metrics(
     val width: Int,
@@ -79,7 +66,7 @@ private val FULL_METRICS =
 /**
  * Image of a departures board, and its text alternative: like the boards of the stations of its country for a railway
  * station of France ([SncfBoard]), Germany, Italy, Spain, Belgium, the United Kingdom, Switzerland or the Netherlands
- * ([CountryBoardImage]), else in the generic style of the views.
+ * ([CountryBoardImage]), else in the generic style of the views, in their light or dark [Theme].
  *
  * [at] is the time of the data, written on the image: a link preview stays for days on the Mastodon servers.
  * [site] (e.g. `errance.litote.org`) and [source] (e.g. `Transitous`) are written in the footer. [maxRows]: the rows
@@ -96,7 +83,10 @@ class DeparturesImage(
     maxRows: Int? = null,
     /** The station the trains go through (come from for the arrivals), chosen in the view: the board shows only them. */
     private val via: String? = null,
+    /** The theme of the generic board; the boards of the countries keep the colors of the stations. */
+    theme: Theme = Theme.LIGHT,
 ) : SharedImage {
+    private val colors = theme.palette
     private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
     private val maxRows = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
     private val tz = result.stop.tz
@@ -193,13 +183,13 @@ class DeparturesImage(
         val listHeight = if (rows.isEmpty()) m.rowHeight else m.rowHeight * rows.size
         val height =
             if (layout == Layout.CARD) 630 else (m.headerHeight + listHeight + m.footerHeight).toInt()
-        return Svg.build(m.width, height, Colors.BACKGROUND) {
+        return Svg.build(m.width, height, colors.background) {
             val right = m.width - m.padding
-            text(m.padding, m.padding + m.title * 0.9, result.stop.name, TextStyle(m.title, Colors.TEXT, bold = true), maxWidth = right - m.padding)
-            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, Colors.SECONDARY), maxWidth = right - m.padding)
-            rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, Colors.BORDER)
+            text(m.padding, m.padding + m.title * 0.9, result.stop.name, TextStyle(m.title, colors.text, bold = true), maxWidth = right - m.padding)
+            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, colors.secondary), maxWidth = right - m.padding)
+            rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, colors.border)
             if (rows.isEmpty()) {
-                text(m.padding, m.headerHeight + m.rowHeight * 0.62, none, TextStyle(m.label, Colors.SECONDARY))
+                text(m.padding, m.headerHeight + m.rowHeight * 0.62, none, TextStyle(m.label, colors.secondary))
             }
             rows.forEachIndexed { index, st -> row(m.headerHeight + index * m.rowHeight, index, st) }
             footer(height.toDouble())
@@ -209,11 +199,11 @@ class DeparturesImage(
     private fun SvgBuilder.row(top: Double, index: Int, st: StopTimeDto) {
         val m = metrics
         val right = m.width - m.padding
-        if (index % 2 == 1) rect(0.0, top, m.width.toDouble(), m.rowHeight, Colors.STRIPE)
+        if (index % 2 == 1) rect(0.0, top, m.width.toDouble(), m.rowHeight, colors.stripe)
         val baseline = top + m.rowHeight / 2 + m.label * 0.35
         val center = top + m.rowHeight / 2
         val scheduled = scheduledTime(st)
-        text(m.padding, top + m.rowHeight / 2 + m.time * 0.36, scheduled, TextStyle(m.time, if (st.cancelled) Colors.DANGER else Colors.TEXT, bold = true))
+        text(m.padding, top + m.rowHeight / 2 + m.time * 0.36, scheduled, TextStyle(m.time, if (st.cancelled) colors.danger else colors.text, bold = true))
 
         // line badge, in the colors of the line
         val badgeX = m.padding + m.timeWidth
@@ -222,7 +212,9 @@ class DeparturesImage(
         // the text color of the line only on its own color: on the gray of a line without color, white
         val lineColor = color(st.routeColor)
         val lineTextColor = lineColor?.let { color(st.routeTextColor) } ?: "#ffffff"
-        rect(badgeX, center - m.badgeHeight / 2, badgeWidth, m.badgeHeight, lineColor ?: Colors.BADGE, radius = m.badgeHeight * 0.18)
+        val badgeColor = lineColor ?: colors.badge
+        val outline = colors.badgeOutline(badgeColor)?.let { Stroke(it, 2.0) }
+        rect(badgeX, center - m.badgeHeight / 2, badgeWidth, m.badgeHeight, badgeColor, radius = m.badgeHeight * 0.18, stroke = outline)
         text(badgeX + badgeWidth / 2, center + m.badge * 0.36, badgeText, TextStyle(m.badge, lineTextColor, bold = true), anchor = Anchor.MIDDLE)
 
         // track, at the right
@@ -230,8 +222,8 @@ class DeparturesImage(
         st.track?.takeIf { it.isNotBlank() }?.let { track ->
             val shown = fit(track, Fonts.bold, m.status, m.trackSize * 1.6)
             val boxWidth = maxOf(m.trackSize, Fonts.bold.width(shown, m.status) + m.status * 0.8)
-            rect(right - boxWidth, center - m.trackSize / 2, boxWidth, m.trackSize, "none", radius = m.trackSize * 0.18, stroke = Stroke(Colors.TEXT, 2.0))
-            text(right - boxWidth / 2, center + m.status * 0.36, shown, TextStyle(m.status, Colors.TEXT, bold = true), anchor = Anchor.MIDDLE)
+            rect(right - boxWidth, center - m.trackSize / 2, boxWidth, m.trackSize, "none", radius = m.trackSize * 0.18, stroke = Stroke(colors.text, 2.0))
+            text(right - boxWidth / 2, center + m.status * 0.36, shown, TextStyle(m.status, colors.text, bold = true), anchor = Anchor.MIDDLE)
             end = right - boxWidth - m.status
         }
 
@@ -243,17 +235,17 @@ class DeparturesImage(
 
         // before the destination: the mark of a departure on another day than the board
         var labelX = badgeX + badgeColumn + m.badge
-        dayShift(st)?.let { labelX += text(labelX, baseline, it, TextStyle(m.label * 0.8, Colors.SECONDARY, bold = true)) + m.label * 0.4 }
-        text(labelX, baseline, label(st), TextStyle(m.label, if (st.cancelled) Colors.SECONDARY else Colors.TEXT), maxWidth = end - labelX)
+        dayShift(st)?.let { labelX += text(labelX, baseline, it, TextStyle(m.label * 0.8, colors.secondary, bold = true)) + m.label * 0.4 }
+        text(labelX, baseline, label(st), TextStyle(m.label, if (st.cancelled) colors.secondary else colors.text), maxWidth = end - labelX)
     }
 
     private fun SvgBuilder.footer(height: Double) {
         val m = metrics
         val baseline = height - m.footerHeight / 2 + m.footer * 0.36
-        rect(0.0, height - m.footerHeight, m.width.toDouble(), m.footerHeight, Colors.STRIPE)
-        rect(0.0, height - m.footerHeight, m.width.toDouble(), 1.0, Colors.BORDER)
-        site?.let { text(m.padding, baseline, it, TextStyle(m.footer, Colors.TEXT, bold = true)) }
-        source?.let { text(m.width - m.padding, baseline, it, TextStyle(m.footer, Colors.SECONDARY), anchor = Anchor.END) }
+        rect(0.0, height - m.footerHeight, m.width.toDouble(), m.footerHeight, colors.stripe)
+        rect(0.0, height - m.footerHeight, m.width.toDouble(), 1.0, colors.border)
+        site?.let { text(m.padding, baseline, it, TextStyle(m.footer, colors.text, bold = true)) }
+        source?.let { text(m.width - m.padding, baseline, it, TextStyle(m.footer, colors.secondary), anchor = Anchor.END) }
     }
 
     override fun undrawableText(): String? = svg().texts.firstOrNull { !drawable(it) }
@@ -310,9 +302,9 @@ class DeparturesImage(
     private fun state(st: StopTimeDto): Pair<String, String>? {
         val delay = delay(st)
         return when {
-            st.cancelled -> messages.t("departures.cancelled") to Colors.DANGER
-            delay > 0 -> messages.t("departures.delay", "minutes" to delay) to Colors.WARNING
-            st.realTime -> messages.t("departures.onTime") to Colors.SUCCESS
+            st.cancelled -> messages.t("departures.cancelled") to colors.danger
+            delay > 0 -> messages.t("departures.delay", "minutes" to delay) to colors.warning
+            st.realTime -> messages.t("departures.onTime") to colors.success
             else -> null
         }
     }

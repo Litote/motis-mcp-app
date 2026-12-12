@@ -104,6 +104,8 @@ class ViewPages(
                     // the names of the image: Ktor reads the parameters ignoring their case (Stop=Lyon), the image too
                     kept.forEach { name -> parameters.getAll(name)?.let { appendAll(name, it) } }
                     append("layout", Layout.CARD.value)
+                    // the theme of the page, when it chooses the dark one: the preview of its link in the same colors
+                    if (Theme.of(parameters["theme"]) == Theme.DARK) append("theme", Theme.DARK.value)
                     append("lang", Messages.of(parameters["lang"]).language)
                     val time = parameters["time"]?.trim()?.takeIf { it.isNotEmpty() }
                     val instant = time?.let(::instantOrNull)

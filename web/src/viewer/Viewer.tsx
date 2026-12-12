@@ -11,6 +11,7 @@ import { language, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
+import { useTheme } from "../theme";
 import { PlaceInput } from "./PlaceInput";
 import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, placeName, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
@@ -259,6 +260,8 @@ function CopyButton({ text, label }: Readonly<{ text: string; label: string }>) 
 function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string; view: ViewDefinition; args: Record<string, unknown>; initiallyOpen: boolean }>) {
   const origin = window.location.origin;
   const lang = language();
+  // the images in the theme the page is shown in
+  const theme = useTheme();
   const link = permalink(origin, name, args, lang);
   const embedUrl = `${link}${link.includes("?") ? "&" : "?"}embed=1`;
   const iframe = `<iframe src="${embedUrl}" title="${t(view.title)}" width="100%" height="600" style="border:0"></iframe>`;
@@ -296,11 +299,11 @@ function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string
       {view.image && (
         <>
           <p className="viewer-share-images">
-            <a href={imageUrl(origin, name, args, "card", lang)} target="_blank" rel="noreferrer">
+            <a href={imageUrl(origin, name, args, "card", lang, "png", theme)} target="_blank" rel="noreferrer">
               {t("viewer.imageCard")}
             </a>
             {" · "}
-            <a href={imageUrl(origin, name, args, "full", lang)} target="_blank" rel="noreferrer">
+            <a href={imageUrl(origin, name, args, "full", lang, "png", theme)} target="_blank" rel="noreferrer">
               {t("viewer.imageFull")}
             </a>
           </p>

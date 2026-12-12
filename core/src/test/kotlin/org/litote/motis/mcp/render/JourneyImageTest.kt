@@ -200,6 +200,23 @@ class JourneyImageTest {
     }
 
     @Test
+    fun `the journey of the dark theme has the colors of the dark views, its dark lines outlined and lightened`() {
+        // the itinerary by TGV INOUI detailed: its map and timeline
+        val tgv = ChosenItinerary.parse("2")
+        val dark = JourneyImage(PARIS_FRANKFURT, PATHS, Layout.FULL, Messages.of("en"), AT, null, null, selected = tgv, theme = Theme.DARK).svg().content
+        assertTrue("""fill="#1e1f22"/>""" in dark, dark)
+        assertTrue("""fill="#2a2b2f"""" in dark, dark)
+        // the TGV INOUI: its logo on the blue of the SNCF boards, outlined; its path lightened
+        assertTrue("""fill="${LineColors.SNCF_BLUE}" stroke="#45474d" stroke-width="2"/>""" in dark, dark)
+        val path = LineColors.shade(LineColors.SNCF_BLUE, 0.45)
+        assertTrue("""stroke="$path"""" in dark, dark)
+        assertFalse("""stroke="${LineColors.SNCF_BLUE}" stroke-width="6"""" in dark, dark)
+        val light = JourneyImage(PARIS_FRANKFURT, PATHS, Layout.FULL, Messages.of("en"), AT, null, null, selected = tgv).svg().content
+        assertFalse("#1e1f22" in light)
+        assertTrue("""stroke="${LineColors.SNCF_BLUE}" stroke-width="6"""" in light, light)
+    }
+
+    @Test
     fun `two itineraries on the same first train are told apart by their arrival`() {
         val first = PARIS_FRANKFURT.itineraries[0]
         // the same walk and train, then a slower end

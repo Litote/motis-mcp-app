@@ -38,6 +38,18 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `the preview of a page in the dark theme is the dark image, its permalink without theme`() {
+        val html = pages.page("departures", parameters("stop" to "Lyon Part-Dieu", "theme" to "dark"), "https://errance.litote.org").text
+        assertEquals(
+            "https://errance.litote.org/img/departures.png?stop=Lyon+Part-Dieu&amp;layout=card&amp;theme=dark&amp;lang=en&amp;at=2026-12-05T13%3A05%3A00Z",
+            meta(html, "og:image"),
+        )
+        assertEquals("https://errance.litote.org/v/departures?stop=Lyon+Part-Dieu", meta(html, "og:url"))
+        val light = pages.page("departures", parameters("stop" to "Lyon Part-Dieu", "theme" to "light"), "https://errance.litote.org").text
+        assertFalse("theme" in meta(html = light, "og:image").orEmpty())
+    }
+
+    @Test
     fun `the preview of a board of a given time is the image of that time`() {
         val html = pages.page("departures", parameters("stopId" to "stop", "time" to "2026-12-24T18:00:00Z"), "https://example.org").text
         assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-24T18%3A00%3A00Z"), meta(html, "og:image"))

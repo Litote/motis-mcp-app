@@ -112,6 +112,9 @@ describe("views without an assistant", () => {
     expect(imageUrl("https://e.org", "departures", { stop: "X", time: "2026-12-24T18:00" }, "full", "en", "txt")).toBe(
       "https://e.org/img/departures.txt?stop=X&lang=en&layout=full",
     );
+    // the dark theme: the image only, its text alternative is the same in both themes
+    expect(imageUrl("https://e.org", "departures", { stop: "X" }, "card", "en", "png", "dark")).toBe("https://e.org/img/departures.png?stop=X&lang=en&layout=card&theme=dark");
+    expect(imageUrl("https://e.org", "departures", { stop: "X" }, "card", "en", "txt", "dark")).toBe("https://e.org/img/departures.txt?stop=X&lang=en&layout=card");
   });
 });
 

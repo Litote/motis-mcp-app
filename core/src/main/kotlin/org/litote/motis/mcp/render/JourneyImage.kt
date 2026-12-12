@@ -17,20 +17,6 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.cos
 
-/** Colors of the generic images, those of the light theme of the views (ui/src/shared/style.css). */
-private object JourneyColors {
-    const val BACKGROUND = "#ffffff"
-    const val STRIPE = "#f4f5f7"
-    const val TEXT = "#1b1d21"
-    const val SECONDARY = "#5c6370"
-    const val BORDER = "#d0d4da"
-    const val MAP = "#eef1f4"
-
-    /** The itinerary chosen in the view: its accent (--accent of the views), and its row (--accent-soft on white). */
-    const val ACCENT = "#4c6ef5"
-    const val SELECTED = "#e4e9fe"
-}
-
 /** Sizes of a [Layout] of the journey image, in pixels. */
 private class JourneyMetrics(
     val width: Int,
@@ -145,7 +131,10 @@ class JourneyImage(
     private val source: String?,
     maxRows: Int? = null,
     selected: ChosenItinerary? = null,
+    /** The colors of the image: the light or dark theme of the views. */
+    theme: Theme = Theme.LIGHT,
 ) : SharedImage {
+    private val colors = theme.palette
     private val m = if (layout == Layout.CARD) CARD_JOURNEY else FULL_JOURNEY
 
     /** The itineraries by public transport, then the direct ones (walk, bike…), with their paths. */
@@ -261,22 +250,22 @@ class JourneyImage(
     /** The badges of an itinerary: its public transport legs, else its legs (walk, bike). */
     private fun badges(itinerary: ItineraryDto, height: Double): List<LineBadge> =
         itinerary.legs.filter(::transit).ifEmpty { itinerary.legs }.map { leg ->
-            LineBadge(leg.mode, leg.line ?: modeLabel(leg.mode, messages), leg.routeColor, leg.routeTextColor, leg.train, height)
+            LineBadge(leg.mode, leg.line ?: modeLabel(leg.mode, messages), leg.routeColor, leg.routeTextColor, leg.train, height, palette = colors)
         }
 
     override fun svg(): Svg {
         val listHeight = m.rowHeight * maxOf(itineraries.size, 1)
         val detailHeight = detail?.let { Detail.GAP + maxOf(Detail.MIN_HEIGHT, timelineHeight(it.first)) + Detail.GAP } ?: 0.0
         val height = if (layout == Layout.CARD) 630 else (m.headerHeight + listHeight + detailHeight + m.footerHeight).toInt()
-        return Svg.build(m.width, height, JourneyColors.BACKGROUND) {
+        return Svg.build(m.width, height, colors.background) {
             val right = m.width - m.padding
             // the two places in a smaller type when they do not fit, cut only below three quarters of its size
             val title = title()
             val titleSize = (m.title * (right - m.padding) / Fonts.bold.width(title, m.title)).coerceIn(m.title * 0.75, m.title)
-            text(m.padding, m.padding + m.title * 0.9, title, TextStyle(titleSize, JourneyColors.TEXT, bold = true), maxWidth = right - m.padding)
-            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, JourneyColors.SECONDARY))
-            rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, JourneyColors.BORDER)
-            if (itineraries.isEmpty()) text(m.padding, m.headerHeight + m.rowHeight * 0.6, none, TextStyle(m.time * 0.8, JourneyColors.SECONDARY))
+            text(m.padding, m.padding + m.title * 0.9, title, TextStyle(titleSize, colors.text, bold = true), maxWidth = right - m.padding)
+            text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, colors.secondary))
+            rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, colors.border)
+            if (itineraries.isEmpty()) text(m.padding, m.headerHeight + m.rowHeight * 0.6, none, TextStyle(m.time * 0.8, colors.secondary))
             itineraries.forEachIndexed { index, (itinerary, _) -> row(m.headerHeight + index * m.rowHeight, index, itinerary) }
             detail?.let { (itinerary, paths) ->
                 val top = m.headerHeight + listHeight + Detail.GAP
@@ -292,14 +281,14 @@ class JourneyImage(
     private fun SvgBuilder.row(top: Double, index: Int, itinerary: ItineraryDto) {
         val right = m.width - m.padding
         if (itinerary == chosen?.first) {
-            rect(0.0, top, m.width.toDouble(), m.rowHeight, JourneyColors.SELECTED)
-            rect(0.0, top, m.padding / 3, m.rowHeight, JourneyColors.ACCENT)
+            rect(0.0, top, m.width.toDouble(), m.rowHeight, colors.selected)
+            rect(0.0, top, m.padding / 3, m.rowHeight, colors.accent)
         } else if (index % 2 == 1) {
-            rect(0.0, top, m.width.toDouble(), m.rowHeight, JourneyColors.STRIPE)
+            rect(0.0, top, m.width.toDouble(), m.rowHeight, colors.stripe)
         }
         val first = top + m.rowHeight * 0.42
-        val x = m.padding + text(m.padding, first, times(itinerary), TextStyle(m.time, JourneyColors.TEXT, bold = true)) + m.info
-        text(x, first, summary(itinerary), TextStyle(m.info, JourneyColors.SECONDARY), maxWidth = right - x)
+        val x = m.padding + text(m.padding, first, times(itinerary), TextStyle(m.time, colors.text, bold = true)) + m.info
+        text(x, first, summary(itinerary), TextStyle(m.info, colors.secondary), maxWidth = right - x)
         val center = top + m.rowHeight * 0.74
         var badgeX = m.padding
         val badges = badges(itinerary, m.badge * 0.85)
@@ -307,7 +296,7 @@ class JourneyImage(
             val rest = badges.size - i - 1
             val more = if (rest > 0) Fonts.bold.width("+$rest", m.info) + m.info else 0.0
             if (badgeX + badge.width + more > right) {
-                text(badgeX, center + m.info * 0.36, "+${badges.size - i}", TextStyle(m.info, JourneyColors.SECONDARY, bold = true))
+                text(badgeX, center + m.info * 0.36, "+${badges.size - i}", TextStyle(m.info, colors.secondary, bold = true))
                 break
             }
             badge.draw(this, badgeX, center)
@@ -326,7 +315,7 @@ class JourneyImage(
      */
     private fun SvgBuilder.timeline(left: Double, top: Double, itinerary: ItineraryDto) {
         val right = m.width - m.padding
-        val colors = LineColors.legs(itinerary.legs.map { LineColors.LegColor(it.mode, it.routeColor, it.train, transit(it)) })
+        val paths = LineColors.legs(itinerary.legs.map { LineColors.LegColor(it.mode, it.routeColor, it.train, transit(it)) }).map(colors::path)
         val lineX = left + Detail.TIME_COLUMN + Detail.LINE
         val textX = lineX + Detail.LINE + 14
         var y = top
@@ -336,23 +325,23 @@ class JourneyImage(
                 walk(lineX, y, y + Detail.WALK_HEIGHT)
                 val distance = leg.distanceMeters?.let { if (it < 1000) "${Math.round(it)} m" else String.format(Locale.forLanguageTag(messages.language), "%.1f km", it / 1000) }
                 val walk = listOfNotNull(modeLabel(leg.mode, messages), duration(leg.durationSeconds), distance).joinToString(" · ")
-                text(textX, y + Detail.WALK_HEIGHT / 2 + Detail.INFO * 0.36, walk, TextStyle(Detail.INFO, JourneyColors.SECONDARY), maxWidth = right - textX)
+                text(textX, y + Detail.WALK_HEIGHT / 2 + Detail.INFO * 0.36, walk, TextStyle(Detail.INFO, colors.secondary), maxWidth = right - textX)
                 y += Detail.WALK_HEIGHT
                 return@forEachIndexed
             }
-            val color = colors[index]
+            val color = paths[index]
             rect(lineX - Detail.LINE / 2, y + Detail.STOP_HEIGHT / 2, Detail.LINE, Detail.STOP_HEIGHT + Detail.LEG_HEIGHT, color)
             stop(left, lineX, textX, y, leg.startTime, leg.from, color)
             y += Detail.STOP_HEIGHT
-            val badge = LineBadge(leg.mode, leg.line ?: modeLabel(leg.mode, messages), leg.routeColor, leg.routeTextColor, leg.train, Detail.BADGE)
+            val badge = LineBadge(leg.mode, leg.line ?: modeLabel(leg.mode, messages), leg.routeColor, leg.routeTextColor, leg.train, Detail.BADGE, palette = colors)
             val badgeCenter = y + Detail.LEG_HEIGHT * 0.36
             badge.draw(this, textX, badgeCenter)
             // the number of a train with a logo is in its badge
             val number = leg.train?.mission ?: trainNumber(leg)?.takeIf { leg.train?.logo == null }
             val numberWidth =
-                number?.let { text(textX + badge.width + 10, badgeCenter + Detail.INFO * 0.36, it, TextStyle(Detail.INFO, JourneyColors.SECONDARY, bold = true)) + 10 } ?: 0.0
+                number?.let { text(textX + badge.width + 10, badgeCenter + Detail.INFO * 0.36, it, TextStyle(Detail.INFO, colors.secondary, bold = true)) + 10 } ?: 0.0
             val directionX = textX + badge.width + 10 + numberWidth
-            text(directionX, badgeCenter + Detail.NAME * 0.36, direction(leg), TextStyle(Detail.NAME, JourneyColors.TEXT), maxWidth = right - directionX)
+            text(directionX, badgeCenter + Detail.NAME * 0.36, direction(leg), TextStyle(Detail.NAME, colors.text), maxWidth = right - directionX)
             val stops = leg.intermediateStops.orEmpty().size
             val info =
                 listOfNotNull(
@@ -360,7 +349,7 @@ class JourneyImage(
                     duration(leg.durationSeconds),
                     leg.agency,
                 ).joinToString(" · ")
-            text(textX, y + Detail.LEG_HEIGHT * 0.82, info, TextStyle(Detail.INFO, JourneyColors.SECONDARY), maxWidth = right - textX)
+            text(textX, y + Detail.LEG_HEIGHT * 0.82, info, TextStyle(Detail.INFO, colors.secondary), maxWidth = right - textX)
             y += Detail.LEG_HEIGHT
             stop(left, lineX, textX, y, leg.endTime, leg.to, color)
             y += Detail.STOP_HEIGHT
@@ -379,22 +368,22 @@ class JourneyImage(
         val time = hhmm(iso, place.tz ?: tz)
         val shift = shift(iso, place.tz ?: tz)
         if (shift == null) {
-            text(left, center + Detail.TIME * 0.36, time, TextStyle(Detail.TIME, JourneyColors.TEXT, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
+            text(left, center + Detail.TIME * 0.36, time, TextStyle(Detail.TIME, colors.text, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
         } else {
             // the mark of another day under the time: both do not fit in the column
-            text(left, center - 1, time, TextStyle(Detail.TIME, JourneyColors.TEXT, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
-            text(left, center + Detail.SHIFT + 2, shift, TextStyle(Detail.SHIFT, JourneyColors.SECONDARY, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
+            text(left, center - 1, time, TextStyle(Detail.TIME, colors.text, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
+            text(left, center + Detail.SHIFT + 2, shift, TextStyle(Detail.SHIFT, colors.secondary, bold = true), maxWidth = Detail.TIME_COLUMN - 8)
         }
-        circle(lineX, center, Detail.LINE * 1.3, JourneyColors.BACKGROUND, Stroke(color, Detail.LINE * 0.7))
+        circle(lineX, center, Detail.LINE * 1.3, colors.background, Stroke(color, Detail.LINE * 0.7))
         val track = place.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) }
         val trackWidth = track?.let { Fonts.regular.width(it, Detail.INFO) + Detail.INFO } ?: 0.0
-        val nameWidth = text(textX, center + Detail.NAME * 0.36, name(place), TextStyle(Detail.NAME, JourneyColors.TEXT, bold = true), maxWidth = right - textX - trackWidth)
-        track?.let { text(textX + nameWidth + Detail.INFO, center + Detail.NAME * 0.36, it, TextStyle(Detail.INFO, JourneyColors.SECONDARY)) }
+        val nameWidth = text(textX, center + Detail.NAME * 0.36, name(place), TextStyle(Detail.NAME, colors.text, bold = true), maxWidth = right - textX - trackWidth)
+        track?.let { text(textX + nameWidth + Detail.INFO, center + Detail.NAME * 0.36, it, TextStyle(Detail.INFO, colors.secondary)) }
     }
 
     /** A walk of the timeline: a dotted line. */
     private fun SvgBuilder.walk(x: Double, top: Double, bottom: Double) {
-        polyline(listOf(x to top + 4, x to bottom - 4), JourneyColors.SECONDARY, Detail.LINE * 0.6, dash = Detail.LINE * 0.4)
+        polyline(listOf(x to top + 4, x to bottom - 4), colors.secondary, Detail.LINE * 0.6, dash = Detail.LINE * 0.4)
     }
 
     /**
@@ -403,7 +392,7 @@ class JourneyImage(
      * straight line between its ends.
      */
     private fun SvgBuilder.map(left: Double, top: Double, width: Double, height: Double, itinerary: ItineraryDto, paths: List<Polyline>?) {
-        rect(left, top, width, height, JourneyColors.MAP, radius = 12.0)
+        rect(left, top, width, height, colors.map, radius = 12.0)
         val legs =
             itinerary.legs.mapIndexed { i, leg ->
                 val path = paths?.getOrNull(i)?.takeIf { it.points.isNotEmpty() }?.let { runCatching { PolylineCodec.decode(it.points, it.precision) }.getOrNull() }
@@ -423,14 +412,14 @@ class JourneyImage(
         val offsetY = top + (height - spanY * scale) / 2 - ys.min() * scale
         fun project(p: Pair<Double, Double>) = (p.second * scaleX * scale + offsetX) to (-p.first * scale + offsetY)
 
-        val colors = LineColors.legs(itinerary.legs.map { LineColors.LegColor(it.mode, it.routeColor, it.train, transit(it)) })
+        val pathColors = LineColors.legs(itinerary.legs.map { LineColors.LegColor(it.mode, it.routeColor, it.train, transit(it)) }).map(colors::path)
         legs.forEachIndexed { i, path ->
             val projected = path.map(::project)
             if (transit(itinerary.legs[i])) {
-                polyline(projected, JourneyColors.BACKGROUND, Detail.LINE + 4)
-                polyline(projected, colors[i], Detail.LINE)
+                polyline(projected, colors.background, Detail.LINE + 4)
+                polyline(projected, pathColors[i], Detail.LINE)
             } else {
-                polyline(projected, JourneyColors.SECONDARY, Detail.LINE * 0.6, dash = Detail.LINE * 0.4)
+                polyline(projected, colors.secondary, Detail.LINE * 0.6, dash = Detail.LINE * 0.4)
             }
         }
         // the ends of the legs: the start and the destination bigger
@@ -438,7 +427,7 @@ class JourneyImage(
         ends.forEachIndexed { i, p ->
             val (x, y) = project(p)
             val end = i == 0 || i == ends.size - 1
-            circle(x, y, if (end) 8.0 else 5.0, if (end) JourneyColors.TEXT else JourneyColors.BACKGROUND, Stroke(JourneyColors.TEXT, 2.5))
+            circle(x, y, if (end) 8.0 else 5.0, if (end) colors.text else colors.background, Stroke(colors.text, 2.5))
         }
         // the names of the stations where a vehicle is boarded or left, those too close to a named one left out
         val named = mutableListOf<Pair<Double, Double>>()
@@ -460,16 +449,16 @@ class JourneyImage(
         val onRight = x + 14 + width <= right - 8
         val textX = if (onRight) x + 14 else maxOf(left + 8, x - 14 - width)
         val top = y - MAP_LABEL * 0.75
-        rect(textX - 4, top, width + 8, MAP_LABEL * 1.4, JourneyColors.BACKGROUND, radius = 4.0)
-        text(textX, y + MAP_LABEL * 0.36, shown, TextStyle(MAP_LABEL, JourneyColors.TEXT, bold = true))
+        rect(textX - 4, top, width + 8, MAP_LABEL * 1.4, colors.background, radius = 4.0)
+        text(textX, y + MAP_LABEL * 0.36, shown, TextStyle(MAP_LABEL, colors.text, bold = true))
     }
 
     private fun SvgBuilder.footer(height: Double) {
         val baseline = height - m.footerHeight / 2 + m.footer * 0.36
-        rect(0.0, height - m.footerHeight, m.width.toDouble(), m.footerHeight, JourneyColors.STRIPE)
-        rect(0.0, height - m.footerHeight, m.width.toDouble(), 1.0, JourneyColors.BORDER)
-        site?.let { text(m.padding, baseline, it, TextStyle(m.footer, JourneyColors.TEXT, bold = true)) }
-        source?.let { text(m.width - m.padding, baseline, it, TextStyle(m.footer, JourneyColors.SECONDARY), anchor = Anchor.END) }
+        rect(0.0, height - m.footerHeight, m.width.toDouble(), m.footerHeight, colors.stripe)
+        rect(0.0, height - m.footerHeight, m.width.toDouble(), 1.0, colors.border)
+        site?.let { text(m.padding, baseline, it, TextStyle(m.footer, colors.text, bold = true)) }
+        source?.let { text(m.width - m.padding, baseline, it, TextStyle(m.footer, colors.secondary), anchor = Anchor.END) }
     }
 
     override fun undrawableText(): String? =
