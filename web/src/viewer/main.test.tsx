@@ -10,7 +10,8 @@ vi.mock("../i18n", async (importOriginal) => ({
   loadLanguage: mocks.loadLanguage,
 }));
 vi.mock("../theme", async (importOriginal) => ({ ...(await importOriginal<typeof import("../theme")>()), showTheme: mocks.showTheme }));
-vi.mock("./Viewer", () => ({ Viewer: () => null }));
+vi.mock("./Viewer", () => ({ EMBED_HELP: "embed", Viewer: () => "viewer" }));
+vi.mock("./EmbedHelp", () => ({ EmbedHelp: () => "embed help" }));
 
 async function start(url: string) {
   vi.resetModules();
@@ -42,5 +43,13 @@ describe("viewer entry", () => {
 
     expect(mocks.showTheme).not.toHaveBeenCalled();
     expect(mocks.loadLanguage).toHaveBeenCalledOnce();
+  });
+
+  it("shows the page telling how to embed the views at /v/embed", async () => {
+    mocks.showLanguage.mockResolvedValue(true);
+    await start("/v/embed?lang=fr");
+
+    const element = mocks.render.mock.calls[0][0] as { type: () => string };
+    expect(element.type()).toBe("embed help");
   });
 });

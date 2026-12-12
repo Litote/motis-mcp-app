@@ -31,6 +31,7 @@
   "transfers_one": "{count} transbordo",
   "transfers_other": "{count} transbordos",
   "track": "vía {track}",
+  "dataSource": "datos {source}",
   "departures.title": "Salidas",
   "departures.departures": "Salidas",
   "departures.arrivals": "Llegadas",

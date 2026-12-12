@@ -32,6 +32,7 @@
   "transfers_few": "{count} schimbări",
   "transfers_other": "{count} de schimbări",
   "track": "linia {track}",
+  "dataSource": "date {source}",
   "departures.title": "Plecări",
   "departures.departures": "Plecări",
   "departures.arrivals": "Sosiri",

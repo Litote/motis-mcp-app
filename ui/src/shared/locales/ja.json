@@ -30,6 +30,7 @@
   "close": "閉じる",
   "transfers_other": "乗換 {count} 回",
   "track": "{track} 番線",
+  "dataSource": "データ：{source}",
   "departures.title": "発車案内",
   "departures.departures": "出発",
   "departures.arrivals": "到着",

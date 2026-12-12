@@ -30,6 +30,7 @@
   "close": "關閉",
   "transfers_other": "轉乘 {count} 次",
   "track": "{track} 月台",
+  "dataSource": "資料：{source}",
   "departures.title": "出發",
   "departures.departures": "出發",
   "departures.arrivals": "抵達",

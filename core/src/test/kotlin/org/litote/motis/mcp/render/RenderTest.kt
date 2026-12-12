@@ -123,6 +123,14 @@ class RenderTest {
     }
 
     @Test
+    fun `the source of the data is written in the footer in the language of the image`() {
+        assertEquals("données Transitous", Messages.of("fr").t("dataSource", "source" to "Transitous"))
+        assertEquals("Daten Transitous", Messages.of("de").t("dataSource", "source" to "Transitous"))
+        // a language the font cannot write: English
+        assertEquals("data motis.example.org", Messages.of("ja").t("dataSource", "source" to "motis.example.org"))
+    }
+
+    @Test
     fun `the theme of a URL is light by default, dark when asked, else invalid`() {
         assertEquals(Theme.LIGHT, Theme.of(null))
         assertEquals(Theme.LIGHT, Theme.of(""))

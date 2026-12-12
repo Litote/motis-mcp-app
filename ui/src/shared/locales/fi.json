@@ -31,6 +31,7 @@
   "transfers_one": "{count} vaihto",
   "transfers_other": "{count} vaihtoa",
   "track": "raide {track}",
+  "dataSource": "tiedot: {source}",
   "departures.title": "Lähdöt",
   "departures.departures": "Lähdöt",
   "departures.arrivals": "Saapuvat",

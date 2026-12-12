@@ -30,6 +30,7 @@
   "close": "닫기",
   "transfers_other": "환승 {count}회",
   "track": "{track}번 승강장",
+  "dataSource": "데이터: {source}",
   "departures.title": "출발",
   "departures.departures": "출발",
   "departures.arrivals": "도착",

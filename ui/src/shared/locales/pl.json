@@ -33,6 +33,7 @@
   "transfers_many": "{count} przesiadek",
   "transfers_other": "{count} przesiadki",
   "track": "tor {track}",
+  "dataSource": "dane: {source}",
   "departures.title": "Odjazdy",
   "departures.departures": "Odjazdy",
   "departures.arrivals": "Przyjazdy",

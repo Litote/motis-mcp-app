@@ -31,6 +31,7 @@
   "transfers_one": "{count} overstap",
   "transfers_other": "{count} overstappen",
   "track": "spoor {track}",
+  "dataSource": "gegevens {source}",
   "departures.title": "Vertrektijden",
   "departures.departures": "Vertrek",
   "departures.arrivals": "Aankomst",

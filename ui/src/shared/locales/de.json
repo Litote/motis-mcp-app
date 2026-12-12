@@ -31,6 +31,7 @@
   "transfers_one": "{count} Umstieg",
   "transfers_other": "{count} Umstiege",
   "track": "Gleis {track}",
+  "dataSource": "Daten {source}",
   "departures.title": "Abfahrten",
   "departures.departures": "Abfahrten",
   "departures.arrivals": "Ankünfte",
