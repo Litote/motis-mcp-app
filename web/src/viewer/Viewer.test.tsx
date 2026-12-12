@@ -648,13 +648,25 @@ describe("Viewer", () => {
     let connected!: (server: unknown) => void;
     mocks.connectMcp.mockReturnValue(new Promise((resolve) => (connected = resolve)));
     let answer!: (result: CallToolResult) => void;
-    mocks.callTool.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    // the page as soon as the tool is called (a microtask later): no rendering without the loader between the
+    // connection and the call, which showed the hint of the form for an instant
+    let loaderAtCall: boolean | undefined;
+    let hintAtCall: boolean | undefined;
+    mocks.callTool.mockImplementation(() => {
+      void Promise.resolve().then(() => {
+        loaderAtCall = screen.queryByRole("status", { name: "Loading…" }) !== null;
+        hintAtCall = screen.queryByText(/Fill in the form/) !== null;
+      });
+      return new Promise((resolve) => (answer = resolve));
+    });
     open("/v/departures?stop=Lyon&lang=en");
 
     expect(screen.getByRole("status", { name: "Loading…" })).toBeDefined();
     expect(screen.queryByText(/Fill in the form/)).toBeNull();
     connected({ client: {}, instructions: "", tools: TOOLS, resources: new Map() });
-    await waitFor(() => expect(mocks.callTool).toHaveBeenCalled());
+    await waitFor(() => expect(loaderAtCall).toBeDefined());
+    expect(loaderAtCall).toBe(true);
+    expect(hintAtCall).toBe(false);
     expect(screen.getByRole("status", { name: "Loading…" })).toBeDefined();
     answer(result("3 departures"));
     expect(await screen.findByText(/view of departures/)).toBeDefined();
