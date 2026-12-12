@@ -110,38 +110,60 @@ const JOURNEYS: { from: string; to: string; tz: string }[] = [
   { from: "München Hbf", to: "Salzburg Hbf", tz: "Europe/Berlin" },
   { from: "Wien Hauptbahnhof", to: "Graz Hauptbahnhof", tz: "Europe/Vienna" },
   { from: "Milano Centrale", to: "Torino Porta Nuova", tz: "Europe/Rome" },
+  // names with "de", "du", "d'" (also the word of "from" in French): the whole name in the argument
+  { from: "Paris Gare de l'Est", to: "Reims", tz: "Europe/Paris" },
+  { from: "Paris Gare d'Austerlitz", to: "Orléans", tz: "Europe/Paris" },
+  { from: "Paris Gare du Nord", to: "Creil", tz: "Europe/Paris" },
+  { from: "Lyon Gare de Vaise", to: "Villefranche-sur-Saône", tz: "Europe/Paris" },
+  { from: "Gare de Lille Europe", to: "Douai", tz: "Europe/Paris" },
+  { from: "Aéroport Charles de Gaulle 2 TGV", to: "Marne-la-Vallée Chessy", tz: "Europe/Paris" },
+  { from: "Place de la Concorde", to: "Porte de Clignancourt", tz: "Europe/Paris" },
+  { from: "Gare de Toulon", to: "Hyères", tz: "Europe/Paris" },
+  { from: "Saint-Germain-en-Laye", to: "Paris Gare Saint-Lazare", tz: "Europe/Paris" },
+  { from: "Bordeaux Gare Saint-Jean", to: "Arcachon", tz: "Europe/Paris" },
+  { from: "Gare de Rennes", to: "Saint-Malo", tz: "Europe/Paris" },
+  { from: "Mont-de-Marsan", to: "Dax", tz: "Europe/Paris" },
 ];
 
 /**
- * Journeys between two cities named alone, asked in a few words ("un Paris Nantes", "Lyon → Marseille"): the cities as
- * the user names them in the arguments (not the pairs of the evaluation).
+ * Cities named alone, by country, for the journeys asked in a few words ("un Paris Nantes", "Lyon → Marseille"): two
+ * cities of a country, as the user names them in the arguments. Many pairs, so that the model learns to split any two
+ * names, not the pairs it saw.
  */
-const CITY_PAIRS: { from: string; to: string; tz: string }[] = [
-  { from: "Paris", to: "Lille", tz: "Europe/Paris" },
-  { from: "Paris", to: "Bordeaux", tz: "Europe/Paris" },
-  { from: "Lyon", to: "Marseille", tz: "Europe/Paris" },
-  { from: "Marseille", to: "Nice", tz: "Europe/Paris" },
-  { from: "Bordeaux", to: "Toulouse", tz: "Europe/Paris" },
-  { from: "Rennes", to: "Brest", tz: "Europe/Paris" },
-  { from: "Strasbourg", to: "Metz", tz: "Europe/Paris" },
-  { from: "Dijon", to: "Besançon", tz: "Europe/Paris" },
-  { from: "Montpellier", to: "Nîmes", tz: "Europe/Paris" },
-  { from: "Tours", to: "Poitiers", tz: "Europe/Paris" },
-  { from: "Nancy", to: "Metz", tz: "Europe/Paris" },
-  { from: "Rouen", to: "Le Havre", tz: "Europe/Paris" },
-  { from: "Berlin", to: "Hamburg", tz: "Europe/Berlin" },
-  { from: "Köln", to: "Bonn", tz: "Europe/Berlin" },
-  { from: "München", to: "Augsburg", tz: "Europe/Berlin" },
-  { from: "Bern", to: "Basel", tz: "Europe/Zurich" },
-  { from: "Lausanne", to: "Genève", tz: "Europe/Zurich" },
-  { from: "Roma", to: "Napoli", tz: "Europe/Rome" },
-  { from: "Bruxelles", to: "Liège", tz: "Europe/Brussels" },
-  { from: "Amsterdam", to: "Utrecht", tz: "Europe/Amsterdam" },
-  { from: "Porto", to: "Coimbra", tz: "Europe/Lisbon" },
-  { from: "Madrid", to: "Toledo", tz: "Europe/Madrid" },
+const PAIR_CITIES: { tz: string; names: string[] }[] = [
+  {
+    tz: "Europe/Paris",
+    names: [
+      "Paris", "Lyon", "Marseille", "Lille", "Bordeaux", "Toulouse", "Nantes", "Rennes", "Strasbourg", "Montpellier", "Nice",
+      "Dijon", "Grenoble", "Tours", "Orléans", "Reims", "Metz", "Nancy", "Amiens", "Rouen", "Caen", "Le Mans", "Angers",
+      "Brest", "Poitiers", "Limoges", "Clermont-Ferrand", "Besançon", "Avignon", "Nîmes", "Perpignan", "La Rochelle",
+      "Annecy", "Mulhouse", "Le Havre", "Saint-Étienne", "Valence", "Toulon", "Arras", "Calais", "Quimper", "Vannes",
+      "Chambéry", "Pau", "Bayonne", "Troyes", "Saint-Malo", "Lorient", "Colmar", "Cherbourg",
+    ],
+  },
+  { tz: "Europe/Berlin", names: ["Berlin", "Hamburg", "München", "Köln", "Frankfurt", "Stuttgart", "Düsseldorf", "Leipzig", "Dresden", "Hannover", "Nürnberg", "Bremen", "Bonn", "Augsburg", "Mainz"] },
+  { tz: "Europe/Zurich", names: ["Zürich", "Bern", "Basel", "Genève", "Lausanne", "Luzern"] },
+  { tz: "Europe/Rome", names: ["Roma", "Milano", "Napoli", "Torino", "Firenze", "Bologna", "Venezia", "Verona"] },
+  { tz: "Europe/Madrid", names: ["Madrid", "Barcelona", "Valencia", "Sevilla", "Zaragoza", "Toledo"] },
+  { tz: "Europe/Brussels", names: ["Bruxelles", "Liège", "Gent", "Antwerpen", "Namur", "Brugge"] },
+  { tz: "Europe/Amsterdam", names: ["Amsterdam", "Utrecht", "Rotterdam", "Den Haag", "Eindhoven"] },
+  { tz: "Europe/Lisbon", names: ["Lisboa", "Porto", "Coimbra", "Braga"] },
 ];
 
-/** The questions of [CITY_PAIRS], by kind: a journey now, at an hour, over a whole day. */
+/** The pairs of cities of the evaluation (its test set), in either direction: not in the data. */
+const EVAL_PAIRS = new Set(["Lille Amiens", "Lyon Dijon", "Paris Nantes", "Caen Rouen", "Lyon Grenoble"].flatMap((pair) => [pair, pair.split(" ").reverse().join(" ")]));
+
+/** Two cities of a country, the countries weighted by their number of cities, not a pair of the evaluation. */
+export function cityPair(rnd: () => number): { from: string; to: string; tz: string } {
+  const all = PAIR_CITIES.flatMap(({ tz, names }) => names.map((name) => ({ tz, name })));
+  for (;;) {
+    const { tz, name: from } = pick(rnd, all);
+    const to = pick(rnd, PAIR_CITIES.find((country) => country.tz === tz)!.names);
+    if (to !== from && !EVAL_PAIRS.has(`${from} ${to}`)) return { from, to, tz };
+  }
+}
+
+/** The questions of [cityPair], by kind: a journey now, at an hour, over a whole day. */
 const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string[]>> = {
   journey: {
     fr: ["Un {from} {to}, comment faire ?", "{from} → {to}, comment y aller ?", "{from} {to} en train ?", "{from}-{to} en transports"],
@@ -172,7 +194,7 @@ const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string
   },
 };
 
-/** The questions of [CITY_PAIRS] without words of a language: the language of the interface tells that of the answer. */
+/** The questions of [cityPair] without words of a language: the language of the interface tells that of the answer. */
 const BARE = ["{from} {to}", "{from} → {to}", "{from} - {to}", "{from}-{to}?", "{from} {to} ?"];
 
 /** A question following a journey: the same one tomorrow morning, the other way, tomorrow at an hour. */
@@ -546,11 +568,11 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // the questions of plan_journey and departures (the most common), then those of the other tools
     ["arrive_by", 0.06],
     ["depart_at", 0.06],
-    ["journey", 0.06],
+    ["journey", 0.08],
     ["wheelchair", 0.04],
     ["whole_day", 0.05],
     ["last_evening", 0.04],
-    ["departures", 0.08],
+    ["departures", 0.07],
     ["departures_mode", 0.03],
     ["ambiguous_city", 0.05],
     ["ambiguous_ask", 0.05],
@@ -562,7 +584,7 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     ["trip_details", 0.06],
     ["rentals", 0.04],
     ["search_places", 0.04],
-    ["data_sources", 0.04],
+    ["data_sources", 0.03],
     ["server_info", 0.01],
     // a journey, then a question following it
     ["follow_up", 0.05],
@@ -587,9 +609,9 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     now.setUTCHours(6 + Math.floor(rnd() * 14), Math.floor(rnd() * 60), 0, 0);
     // a third of the journeys at an hour or over a day asked in a few words, between two cities; half of the journeys
     // now (two city names alone in 6 of 10 of them, see BARE)
-    const compactShare = kind === "journey" ? 0.5 : 0.35;
+    const compactShare = kind === "journey" ? 0.7 : 0.35;
     const compact = (kind === "journey" || kind === "depart_at" || kind === "whole_day" || kind === "follow_up") && rnd() < compactShare ? kind : undefined;
-    const journey = pick(rnd, compact ? CITY_PAIRS : JOURNEYS);
+    const journey = compact ? cityPair(rnd) : pick(rnd, JOURNEYS);
     const today = localDay(now, journey.tz);
     // tomorrow, or a day of the week 2 to 6 days later
     const inDays = rnd() < 0.6 ? 1 : 2 + Math.floor(rnd() * 5);
@@ -607,6 +629,15 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "journey": {
         const bare = compact !== undefined && rnd() < 0.6;
         const templates = bare ? BARE : compact ? COMPACT.journey[lang] : JOURNEY[lang];
+        if (bare) {
+          // in the language of the interface, French in 4 of 10 of them (the most common there); a third of them typed
+          // in lower case ("paris nantes"), given so in the arguments
+          const ui: Lang = rnd() < 0.4 ? "fr" : lang;
+          const lower = rnd() < 0.35;
+          const named = lower ? { ...values, from: values.from.toLowerCase(), to: values.to.toLowerCase() } : values;
+          const args = { from: named.from, to: named.to, language: ui };
+          return { id, kind, lang: ui, now, bare, prompt: fill(pick(rnd, templates), named), call: { tool: "plan_journey", args } };
+        }
         return { id, kind, lang, now, bare, prompt: fill(pick(rnd, templates), values), call: { tool: "plan_journey", args: journeyArgs } };
       }
       case "follow_up": {
