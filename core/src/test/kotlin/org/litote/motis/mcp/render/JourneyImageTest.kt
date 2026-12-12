@@ -170,7 +170,7 @@ class JourneyImageTest {
     }
 
     @Test
-    fun `the itinerary chosen in the view is highlighted and detailed, by its scheduled departure and arrival`() {
+    fun `the itinerary chosen in an older link is highlighted and detailed, by its scheduled departure and arrival`() {
         val chosen = ChosenItinerary.parse("2026-12-05T08:07:00Z/2026-12-05T12:45:00Z")
         assertEquals(chosen, ChosenItinerary.Transit.of(PARIS_FRANKFURT.itineraries[1]))
         val full = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = chosen)
@@ -183,6 +183,20 @@ class JourneyImageTest {
         val missing = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = ChosenItinerary.parse("2026-12-05T08:07:00Z/2026-12-05T13:00:00Z"))
         assertFalse(missing.svg().content.contains("#e4e9fe"))
         assertEquals(JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null).altText(), missing.altText())
+    }
+
+    @Test
+    fun `the itinerary chosen in the view is found by its rank`() {
+        val chosen = ChosenItinerary.parse("2")
+        assertEquals(ChosenItinerary.Ranked(2), chosen)
+        val full = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = chosen)
+        assertTrue(full.altText().contains("\n09:07 Paris Est · track 3 · TGV INOUI"), full.altText())
+        assertTrue(full.svg().content.contains("#e4e9fe"), "the row of the itinerary chosen")
+
+        // beyond the itineraries by public transport: none chosen
+        val beyond = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null, selected = ChosenItinerary.parse("9"))
+        assertFalse(beyond.svg().content.contains("#e4e9fe"))
+        assertNull(ChosenItinerary.parse("0"))
     }
 
     @Test

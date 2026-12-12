@@ -80,12 +80,15 @@ private object Detail {
 
 /**
  * The itinerary chosen in a view, as its link names it (`itinerary`, as ui/src/itinerary.ts): one by public transport by
- * the scheduled departure of its first leg and arrival of its last one, which a delay does not change, an ISO-8601
- * interval ("2026-12-05T08:07:00Z/2026-12-05T12:02:00Z": two itineraries on the same first train do not arrive at the
- * same time, or one of them would be better); a direct one (walk, bike…) by its mode ("WALK"), its times being those of
- * the request.
+ * its rank in the result, from 1 ("2": a link leaving now shows the second itinerary at the time it is opened, not a train
+ * gone since); a direct one (walk, bike…) by its mode ("WALK"), its times being those of the request. The links made
+ * before named one by public transport by the scheduled departure of its first leg and arrival of its last one, an
+ * ISO-8601 interval ("2026-12-05T08:07:00Z/2026-12-05T12:02:00Z"): still read.
  */
 sealed interface ChosenItinerary {
+    /** The itinerary by public transport of rank [rank] (from 1) in the result. */
+    data class Ranked(val rank: Int) : ChosenItinerary
+
     data class Transit(val departure: Instant, val arrival: Instant) : ChosenItinerary {
         companion object {
             /** The name of [itinerary], by public transport; null when its times cannot be read. */
@@ -108,11 +111,13 @@ sealed interface ChosenItinerary {
 
     companion object {
         private val MODE = Regex("[A-Z_]+")
+        private val RANK = Regex("[1-9][0-9]{0,2}")
 
         /** The itinerary named by [value], the `itinerary` of a link; null when it names none (a link edited by hand). */
         fun parse(value: String): ChosenItinerary? {
             val text = value.trim()
             if (MODE.matches(text)) return Direct(text)
+            if (RANK.matches(text)) return Ranked(text.toInt())
             val parts = text.split('/')
             if (parts.size != 2) return null
             return runCatching { Transit(parseInstant(parts[0]), parseInstant(parts[1])) }.getOrNull()
@@ -151,6 +156,7 @@ class JourneyImage(
     private val chosen: Pair<ItineraryDto, List<Polyline>?>? =
         when (selected) {
             null -> null
+            is ChosenItinerary.Ranked -> transit.getOrNull(selected.rank - 1)
             is ChosenItinerary.Transit -> transit.firstOrNull { (itinerary, _) -> ChosenItinerary.Transit.of(itinerary) == selected }
             is ChosenItinerary.Direct -> direct.firstOrNull { (itinerary, _) -> ChosenItinerary.Direct.of(itinerary) == selected }
         }

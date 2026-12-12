@@ -211,16 +211,23 @@ function render(data: JourneyResult): void {
 }
 
 /**
- * The name of [itinerary] in a link (`itinerary`), as the server (ChosenItinerary): one by public transport by the
- * scheduled departure of its first leg and arrival of its last one, which a delay does not change, an ISO-8601 interval
- * (two itineraries on the same first train do not arrive at the same time); a direct one (walk, bike…) by its mode, its
- * times being those of the request.
+ * The name of the itinerary at [index] of [data] in a link (`itinerary`), as the server (ChosenItinerary): one by public
+ * transport by its rank, from 1 (a link leaving now shows the itinerary of this rank when opened, not a train gone since);
+ * a direct one (walk, bike…) by its mode, its times being those of the request.
  */
-function itineraryKey(itinerary: ItineraryDto, direct: boolean): string {
-  if (direct) return itinerary.legs[0]?.mode ?? "";
+function itineraryKey(data: JourneyResult, index: number): string {
+  if (index < data.itineraries.length) return String(index + 1);
+  return data.direct[index - data.itineraries.length]?.legs[0]?.mode ?? "";
+}
+
+/**
+ * The scheduled departure of the first leg and arrival of the last one of [itinerary], in milliseconds: how the links
+ * made before the ranks named an itinerary by public transport (an ISO-8601 interval).
+ */
+function scheduledTimes(itinerary: ItineraryDto): number[] {
   const departure = itinerary.legs[0]?.scheduledStartTime ?? itinerary.startTime;
   const arrival = itinerary.legs.at(-1)?.scheduledEndTime ?? itinerary.endTime;
-  return `${departure}/${arrival}`;
+  return [Date.parse(departure), Date.parse(arrival)];
 }
 
 /** Index in the itineraries of [data] of the one asked by the link ([wantedItinerary]), used once; -1 when none or not found. */
@@ -229,15 +236,18 @@ function wantedIndex(data: JourneyResult): number {
   wantedItinerary = undefined;
   if (!wanted) return -1;
   if (/^[A-Z_]+$/.test(wanted)) {
-    const index = data.direct.findIndex((it) => itineraryKey(it, true) === wanted);
+    const index = data.direct.findIndex((it) => it.legs[0]?.mode === wanted);
     return index < 0 ? -1 : data.itineraries.length + index;
   }
-  // the times of a link with an offset ('+' read as a space in a URL)
-  const times = (key: string) => key.split("/").map((time) => Date.parse(time.replace(/ (\d\d:\d\d)$/, "+$1")));
-  const [departure, arrival, ...rest] = times(wanted);
+  if (/^[1-9]\d{0,2}$/.test(wanted)) {
+    const rank = Number(wanted);
+    return rank <= data.itineraries.length ? rank - 1 : -1;
+  }
+  // a link made before the ranks: the times with an offset ('+' read as a space in a URL)
+  const [departure, arrival, ...rest] = wanted.split("/").map((time) => Date.parse(time.replace(/ (\d\d:\d\d)$/, "+$1")));
   if (rest.length || Number.isNaN(departure) || Number.isNaN(arrival)) return -1;
   return data.itineraries.findIndex((it) => {
-    const [d, a] = times(itineraryKey(it, false));
+    const [d, a] = scheduledTimes(it);
     return d === departure && a === arrival;
   });
 }
@@ -249,7 +259,7 @@ list.addEventListener("click", (e) => {
   select(index);
   // the itinerary chosen, in the link and the images of the journey; on another page, the link would not show it
   const it = allItineraries(journey)[index];
-  if (it && !otherPage) setShared("plan_journey", { ...planArgs, itinerary: itineraryKey(it, index >= journey.itineraries.length) });
+  if (it && !otherPage) setShared("plan_journey", { ...planArgs, itinerary: itineraryKey(journey, index) });
 });
 
 /** Time of an intermediate stop: its arrival, else its departure. */
