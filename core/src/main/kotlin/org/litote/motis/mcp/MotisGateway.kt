@@ -41,11 +41,13 @@ import org.litote.motis.client.model.Reachable
 import org.litote.motis.client.model.RouteInfo
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.dto.LegGeometry
+import org.litote.motis.mcp.dto.PlaceMatchDto
 import org.litote.motis.mcp.dto.STATION_LANGUAGES
 import org.litote.motis.mcp.dto.STATION_WORDS
 import org.litote.motis.mcp.dto.ShapeRepair
 import org.litote.motis.mcp.dto.StationNames
 import org.litote.motis.mcp.dto.StationLineDto
+import org.litote.motis.mcp.dto.countryName
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.endingAtHeadsigns
@@ -57,6 +59,7 @@ import org.litote.motis.mcp.dto.names
 import org.litote.motis.mcp.dto.romanized
 import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.normalizeName
+import org.litote.motis.mcp.dto.regionalAreaName
 import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.dto.withBorrowedShape
 import org.litote.motis.mcp.dto.withRepairedShapes
@@ -167,7 +170,8 @@ data class BoundingBox(val minLat: Double, val minLon: Double, val maxLat: Doubl
  * A place resolved from user input.
  *
  * @property id value accepted by MOTIS routing parameters: a stop id or `lat,lon`
- * @property area city or region of a geocoded place, null when unknown
+ * @property area city, country or region of a geocoded place, null when unknown
+ * @property country country of a geocoded place, null when unknown
  * @property tz time zone of the place, null when unknown (coordinates): see [MotisGateway.timeZone]
  */
 data class ResolvedPlace(
@@ -177,12 +181,17 @@ data class ResolvedPlace(
     val lon: Double,
     val isStop: Boolean,
     val area: String? = null,
+    val country: String? = null,
     val tz: String? = null,
     /** A city, town or village asked by its name: its journeys start or end at its long-distance stations. */
     val isCity: Boolean = false,
 ) {
     /** Name with its area when the name does not tell it, e.g. `Saint Michel (Bordeaux)`. */
     val label: String get() = name + (area?.takeUnless { name.contains(it, ignoreCase = true) }?.let { " ($it)" } ?: "")
+
+    /** This place without its area when it is only its country, the one of [other] too: Lyon from Paris, not Lyon (France). */
+    fun withoutCountryOf(other: ResolvedPlace): ResolvedPlace =
+        if (country != null && area == country && other.country == country) copy(area = null) else this
 }
 
 /**
@@ -536,23 +545,22 @@ class MotisGateway(
     }
 
     /** [input], the value of [argument], matches the [candidates] equally well: the retry of each one in the message. */
-    private fun ambiguous(input: String, argument: String, stopArgument: String, candidates: List<Match>): AmbiguousPlaceException =
-        AmbiguousPlaceException(
-            candidates.joinToString(
+    private fun ambiguous(input: String, argument: String, stopArgument: String, candidates: List<Match>): AmbiguousPlaceException {
+        val dtos = candidates.toDistinctDtos()
+        return AmbiguousPlaceException(
+            candidates.zip(dtos).joinToString(
                 "\n",
                 "\"$input\" ('$argument') is ambiguous, candidates:\n",
                 "\nCall this tool again with the argument of the intended candidate (no other tool is needed), or " +
                     "ask the user which one they mean when the conversation does not tell.",
-            ) { m ->
-                val dto = m.toDto()
+            ) { (m, dto) ->
                 // a place other than a stop keeps its name: a city is still a city (journeys from/to its stations)
                 val retry = if (m.type == LocationType.STOP) "$stopArgument=\"${m.id}\"" else "$argument=\"${m.name}@${latLon(m.lat, m.lon)}\""
                 "- ${dto.name}${dto.area?.let { " — $it" } ?: ""} (${latLon(m.lat, m.lon)}): $retry"
             },
             input,
             argument,
-            candidates.map { m ->
-                val dto = m.toDto()
+            candidates.zip(dtos).map { (m, dto) ->
                 PlaceCandidate(
                     dto.name,
                     dto.area,
@@ -561,6 +569,7 @@ class MotisGateway(
                 )
             },
         )
+    }
 
     /**
      * The place named [name] at [coordinates], from the geocoder: the closest match, if close enough. Else the
@@ -589,6 +598,18 @@ class MotisGateway(
         return resolved(match, matches)
     }
 
+    /**
+     * The places of [this], each with its area ([areaName]), or its region ([regionalAreaName]) when another one has the
+     * same name and the same area: two cities of the same name in the same country.
+     */
+    private fun List<Match>.toDistinctDtos(): List<PlaceMatchDto> {
+        val dtos = map { it.toDto() }
+        return zip(dtos).map { (m, dto) ->
+            val homonym = dtos.count { it.name == dto.name && it.area == dto.area } > 1
+            if (homonym) dto.copy(area = m.regionalAreaName()) else dto
+        }
+    }
+
     /** The place of [candidate], one of the [matches] of the geocoder. */
     private fun resolved(candidate: Match, matches: List<Match>): ResolvedPlace {
         // the station of a city named after it (Strasbourg): the city, for the journeys from/to all its stations
@@ -602,6 +623,7 @@ class MotisGateway(
             lon = match.lon,
             isStop = isStop,
             area = dto.area,
+            country = match.countryName(),
             tz = match.tz,
             isCity = match.isCity(),
         )

@@ -87,25 +87,40 @@ fun Match.toDto(): PlaceMatchDto =
         modes = modes?.map { it.label() }?.ifEmpty { null },
     )
 
-/** Admin levels of the area telling a city from the others of its name: its region, else its county, else its country. */
-private val REGION_LEVELS = listOf(4.0, 6.0, 2.0)
+/** Admin level of the country of a place. */
+private const val COUNTRY_LEVEL = 2.0
+
+/** Admin levels of the region of a place: its region, else its county. */
+private val REGION_LEVELS = listOf(4.0, 6.0)
 
 /**
- * Area of a match: its areas matched or by default, but the match itself. A city is its own default area ("Versailles"),
- * also given beside the region matched by "Versailles, Île-de-France": its region instead (Île-de-France, Kentucky),
- * telling it from the other cities of its name. None for a stop whose name holds it: "Paris-Est", not "Paris-Est —
- * Paris", like "Paris Gare de Lyon".
+ * Area of a match: its areas matched or by default, but the match itself. A city is its own default area ("Amsterdam"),
+ * also given beside the region matched by "Versailles, Île-de-France": its country instead (Pays-Bas), telling a foreign
+ * city at a glance and two cities of the same name in two countries (Versailles, France and Versailles, États-Unis).
+ * None for a stop whose name holds it: "Paris-Est", not "Paris-Est — Paris", like "Paris Gare de Lyon". See
+ * [regionalAreaName] for two cities of the same name in the same country.
  */
-fun Match.areaName(): String? {
-    val area = ownOrRegionArea() ?: return null
+fun Match.areaName(): String? = areaName(listOf(COUNTRY_LEVEL) + REGION_LEVELS)
+
+/**
+ * Area of a match telling it from a place of the same name in the same country: as [areaName], but the region of a city
+ * instead of its country (Saint-Denis, Île-de-France and Saint-Denis, La Réunion).
+ */
+fun Match.regionalAreaName(): String? = areaName(REGION_LEVELS + COUNTRY_LEVEL)
+
+/** Country of a match, null when the geocoder does not give it. */
+fun Match.countryName(): String? = areas.firstOrNull { it.adminLevel == COUNTRY_LEVEL }?.name
+
+private fun Match.areaName(levels: List<Double>): String? {
+    val area = ownOrLevelArea(levels) ?: return null
     return area.takeUnless { type == LocationType.STOP && " ${normalizeName(area)} " in " ${normalizeName(name)} " }
 }
 
-private fun Match.ownOrRegionArea(): String? {
+private fun Match.ownOrLevelArea(levels: List<Double>): String? {
     val own = areas.filter { it.default == true || it.matched }.map { it.name }.distinct()
     val others = own - name
     if (others.isNotEmpty()) return others.joinToString(", ")
-    return REGION_LEVELS.firstNotNullOfOrNull { level -> areas.firstOrNull { it.adminLevel == level && it.name != name }?.name }
+    return levels.firstNotNullOfOrNull { level -> areas.firstOrNull { it.adminLevel == level && it.name != name }?.name }
         ?: own.firstOrNull()
 }
 

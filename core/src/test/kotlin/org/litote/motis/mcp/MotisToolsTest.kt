@@ -1522,7 +1522,7 @@ class MotisToolsTest {
     }
 
     @Test
-    fun `an ambiguous city, its own default area, is told by its region, its candidates in the meta of the error`() {
+    fun `an ambiguous city, its own default area, is told by its country, its candidates in the meta of the error`() {
         fun versailles(id: String, lat: Double, lon: Double, region: String, country: String) =
             """{"id":"$id","name":"Versailles","type":"PLACE","lat":$lat,"lon":$lon,"score":-10.0,"tokens":[],"areas":[""" +
                 """{"name":"$country","adminLevel":2,"matched":false,"default":false},""" +
@@ -1535,12 +1535,12 @@ class MotisToolsTest {
             val result = client.callTool("explore_area", mapOf("place" to "Versailles"))
 
             assertEquals(true, result.isError)
-            assertTrue(result.text().contains("- Versailles — Île-de-France (48.8,2.13): place=\"Versailles@48.8,2.13\"\n"), result.text())
+            assertTrue(result.text().contains("- Versailles — France (48.8,2.13): place=\"Versailles@48.8,2.13\"\n"), result.text())
             val ambiguous = result.meta!!["ambiguous"]!!.jsonObject
             assertEquals("Versailles", ambiguous["input"]!!.jsonPrimitive.content)
             assertEquals("place", ambiguous["argument"]!!.jsonPrimitive.content)
             assertEquals(
-                listOf("Versailles, Île-de-France", "Versailles, Kentucky"),
+                listOf("Versailles, France", "Versailles, États-Unis"),
                 ambiguous["candidates"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content },
             )
             // at their position: their text, searched again, is not always found
@@ -1548,6 +1548,40 @@ class MotisToolsTest {
                 listOf("Versailles@48.8,2.13", "Versailles@38.05,-84.73"),
                 ambiguous["candidates"]!!.jsonArray.map { it.jsonObject["place"]!!.jsonPrimitive.content },
             )
+        }
+    }
+
+    @Test
+    fun `ambiguous cities of the same country are told by their region`() {
+        fun saintDenis(id: String, lat: Double, lon: Double, region: String) =
+            """{"id":"$id","name":"Saint-Denis","type":"PLACE","lat":$lat,"lon":$lon,"score":-10.0,"tokens":[],"areas":[""" +
+                """{"name":"France","adminLevel":2,"matched":false,"default":false},""" +
+                """{"name":"$region","adminLevel":4,"matched":false,"default":false},""" +
+                """{"name":"Saint-Denis","adminLevel":8,"matched":false,"default":true}]}"""
+        val matches = "[" + saintDenis("idf", 48.94, 2.36, "Île-de-France") + "," + saintDenis("re", -20.88, 55.45, "La Réunion") + "]"
+        withMcpClient(MockMotis { respondJson(matches) }) { client ->
+            val result = client.callTool("explore_area", mapOf("place" to "Saint-Denis"))
+
+            assertEquals(true, result.isError)
+            assertEquals(
+                listOf("Saint-Denis, Île-de-France", "Saint-Denis, La Réunion"),
+                result.meta!!["ambiguous"]!!.jsonObject["candidates"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content },
+            )
+        }
+    }
+
+    @Test
+    fun `a city, its own default area, has its country as area, not its region`() {
+        // Transitous in French: Amsterdam in Hollande-Septentrionale, Pays-Bas
+        val match =
+            """{"id":"node/1","name":"Amsterdam","type":"PLACE","lat":52.37,"lon":4.89,"score":-10.0,"tokens":[],"areas":[""" +
+                """{"name":"Pays-Bas","adminLevel":2,"matched":false,"default":false},""" +
+                """{"name":"Hollande-Septentrionale","adminLevel":4,"matched":false,"default":false},""" +
+                """{"name":"Amsterdam","adminLevel":8,"matched":false,"default":true}]}"""
+        withMcpClient(MockMotis { respondJson("[$match]") }) { client ->
+            val result = client.callTool("search_places", mapOf("text" to "Amsterdam"))
+
+            assertEquals("Pays-Bas", result.data(SearchResult.serializer()).matches.single().area)
         }
     }
 
