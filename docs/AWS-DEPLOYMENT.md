@@ -312,8 +312,11 @@ the [kill switch](#budget-and-kill-switch), the Lambda checks each request befor
   `Retry-After` (Transitous sends none); by a 503 with a `Retry-After` (overloaded), all of them (30 s with 0). The tool
   calls fail at once with an error asking to retry, without a request to MOTIS (`UpstreamGuard.kt`); the pages `/v` say
   the servers are overloaded in their language and call again by themselves. The journeys of a minute are kept by
-  instance (the image of a journey, its text alternative and its page ask the same), and the 4 journeys between the
-  stations of two cities are asked 2 at once. The requests of a process to MOTIS are also bounded to 16 at
+  instance (the image of a journey, its text alternative and its page ask the same), and the routing requests (`plan`,
+  `one-to-all`) are sent 2 at once by an instance: Transitous accepts 3 connections at once to them by address and
+  User-Agent, 20 requests a minute by address, 300 by User-Agent (all the instances), its other endpoints far more
+  (`stoptimes`, `geocode`: 1000 a minute), see its
+  [nginx configuration](https://github.com/public-transport/transitous/blob/main/ansible/roles/nginx/templates/transitous.conf.j2). The requests of a process to MOTIS are also bounded to 16 at
   once (`MAX_REQUESTS_PER_HOST`). A 503 without `Retry-After` is a failure of a moment, like a 502: the calls go on, an
   optional request failed (e.g. a reverse geocoding) does not fail the next tool calls.
 

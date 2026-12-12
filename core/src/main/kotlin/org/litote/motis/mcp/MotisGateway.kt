@@ -3,6 +3,8 @@ package org.litote.motis.mcp
 import kotlin.time.Clock
 import org.litote.motis.mcp.cache.DataUpdate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -215,6 +217,13 @@ class MotisGateway(
     private val mapClient = MapClient(configuration)
     private val timetableClient = TimetableClient(configuration)
     private val routingClient = RoutingClient(configuration)
+
+    /**
+     * The routing requests (`plan`, `one-to-all`) sent at once by the process: Transitous accepts 3 connections at once
+     * to them by address and User-Agent, then answers 429 (nginx `limit_conn`), and 20 a minute by address (bursts of
+     * 20). One left for another process on the same address.
+     */
+    private val routingPermits = Semaphore(ROUTING_AT_ONCE)
 
     /** The name of the MOTIS server in the messages: Transitous for its API, run by volunteers. */
     private val serverName = if (MotisMcpConfig.isTransitous(configuration.baseUrl)) "Transitous" else "MOTIS"
@@ -855,37 +864,39 @@ class MotisGateway(
                 { body -> (body.itineraries + body.direct).asSequence().flatMap(Itinerary::names) },
                 { body -> body.copy(itineraries = body.itineraries.map(Itinerary::romanized), direct = body.direct.map(Itinerary::romanized)) },
             ) { language ->
-                routingClient
-                    .plan(
-                        fromPlace = query.from,
-                        toPlace = query.to,
-                        time = query.time,
-                        arriveBy = query.arriveBy,
-                        transitModes = query.transitModes,
-                        maxTransfers = query.maxTransfers?.toLong(),
-                        pedestrianSpeed = query.walkingSpeed.metersPerSecond,
-                        pedestrianProfile = if (query.wheelchair) PedestrianProfile.WHEELCHAIR else null,
-                        additionalTransferTime = query.transferMargin.additionalMinutes,
-                        // pre/post transit modes only apply to coordinates, not to stops (see PlanQuery.bike)
-                        preTransitModes = query.bike.preTransitModes,
-                        postTransitModes = query.bike.postTransitModes,
-                        directModes = query.bike.directModes,
-                        requireBikeTransport = query.bike == BikeOption.ON_BOARD,
-                        // walk to the first stop and from the last stop (MOTIS default: 15 min)
-                        maxPreTransitTime = query.maxWalkMinutes * 60L,
-                        maxPostTransitTime = query.maxWalkMinutes * 60L,
-                        // transfers of the timetable, not routed on the streets: the server caps the routed ones (about
-                        // 15 min), which drops walks between nearby stations (e.g. Paris Gare de Lyon -> Austerlitz)
-                        useRoutedTransfers = false,
-                        // not sent: the 25 m default of the client leaves stops far from a street (e.g. inside a station)
-                        // without walking legs, the server default does not
-                        maxMatchingDistance = null,
-                        numItineraries = query.numItineraries?.toLong(),
-                        maxItineraries = query.maxItineraries?.toLong(),
-                        searchWindow = query.searchWindowSeconds ?: DEFAULT_SEARCH_WINDOW_SECONDS,
-                        pageCursor = query.pageCursor,
-                        language = language,
-                    ).bodyOrFail()
+                routingPermits.withPermit {
+                    routingClient
+                        .plan(
+                            fromPlace = query.from,
+                            toPlace = query.to,
+                            time = query.time,
+                            arriveBy = query.arriveBy,
+                            transitModes = query.transitModes,
+                            maxTransfers = query.maxTransfers?.toLong(),
+                            pedestrianSpeed = query.walkingSpeed.metersPerSecond,
+                            pedestrianProfile = if (query.wheelchair) PedestrianProfile.WHEELCHAIR else null,
+                            additionalTransferTime = query.transferMargin.additionalMinutes,
+                            // pre/post transit modes only apply to coordinates, not to stops (see PlanQuery.bike)
+                            preTransitModes = query.bike.preTransitModes,
+                            postTransitModes = query.bike.postTransitModes,
+                            directModes = query.bike.directModes,
+                            requireBikeTransport = query.bike == BikeOption.ON_BOARD,
+                            // walk to the first stop and from the last stop (MOTIS default: 15 min)
+                            maxPreTransitTime = query.maxWalkMinutes * 60L,
+                            maxPostTransitTime = query.maxWalkMinutes * 60L,
+                            // transfers of the timetable, not routed on the streets: the server caps the routed ones (about
+                            // 15 min), which drops walks between nearby stations (e.g. Paris Gare de Lyon -> Austerlitz)
+                            useRoutedTransfers = false,
+                            // not sent: the 25 m default of the client leaves stops far from a street (e.g. inside a station)
+                            // without walking legs, the server default does not
+                            maxMatchingDistance = null,
+                            numItineraries = query.numItineraries?.toLong(),
+                            maxItineraries = query.maxItineraries?.toLong(),
+                            searchWindow = query.searchWindowSeconds ?: DEFAULT_SEARCH_WINDOW_SECONDS,
+                            pageCursor = query.pageCursor,
+                            language = language,
+                        ).bodyOrFail()
+                }
             }.let { repairShapes(it) { withRepairedShapes(it) } }
         return body.copy(itineraries = withAlerts(borrowShapes(body.itineraries), query.language), direct = withAlerts(body.direct, query.language))
     }
@@ -917,15 +928,17 @@ class MotisGateway(
         maxTransfers: Int? = null,
         transitModes: List<Mode>? = null,
     ): Reachable =
-        routingClient
-            .oneToAll(
-                one = one,
-                maxTravelTime = maxTravelTimeMinutes.toLong(),
-                time = time,
-                arriveBy = arriveBy,
-                maxTransfers = maxTransfers?.toLong(),
-                transitModes = transitModes,
-            ).bodyOrFail()
+        routingPermits.withPermit {
+            routingClient
+                .oneToAll(
+                    one = one,
+                    maxTravelTime = maxTravelTimeMinutes.toLong(),
+                    time = time,
+                    arriveBy = arriveBy,
+                    maxTransfers = maxTransfers?.toLong(),
+                    transitModes = transitModes,
+                ).bodyOrFail()
+        }
 
     suspend fun rentals(
         bbox: BoundingBox? = null,
@@ -986,6 +999,9 @@ class MotisGateway(
         }
 
     companion object {
+        /** Routing requests sent to MOTIS at once by the process (see [routingPermits]). */
+        private const val ROUTING_AT_ONCE = 2
+
         /** Journeys kept by the cache of [plan]: up to a few hundred KB each with their shapes. */
         private const val PLAN_CACHE_SIZE = 50
 

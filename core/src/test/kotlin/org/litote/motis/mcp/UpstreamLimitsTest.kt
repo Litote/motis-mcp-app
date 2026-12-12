@@ -1,6 +1,11 @@
 package org.litote.motis.mcp
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
@@ -19,4 +24,27 @@ class UpstreamLimitsTest {
         assert(MOTIS_CALL_TIMEOUT > FEED_CALL_TIMEOUT)
         assert(MOTIS_CALL_TIMEOUT < 60.seconds)
     }
+}
+
+class RoutingLimitsTest {
+    @Test
+    fun `the journeys are asked to MOTIS 2 at once, Transitous answering a third one with a 429`() =
+        runBlocking {
+            val inFlight = AtomicInteger()
+            val most = AtomicInteger()
+            val motis =
+                MockMotis {
+                    most.accumulateAndGet(inFlight.incrementAndGet(), ::maxOf)
+                    delay(50)
+                    inFlight.decrementAndGet()
+                    respondJson(fixture("plan"))
+                }
+            val gateway = MotisGateway(MotisMcpConfig(contact = "https://example.org/tests").clientConfiguration(motis.engine), repairShapes = false)
+
+            // different journeys: not shared by the cache of the minute
+            List(5) { i -> async { gateway.plan(PlanQuery(from = "a$i", to = "b")) } }.awaitAll()
+
+            assertEquals(5, motis.requests.size)
+            assertEquals(2, most.get())
+        }
 }

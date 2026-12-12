@@ -6,8 +6,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.litote.motis.mcp.MotisGateway
@@ -123,8 +121,7 @@ class CityJourneys(
     private suspend fun planPairs(from: ResolvedPlace, to: ResolvedPlace, query: PlanQuery, pairs: List<StationPair>): JourneyResult {
         val fromCity = from.center()
         val toCity = to.center()
-        // a few at once: MOTIS (Transitous) answers a burst of journeys with a 429, which pauses them (UpstreamGuard)
-        val permits = Semaphore(PAIRS_AT_ONCE)
+        // sent a few at once by the gateway: Transitous answers more with a 429
         val results =
             coroutineScope {
                 pairs
@@ -132,9 +129,7 @@ class CityJourneys(
                         async {
                             pair to
                                 try {
-                                    Result.success(
-                                        permits.withPermit { gateway.plan(query.copy(from = pair.from, to = pair.to, pageCursor = pair.cursor)) },
-                                    )
+                                    Result.success(gateway.plan(query.copy(from = pair.from, to = pair.to, pageCursor = pair.cursor)))
                                 } catch (e: MotisToolException) {
                                     Result.failure(e)
                                 }
@@ -189,9 +184,6 @@ class CityJourneys(
 
         /** Searches of the journeys between two cities (pairs of stations). */
         const val MAX_STATION_PAIRS = 4
-
-        /** Searches of the journeys between two cities sent to MOTIS at once. */
-        private const val PAIRS_AT_ONCE = 2
 
         /** Stations of each city at most, the most used first. */
         private const val MAX_STATIONS = 3
