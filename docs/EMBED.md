@@ -84,8 +84,10 @@ by its `server_info` tool). The images write the source the same way in their fo
 language). The view itself runs in a sandboxed frame of another origin, as in the chat: it cannot reach the embedding
 site, which cannot reach it either.
 
-The page `/v/embed` tells the sites how to embed the views, in every language of the web app, with the address of the
-server (`web/src/viewer/EmbedHelp.tsx`): it is linked from the **Share** panel, under the embed code.
+The page `/v/embed` ([errance.litote.org/v/embed](https://errance.litote.org/v/embed)) tells the sites how to embed
+the views, in every language of the web app, with the address of the server (`web/src/viewer/EmbedHelp.tsx`): it is
+linked from the **Share** panel, under the embed code, and from the footer of the home page of the chat (**Embed in your
+site**).
 
 ### Height
 

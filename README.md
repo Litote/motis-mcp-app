@@ -99,7 +99,8 @@ The stations and free-floating vehicles (bikes, scooters, cars) around a place, 
 [MCP server reference](docs/MCP-SERVER.md): the tools, the configuration and the setup of the MCP clients
 
 [Views without an assistant](docs/EMBED.md): the views opened from a URL, with a form, shared with a link preview or
-embedded in a site (iframe)
+embedded in a site (iframe); for the sites embedding them, the same in every language of the web app:
+[errance.litote.org/v/embed](https://errance.litote.org/v/embed)
 
 [Images of the results](docs/IMAGES.md): the departure boards as images, to share them without an
 assistant
