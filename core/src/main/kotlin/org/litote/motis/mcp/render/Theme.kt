@@ -1,5 +1,8 @@
 package org.litote.motis.mcp.render
 
+/** The secondary text of the light theme, and the badge of a line without color in both themes. */
+private const val GRAY = "#5c6370"
+
 /**
  * Theme of the generic images ([DeparturesImage], [JourneyImage]), chosen by the `theme` of their URL: the colors of the
  * light or dark theme of the views (ui/src/shared/style.css). The boards of the countries keep the colors of the stations.
@@ -11,12 +14,12 @@ enum class Theme(val value: String, internal val palette: Palette) {
             background = "#ffffff",
             stripe = "#f4f5f7",
             text = "#1b1d21",
-            secondary = "#5c6370",
+            secondary = GRAY,
             danger = "#c92a2a",
             success = "#2b8a3e",
             warning = "#b35c00",
             border = "#d0d4da",
-            badge = "#5c6370",
+            badge = GRAY,
             map = "#eef1f4",
             accent = "#4c6ef5",
             selected = "#e4e9fe",
@@ -34,7 +37,7 @@ enum class Theme(val value: String, internal val palette: Palette) {
             success = "#69db7c",
             warning = "#ffc078",
             border = "#45474d",
-            badge = "#5c6370",
+            badge = GRAY,
             map = "#2a2b2f",
             accent = "#748ffc",
             // the accent at 14% on the background, as --accent-soft
