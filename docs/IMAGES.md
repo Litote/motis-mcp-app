@@ -39,6 +39,7 @@ The other stops (and a station without trains among its departures) have the gen
 | `arriveBy` | `false` | `true`: the arrivals instead of the departures. |
 | `layout`   | `card`  | `card`: 1200×630, the first 5 departures in big type, for a link preview. `full`: 1280 wide, all the departures asked, to attach to a post. |
 | `count`    | 10      | Departures of a `full` image (1 to 30). |
+| `theme`    | `light` | `light` or `dark`: the colors of the views in that theme. The boards of the countries keep the colors of their stations. |
 | `station`, `lines`, `modes`, `via` | — | As the arguments of the `departures` tool (`lines`, `modes`: comma-separated). |
 | `lang`     | `en`    | Language of the texts: one of the views written in Latin, Greek or Cyrillic letters (`fr`, `de`, `es`, `it`, `nl`, `pt`, `ru`, `uk`…). Arabic, Chinese, Japanese and Korean fall back to English: the embedded font has not their letters. |
 
@@ -59,6 +60,7 @@ view without its background).
 | `until`, `maxTransfers`, `maxWalkMinutes`, `walkingSpeed`, `wheelchair`, `transferMargin`, `bike` | — | As the arguments of the `plan_journey` tool: the itineraries of the image are those of the page. |
 | `layout`   | `card`  | `card`: 1200×630, the first 4 itineraries. `full`: 1280 wide, the itineraries and the detail of the first one. |
 | `count`    | 5       | Itineraries of a `full` image (1 to 10). |
+| `theme`    | `light` | `light` or `dark`, as for the departures. |
 | `lang`     | `en`    | As for the departures. |
 
 ## Answers

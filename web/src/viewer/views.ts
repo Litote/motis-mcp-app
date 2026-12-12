@@ -309,8 +309,11 @@ export function devLink(origin: string, view: string, args: Record<string, unkno
   return `${origin}/viewer.html?${new URLSearchParams([["view", view], ...params])}`;
 }
 
-/** URL of the image of [view] for [args] (`card`: preview of a link, `full`: the whole result), and of its text alternative. */
-export function imageUrl(origin: string, view: string, args: Record<string, unknown>, layout: "card" | "full", lang: string, extension: "png" | "txt" = "png"): string {
+/**
+ * URL of the image of [view] for [args] (`card`: preview of a link, `full`: the whole result), in the [theme] (the light
+ * one by default, without parameter), and of its text alternative (the same in both themes).
+ */
+export function imageUrl(origin: string, view: string, args: Record<string, unknown>, layout: "card" | "full", lang: string, extension: "png" | "txt" = "png", theme: "light" | "dark" = "light"): string {
   const params = query(args, lang);
   const fixed = typeof args.time === "string" && /(?:[zZ]|[+-]\d\d:\d\d)$/.test(args.time);
   // a time with its offset is given as `at`; a local one only to the images that read it
@@ -320,5 +323,6 @@ export function imageUrl(origin: string, view: string, args: Record<string, unkn
   if (maxRows && typeof args.count === "number" && args.count > maxRows) params.set("count", String(maxRows));
   if (fixed) params.set("at", args.time as string);
   params.set("layout", layout);
+  if (theme === "dark" && extension === "png") params.set("theme", theme);
   return `${origin}/img/${view}.${extension}?${params}`;
 }

@@ -63,9 +63,15 @@ internal object LineColors {
     /** Text color on [background]: [textColor] when it differs from it, else dark on a light color, white on a dark one. */
     fun textOn(background: String, textColor: String? = null): String {
         if (textColor != null && !textColor.equals(background, ignoreCase = true)) return textColor
-        val value = sixDigits(background) ?: return WHITE
+        val luminance = luminance(background) ?: return WHITE
+        return if (luminance > 160) DARK else WHITE
+    }
+
+    /** Perceived luminance of [hex], 0 (black) to 255 (white); null when it is not a color. */
+    fun luminance(hex: String): Double? {
+        val value = sixDigits(hex) ?: return null
         val (r, g, b) = (0..2).map { value.substring(it * 2, it * 2 + 2).toInt(16) }
-        return if (0.299 * r + 0.587 * g + 0.114 * b > 160) DARK else WHITE
+        return 0.299 * r + 0.587 * g + 0.114 * b
     }
 
     /**
@@ -99,6 +105,8 @@ internal class LineBadge(
     private val train: TrainDto?,
     private val height: Double,
     maxWidth: Double = height * 7,
+    /** The colors of the image: a dark badge outlined on the dark theme. */
+    private val palette: Palette = Theme.LIGHT.palette,
 ) {
     private val size = height * 0.6
     private val pictogram = SncfPictograms.line(train?.pictogram)
@@ -119,6 +127,9 @@ internal class LineBadge(
             else -> maxOf(height * 1.4, Fonts.bold.width(text, size) + padding * 2)
         }
 
+    /** The outline of the badge of [color] on the dark theme ([Palette.badgeOutline]). */
+    private fun outline(color: String): Stroke? = palette.badgeOutline(color)?.let { Stroke(it, 2.0) }
+
     /** The texts of the badge, to check that the fonts can draw them. */
     val texts: List<String> get() = listOf(text).filter { it.isNotEmpty() }
 
@@ -128,7 +139,7 @@ internal class LineBadge(
         when {
             pictogram != null -> svg.image(x, top, height, height, pictogram)
             logo != null -> {
-                svg.rect(x, top, width, height, LineColors.SNCF_BLUE, radius = height * 0.18)
+                svg.rect(x, top, width, height, LineColors.SNCF_BLUE, radius = height * 0.18, stroke = outline(LineColors.SNCF_BLUE))
                 svg.image(x + padding, top + height * 0.15, logoWidth, height * 0.7, logo, left = true)
                 if (text.isNotEmpty()) svg.text(x + padding * 2 + logoWidth, center + size * 0.36, text, TextStyle(size, LineColors.WHITE, bold = true))
             }
@@ -136,7 +147,7 @@ internal class LineBadge(
                 val color = LineColors.mode(mode, routeColor)
                 // the text color of the line only on its own color
                 val textColor = LineColors.textOn(color, LineColors.hex(routeTextColor)?.takeIf { LineColors.hex(routeColor) != null })
-                svg.rect(x, top, width, height, color, radius = height * 0.18)
+                svg.rect(x, top, width, height, color, radius = height * 0.18, stroke = outline(color))
                 svg.text(x + width / 2, center + size * 0.36, text, TextStyle(size, textColor, bold = true), anchor = Anchor.MIDDLE)
             }
         }

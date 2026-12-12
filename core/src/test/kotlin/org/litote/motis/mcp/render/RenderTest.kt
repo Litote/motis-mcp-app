@@ -102,6 +102,35 @@ class RenderTest {
     }
 
     @Test
+    fun `the generic board of the dark theme has the colors of the dark views, a dark line outlined`() {
+        val lines =
+            SAMPLE_DEPARTURES.copy(
+                stopTimes =
+                    listOf(
+                        stopTime("2026-12-05T13:10:00Z", null, line = "N", headsign = "Nuit", color = "000000", textColor = "FFFFFF"),
+                        stopTime("2026-12-05T13:11:00Z", null, line = "G", headsign = "Or", color = "FFD700"),
+                    ),
+            )
+        val dark = DeparturesImage(lines, Layout.FULL, Messages.of("en"), AT, null, null, theme = Theme.DARK).svg().content
+        assertTrue("""fill="#1e1f22"/>""" in dark, dark)
+        assertTrue("""fill="#e8e9ec" font-weight="700"""" in dark, dark)
+        // the black line outlined, not the gold one
+        assertTrue("""fill="#000000" stroke="#45474d" stroke-width="2"/>""" in dark, dark)
+        assertTrue("""fill="#ffd700"/>""" in dark.lowercase(), dark)
+        val light = DeparturesImage(lines, Layout.FULL, Messages.of("en"), AT, null, null).svg().content
+        assertFalse("#1e1f22" in light)
+        assertFalse("stroke=\"#45474d\"" in light)
+    }
+
+    @Test
+    fun `the theme of a URL is light by default, dark when asked, else invalid`() {
+        assertEquals(Theme.LIGHT, Theme.of(null))
+        assertEquals(Theme.LIGHT, Theme.of(""))
+        assertEquals(Theme.DARK, Theme.of("dark"))
+        assertNull(Theme.of("blue"))
+    }
+
+    @Test
     fun `the times on another day than the board are marked, the delays rounded to the minute as in the view`() {
         val night =
             SAMPLE_DEPARTURES.copy(

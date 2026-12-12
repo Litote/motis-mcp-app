@@ -88,7 +88,7 @@ class SharedImages(
     val drawsImages: Boolean get() = resvg != null
 
     /** What an image is drawn from: the result of the tool, the URL and how the image is asked. */
-    private class Drawing(val result: CallToolResult, val parameters: Parameters, val layout: Layout, val messages: Messages, val at: Instant)
+    private class Drawing(val result: CallToolResult, val parameters: Parameters, val layout: Layout, val theme: Theme, val messages: Messages, val at: Instant)
 
     /**
      * A shared view: its tool, the arguments of the URL it accepts (to call the tool), and its image drawn from the result
@@ -146,6 +146,7 @@ class SharedImages(
                             source,
                             maxRows = departuresRows(d.parameters, d.layout),
                             via = d.parameters.text("via"),
+                            theme = d.theme,
                         )
                     },
                     // the board of the country of a railway station draws only its trains: too few among the buses of the
@@ -212,6 +213,7 @@ class SharedImages(
                             source,
                             maxRows = journeyRows(d.parameters, d.layout),
                             selected = chosenItinerary(d.parameters),
+                            theme = d.theme,
                         )
                     },
                     arguments = { parameters, layout, messages, at ->
@@ -263,6 +265,7 @@ class SharedImages(
         val image =
             try {
                 val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
+                val theme = Theme.of(parameters["theme"]) ?: throw InvalidShareRequest("invalid theme: 'light' or 'dark'")
                 val at = parameters["at"]?.let(::instant)
                 val messages = Messages.of(parameters["lang"])
                 val error = ToolErrorRecorder()
@@ -274,7 +277,7 @@ class SharedImages(
                         ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
                         ?: first
                 if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
-                shared.image(Drawing(result, parameters, layout, messages, at ?: clock()))
+                shared.image(Drawing(result, parameters, layout, theme, messages, at ?: clock()))
             } catch (e: InvalidShareRequest) {
                 return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
             }
