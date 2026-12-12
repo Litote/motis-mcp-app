@@ -152,7 +152,9 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                 language = language,
             )
         val journeys = searchJourneys(gateway, cityJourneys, from, to, query).leavingBy(window?.endInclusive)
-        val named = journeys.withEndNames(from.askedName(), to.askedName(), from.area, to.area).withStops()
+        // the country of the two ends, the same one, tells nothing: Lyon from Paris, Amsterdam (Pays-Bas) from Paris
+        val (shownFrom, shownTo) = from.withoutCountryOf(to) to to.withoutCountryOf(from)
+        val named = journeys.withEndNames(from.askedName(), to.askedName(), shownFrom.area, shownTo.area).withStops()
         val result = (LocalizedNames.of(language)?.journey(named) ?: named).withAlerts().withTrains().copy(maxWalkMinutes = query.maxWalkMinutes)
         val options =
             listOfNotNull(
@@ -162,7 +164,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                 bike.takeIf { it != BikeOption.NONE }?.let { "bike ${it.name}" },
             )
         ToolOutput.of(
-            journeySummary(from, to, result, options, window?.let { w -> w.label(zoneOfPlaces()) }),
+            journeySummary(shownFrom, shownTo, result, options, window?.let { w -> w.label(zoneOfPlaces()) }),
             JourneyResult.serializer(),
             result,
             ToolOutput.legPolylinesMeta(result.legPolylines()),
