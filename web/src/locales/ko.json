@@ -148,7 +148,6 @@
   "viewer.overloaded": "{server} 서버가 과부하 상태입니다. 잠시 후 다시 시도하세요.",
   "viewer.retryIn": "{seconds}초 후 다시 시도합니다…",
   "viewer.retry": "다시 시도",
-  "viewer.assistant": "{title} 봇에게 묻기",
   "viewer.placeType.PLACE": "도시 또는 장소",
   "viewer.placeType.STOP": "정류장",
   "viewer.placeType.ADDRESS": "주소",

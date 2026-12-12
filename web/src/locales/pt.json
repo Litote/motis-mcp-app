@@ -149,7 +149,6 @@
   "viewer.overloaded": "Os servidores do {server} estão sobrecarregados: tente novamente em instantes.",
   "viewer.retryIn": "Nova tentativa em {seconds} s…",
   "viewer.retry": "Tentar novamente",
-  "viewer.assistant": "Perguntar ao bot {title}",
   "viewer.placeType.PLACE": "Cidade ou local",
   "viewer.placeType.STOP": "Parada",
   "viewer.placeType.ADDRESS": "Endereço",

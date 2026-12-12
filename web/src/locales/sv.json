@@ -149,7 +149,6 @@
   "viewer.overloaded": "Servrarna hos {server} är överbelastade: försök igen om en stund.",
   "viewer.retryIn": "Nytt försök om {seconds} s…",
   "viewer.retry": "Försök igen",
-  "viewer.assistant": "Fråga boten {title}",
   "viewer.placeType.PLACE": "Ort eller plats",
   "viewer.placeType.STOP": "Hållplats",
   "viewer.placeType.ADDRESS": "Adress",

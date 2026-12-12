@@ -149,7 +149,6 @@
   "viewer.overloaded": "{server} sunucuları aşırı yüklü: birazdan yeniden deneyin.",
   "viewer.retryIn": "{seconds} sn sonra yeniden denenecek…",
   "viewer.retry": "Yeniden dene",
-  "viewer.assistant": "{title} botuna sor",
   "viewer.placeType.PLACE": "Şehir veya yer",
   "viewer.placeType.STOP": "Durak",
   "viewer.placeType.ADDRESS": "Adres",

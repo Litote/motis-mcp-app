@@ -148,7 +148,6 @@
   "viewer.overloaded": "{server} 伺服器負載過高：請稍後重試。",
   "viewer.retryIn": "{seconds} 秒後重試…",
   "viewer.retry": "重試",
-  "viewer.assistant": "詢問 {title} 機器人",
   "viewer.placeType.PLACE": "城市或地點",
   "viewer.placeType.STOP": "車站",
   "viewer.placeType.ADDRESS": "地址",

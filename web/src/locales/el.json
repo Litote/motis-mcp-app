@@ -149,7 +149,6 @@
   "viewer.overloaded": "Οι διακομιστές του {server} είναι υπερφορτωμένοι: δοκιμάστε ξανά σε λίγο.",
   "viewer.retryIn": "Νέα προσπάθεια σε {seconds} δ…",
   "viewer.retry": "Δοκιμάστε ξανά",
-  "viewer.assistant": "Ρωτήστε το bot {title}",
   "viewer.placeType.PLACE": "Πόλη ή τόπος",
   "viewer.placeType.STOP": "Στάση",
   "viewer.placeType.ADDRESS": "Διεύθυνση",

@@ -151,7 +151,6 @@
   "viewer.overloaded": "Сервери {server} перевантажені: спробуйте ще раз трохи згодом.",
   "viewer.retryIn": "Нова спроба через {seconds} с…",
   "viewer.retry": "Спробувати ще раз",
-  "viewer.assistant": "Запитати бота {title}",
   "viewer.placeType.PLACE": "Місто або місце",
   "viewer.placeType.STOP": "Зупинка",
   "viewer.placeType.ADDRESS": "Адреса",

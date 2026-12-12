@@ -12,7 +12,7 @@
 .viewer-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; color: var(--muted); flex: 1 1 180px; }
 .viewer-field input { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--bg); color: var(--fg); font-size: 1rem; }
 .viewer-check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; padding-bottom: 8px; }
-.viewer-hint, .viewer-assistant, .viewer-credit { color: var(--muted); font-size: 0.85rem; }
+.viewer-hint, .viewer-credit { color: var(--muted); font-size: 0.85rem; }
 .viewer-credit { text-align: end; margin: 4px 8px; }
 .viewer-share { margin-bottom: 8px; font-size: 0.9rem; }
 .viewer-share summary { cursor: pointer; }

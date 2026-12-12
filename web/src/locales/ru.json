@@ -151,7 +151,6 @@
   "viewer.overloaded": "Серверы {server} перегружены: повторите попытку чуть позже.",
   "viewer.retryIn": "Новая попытка через {seconds} с…",
   "viewer.retry": "Повторить",
-  "viewer.assistant": "Спросить бота {title}",
   "viewer.placeType.PLACE": "Город или место",
   "viewer.placeType.STOP": "Остановка",
   "viewer.placeType.ADDRESS": "Адрес",
