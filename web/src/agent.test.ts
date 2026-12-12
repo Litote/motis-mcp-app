@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ThreadAssistantMessagePart, ThreadMessage } from "@assistant-ui/react";
 import {
   assistantMessages,
-  lastQuestion,
+  liteHistory,
   parseArguments,
   questionContext,
   setViewContext,
@@ -12,6 +12,7 @@ import {
   withoutToolCalls,
 } from "./agent";
 import type { ChatMessage } from "./openrouter";
+import { BROWSER_PROFILE, liteResult } from "./lite";
 
 const result = (text: string) => ({ content: [{ type: "text", text }] });
 
@@ -152,18 +153,20 @@ describe("withContext", () => {
   });
 });
 
-describe("lastQuestion", () => {
-  it("keeps the last question alone, not the earlier exchanges", () => {
+describe("liteHistory", () => {
+  it("keeps the earlier exchanges, their tool results cut to the browser profile", () => {
     const call = { id: "c1", type: "function" as const, function: { name: "departures", arguments: '{"stop":"Lyon"}' } };
-    expect(
-      lastQuestion([
-        { role: "user", content: "Next departures from Lyon" },
-        { role: "assistant", content: null, tool_calls: [call] },
-        { role: "tool", tool_call_id: "c1", content: "12:04 T1" },
-        { role: "assistant", content: "T1 at 12:04." },
-        { role: "user", content: "paris nantes" },
-      ]),
-    ).toEqual([{ role: "user", content: "paris nantes" }]);
-    expect(lastQuestion([])).toEqual([]);
+    const long = ["Departures from Lyon:", ...Array.from({ length: 200 }, (_, i) => `- 12:${i % 60} T${i}`)].join("\n");
+    const chat = liteHistory([
+      { role: "user", content: "Next departures from Lyon" },
+      { role: "assistant", content: null, tool_calls: [call] },
+      { role: "tool", tool_call_id: "c1", content: long },
+      { role: "assistant", content: "T1 at 12:04." },
+      { role: "user", content: "paris nantes" },
+    ]);
+    expect(chat.map((m) => m.role)).toEqual(["user", "assistant", "tool", "assistant", "user"]);
+    expect(chat[2].content).toBe(liteResult(long, BROWSER_PROFILE));
+    expect((chat[2].content as string).length).toBeLessThan(long.length);
+    expect(chat[4]).toEqual({ role: "user", content: "paris nantes" });
   });
 });
