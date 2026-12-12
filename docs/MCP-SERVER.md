@@ -223,14 +223,14 @@ flavor) and the language of the host:
 
 The vector maps draw the main railways in the open as a plain line (black in light theme, light grey in dark theme),
 without the subway, the tramways, the tunnels and the service tracks, from zoom 12 (no railway below in the tiles).
-Below, the `ign` rail overlay draws the railways of France in the same color; the `openrailwaymap` one (colors and
+Below, the `ign` rail overlay draws the railways of Europe in the same color; the `openrailwaymap` one (colors and
 labels) is not used over the vector maps.
 
 `MOTIS_RAIL_OVERLAY` draws the railways over the maps (transparent raster tiles, comma-separated list):
 
 | Value            | Source                                                                                              | Coverage                     |
 |------------------|-----------------------------------------------------------------------------------------------------|------------------------------|
-| `ign`            | railways of the BD TOPO, [IGN](https://geoservices.ign.fr/) Géoplateforme (open data, no key)       | France, zoom 6 and more      |
+| `ign`            | railways of the [IGN](https://geoservices.ign.fr/) Géoplateforme (open data, no key): EuroGlobalMap, BD TOPO in France | Europe zoom 6 to 12, France zoom 6 and more |
 | `openrailwaymap` | [OpenRailwayMap](https://www.openrailwaymap.org/), volunteer servers: light use by public free applications only, see its [usage policy](https://wiki.openstreetmap.org/wiki/OpenRailwayMap/API) | the world |
 
 With both (`ign,openrailwaymap`), a map tile entirely in metropolitan France or in Corsica takes the IGN one, the others

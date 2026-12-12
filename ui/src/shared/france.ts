@@ -22,12 +22,6 @@ const CORSICA: Ring = [
   [9.0, 42.8], [9.3, 43.05],
 ];
 
-/** Bounding box of the outlines: [[south, west], [north, east]]. */
-export const FRANCE_BOUNDS: [[number, number], [number, number]] = [
-  [41.36, -5.2],
-  [51.03, 9.6],
-];
-
 /** Ray casting: true when [lon, lat] is inside [ring]. */
 function inside(ring: Ring, lon: number, lat: number): boolean {
   let result = false;
