@@ -3,6 +3,8 @@ package org.litote.motis.mcp
 import kotlin.time.Clock
 import org.litote.motis.mcp.cache.DataUpdate
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -90,6 +92,13 @@ enum class ToolErrorKind {
 
 /** Error reported by the MOTIS API, or invalid user input: returned to the caller as a tool error. */
 open class MotisToolException(message: String, val kind: ToolErrorKind = ToolErrorKind.INVALID) : RuntimeException(message)
+
+/**
+ * MOTIS unreachable, overloaded or rate limited ([ToolErrorKind.UNAVAILABLE]): [retryAfterSeconds] when known (the calls
+ * paused by [UpstreamGuard]), [server] the name shown to the user (Transitous for its API).
+ */
+class MotisUnavailableException(message: String, val server: String, val retryAfterSeconds: Long? = null) :
+    MotisToolException(message, ToolErrorKind.UNAVAILABLE)
 
 /**
  * A candidate of an [AmbiguousPlaceException]: [text], its name and area, to show; [place], its name at its position
@@ -208,6 +217,16 @@ class MotisGateway(
     private val mapClient = MapClient(configuration)
     private val timetableClient = TimetableClient(configuration)
     private val routingClient = RoutingClient(configuration)
+
+    /**
+     * The routing requests (`plan`, `one-to-all`) sent at once by the process: Transitous accepts 3 connections at once
+     * to them by address and User-Agent, then answers 429 (nginx `limit_conn`), and 20 a minute by address (bursts of
+     * 20). One left for another process on the same address.
+     */
+    private val routingPermits = Semaphore(ROUTING_AT_ONCE)
+
+    /** The name of the MOTIS server in the messages: Transitous for its API, run by volunteers. */
+    private val serverName = if (MotisMcpConfig.isTransitous(configuration.baseUrl)) "Transitous" else "MOTIS"
 
     private data class GeocodeKey(
         val text: String,
@@ -827,44 +846,57 @@ class MotisGateway(
         return withAlerts(listOf(trip), language).single()
     }
 
-    suspend fun plan(query: PlanQuery): RoutingClient.PlanResponseBody {
+    /**
+     * Journeys of the last minute, by query (its time to the minute): the image of a journey, its text alternative and
+     * its page ask the same within seconds, and a journey between two cities asks 4 of them; MOTIS (Transitous) limits
+     * the rate of its `plan` requests. A minute of real time at most, as the pages and images in front of CloudFront.
+     */
+    private val planCache =
+        TtlCache<PlanQuery, RoutingClient.PlanResponseBody>(maxSize = PLAN_CACHE_SIZE, ttl = 1.minutes, timeSource, name = "plan")
+
+    suspend fun plan(query: PlanQuery): RoutingClient.PlanResponseBody =
+        planCache.getOrPut(query.copy(time = query.time?.let { Instant.fromEpochSeconds(it.epochSeconds / 60 * 60) })) { planned(query) }
+
+    private suspend fun planned(query: PlanQuery): RoutingClient.PlanResponseBody {
         val body =
             withLatinNames(
                 query.language,
                 { body -> (body.itineraries + body.direct).asSequence().flatMap(Itinerary::names) },
                 { body -> body.copy(itineraries = body.itineraries.map(Itinerary::romanized), direct = body.direct.map(Itinerary::romanized)) },
             ) { language ->
-                routingClient
-                    .plan(
-                        fromPlace = query.from,
-                        toPlace = query.to,
-                        time = query.time,
-                        arriveBy = query.arriveBy,
-                        transitModes = query.transitModes,
-                        maxTransfers = query.maxTransfers?.toLong(),
-                        pedestrianSpeed = query.walkingSpeed.metersPerSecond,
-                        pedestrianProfile = if (query.wheelchair) PedestrianProfile.WHEELCHAIR else null,
-                        additionalTransferTime = query.transferMargin.additionalMinutes,
-                        // pre/post transit modes only apply to coordinates, not to stops (see PlanQuery.bike)
-                        preTransitModes = query.bike.preTransitModes,
-                        postTransitModes = query.bike.postTransitModes,
-                        directModes = query.bike.directModes,
-                        requireBikeTransport = query.bike == BikeOption.ON_BOARD,
-                        // walk to the first stop and from the last stop (MOTIS default: 15 min)
-                        maxPreTransitTime = query.maxWalkMinutes * 60L,
-                        maxPostTransitTime = query.maxWalkMinutes * 60L,
-                        // transfers of the timetable, not routed on the streets: the server caps the routed ones (about
-                        // 15 min), which drops walks between nearby stations (e.g. Paris Gare de Lyon -> Austerlitz)
-                        useRoutedTransfers = false,
-                        // not sent: the 25 m default of the client leaves stops far from a street (e.g. inside a station)
-                        // without walking legs, the server default does not
-                        maxMatchingDistance = null,
-                        numItineraries = query.numItineraries?.toLong(),
-                        maxItineraries = query.maxItineraries?.toLong(),
-                        searchWindow = query.searchWindowSeconds ?: DEFAULT_SEARCH_WINDOW_SECONDS,
-                        pageCursor = query.pageCursor,
-                        language = language,
-                    ).bodyOrFail()
+                routingPermits.withPermit {
+                    routingClient
+                        .plan(
+                            fromPlace = query.from,
+                            toPlace = query.to,
+                            time = query.time,
+                            arriveBy = query.arriveBy,
+                            transitModes = query.transitModes,
+                            maxTransfers = query.maxTransfers?.toLong(),
+                            pedestrianSpeed = query.walkingSpeed.metersPerSecond,
+                            pedestrianProfile = if (query.wheelchair) PedestrianProfile.WHEELCHAIR else null,
+                            additionalTransferTime = query.transferMargin.additionalMinutes,
+                            // pre/post transit modes only apply to coordinates, not to stops (see PlanQuery.bike)
+                            preTransitModes = query.bike.preTransitModes,
+                            postTransitModes = query.bike.postTransitModes,
+                            directModes = query.bike.directModes,
+                            requireBikeTransport = query.bike == BikeOption.ON_BOARD,
+                            // walk to the first stop and from the last stop (MOTIS default: 15 min)
+                            maxPreTransitTime = query.maxWalkMinutes * 60L,
+                            maxPostTransitTime = query.maxWalkMinutes * 60L,
+                            // transfers of the timetable, not routed on the streets: the server caps the routed ones (about
+                            // 15 min), which drops walks between nearby stations (e.g. Paris Gare de Lyon -> Austerlitz)
+                            useRoutedTransfers = false,
+                            // not sent: the 25 m default of the client leaves stops far from a street (e.g. inside a station)
+                            // without walking legs, the server default does not
+                            maxMatchingDistance = null,
+                            numItineraries = query.numItineraries?.toLong(),
+                            maxItineraries = query.maxItineraries?.toLong(),
+                            searchWindow = query.searchWindowSeconds ?: DEFAULT_SEARCH_WINDOW_SECONDS,
+                            pageCursor = query.pageCursor,
+                            language = language,
+                        ).bodyOrFail()
+                }
             }.let { repairShapes(it) { withRepairedShapes(it) } }
         return body.copy(itineraries = withAlerts(borrowShapes(body.itineraries), query.language), direct = withAlerts(body.direct, query.language))
     }
@@ -896,15 +928,17 @@ class MotisGateway(
         maxTransfers: Int? = null,
         transitModes: List<Mode>? = null,
     ): Reachable =
-        routingClient
-            .oneToAll(
-                one = one,
-                maxTravelTime = maxTravelTimeMinutes.toLong(),
-                time = time,
-                arriveBy = arriveBy,
-                maxTransfers = maxTransfers?.toLong(),
-                transitModes = transitModes,
-            ).bodyOrFail()
+        routingPermits.withPermit {
+            routingClient
+                .oneToAll(
+                    one = one,
+                    maxTravelTime = maxTravelTimeMinutes.toLong(),
+                    time = time,
+                    arriveBy = arriveBy,
+                    maxTransfers = maxTransfers?.toLong(),
+                    transitModes = transitModes,
+                ).bodyOrFail()
+        }
 
     suspend fun rentals(
         bbox: BoundingBox? = null,
@@ -923,7 +957,54 @@ class MotisGateway(
                 withZones = false,
             ).bodyOrFail()
 
+    /**
+     * Body of a successful response. Else [onFailure] of the error of MOTIS for a failure its API declares, a
+     * failure of the status otherwise (see [statusFailure]).
+     */
+    private suspend inline fun <T> OperationResponse<T>.bodyOr(onFailure: (MotisError) -> T): T =
+        when (this) {
+            is OperationResponseSuccess -> body
+            is OperationResponseUnknownFailure -> failStatus(statusCode)
+            // the failures of the clients used, but health, have an Error body
+            else -> onFailure((this as OperationResponseFailure<*>).body as MotisError)
+        }
+
+    /** Body of a successful response, else a failure with the error of MOTIS or the status. */
+    private suspend fun <T> OperationResponse<T>.bodyOrFail(): T = bodyOr { fail(it.error) }
+
+    private fun fail(message: String): Nothing = throw failure(message)
+
+    /** The error of MOTIS, thrown where it is met (see [statusFailure]). */
+    private fun failure(message: String) = MotisToolException("MOTIS error: $message", ToolErrorKind.UPSTREAM)
+
+    private suspend fun failStatus(statusCode: Int): Nothing = throw statusFailure(statusCode, upstreamPauseMet())
+
+    /**
+     * Transient failures tell the model to retry, the others are reported as is: [pausedSeconds], the pause of the
+     * calls met by the tool call ([UpstreamGuard]). Thrown where they are met, not by
+     * a function: JaCoCo does not count as covered a line whose call throws.
+     */
+    private fun statusFailure(statusCode: Int, pausedSeconds: Long?): MotisToolException =
+        when {
+            // a request not sent is reported as a 500 too
+            statusCode == 500 && pausedSeconds != null ->
+                MotisUnavailableException("$serverName servers overloaded, they asked to slow down: retry in $pausedSeconds s", serverName, pausedSeconds)
+            // not an HTTP status: the client reports its own exceptions (network error, timeout, unreadable response) as
+            // a 500 status, MOTIS answers its 500 errors with an error body
+            statusCode == 500 -> MotisUnavailableException("$serverName servers unreachable or invalid response: retry in a moment", serverName)
+            statusCode == 429 -> MotisUnavailableException("$serverName servers overloaded (rate limit reached): retry in a moment", serverName)
+            statusCode in 502..504 ->
+                MotisUnavailableException("$serverName servers temporarily unavailable (HTTP status $statusCode): retry in a moment", serverName)
+            else -> MotisToolException("MOTIS API call failed (HTTP status $statusCode)", ToolErrorKind.UPSTREAM)
+        }
+
     companion object {
+        /** Routing requests sent to MOTIS at once by the process (see [routingPermits]). */
+        private const val ROUTING_AT_ONCE = 2
+
+        /** Journeys kept by the cache of [plan]: up to a few hundred KB each with their shapes. */
+        private const val PLAN_CACHE_SIZE = 50
+
         const val DEFAULT_STOP_TIMES = 20
 
         /** Walk to the first stop and from the last stop of a journey, in minutes. */
@@ -1100,44 +1181,6 @@ class MotisGateway(
                 (lat to lon).takeIf { lat in -90.0..90.0 && lon in -180.0..180.0 }
             }
 
-        /**
-         * Body of a successful response. Else [onFailure] of the error of MOTIS for a failure its API declares, a
-         * failure of the status otherwise (see [statusFailure]).
-         */
-        private inline fun <T> OperationResponse<T>.bodyOr(onFailure: (MotisError) -> T): T =
-            when (this) {
-                is OperationResponseSuccess -> body
-                is OperationResponseUnknownFailure -> failStatus(statusCode)
-                // the failures of the clients used, but health, have an Error body
-                else -> onFailure((this as OperationResponseFailure<*>).body as MotisError)
-            }
-
-        /** Body of a successful response, else a failure with the error of MOTIS or the status. */
-        private fun <T> OperationResponse<T>.bodyOrFail(): T = bodyOr { fail(it.error) }
-
-        private fun fail(message: String): Nothing = throw failure(message)
-
-        /** The error of MOTIS, thrown where it is met (see [statusFailure]). */
-        private fun failure(message: String) = MotisToolException("MOTIS error: $message", ToolErrorKind.UPSTREAM)
-
-        private fun failStatus(statusCode: Int): Nothing = throw statusFailure(statusCode)
-
-        /**
-         * Transient failures tell the model to retry, the others are reported as is. Thrown where they are met, not by a
-         * function: JaCoCo does not count as covered a line whose call throws.
-         */
-        private fun statusFailure(statusCode: Int) =
-            MotisToolException(
-                when (statusCode) {
-                    // not an HTTP status: the client reports its own exceptions (network error, timeout, unreadable
-                    // response) as a 500 status, MOTIS answers its 500 errors with an error body
-                    500 -> "MOTIS server unreachable or invalid response: retry in a moment"
-                    429 -> "MOTIS server rate limit reached: retry in a minute"
-                    502, 503, 504 -> "MOTIS server temporarily unavailable (HTTP status $statusCode): retry in a moment"
-                    else -> "MOTIS API call failed (HTTP status $statusCode)"
-                },
-                if (statusCode in setOf(500, 429, 502, 503, 504)) ToolErrorKind.UNAVAILABLE else ToolErrorKind.UPSTREAM,
-            )
     }
 }
 

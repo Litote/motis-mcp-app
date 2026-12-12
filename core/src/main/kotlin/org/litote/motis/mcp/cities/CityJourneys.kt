@@ -121,6 +121,7 @@ class CityJourneys(
     private suspend fun planPairs(from: ResolvedPlace, to: ResolvedPlace, query: PlanQuery, pairs: List<StationPair>): JourneyResult {
         val fromCity = from.center()
         val toCity = to.center()
+        // sent a few at once by the gateway: Transitous answers more with a 429
         val results =
             coroutineScope {
                 pairs

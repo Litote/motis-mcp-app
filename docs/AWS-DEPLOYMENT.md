@@ -307,9 +307,16 @@ the [kill switch](#budget-and-kill-switch), the Lambda checks each request befor
   Claude.ai and ChatGPT call from their servers: their users share a few addresses, keep the limit wide. The load
   sent to MOTIS does not depend on it: a Lambda instance runs one tool call at a time, so at most the reserved
   concurrency of tool calls call MOTIS at once, whatever the number of clients.
-- **MOTIS (Transitous)**: when MOTIS asks to slow down, by a 429 (rate limit) or a 503 with a `Retry-After`
-  (overloaded), its calls are paused for its `Retry-After` (30 s without one or with 0, 10 min at most), per instance: the tool calls fail at once with an error asking to
-  retry, without a request to MOTIS (`UpstreamGuard.kt`). The requests of a process to MOTIS are also bounded to 16 at
+- **MOTIS (Transitous)**: when MOTIS asks to slow down, its calls are paused for its `Retry-After` (10 min at most), per
+  instance: by a 429 (rate limit), the requests to the same endpoint only (`plan`, not `stoptimes`), 10 s without
+  `Retry-After` (Transitous sends none); by a 503 with a `Retry-After` (overloaded), all of them (30 s with 0). The tool
+  calls fail at once with an error asking to retry, without a request to MOTIS (`UpstreamGuard.kt`); the pages `/v` say
+  the servers are overloaded in their language and call again by themselves. The journeys of a minute are kept by
+  instance (the image of a journey, its text alternative and its page ask the same), and the routing requests (`plan`,
+  `one-to-all`) are sent 2 at once by an instance: Transitous accepts 3 connections at once to them by address and
+  User-Agent, 20 requests a minute by address, 300 by User-Agent (all the instances), its other endpoints far more
+  (`stoptimes`, `geocode`: 1000 a minute), see its
+  [nginx configuration](https://github.com/public-transport/transitous/blob/main/ansible/roles/nginx/templates/transitous.conf.j2). The requests of a process to MOTIS are also bounded to 16 at
   once (`MAX_REQUESTS_PER_HOST`). A 503 without `Retry-After` is a failure of a moment, like a 502: the calls go on, an
   optional request failed (e.g. a reverse geocoding) does not fail the next tool calls.
 
