@@ -234,6 +234,11 @@ async function finalAnswer(
   return null;
 }
 
+/** The day after [date] in the time zone of the user, as questionContext tells it ("tomorrow"). */
+function dayAfter(date: Date): string {
+  return new Date(date.getTime() + 86_400_000).toLocaleDateString("sv");
+}
+
 /**
  * The samples of a conversation: one per message of the model from [from] (the earlier exchange of another case before
  * it, learnt with that case), the conversation up to it (arguments as objects).
@@ -381,6 +386,9 @@ describe("fine-tuning data", () => {
           ]);
           if (earlierAnswer === null) return `refused (${refused})`;
           messages.push({ role: "assistant", content: earlierAnswer });
+          // the case dated by the result of the journey it follows (see run): "tomorrow" that of the context
+          const time = c.call.args.time;
+          if (typeof time === "string") c.call = { ...c.call, args: { ...c.call.args, time: `${dayAfter(c.now)}${time.slice(10)}` } };
         }
         messages.push({ role: "user", content: prompt });
         const first = await run(c.call.tool, c.call.args);
