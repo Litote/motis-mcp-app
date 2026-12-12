@@ -4,7 +4,7 @@
  * iframe of another site: its height is sent to the parent page (`errance:resize`). With `form=0`, the view only too, on
  * the page itself: a button of the view shows the form again.
  */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { DEFAULT_TITLE, loadConfig } from "../config";
 import { language, t, useLanguage } from "../i18n";
@@ -446,7 +446,9 @@ export function Viewer() {
     if (view && params.toString() !== followed.current) setValues(formValues(view, params, chosenRef.current));
   }, [view, params]);
 
-  useEffect(() => {
+  // before the page is painted: the loader (running) rendered with the server connected, not a rendering without it
+  // (and with the hint of the form) between the connection and the call
+  useLayoutEffect(() => {
     if (view && mcp && params.toString() !== followed.current) void run(mcp, name, view, params);
   }, [mcp, name, view, params, run]);
 
