@@ -67,7 +67,7 @@ class SncfRealtimeOverlay(
         }
     private val tracks =
         CachedFeed("SNCF SIRI Lite", ttl = 3.minutes, timeout = 6.seconds, timeSource, staleFor = 7.minutes, backgroundScope = backgroundScope) {
-            readSncfTracks(httpClient, tracksUrl, userAgent, ioDispatcher)
+            readSncfTracks(httpClient, tracksUrl, userAgent, ioDispatcher = ioDispatcher)
         }
 
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {

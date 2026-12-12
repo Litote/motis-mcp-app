@@ -206,7 +206,7 @@ of each feed in the same table (item `state#<attribute>`, deflated, without expi
 the capacity of a refresh, read strongly consistent at the start of the next one): a tool call of the MCP function (`MOTIS_SNCF_TRAINS_TABLE`) reads the trains of its
 result in a single `BatchGetItem`, instead of downloading and parsing the feeds (3.4 s on average for the SIRI one, 16 %
 of timeouts). A feed not refreshed for 3, 10 and 30 minutes gives no real time: the MCP function no longer downloads
-the feeds. A feed answered with an error of the server (5xx, a 503 now and then) is downloaded once again 3 seconds later. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
+the feeds. A feed answered with an error of the server (5xx, a 503 now and then), or whose download failed (network error, timeout, body cut), is downloaded once again 3 seconds later, when the failure came early enough: all the downloads of a refresh end within 25 s of its start, leaving 10 s to the writes of the trains. The server of a feed may be silent for 20 s (10 s by default in OkHttp: the SIRI Lite feed paused longer now and then from December 2026). Each failed download is logged (level `warn`) with its progress: when the response came, the bytes of the body read, and how long ago the last ones were. The alarm `<name>-feeds-errors` goes off when the refreshes fail 3
 times in a period of 15 minutes (all feeds together), `<name>-sncf-trains-not-published` when the trains are not written
 to the table, `<name>-sncf-trains-write-throttles` when their writes are throttled, and
 `<name>-sncf-trains-write-capacity` and `<name>-sncf-trains-read-capacity` when the table uses more than 60 % of its

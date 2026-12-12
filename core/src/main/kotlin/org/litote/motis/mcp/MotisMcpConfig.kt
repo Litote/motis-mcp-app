@@ -52,9 +52,12 @@ private val logger = KotlinLogging.logger {}
 internal val MOTIS_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
     OkHttp.config { config { upstreamLimits(MOTIS_CALL_TIMEOUT) } }
 
-/** OkHttp engine of the clients of the real-time feeds, with [upstreamLimits]: a request ends within [FEED_CALL_TIMEOUT]. */
+/**
+ * OkHttp engine of the clients of the real-time feeds, with [upstreamLimits]: a request ends within [FEED_CALL_TIMEOUT],
+ * its server silent for [FEED_READ_TIMEOUT] at most.
+ */
 internal val FEED_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
-    OkHttp.config { config { upstreamLimits(FEED_CALL_TIMEOUT) } }
+    OkHttp.config { config { upstreamLimits(FEED_CALL_TIMEOUT, FEED_READ_TIMEOUT) } }
 
 /**
  * Limits of the calls to a data source:
@@ -64,12 +67,15 @@ internal val FEED_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
  *   [ClientConfiguration], the feeds of the SNCF that of [MotisMcpConfig.sncfHttpClient]. Its [Dispatcher] is not
  *   shared between them: Ktor shuts it down with its engine;
  * - a whole request (body included) ends within [callTimeout]: a tool error rather than a timeout of the whole call
- *   (60 s on the Lambda).
+ *   (60 s on the Lambda);
+ * - the server silent for [readTimeout] at most, waiting for the response or between two parts of its body (10 s by
+ *   default in OkHttp).
  */
-internal fun OkHttpClient.Builder.upstreamLimits(callTimeout: Duration): OkHttpClient.Builder =
+internal fun OkHttpClient.Builder.upstreamLimits(callTimeout: Duration, readTimeout: Duration? = null): OkHttpClient.Builder =
     apply {
         dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
         callTimeout(callTimeout.toJavaDuration())
+        readTimeout?.let { readTimeout(it.toJavaDuration()) }
     }
 
 /** A request to MOTIS: the slowest ones (reachability of a large area, long journeys) still answered before the Lambda timeout. */
@@ -77,6 +83,12 @@ internal val MOTIS_CALL_TIMEOUT = 50.seconds
 
 /** A request of a real-time feed (up to 16 MB): its [org.litote.motis.mcp.realtime.CachedFeed] usually times out first. */
 internal val FEED_CALL_TIMEOUT = 25.seconds
+
+/**
+ * Silence of the server of a real-time feed before its request fails: the SIRI Lite feed of the SNCF pauses beyond the
+ * 10 s of OkHttp now and then (December 2026), usually read in 2 s. Below [FEED_CALL_TIMEOUT], which bounds the request.
+ */
+internal val FEED_READ_TIMEOUT = 20.seconds
 
 internal const val MAX_REQUESTS_PER_HOST = 16
 

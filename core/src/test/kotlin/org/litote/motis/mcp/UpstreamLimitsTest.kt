@@ -17,6 +17,15 @@ class UpstreamLimitsTest {
 
         assertEquals(16, client.dispatcher.maxRequestsPerHost)
         assertEquals(25_000, client.callTimeoutMillis)
+        assertEquals(10_000, client.readTimeoutMillis)
+    }
+
+    @Test
+    fun `the server of a real-time feed may be silent longer than the default of OkHttp, within the time of its call`() {
+        val client = OkHttpClient.Builder().upstreamLimits(FEED_CALL_TIMEOUT, FEED_READ_TIMEOUT).build()
+
+        assertEquals(20_000, client.readTimeoutMillis)
+        assert(FEED_READ_TIMEOUT < FEED_CALL_TIMEOUT)
     }
 
     @Test
