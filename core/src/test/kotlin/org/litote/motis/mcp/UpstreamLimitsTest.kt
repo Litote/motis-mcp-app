@@ -29,6 +29,14 @@ class UpstreamLimitsTest {
     }
 
     @Test
+    fun `MOTIS may take the whole time of its call to answer, not only the 10 s of OkHttp`() {
+        val client = OkHttpClient.Builder().upstreamLimits(MOTIS_CALL_TIMEOUT, MOTIS_CALL_TIMEOUT).build()
+
+        assertEquals(50_000, client.callTimeoutMillis)
+        assertEquals(50_000, client.readTimeoutMillis)
+    }
+
+    @Test
     fun `the calls to MOTIS have more time than those of the real-time feeds, within the 60 s of the Lambda`() {
         assert(MOTIS_CALL_TIMEOUT > FEED_CALL_TIMEOUT)
         assert(MOTIS_CALL_TIMEOUT < 60.seconds)

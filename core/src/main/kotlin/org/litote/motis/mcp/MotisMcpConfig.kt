@@ -48,9 +48,12 @@ data class ServerIdentity(
 
 private val logger = KotlinLogging.logger {}
 
-/** OkHttp engine of the clients of MOTIS, with [upstreamLimits]: a request ends within [MOTIS_CALL_TIMEOUT]. */
+/**
+ * OkHttp engine of the clients of MOTIS, with [upstreamLimits]: a request ends within [MOTIS_CALL_TIMEOUT], its server
+ * silent until then (MOTIS answers once its search is done, the slowest ones beyond the 10 s of OkHttp).
+ */
 internal val MOTIS_ENGINE: HttpClientEngineFactory<OkHttpConfig> =
-    OkHttp.config { config { upstreamLimits(MOTIS_CALL_TIMEOUT) } }
+    OkHttp.config { config { upstreamLimits(MOTIS_CALL_TIMEOUT, MOTIS_CALL_TIMEOUT) } }
 
 /**
  * OkHttp engine of the clients of the real-time feeds, with [upstreamLimits]: a request ends within [FEED_CALL_TIMEOUT],
@@ -78,7 +81,10 @@ internal fun OkHttpClient.Builder.upstreamLimits(callTimeout: Duration, readTime
         readTimeout?.let { readTimeout(it.toJavaDuration()) }
     }
 
-/** A request to MOTIS: the slowest ones (reachability of a large area, long journeys) still answered before the Lambda timeout. */
+/**
+ * A request to MOTIS: the slowest ones (reachability of a large area, long journeys) still answered before the Lambda
+ * timeout. Also the time MOTIS may take to answer ([MOTIS_ENGINE]): its response comes at the end of its search.
+ */
 internal val MOTIS_CALL_TIMEOUT = 50.seconds
 
 /** A request of a real-time feed (up to 16 MB): its [org.litote.motis.mcp.realtime.CachedFeed] usually times out first. */
