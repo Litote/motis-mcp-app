@@ -108,6 +108,40 @@ describe("Viewer", () => {
     expect(mocks.callTool).not.toHaveBeenCalledWith(expect.anything(), "search_places", expect.anything());
   });
 
+  it("tells an overloaded server in the language of the page, and calls it again by itself, then by its button", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const overloaded = (retryAfterSeconds?: number): CallToolResult => ({
+        content: [{ type: "text", text: "Transitous servers overloaded, they asked to slow down: retry in 3 s" }],
+        isError: true,
+        _meta: { unavailable: { server: "Transitous", retryAfterSeconds } },
+      });
+      mocks.callTool.mockResolvedValueOnce(overloaded(3)).mockResolvedValueOnce(overloaded()).mockResolvedValueOnce(overloaded()).mockResolvedValue(result("journeys"));
+      open("/v/journey?from=Lyon&to=Paris");
+
+      expect(await screen.findByText("The Transitous servers are overloaded: retry in a moment.")).toBeDefined();
+      expect(screen.getByText("New try in 3 s…")).toBeDefined();
+      expect(screen.queryByText(/asked to slow down/)).toBeNull();
+
+      // after the time asked, then the default one
+      await act(async () => vi.advanceTimersByTimeAsync(3000));
+      await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText("New try in 10 s…")).toBeDefined();
+      await act(async () => vi.advanceTimersByTimeAsync(10_000));
+      await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(3));
+
+      // no longer by itself
+      await screen.findByRole("button", { name: "Retry" });
+      expect(screen.queryByText(/New try/)).toBeNull();
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(mocks.callTool).toHaveBeenCalledTimes(3);
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(await screen.findByText(/view of plan_journey/)).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("offers the candidates of an ambiguous place in the language of the page, the view of the one chosen", async () => {
     const ambiguous: CallToolResult = {
       content: [{ type: "text", text: "\"Versailles\" ('from') is ambiguous" }],

@@ -1444,7 +1444,7 @@ class MotisToolsTest {
             val result = client.callTool("reachability", mapOf("place" to "fr-horaires-sncf_87723197"))
 
             assertEquals(true, result.isError)
-            assertEquals("MOTIS server temporarily unavailable (HTTP status 503): retry in a moment", result.text())
+            assertEquals("Transitous servers temporarily unavailable (HTTP status 503): retry in a moment", result.text())
         }
     }
 
@@ -2078,7 +2078,43 @@ class MotisToolsTest {
             val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
 
             assertEquals(true, result.isError)
-            assertEquals("MOTIS server unreachable or invalid response: retry in a moment", result.text())
+            assertEquals("Transitous servers unreachable or invalid response: retry in a moment", result.text())
+        }
+    }
+
+    @Test
+    fun `MOTIS unavailable is told to the pages of the views, with its name`() {
+        withMcpClient(MockMotis { respondJson("", HttpStatusCode.TooManyRequests) }) { client ->
+            val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
+
+            assertEquals("Transitous servers overloaded (rate limit reached): retry in a moment", result.text())
+            assertEquals("""{"server":"Transitous"}""", result.meta!!["unavailable"].toString())
+
+            // the trips are paused for a moment, not sent
+            val paused = client.callTool("trip_details", mapOf("tripId" to "trip"))
+            assertEquals(
+                "Transitous servers overloaded, they asked to slow down: retry in ${DEFAULT_RATE_LIMIT_PAUSE.inWholeSeconds} s",
+                paused.text(),
+            )
+            assertEquals(
+                """{"server":"Transitous","retryAfterSeconds":${DEFAULT_RATE_LIMIT_PAUSE.inWholeSeconds}}""",
+                paused.meta!!["unavailable"].toString(),
+            )
+        }
+    }
+
+    @Test
+    fun `plan_journey asks MOTIS once for the same journey within a minute`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val args = mapOf("from" to "45.7605,4.8597", "to" to "Lyon Part-Dieu", "time" to "2026-10-12T22:00:00+02:00")
+            val first = client.callTool("plan_journey", args)
+            // the same minute
+            val second = client.callTool("plan_journey", args + ("time" to "2026-10-12T22:00:40+02:00"))
+            client.callTool("plan_journey", args + ("count" to 3))
+
+            assertEquals(first.text(), second.text())
+            assertEquals(2, motis.requests.count { it.url.encodedPath == "/api/v6/plan" })
         }
     }
 
@@ -2088,7 +2124,7 @@ class MotisToolsTest {
             val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
 
             assertEquals(true, result.isError)
-            assertEquals("MOTIS server unreachable or invalid response: retry in a moment", result.text())
+            assertEquals("Transitous servers unreachable or invalid response: retry in a moment", result.text())
         }
     }
 
@@ -2098,12 +2134,12 @@ class MotisToolsTest {
             val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
 
             assertEquals(true, result.isError)
-            assertEquals("MOTIS server temporarily unavailable (HTTP status 503): retry in a moment", result.text())
+            assertEquals("Transitous servers temporarily unavailable (HTTP status 503): retry in a moment", result.text())
         }
         withMcpClient(MockMotis { respondJson("", HttpStatusCode.TooManyRequests) }) { client ->
             val result = client.callTool("trip_details", mapOf("tripId" to "trip"))
 
-            assertEquals("MOTIS server rate limit reached: retry in a minute", result.text())
+            assertEquals("Transitous servers overloaded (rate limit reached): retry in a moment", result.text())
         }
     }
 

@@ -20,6 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class UpstreamGuardTest {
     private var now = 1_000_000L
@@ -48,6 +49,8 @@ class UpstreamGuardTest {
 
     private suspend fun stoptimes() = client.get("https://api.transitous.org/api/v6/stoptimes?stopId=x")
 
+    private suspend fun plan() = client.get("https://api.transitous.org/api/v6/plan?fromPlace=a&toPlace=b")
+
     @Test
     fun `a 429 pauses the calls for its Retry-After, without sending them`() =
         runBlocking {
@@ -65,10 +68,36 @@ class UpstreamGuardTest {
             assertEquals(
                 listOf(
                     "UPSTREAM_ERROR: MOTIS stoptimes: HTTP status 429",
-                    "UPSTREAM_PAUSED: MOTIS stoptimes answered HTTP status 429: calls paused for 120 s",
+                    "UPSTREAM_PAUSED: MOTIS stoptimes answered HTTP status 429: stoptimes calls paused for 120 s",
                 ),
                 logs,
             )
+        }
+
+    @Test
+    fun `a 429 without Retry-After pauses its endpoint only, for a moment`() =
+        runBlocking {
+            answer(HttpStatusCode.TooManyRequests)
+            assertEquals(429, plan().status.value)
+
+            val stats = CallStats()
+            withContext(stats) { assertFailsWith<UpstreamPausedException> { plan() } }
+            assertEquals(DEFAULT_RATE_LIMIT_PAUSE.inWholeSeconds, stats.pausedSeconds)
+            assertEquals(200, stoptimes().status.value)
+
+            now += DEFAULT_RATE_LIMIT_PAUSE.inWholeMilliseconds
+            assertEquals(200, plan().status.value)
+            assertEquals("UPSTREAM_PAUSED: MOTIS plan answered HTTP status 429: plan calls paused for 10 s", logs.last())
+        }
+
+    @Test
+    fun `a 503 with a Retry-After pauses all the endpoints`() =
+        runBlocking {
+            answer(HttpStatusCode.ServiceUnavailable, "60")
+            stoptimes()
+
+            assertFailsWith<UpstreamPausedException> { plan() }
+            assertEquals("UPSTREAM_PAUSED: MOTIS stoptimes answered HTTP status 503: calls paused for 60 s", logs.last())
         }
 
     @Test
@@ -169,11 +198,13 @@ class UpstreamGuardTest {
 
             withContext(stats) {
                 assertFailsWith<MotisToolException> { gateway.health() }
-                val error = assertFailsWith<MotisToolException> { gateway.health() }
+                val error = assertFailsWith<MotisUnavailableException> { gateway.health() }
                 assertEquals(ToolErrorKind.UNAVAILABLE, error.kind)
+                assertEquals(DEFAULT_RATE_LIMIT_PAUSE.inWholeSeconds, error.retryAfterSeconds)
             }
             // the paused call is not sent, nor measured
             assertEquals(1, motis.requests.size)
             assertEquals("upstream=1", stats.summary().substringBefore(" ["))
+            assertTrue(stats.summary().contains(" paused=${DEFAULT_RATE_LIMIT_PAUSE.inWholeSeconds}s"), stats.summary())
         }
 }

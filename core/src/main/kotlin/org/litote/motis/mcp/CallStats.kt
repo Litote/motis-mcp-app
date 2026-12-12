@@ -38,6 +38,15 @@ internal class CallStats : AbstractCoroutineContextElement(Key) {
 
     private val upstream = ConcurrentHashMap<String, Upstream>()
     private val caches = ConcurrentHashMap<String, Cache>()
+    private val paused = AtomicLong(0)
+
+    /** The longest pause of the requests not sent ([UpstreamGuard]), in seconds; null when none was paused. */
+    val pausedSeconds: Long? get() = paused.get().takeIf { it > 0 }
+
+    /** A request not sent: the calls to its server are paused for [seconds] more. */
+    fun paused(seconds: Long) {
+        paused.accumulateAndGet(seconds, ::maxOf)
+    }
 
     fun upstream(endpoint: String, duration: Duration) {
         val ms = duration.inWholeMilliseconds
@@ -70,7 +79,8 @@ internal class CallStats : AbstractCoroutineContextElement(Key) {
             caches.entries.sortedBy { it.key }.joinToString(", ", " cache [", "]") { (name, c) ->
                 "$name ${c.hits.get()}/${c.hits.get() + c.misses.get()}"
             }
-        return "upstream=$total" + (if (total > 0) endpoints else "") + (if (caches.isEmpty()) "" else lookups)
+        return "upstream=$total" + (if (total > 0) endpoints else "") + (pausedSeconds?.let { " paused=${it}s" } ?: "") +
+            (if (caches.isEmpty()) "" else lookups)
     }
 
     /**

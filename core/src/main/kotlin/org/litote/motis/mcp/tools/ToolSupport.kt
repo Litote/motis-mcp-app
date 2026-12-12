@@ -35,6 +35,7 @@ import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.CallStats
 import org.litote.motis.mcp.AmbiguousPlaceException
 import org.litote.motis.mcp.MotisToolException
+import org.litote.motis.mcp.MotisUnavailableException
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
@@ -430,11 +431,23 @@ fun Server.motisTool(
 }
 
 /**
- * `_meta` of the error [this]: the candidates of an ambiguous place (`ambiguous`), for the pages of the views to offer
- * them in their language.
+ * `_meta` of the error [this], for the pages of the views to show it in their language: the candidates of an ambiguous
+ * place (`ambiguous`), or the server unavailable (`unavailable`: its name, and the seconds to wait when known).
  */
 private fun MotisToolException.errorMeta(): JsonObject? =
-    (this as? AmbiguousPlaceException)?.let { e ->
+    when (this) {
+        is AmbiguousPlaceException -> ambiguousMeta(this)
+        is MotisUnavailableException ->
+            buildJsonObject {
+                putJsonObject(UNAVAILABLE_META) {
+                    put("server", server)
+                    retryAfterSeconds?.let { put("retryAfterSeconds", it) }
+                }
+            }
+        else -> null
+    }
+
+private fun ambiguousMeta(e: AmbiguousPlaceException): JsonObject =
         buildJsonObject {
             putJsonObject(AMBIGUOUS_META) {
                 put("input", e.input)
@@ -451,10 +464,12 @@ private fun MotisToolException.errorMeta(): JsonObject? =
                 }
             }
         }
-    }
 
 /** Key of the candidates of an ambiguous place in the `_meta` of an error (see [errorMeta]). */
 const val AMBIGUOUS_META = "ambiguous"
+
+/** Key of the server unavailable in the `_meta` of an error (see [errorMeta]). */
+const val UNAVAILABLE_META = "unavailable"
 
 /** Longest argument value, or first line of a result, in the logs. */
 private const val LOGGED_LENGTH = 100

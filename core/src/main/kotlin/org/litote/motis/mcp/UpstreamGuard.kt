@@ -6,8 +6,10 @@ import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.currentCoroutineContext
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
@@ -20,8 +22,14 @@ private val logger = KotlinLogging.logger {}
 internal const val UPSTREAM_ERROR_MARKER = "UPSTREAM_ERROR"
 internal const val UPSTREAM_PAUSED_MARKER = "UPSTREAM_PAUSED"
 
-/** Pause of the calls after a 429 or a 503 without a `Retry-After`. */
+/** Pause of the calls after a 503 with a `Retry-After` of 0. */
 internal val DEFAULT_UPSTREAM_PAUSE = 30.seconds
+
+/**
+ * Pause of the requests to an endpoint after a 429 without a `Retry-After` (Transitous sends none): a limit of the
+ * requests of a moment (e.g. the journeys between the stations of two cities asked at once), not a server down.
+ */
+internal val DEFAULT_RATE_LIMIT_PAUSE = 10.seconds
 
 /** Longest pause of the calls, whatever the `Retry-After` asks: the server is tried again by then. */
 internal val MAX_UPSTREAM_PAUSE = 10.minutes
@@ -33,6 +41,9 @@ sealed class UpstreamGuardException(message: String, cause: Throwable? = null) :
 class UpstreamPausedException(val server: String, val retryAfterSeconds: Long) :
     UpstreamGuardException("$server calls paused for $retryAfterSeconds s: the server asked to slow down")
 
+/** The longest pause met by the requests of the current tool call, in seconds, recorded in its [CallStats]. */
+internal suspend fun upstreamPauseMet(): Long? = currentCoroutineContext()[CallStats]?.pausedSeconds
+
 /** A request without response (network error, timeout), its exception as [cause]. */
 class UpstreamUnansweredException(server: String, endpoint: String, cause: Exception) :
     UpstreamGuardException("$server $endpoint: no response ($cause)", cause)
@@ -42,11 +53,16 @@ private val FAILURE_STATUSES = setOf(429, 502, 503, 504)
 
 /**
  * Circuit breaker of the calls to a server ([server], e.g. MOTIS): when it asks to slow down, its calls are paused for
- * the time of its `Retry-After` (seconds or HTTP date; [defaultPause] when 0 or in the past, at most [maxPause]): the
- * requests of the pause fail at once with an [UpstreamPausedException], without being sent. It asks to slow down by a
- * 429 (rate limit), or by a 503 with a `Retry-After` (overloaded): a 503 without one is a failure of a moment, like a
- * 502, which does not stop the other calls (an optional request failed, e.g. a reverse geocoding, does not fail the
- * next tool calls). The server is not retried by this client: a tool call fails, and the model or the user retries later.
+ * the time of its `Retry-After` (seconds or HTTP date, at most [maxPause]): the requests of the pause fail at once with
+ * an [UpstreamPausedException], without being sent, the pause recorded in the [CallStats] of the tool call (see
+ * [upstreamPauseMet]). It asks to slow down:
+ * - by a 429 (rate limit): the requests to the same endpoint only are paused ([rateLimitPause] without `Retry-After`
+ *   or with 0): the journeys (`plan`, costly) may be limited while the departures (`stoptimes`) are not;
+ * - by a 503 with a `Retry-After` (overloaded): all its calls are paused ([defaultPause] when 0 or in the past).
+ *
+ * A 503 without `Retry-After` is a failure of a moment, like a 502, which does not stop the other calls (an optional
+ * request failed, e.g. a reverse geocoding, does not fail the next tool calls). The server is not retried by this
+ * client: a tool call fails, and the model or the user retries later.
  *
  * The pause is in memory, per process (per Lambda instance): each instance learns it from its own next request. The
  * concurrent requests are bounded by the engine (see [upstreamLimits]).
@@ -60,19 +76,23 @@ internal class UpstreamGuard(
     private val server: String,
     private val endpoint: (HttpRequestBuilder) -> String,
     private val defaultPause: Duration = DEFAULT_UPSTREAM_PAUSE,
+    private val rateLimitPause: Duration = DEFAULT_RATE_LIMIT_PAUSE,
     private val maxPause: Duration = MAX_UPSTREAM_PAUSE,
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = { message -> logger.warn { message } },
 ) {
-    /** End of the pause (epoch milliseconds), in the past when the calls are not paused. */
+    /** End of the pause of all the calls (epoch milliseconds), in the past when they are not paused. */
     private val pausedUntil = AtomicLong(0)
+
+    /** End of the pause of the calls by endpoint, after a 429. */
+    private val endpointPausedUntil = ConcurrentHashMap<String, AtomicLong>()
 
     /** Installs the guard on [client], before the interceptors installed later (a request not sent is not measured). */
     fun install(client: HttpClient): HttpClient =
         client.apply {
             plugin(HttpSend).intercept { request ->
-                checkNotPaused()
                 val name = endpoint(request)
+                checkNotPaused(name)
                 val call =
                     try {
                         execute(request)
@@ -87,26 +107,32 @@ internal class UpstreamGuard(
             }
         }
 
-    private fun checkNotPaused() {
+    private suspend fun checkNotPaused(name: String) {
         val now = clock()
-        val until = pausedUntil.get()
-        if (now < until) throw UpstreamPausedException(server, (until - now + 999) / 1000)
+        val until = maxOf(pausedUntil.get(), endpointPausedUntil[name]?.get() ?: 0)
+        if (now < until) {
+            val seconds = (until - now + 999) / 1000
+            currentCoroutineContext()[CallStats]?.paused(seconds)
+            throw UpstreamPausedException(server, seconds)
+        }
     }
 
     private fun answered(name: String, status: Int, retryAfter: String?) {
         if (status !in FAILURE_STATUSES) return
         log("$UPSTREAM_ERROR_MARKER: $server $name: HTTP status $status")
-        if (status == 429 || (status == 503 && retryAfter != null)) pause(name, status, retryAfter)
+        when {
+            status == 429 -> pause(name, status, retryAfter, rateLimitPause, endpointPausedUntil.computeIfAbsent(name) { AtomicLong(0) }, "$name calls")
+            status == 503 && retryAfter != null -> pause(name, status, retryAfter, defaultPause, pausedUntil, "calls")
+        }
     }
 
-    private fun pause(name: String, status: Int, retryAfter: String?) {
+    private fun pause(name: String, status: Int, retryAfter: String?, default: Duration, until: AtomicLong, paused: String) {
         val now = clock()
-        val asked = retryAfter?.let { retryAfterMillis(it, now) }?.takeIf { it > 0 } ?: defaultPause.inWholeMilliseconds
+        val asked = retryAfter?.let { retryAfterMillis(it, now) }?.takeIf { it > 0 } ?: default.inWholeMilliseconds
         val pause = asked.coerceAtMost(maxPause.inWholeMilliseconds)
-        val until = now + pause
-        val previous = pausedUntil.getAndAccumulate(until, ::maxOf)
+        val previous = until.getAndAccumulate(now + pause, ::maxOf)
         // logged once per pause: the concurrent requests answered the same are in the same pause
-        if (previous <= now) log("$UPSTREAM_PAUSED_MARKER: $server $name answered HTTP status $status: calls paused for ${(pause + 999) / 1000} s")
+        if (previous <= now) log("$UPSTREAM_PAUSED_MARKER: $server $name answered HTTP status $status: $paused paused for ${(pause + 999) / 1000} s")
     }
 
     companion object {

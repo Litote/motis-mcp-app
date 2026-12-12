@@ -102,6 +102,54 @@ export function ambiguity(result: CallToolResult): Ambiguity | null {
   return result.isError && value && Array.isArray(value.candidates) && value.candidates.length > 0 ? value : null;
 }
 
+/** The server of the data unavailable (overloaded, rate limited, unreachable), when the server says so (`_meta.unavailable`). */
+interface Unavailability {
+  // Transitous, or MOTIS for another server
+  server: string;
+  // the time the server asked to wait, when known
+  retryAfterSeconds?: number;
+}
+
+/** The server unavailable of the error [result]; null for another result. */
+export function unavailability(result: CallToolResult): Unavailability | null {
+  const value = (result._meta as { unavailable?: Unavailability } | undefined)?.unavailable;
+  return result.isError && value && typeof value.server === "string" ? value : null;
+}
+
+/** Wait before calling again a server unavailable that did not say for how long, in seconds. */
+export const DEFAULT_RETRY_SECONDS = 10;
+
+/** Calls made again by themselves after an unavailable server, for the same URL: then only by the button. */
+export const AUTOMATIC_RETRIES = 2;
+
+/**
+ * The server of the data unavailable, in the language of the page: called again by itself after the time it asked to
+ * wait ([automatic]), else by its button.
+ */
+function UnavailableServer({ value, automatic, onRetry }: Readonly<{ value: Unavailability; automatic: boolean; onRetry(): void }>) {
+  const wait = Math.max(1, Math.ceil(value.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS));
+  const [left, setLeft] = useState(wait);
+  useEffect(() => {
+    if (!automatic) return;
+    const deadline = Date.now() + wait * 1000;
+    const countdown = setInterval(() => setLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))), 1000);
+    const timer = setTimeout(onRetry, wait * 1000);
+    return () => {
+      clearInterval(countdown);
+      clearTimeout(timer);
+    };
+  }, [automatic, wait, onRetry]);
+  return (
+    <div className="tool-error viewer-unavailable" role="alert">
+      <p>{t("viewer.overloaded", { server: value.server })}</p>
+      {automatic && left > 0 && <p>{t("viewer.retryIn", { seconds: left })}</p>}
+      <button type="button" onClick={onRetry}>
+        {t("viewer.retry")}
+      </button>
+    </div>
+  );
+}
+
 /** The error of an ambiguous place, in the language of the page: its candidates to choose from. */
 function AmbiguousPlace({ value, onChoose }: Readonly<{ value: Ambiguity; onChoose(argument: string, text: string, place: string): void }>) {
   return (
@@ -328,6 +376,8 @@ export function Viewer() {
   const [lastCall, setLastCall] = useState<Call | null>(null);
   const call = lastCall?.view === name ? lastCall : null;
   const [running, setRunning] = useState(false);
+  // the calls made again by themselves after an unavailable server, by URL (see AUTOMATIC_RETRIES)
+  const retries = useRef<{ params: string; count: number }>({ params: "", count: 0 });
   // the call in progress: aborted by the next one, so that its result is not shown in another view
   const current = useRef<AbortController | null>(null);
   const calls = useRef(0);
@@ -399,6 +449,16 @@ export function Viewer() {
   useEffect(() => {
     if (view && mcp && params.toString() !== followed.current) void run(mcp, name, view, params);
   }, [mcp, name, view, params, run]);
+
+  // the call of the URL made again, after an unavailable server
+  const retry = useCallback(() => {
+    const { name: currentView, params: currentParams, mcp: server } = state.current;
+    const definition = VIEWS[currentView];
+    if (!server || !definition) return;
+    const key = currentParams.toString();
+    retries.current = { params: key, count: retries.current.params === key ? retries.current.count + 1 : 1 };
+    void run(server, currentView, definition, currentParams);
+  }, [run]);
 
   /**
    * The view shows the result of [tool] called with [args]: the share panel shares what the user changed in it and, in the
@@ -528,7 +588,13 @@ export function Viewer() {
       {call?.result.isError &&
         (() => {
           const ambiguous = ambiguity(call.result);
-          return ambiguous ? <AmbiguousPlace value={ambiguous} onChoose={choose} /> : <div className="tool-error">{resultText(call.result)}</div>;
+          if (ambiguous) return <AmbiguousPlace value={ambiguous} onChoose={choose} />;
+          const unavailable = unavailability(call.result);
+          if (unavailable) {
+            const retried = retries.current.params === call.params ? retries.current.count : 0;
+            return <UnavailableServer key={call.id} value={unavailable} automatic={retried < AUTOMATIC_RETRIES} onRetry={retry} />;
+          }
+          return <div className="tool-error">{resultText(call.result)}</div>;
         })()}
       {call && !call.result.isError && (
         <Suspense fallback={loader}>
