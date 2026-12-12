@@ -60,7 +60,7 @@ On Mastodon (and the other sites reading [Open Graph](https://ogp.me/)), the lin
 
 - a departures board, a journey: its image (`/img/departures.png?…&layout=card`, `/img/journey.png?…`) at the time of
   the post, rounded to 5 minutes (or at the `time` of the URL, when it is an instant; for a journey, a local `time`
-  too, read in the time zone of its origin);
+  too, read in the time zone of its origin), dark when the URL asks the dark theme (`theme=dark`);
 - the other views, a board without stop, a journey without its two places, a name in a script the images cannot draw
   (Chinese, Arabic…), a server without the native library of the images: the image of the site, for now.
 
