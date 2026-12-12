@@ -137,13 +137,15 @@ export function toChatMessages(messages: readonly ThreadMessage[]): ChatMessage[
 }
 
 /**
- * The last question of [chat] alone. For the model in the browser, trained on single questions: given an earlier
- * exchange, even as text only, it repeated its tool for the next question (departures again for a journey asked after
- * departures), and answered in the language of the earlier questions.
+ * [chat] with the content of its tool results cut by [liteResult] to the [BROWSER_PROFILE], as the model in the browser
+ * was trained on: the earlier exchanges kept, for the follow-up questions ("and the way back?").
  */
-export function lastQuestion(chat: readonly ChatMessage[]): ChatMessage[] {
-  const last = chat.findLastIndex((message) => message.role === "user");
-  return last < 0 ? [...chat] : chat.slice(last);
+export function liteHistory(chat: readonly ChatMessage[]): ChatMessage[] {
+  return chat.map((message) =>
+    message.role === "tool" && typeof message.content === "string"
+      ? { ...message, content: liteResult(message.content, BROWSER_PROFILE) }
+      : message,
+  );
 }
 
 /** An assistant turn: text and tool call parts, in order, become assistant(tool_calls) + tool messages. */
@@ -237,7 +239,7 @@ function backend(settings: AgentSettings): Backend {
     return {
       tools: (mcp) => liteTools(modelTools(mcp), BROWSER_PROFILE),
       resultText: (result) => liteResult(resultText(result), BROWSER_PROFILE),
-      history: lastQuestion,
+      history: liteHistory,
       fallbacks: [],
       complete: streamBrowserChat,
     };

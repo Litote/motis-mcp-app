@@ -4,7 +4,7 @@
  * with: lite.ts BROWSER_PROFILE).
  */
 export const BROWSER_MODEL_REPO = "litote/LFM2.5-350M-motis-ONNX";
-export const BROWSER_MODEL_REVISION = "3342eaf803e65417aa1493012794113366746c11";
+export const BROWSER_MODEL_REVISION = "ceb3bff3258054eeefca6f0e985c951fa94d9b69";
 /** Its id in the model picker, apart from the models of OpenRouter. */
 export const BROWSER_MODEL = "browser/LFM2.5-350M-motis";
 /** Its name in the picker. */

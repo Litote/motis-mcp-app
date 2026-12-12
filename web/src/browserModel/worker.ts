@@ -20,6 +20,7 @@ import type { Template } from "@huggingface/jinja";
 // the runtime of ONNX served by the app (script-src 'self'), not by a CDN
 import ortMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
+import { cutLoop, endsInLoop } from "./loops";
 import { BROWSER_MODEL_REPO, BROWSER_MODEL_REVISION } from "./model";
 import type { FromWorker, ToWorker } from "./protocol";
 import { chatTemplate, renderPrefix, renderPrompt, type TemplateTokens } from "./template";
@@ -79,6 +80,12 @@ interface Prefix {
 const prefixes = new Map<string, Promise<Prefix>>();
 
 /**
+ * The penalty of the tokens already in the prompt or the output, the one recommended by Liquid AI for LFM2: without it,
+ * the model looped on a time ("um 10:43 Uhr um 10:43 Uhr…") until the token limit.
+ */
+const REPETITION_PENALTY = 1.05;
+
+/**
  * The state of the model after [text]: a generation of one token, its cache kept. On the CPU: generate replaces the
  * entries of the cache it is given and frees those on the GPU; then each request starts from this one.
  */
@@ -124,6 +131,7 @@ async function complete(id: number, messages: ChatMessage[], tools: ChatTool[], 
     callback_function: (text: string) => {
       output += text;
       post({ type: "delta", id, output });
+      if (endsInLoop(output)) stopper.interrupt();
     },
   });
   try {
@@ -132,11 +140,12 @@ async function complete(id: number, messages: ChatMessage[], tools: ChatTool[], 
       ...(past ? { past_key_values: past } : {}),
       max_new_tokens: maxTokens,
       do_sample: false,
+      repetition_penalty: REPETITION_PENALTY,
       streamer,
       stopping_criteria: stopper,
     })) as Tensor;
     const generated = (sequences.tolist()[0] as bigint[]).slice(ids.length).map(Number);
-    return tokenizer.decode(generated, { skip_special_tokens: false });
+    return cutLoop(tokenizer.decode(generated, { skip_special_tokens: false }));
   } finally {
     stoppers.delete(id);
     // kept by generate when given: its tensors on the GPU (the state at the end), not those of the prefix (CPU)
