@@ -11,13 +11,17 @@ import { ThemeButton } from "../ThemeButton";
 import { CopyButton, RESIZE_MESSAGE, pageUrl } from "./Viewer";
 import { VIEWS } from "./views";
 
-/** The text of [key], its `{name}` placeholders replaced by the elements of [parts] (code, links…). */
+/**
+ * The text of [key], its `{name}` placeholders replaced by the elements of [parts] (code, links…). Each piece is its own
+ * key: a placeholder appears once in a text, and so does each text between two of them.
+ */
 export function rich(key: MessageKey, parts: Record<string, ReactNode>): ReactNode {
   return t(key)
     .split(/(\{\w+\})/)
-    .map((piece, index) => {
+    .filter((piece) => piece !== "")
+    .map((piece) => {
       const name = /^\{(\w+)\}$/.exec(piece)?.[1];
-      return <Fragment key={index}>{name && name in parts ? parts[name] : piece}</Fragment>;
+      return <Fragment key={piece}>{name && name in parts ? parts[name] : piece}</Fragment>;
     });
 }
 
@@ -40,15 +44,17 @@ const ROWS: { view: string; shows: MessageKey; args: Argument[]; more?: boolean 
 /** The arguments of a row: `stop (or stopId), time, …`, a note in parentheses after the argument it is about. */
 function argumentList(args: Argument[], more: boolean | undefined): ReactNode {
   const items: ReactNode[] = [];
-  args.forEach((arg, index) => {
+  // the key of an item: the argument, the alternative or the note, each one once in a row
+  for (const arg of args) {
     if (typeof arg === "string") {
       if (items.length > 0) items.push(", ");
-      items.push(<code key={index}>{arg}</code>);
+      items.push(<code key={arg}>{arg}</code>);
+    } else if ("or" in arg) {
+      items.push(<Fragment key={`or ${arg.or}`}> ({rich("embedHelp.or", { parameter: code(arg.or) })})</Fragment>);
     } else {
-      const note = "or" in arg ? rich("embedHelp.or", { parameter: code(arg.or) }) : t(arg.note);
-      items.push(<Fragment key={index}> ({note})</Fragment>);
+      items.push(<Fragment key={arg.note}> ({t(arg.note)})</Fragment>);
     }
-  });
+  }
   if (more) items.push("…");
   return items;
 }
