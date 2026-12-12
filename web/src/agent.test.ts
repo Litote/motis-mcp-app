@@ -126,6 +126,10 @@ describe("questionContext", () => {
     expect(questionContext(new Date(), null)).not.toContain("Bellecour");
   });
 
+  it("tells the days of today and tomorrow", () => {
+    expect(questionContext(new Date("2026-12-12T12:00:00Z"), null)).toContain("Today: Saturday 2026-12-12, tomorrow: Sunday 2026-12-13.");
+  });
+
   it("gives the position of the user when shared", () => {
     const context = questionContext(new Date(), { lat: 45.760512, lon: 4.859734, accuracy: 35.4 });
     expect(context).toContain("Current position of the user: 45.7605,4.8597 (accuracy 35 m).");

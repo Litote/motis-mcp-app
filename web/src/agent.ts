@@ -67,8 +67,11 @@ export function questionContext(
 ): string {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // the language of the interface: that of the answer when the question has no words of a language (two city names)
+  // the days told: a small model does not reckon them from the UTC time ("tomorrow")
   const parts = [
-    `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}). Language of the user interface: ${lang}.`,
+    `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}). ` +
+      `Today: ${localDay(now, timeZone)}, tomorrow: ${localDay(new Date(now.getTime() + 86_400_000), timeZone)}. ` +
+      `Language of the user interface: ${lang}.`,
   ];
   if (position) {
     parts.push(
@@ -80,6 +83,11 @@ export function questionContext(
   const viewContexts = viewContextTexts();
   if (viewContexts.length) parts.push("Context from the views the user interacted with:\n" + viewContexts.join("\n"));
   return `[${parts.join("\n")}]`;
+}
+
+/** The day of [date] in [timeZone]: "Saturday 2026-12-12". */
+function localDay(date: Date, timeZone: string): string {
+  return `${date.toLocaleDateString("en-US", { weekday: "long", timeZone })} ${date.toLocaleDateString("sv", { timeZone })}`;
 }
 
 /** [chat] with [context] before the text of its last user message (the earlier ones as they were written). */
