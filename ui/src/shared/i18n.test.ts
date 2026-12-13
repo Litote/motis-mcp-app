@@ -65,6 +65,8 @@ describe("i18n", () => {
     expect(validLocale("de-DE")).toBe("de-DE");
     expect(validLocale("not a locale")).toBeUndefined();
     expect(validLocale("")).toBeUndefined();
+    expect(validLocale("POSIX")).toBeUndefined();
+    expect(validLocale("C.UTF-8")).toBeUndefined();
     vi.stubGlobal("navigator", { language: "fr-CA" });
     setLocale("pl_PL");
     expect(hostLocale()).toBe("pl-PL");

@@ -22,11 +22,12 @@ let givenLocale: string | undefined;
 
 /**
  * BCP 47 tag of the locale [tag], undefined when it is not one: the POSIX form of some hosts (`en_US`, `pl_PL.UTF-8`)
- * written with a hyphen, without its encoding nor modifier. Intl throws a RangeError on an invalid tag.
+ * written with a hyphen, without its encoding nor modifier; none for the POSIX locale (`C`, `POSIX`), which is no
+ * language but would pass as one (`posix`). Intl throws a RangeError on an invalid tag.
  */
 export function validLocale(tag: string | null | undefined): string | undefined {
   const bcp47 = tag?.split(/[.@]/)[0]?.trim().replaceAll("_", "-");
-  if (!bcp47) return undefined;
+  if (!bcp47 || /^(c|posix)$/i.test(bcp47)) return undefined;
   try {
     return Intl.getCanonicalLocales(bcp47)[0];
   } catch {
