@@ -82,6 +82,11 @@ export interface ViewHandlers {
   /** Called when the view goes fullscreen or back inline (the document has `data-display-mode` set already). */
   displayModeChanged?(mode: McpUiDisplayMode): void;
   /**
+   * The view fills the height given by its page (/v) when inline, its map taking what its other panels leave (style.css,
+   * `data-fill-page`): the views of a map. The other views keep the height of their content.
+   */
+  fillsPage?: boolean;
+  /**
    * Loads again what the view shows, for the current time (refresh button of the header, shown once a result is rendered
    * when given). The errors are reported in the status bar by the tool calls.
    */
@@ -147,9 +152,30 @@ function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
   if (ctx.displayMode) setDisplayMode(ctx.displayMode, handlers);
   if (PAGE_CONTEXT_KEY in ctx) onPage = ctx[PAGE_CONTEXT_KEY] === true;
   if (FORM_HIDDEN_CONTEXT_KEY in ctx) formHidden = ctx[FORM_HIDDEN_CONTEXT_KEY] === true;
+  if (ctx.containerDimensions) pageHeight = "height" in ctx.containerDimensions ? ctx.containerDimensions.height : undefined;
+  updateFillPage(handlers);
   updateFormButton();
   updateShare();
   sendShared();
+}
+
+/** Height given by the host to the view (containerDimensions.height): on its page, the one of the window. */
+let pageHeight: number | undefined;
+
+/**
+ * On its page, a view filling it ([ViewHandlers.fillsPage]) is at least as high as the height given by the page: the
+ * view of a map fills the window, its map taking the height left (style.css). Not in the chat, which gives a maximum
+ * height only, nor embedded in another site.
+ */
+function updateFillPage(handlers: ViewHandlers): void {
+  const root = document.documentElement;
+  if (handlers.fillsPage && onPage && pageHeight) {
+    root.dataset.fillPage = "true";
+    root.style.setProperty("--page-height", `${pageHeight}px`);
+  } else {
+    delete root.dataset.fillPage;
+    root.style.removeProperty("--page-height");
+  }
 }
 
 /** Current theme of the document (set by the host, or by the system preference). */

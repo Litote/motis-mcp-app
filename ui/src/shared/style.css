@@ -84,6 +84,21 @@
   min-height: 0;
 }
 
+/* on its page (/v), a view of a map fills the height of the window given by the page (app.ts, updateFillPage), its map
+   taking the height left by its other panels; taller when they need it */
+:root[data-fill-page]:not([data-display-mode="fullscreen"]) main {
+  min-height: var(--page-height);
+}
+
+:root[data-fill-page]:not([data-display-mode="fullscreen"]) #content,
+:root[data-fill-page]:not([data-display-mode="fullscreen"]) .map {
+  flex: 1;
+}
+
+:root[data-fill-page]:not([data-display-mode="fullscreen"]) .map {
+  min-height: var(--map-height);
+}
+
 /* fullscreen: the status floats over the bottom of the view, not to move the panels (and resize the maps) while loading */
 :root[data-display-mode="fullscreen"] #status:not([hidden]) {
   position: fixed;
