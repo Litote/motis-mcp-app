@@ -90,11 +90,11 @@ export function EmbedHelp() {
     `  src="${departures}&embed=1&lang=${lang}"`,
     `  title="${t("embedHelp.frameTitle", { stop })}"`,
     '  width="100%" height="600" style="border: 0"',
-    '  loading="lazy"></iframe>',
+    '  allowfullscreen loading="lazy"></iframe>',
   ].join("\n");
   const resize = [
     `<iframe id="departures" src="${departures}&embed=1"`,
-    `  title="${t("viewer.view.departures")}" width="100%" height="600" style="border: 0"></iframe>`,
+    `  title="${t("viewer.view.departures")}" width="100%" height="600" style="border: 0" allowfullscreen></iframe>`,
     "<script>",
     '  window.addEventListener("message", (event) => {',
     `    if (event.origin !== "${origin}" || event.data?.type !== "${RESIZE_MESSAGE}") return;`,

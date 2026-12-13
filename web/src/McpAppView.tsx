@@ -37,6 +37,11 @@ export interface McpAppViewProps {
   formHidden?: boolean;
   /** On its page, the view asks the page to show its form again. */
   onShowForm?(): void;
+  /**
+   * Embedded in another site (an iframe), the page of the view outside the site: fullscreen fills the screen (Fullscreen
+   * API) rather than the frame, or opens this page in a new tab when the site does not allow it (no `allowfullscreen`).
+   */
+  embeddedFullPageUrl?: string;
 }
 
 /** Host context key of a view on its own page (PAGE_CONTEXT_KEY of ui/src/shared/app.ts). */
@@ -214,6 +219,7 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
   const fullscreenRef = useRef(false);
   const bridgeRef = useRef<AppBridge | undefined>(undefined);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
   // The view is set up once per tool call: the props of a completed call do not change
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -223,13 +229,37 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
   /** Single path for every display mode change: the view is told the mode, then its new dimensions. */
   const setDisplayMode = useCallback((value: boolean) => {
     if (fullscreenRef.current === value) return;
+    const fullPage = propsRef.current.embeddedFullPageUrl;
+    if (value && fullPage !== undefined && !document.fullscreenEnabled) {
+      // embedded, fullscreen in the frame only fills the frame: the page of the view in a tab rather, the view inline
+      window.open(fullPage, "_blank", "noopener,noreferrer");
+      return;
+    }
     fullscreenRef.current = value;
     setFullscreen(value);
     const iframe = iframeRef.current;
     // fullscreen, the frame fills the window (CSS): the inline height of the content is set back once inline
     if (iframe) iframe.style.height = value ? "" : (iframe.dataset.inlineHeight ?? "");
     void bridgeRef.current?.sendHostContextChange({ displayMode: value ? "fullscreen" : "inline" });
+    if (fullPage === undefined) return;
+    // embedded, the view fills the screen, not only the frame (the click in the view activates this page too)
+    if (value) {
+      viewRef.current?.requestFullscreen().catch(() => {
+        setDisplayMode(false);
+        window.open(fullPage, "_blank", "noopener,noreferrer");
+      });
+    } else if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
   }, []);
+
+  // embedded, the screen left by the browser (its Escape key): the view back inline
+  useEffect(() => {
+    if (props.embeddedFullPageUrl === undefined) return;
+    const onChange = () => !document.fullscreenElement && setDisplayMode(false);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, [props.embeddedFullPageUrl, setDisplayMode]);
 
   // Fullscreen: Escape closes (when the focus is in the app; in the view, the view asks for inline mode itself), the
   // page behind does not scroll
@@ -295,7 +325,7 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
 
   if (error) return <div className="view-error">{t("view.unavailable", { error })}</div>;
   return (
-    <div className={fullscreen ? "view view-fullscreen" : "view"}>
+    <div ref={viewRef} className={fullscreen ? "view view-fullscreen" : "view"}>
       {fullscreen && (
         <button
           ref={closeRef}

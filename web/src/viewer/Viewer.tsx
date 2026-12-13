@@ -310,7 +310,7 @@ function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string
   const theme = useTheme();
   const link = permalink(origin, name, args, lang);
   const embedUrl = `${link}${link.includes("?") ? "&" : "?"}embed=1`;
-  const iframe = `<iframe src="${embedUrl}" title="${t(view.title)}" width="100%" height="600" style="border:0"></iframe>`;
+  const iframe = `<iframe src="${embedUrl}" title="${t(view.title)}" width="100%" height="600" style="border:0" allowfullscreen></iframe>`;
   const [altText, setAltText] = useState<string | null>(null);
   // the text of the image calls the tool again: only once the panel is opened
   const [open, setOpen] = useState(initiallyOpen);
@@ -636,6 +636,10 @@ export function Viewer() {
   const loading = !call && !error && (running || (!mcp && expectsCall(view, params)));
   const loader = <output className="view view-loading" aria-label={t("viewer.running")} />;
 
+  // the page of the same URL, without embed
+  const fullParams = new URLSearchParams(params);
+  fullParams.delete("embed");
+  const fullPageUrl = pageUrl(name, fullParams);
   const viewPart = (
     <>
       {error && <p className="message-error">{error}</p>}
@@ -665,6 +669,7 @@ export function Viewer() {
             onShared={follow}
             formHidden={formHidden}
             onShowForm={showForm}
+            embeddedFullPageUrl={embedded ? fullPageUrl : undefined}
           />
         </Suspense>
       )}
@@ -672,15 +677,11 @@ export function Viewer() {
   );
 
   if (embedded) {
-    // the page of the same URL, without embed
-    const fullParams = new URLSearchParams(params);
-    fullParams.delete("embed");
-    const full = pageUrl(name, fullParams);
     return (
       <div className="viewer viewer-embedded">
         {viewPart}
         <p className="viewer-credit">
-          <a href={full} target="_blank" rel="noreferrer">
+          <a href={fullPageUrl} target="_blank" rel="noreferrer">
             {t("viewer.creditSite", { site: title })} ↗
           </a>
           {source && (
