@@ -502,12 +502,16 @@ private fun decimal(value: Double): String =
  * Station names that are internal ids or notes of the provider, not names: the parking spots of Dott ("id_47388") and
  * of Lime ("updated", "Audit Feb 26", "August 1.9k missing pins", "feb' 4 routific 2", "name 12"...) in Paris.
  */
-private val RAW_STATION_NAME =
-    Regex(
-        "^(id_|updated$|(new |add )?name \\d+$|pp[ _]\\d*|like scooters)|audit|routific|automated report|missing pins|merged lat|" +
-            "settings update|emilia|suggested adds",
-        RegexOption.IGNORE_CASE,
-    )
+private val RAW_STATION_NAMES =
+    listOf("^id_", "^updated$", "^(new |add )?name \\d+$", "^pp[ _]", "^like scooters").map { Regex(it, RegexOption.IGNORE_CASE) }
+
+/** Words of the internal notes of Lime used as station names, anywhere in the name. */
+private val RAW_STATION_NAME_WORDS =
+    listOf("audit", "routific", "automated report", "missing pins", "merged lat", "settings update", "emilia", "suggested adds")
+
+/** The station name [name] is an internal id or note of the provider (see [RAW_STATION_NAMES]). */
+internal fun isRawStationName(name: String): Boolean =
+    RAW_STATION_NAMES.any { it.containsMatchIn(name) } || RAW_STATION_NAME_WORDS.any { name.contains(it, ignoreCase = true) }
 
 /** Tag of the internal category of a parking spot before its address, in the names of Lime: "*MAIRIE* - 4 RUE BALARD". */
 private val STATION_NAME_TAG = Regex("^\\*[^*]+\\*\\s*-\\s*")
@@ -549,7 +553,7 @@ fun MapClient.RentalsResponseBody.toDto(title: String, bbox: BoundingBox?, dropE
                     lon = s.lon,
                     providerId = s.providerId,
                     address = s.address?.trim()?.ifBlank { null },
-                    unnamed = RAW_STATION_NAME.containsMatchIn(s.name.trim()),
+                    unnamed = isRawStationName(s.name.trim()),
                     vehiclesAvailable = s.numVehiclesAvailable,
                     docksAvailable = s.vehicleDocksAvailable.values.takeIf { it.isNotEmpty() }?.sum(),
                     distanceKm = bbox?.let { distanceKm(it.centerLat, it.centerLon, s.lat, s.lon) },

@@ -213,7 +213,9 @@ function providerNames(result: RentalsResult): Map<string, string> {
 }
 
 function stationHtml(s: Station, names: Map<string, string>): string {
-  const address = s.unnamed && !s.address ? addresses.get(s.id) : s.unnamed ? undefined : s.address;
+  // the address under the name: the one found on click when the station is named by its provider, the one of the feed
+  // when the station has a real name (an unnamed station with an address is named by it)
+  const address = s.unnamed ? (s.address ? undefined : addresses.get(s.id)) : s.address;
   return (
     `<strong>${esc(stationName(s, names))}</strong>` +
     (address ? `<br>${esc(address)}` : "") +
