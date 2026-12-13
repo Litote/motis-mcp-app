@@ -105,9 +105,9 @@ variable "timeout_seconds" {
 }
 
 variable "reserved_concurrency" {
-  description = "Max concurrent executions, bounding the load on MOTIS and the cost. -1: no reservation (account limit)."
+  description = "Max concurrent executions, bounding the load on MOTIS and the cost. -1: no reservation (account limit). A page opening several views at once on cold instances (a cold start each, ~600 ms) reached 10: a request beyond is throttled (429)."
   type        = number
-  default     = 10
+  default     = 30
 }
 
 variable "rate_limit_per_minute" {

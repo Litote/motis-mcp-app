@@ -32,11 +32,41 @@ export interface ViewResource {
 
 let server: Promise<McpServer> | undefined;
 
+/** Pauses before each new try of a request throttled by the Lambda (429), in ms, without a `Retry-After`. */
+const THROTTLE_RETRY_DELAYS = [300, 1_000, 2_500];
+/** Longest pause asked by a `Retry-After` that is waited for: beyond, the 429 is given back. */
+const MAX_RETRY_AFTER_MS = 5_000;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * [fetch] trying again a request answered by a 429: the Lambda throttled it (its reserved concurrency reached, by a
+ * burst of cold starts, e.g. several views of a page opening their connection at once), so it did not run and sending
+ * it again is safe. The MCP endpoint answers no 429 of its own (its rate limit gives tool errors).
+ */
+export function retryingFetch(
+  fetchImpl: typeof fetch = (input, init) => fetch(input, init),
+  delays: readonly number[] = THROTTLE_RETRY_DELAYS,
+  sleep: (ms: number) => Promise<void> = wait,
+): typeof fetch {
+  const send = async (input: Parameters<typeof fetch>[0], init: RequestInit | undefined, attempt: number): Promise<Response> => {
+    const response = await fetchImpl(input, init);
+    if (response.status !== 429 || attempt >= delays.length || init?.signal?.aborted) return response;
+    const retryAfter = Number(response.headers.get("retry-after")) * 1000;
+    const delay = retryAfter > 0 ? retryAfter : delays[attempt];
+    if (delay > MAX_RETRY_AFTER_MS) return response;
+    await response.body?.cancel();
+    await sleep(delay);
+    return send(input, init, attempt + 1);
+  };
+  return (input, init) => send(input, init, 0);
+}
+
 export function connectMcp(): Promise<McpServer> {
   server ??= (async () => {
     const { mcpUrl } = await loadConfig();
     const client = new Client(IMPLEMENTATION);
-    await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl)));
+    await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl), { fetch: retryingFetch() }));
     const [{ tools }, { resources }] = await Promise.all([client.listTools(), client.listResources()]);
     return {
       client,

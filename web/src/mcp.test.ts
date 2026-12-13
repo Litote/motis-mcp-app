@@ -138,3 +138,55 @@ describe("toolUiResourceUri", () => {
     expect(() => toolUiResourceUri(tool("x", { ui: { resourceUri: "https://evil" } }))).toThrow("Invalid UI resource URI");
   });
 });
+
+describe("retryingFetch", () => {
+  const throttled = (headers?: Record<string, string>) => new Response("Rate Exceeded.", { status: 429, headers });
+
+  it("sends again a request throttled by the Lambda, after a pause", async () => {
+    const { retryingFetch } = await import("./mcp");
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(throttled()).mockResolvedValueOnce(throttled()).mockResolvedValue(new Response("ok"));
+    const sleep = vi.fn(async () => {});
+
+    const response = await retryingFetch(fetchImpl, [10, 20, 30], sleep)("https://mcp.example/mcp", { method: "POST", body: "{}" });
+
+    expect(await response.text()).toBe("ok");
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl.mock.calls[2]).toEqual(["https://mcp.example/mcp", { method: "POST", body: "{}" }]);
+    expect(sleep.mock.calls).toEqual([[10], [20]]);
+  });
+
+  it("gives back the 429 after the last try", async () => {
+    const { retryingFetch } = await import("./mcp");
+    const fetchImpl = vi.fn<typeof fetch>(async () => throttled());
+
+    const response = await retryingFetch(fetchImpl, [1, 1], async () => {})("https://mcp.example/mcp");
+
+    expect(response.status).toBe(429);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it("waits the pause of a Retry-After, but not a long one", async () => {
+    const { retryingFetch } = await import("./mcp");
+    const sleep = vi.fn(async () => {});
+    const short = vi.fn<typeof fetch>().mockResolvedValueOnce(throttled({ "retry-after": "2" })).mockResolvedValue(new Response("ok"));
+    const long = vi.fn<typeof fetch>(async () => throttled({ "retry-after": "60" }));
+
+    expect((await retryingFetch(short, [10], sleep)("https://mcp.example/mcp")).status).toBe(200);
+    expect(sleep.mock.calls).toEqual([[2000]]);
+    expect((await retryingFetch(long, [10], sleep)("https://mcp.example/mcp")).status).toBe(429);
+    expect(long).toHaveBeenCalledOnce();
+  });
+
+  it("does not try again another error, nor a cancelled request", async () => {
+    const { retryingFetch } = await import("./mcp");
+    const failing = vi.fn<typeof fetch>(async () => new Response("", { status: 503 }));
+    const controller = new AbortController();
+    controller.abort();
+    const cancelled = vi.fn<typeof fetch>(async () => throttled());
+
+    expect((await retryingFetch(failing, [1])("https://mcp.example/mcp")).status).toBe(503);
+    expect((await retryingFetch(cancelled, [1])("https://mcp.example/mcp", { signal: controller.signal })).status).toBe(429);
+    expect(failing).toHaveBeenCalledOnce();
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+});
