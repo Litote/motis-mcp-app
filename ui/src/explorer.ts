@@ -106,7 +106,7 @@ function renderArea(data: AreaResult): void {
       ? ""
       : data.routes
           // the name in the title too: a long one is cut on a narrow screen
-          .map((r) => `<span data-route="${r.routeIdx}" title="${esc(`${modeLabel(r.mode)} · ${r.names.join(" / ")}`)}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train)}</span>`)
+          .map((r) => `<span data-route="${r.routeIdx}" title="${esc(modeLabel(r.mode) + " · " + r.names.join(" / "))}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train)}</span>`)
           .join("");
 
   if (data.kind === "routeDetails") renderRouteStops(data);
