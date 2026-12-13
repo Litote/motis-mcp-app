@@ -212,10 +212,18 @@ function providerNames(result: RentalsResult): Map<string, string> {
   return new Map(result.providers.map((p) => [p.id, p.name]));
 }
 
+/**
+ * Address shown under the name of a station: the one of the feed when the station has a real name, the one found on
+ * click when it is named by its provider (an unnamed station with an address is named by it).
+ */
+function addressUnderName(s: Station): string | null | undefined {
+  if (!s.unnamed) return s.address;
+  if (s.address) return undefined;
+  return addresses.get(s.id);
+}
+
 function stationHtml(s: Station, names: Map<string, string>): string {
-  // the address under the name: the one found on click when the station is named by its provider, the one of the feed
-  // when the station has a real name (an unnamed station with an address is named by it)
-  const address = s.unnamed ? (s.address ? undefined : addresses.get(s.id)) : s.address;
+  const address = addressUnderName(s);
   return (
     `<strong>${esc(stationName(s, names))}</strong>` +
     (address ? `<br>${esc(address)}` : "") +
