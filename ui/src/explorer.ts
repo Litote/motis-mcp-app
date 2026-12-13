@@ -89,7 +89,9 @@ back.addEventListener("click", () => {
 });
 
 function renderArea(data: AreaResult): void {
-  title.textContent = data.title;
+  // a line: its mode in the language of the view, not the one of the title written for the model (HIGHSPEED_RAIL AVE)
+  const line = data.kind === "routeDetails" ? data.routes[0] : undefined;
+  title.textContent = line ? `${modeLabel(line.mode)} ${line.names.join(" / ")}` : data.title;
   subtitle.textContent =
     `${t("explorer.stops", { count: data.totalStops })} · ${t("explorer.routes", { count: data.totalRoutes })}` +
     (data.stops.length < data.totalStops ? ` ${t("explorer.stopsShown", { count: data.stops.length })}` : "") +
@@ -103,7 +105,8 @@ function renderArea(data: AreaResult): void {
     data.kind === "routeDetails"
       ? ""
       : data.routes
-          .map((r) => `<span data-route="${r.routeIdx}" title="${esc(modeLabel(r.mode))}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train)}</span>`)
+          // the name in the title too: a long one is cut on a narrow screen
+          .map((r) => `<span data-route="${r.routeIdx}" title="${esc(`${modeLabel(r.mode)} · ${r.names.join(" / ")}`)}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train)}</span>`)
           .join("");
 
   if (data.kind === "routeDetails") renderRouteStops(data);

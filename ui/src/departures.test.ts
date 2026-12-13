@@ -1186,6 +1186,31 @@ describe("departures view", () => {
       expect(document.querySelector("button[data-action=arrivals]")).not.toBeNull();
     });
 
+    it("shows one board at a time on a phone, a button switching them without asking them again", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      app.answer({ ...board(), arriveBy: true });
+      await fullscreen(app, "fullscreen");
+      const calls = app.callServerTool.mock.calls.length;
+      const boards = $(".boards");
+      expect(boards.dataset.shown).toBe("departures");
+      expect(columns().map((c) => (c as HTMLElement).dataset.direction)).toEqual(["departures", "arrivals"]);
+      expect($("button[data-board-switch=departures]").getAttribute("aria-pressed")).toBe("true");
+
+      $("button[data-board-switch=arrivals]").click();
+      expect(boards.dataset.shown).toBe("arrivals");
+      expect($("button[data-board-switch=arrivals]").getAttribute("aria-pressed")).toBe("true");
+      expect($("button[data-board-switch=departures]").getAttribute("aria-pressed")).toBe("false");
+      expect(app.callServerTool.mock.calls.length).toBe(calls);
+
+      // kept when the boards are drawn again
+      app.answer(board(), { ...board(), arriveBy: true });
+      $("button[data-action=next]").click();
+      await flush();
+      expect($(".boards").dataset.shown).toBe("arrivals");
+      $("button[data-board-switch=departures]").click();
+    });
+
     it("filters the departures by the destination chosen, even entered from the arrivals", async () => {
       const app = await loadView("departures");
       await app.toolResult({ stopId: "S1", arriveBy: true }, { ...board(), arriveBy: true });

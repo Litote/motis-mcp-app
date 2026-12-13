@@ -28,6 +28,8 @@ let tabs: StationTab[] = [];
 let activeTab: StationTab | null = null;
 /** Fullscreen: board of the other direction (the arrivals of a departures board...), shown beside the board. */
 let opposite: DeparturesResult | null = null;
+/** Fullscreen on a phone: the board shown of the two, the other one a button away (no room for both). */
+let narrowShown: "departures" | "arrivals" = "departures";
 /** Fullscreen: trip opened from the boards, shown in a panel beside them (null while loading). */
 let panelTrip: TripResult | null = null;
 /** Fullscreen: id of the trip of the panel, loaded or loading; null when the panel is closed. */
@@ -458,13 +460,13 @@ function renderBoard(data: DeparturesResult): void {
   const columns = boards
     .map(
       (b, i) => `
-      <section class="board-column" data-board="${i}">
+      <section class="board-column" data-board="${i}" data-direction="${b.arriveBy ? "arrivals" : "departures"}">
         ${boards.length > 1 ? `<h2 class="board-head">${direction(b)}</h2>` : ""}
         <div class="board-scroll">${boardHtml(b)}</div>
       </section>`,
     )
     .join("");
-  renderToolbarAnd(data, boards, `<div class="boards" style="grid-template-columns: ${boardTracks(boards.length)}">${columns}${tripPanel()}</div>`);
+  renderToolbarAnd(data, boards, `<div class="boards" data-shown="${narrowShown}" style="grid-template-columns: ${boardTracks(boards.length)}">${columns}${tripPanel()}</div>`);
   mountCountryBoards(content);
   placeTrains();
 }
@@ -569,7 +571,10 @@ function boardTable(
 function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], board: string): void {
   const directions =
     boards.length > 1
-      ? ""
+      ? `<div class="segmented board-switch" role="group">
+        <button type="button" data-board-switch="departures" aria-pressed="${narrowShown === "departures"}">${t("departures.departures")}</button>
+        <button type="button" data-board-switch="arrivals" aria-pressed="${narrowShown === "arrivals"}">${t("departures.arrivals")}</button>
+      </div>`
       : `<div class="segmented" role="group">
         <button type="button" data-action="departures" aria-pressed="${!data.arriveBy}">${t("departures.departures")}</button>
         <button type="button" data-action="arrivals" aria-pressed="${data.arriveBy}">${t("departures.arrivals")}</button>
@@ -614,6 +619,20 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
         // the station chosen for the departures is not where the arrivals come from: chosen again among theirs
         destinationsByTab.clear();
         void reload({ arriveBy: action === "arrivals", via: undefined, pageCursor: undefined }, false, tabPanel());
+      }
+    }),
+  );
+  // fullscreen on a phone: the other board shown, both already loaded
+  content.querySelectorAll<HTMLButtonElement>(".tab-panel button[data-board-switch]").forEach((button) =>
+    button.addEventListener("click", () => {
+      narrowShown = button.dataset.boardSwitch === "arrivals" ? "arrivals" : "departures";
+      content.querySelectorAll<HTMLButtonElement>(".tab-panel button[data-board-switch]").forEach((other) =>
+        other.setAttribute("aria-pressed", String(other === button)),
+      );
+      const shown = content.querySelector<HTMLElement>(".boards");
+      if (shown) {
+        shown.dataset.shown = narrowShown;
+        shown.scrollTop = 0;
       }
     }),
   );
@@ -981,11 +1000,12 @@ style.textContent = `
   .clock { font-size: var(--font-text-sm-size); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   /* fullscreen: the departures and the arrivals side by side, in bigger type, each scrolling on its own; the trip
-     opened beside them; on a phone, one below the other, the trip first */
+     opened beside them; on a phone, one board at a time (a button switching them), the trip above it */
   :root[data-display-mode="fullscreen"] .clock { font-size: 20px; font-weight: 700; }
   .boards { display: grid; gap: 10px; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   .board-column { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
   .board-head { margin: 0; font-size: var(--font-heading-sm-size); font-weight: 600; }
+  .board-switch { display: none; }
   .board-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
   .board-scroll > * { flex: none; }
   .board-scroll > p, .board-scroll > h3 { margin: 0; }
@@ -1000,6 +1020,13 @@ style.textContent = `
     :root[data-display-mode="fullscreen"] .boards { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none;
       grid-auto-rows: max-content; overflow-y: auto; }
     :root[data-display-mode="fullscreen"] .board-scroll { overflow: visible; }
+    /* no room for both boards: one of them, the other one a button away */
+    :root[data-display-mode="fullscreen"] .board-switch { display: inline-flex; }
+    :root[data-display-mode="fullscreen"] .board-head { display: none; }
+    .boards[data-shown="departures"] .board-column[data-direction="arrivals"],
+    .boards[data-shown="arrivals"] .board-column[data-direction="departures"] { display: none; }
+    /* the destination filters the departures only */
+    :root[data-display-mode="fullscreen"] .tab-panel:has(.boards[data-shown="arrivals"]) select.destination { visibility: hidden; }
     .trip-panel { order: -1; overflow: visible; }
   }
   ${countryBoardsCss}
