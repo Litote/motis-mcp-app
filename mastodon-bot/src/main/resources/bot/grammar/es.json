@@ -1,0 +1,24 @@
+{
+  "language": "es",
+  "departures": ["salidas", "próximas salidas", "salida", "horarios"],
+  "arrivals": ["llegadas", "próximas llegadas"],
+  "from": ["de", "desde", "del"],
+  "to": ["a", "hasta", "hacia", "al"],
+  "at": ["a las", "a la", "sobre las", "hacia las", "desde las"],
+  "arriveBy": ["llegada antes de las", "llegar antes de las", "llegada a las", "llegar a las", "antes de las"],
+  "departAt": ["salida a las", "salir a las", "después de las"],
+  "hourSuffixes": ["horas"],
+  "today": ["hoy", "esta mañana", "esta tarde", "esta noche"],
+  "tomorrow": ["mañana", "mañana por la mañana", "mañana por la tarde"],
+  "dayAfterTomorrow": ["pasado mañana"],
+  "help": ["ayuda", "help", "?"],
+  "messages": {
+    "help": "Pídeme salidas o un trayecto, por ejemplo «salidas Madrid Atocha» o «Madrid → Toledo mañana 8:00».",
+    "departures": "Salidas · {stop}",
+    "arrivals": "Llegadas · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "No he podido responder: {message}",
+    "error": "Lo siento, no he podido responder ahora. Inténtalo más tarde.",
+    "tooMany": "Demasiadas solicitudes por ahora: inténtalo dentro de una hora."
+  }
+}

@@ -140,11 +140,23 @@ class SharedImages(
             "departures" to
                 View(
                     "departures",
-                    image = { d -> DeparturesImage(
-                            departures(d.result),
+                    localTime = true,
+                    image = { d ->
+                        val departures = departures(d.result)
+                        // a local time of the URL: in the time zone of the stop, as the tool reads it
+                        val asked =
+                            if (d.parameters["at"] != null) {
+                                null
+                            } else {
+                                localTime(d.parameters)?.let { time ->
+                                    time.atZone(departures.stop.tz?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC).toInstant()
+                                }
+                            }
+                        DeparturesImage(
+                            departures,
                             d.layout,
                             d.messages,
-                            d.at,
+                            asked ?: d.at,
                             site,
                             dataSource(d.messages),
                             maxRows = departuresRows(d.parameters, d.layout),
@@ -175,7 +187,7 @@ class SharedImages(
                             buildMap {
                                 stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
                                 stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
-                                at?.let { put("time", JsonPrimitive(it.toString())) }
+                                (at?.toString() ?: localTime(parameters)?.toString())?.let { put("time", JsonPrimitive(it)) }
                                 // more departures than drawn: the board of a railway station (SNCF, DB...) draws only its
                                 // trains, its buses and metros (most of the departures of a big station) left out
                                 put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
@@ -258,13 +270,32 @@ class SharedImages(
     }
 
     /**
-     * The image (`png`) or text alternative (`txt`) of [view] for the URL [parameters], in the language of their `lang`
-     * (English by default): only the URL chooses the image, the key of its cache (not Accept-Language).
+     * An image of a result and its text alternative, to attach to a post (e.g. a reply of the Mastodon bot): one call
+     * of the tool for both.
      */
-    suspend fun answer(view: String, extension: String, parameters: Parameters): Answer {
-        val shared = views[view]
-        if (shared == null || extension !in setOf("png", "txt")) return Answer.text(HttpStatusCode.NotFound, "Not found")
-        if (extension == "png" && resvg == null) return Answer.text(HttpStatusCode.ServiceUnavailable, "Images are not available on this server")
+    sealed interface Attachment {
+        /** The text alternative of the result, or the error of the tool or of the request. */
+        val text: String
+
+        /** The PNG image [png] of the result, described by [text]. */
+        class Image(val png: ByteArray, override val text: String) : Attachment
+
+        /** A result that cannot be drawn (no resvg, or names in letters the fonts do not have): its text alternative. */
+        class Text(override val text: String) : Attachment
+
+        /** No result: the error of the request or of the tool, with the [status] of its HTTP answer. */
+        class Failure(val status: HttpStatusCode, override val text: String) : Attachment
+    }
+
+    /** A result to draw, or the answer of its error. */
+    private sealed interface Drawn {
+        class Ready(val image: SharedImage, val cacheSeconds: Int) : Drawn
+
+        class Failed(val answer: Answer) : Drawn
+    }
+
+    /** Calls the tool of [shared] with the arguments of [parameters], and builds the image of its result. */
+    private suspend fun draw(shared: View, parameters: Parameters): Drawn {
         val image =
             try {
                 val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
@@ -279,13 +310,26 @@ class SharedImages(
                     first.takeIf { it.isError == true }
                         ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
                         ?: first
-                if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
+                if (result.isError == true) return Drawn.Failed(toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error))
                 shared.image(Drawing(result, parameters, layout, theme, messages, at ?: clock()))
             } catch (e: InvalidShareRequest) {
-                return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
+                return Drawn.Failed(Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS))
             }
         val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
-        val cache = if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
+        return Drawn.Ready(image, if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS)
+    }
+
+    /**
+     * The image (`png`) or text alternative (`txt`) of [view] for the URL [parameters], in the language of their `lang`
+     * (English by default): only the URL chooses the image, the key of its cache (not Accept-Language).
+     */
+    suspend fun answer(view: String, extension: String, parameters: Parameters): Answer {
+        val shared = views[view]
+        if (shared == null || extension !in setOf("png", "txt")) return Answer.text(HttpStatusCode.NotFound, "Not found")
+        if (extension == "png" && resvg == null) return Answer.text(HttpStatusCode.ServiceUnavailable, "Images are not available on this server")
+        val drawn = draw(shared, parameters)
+        if (drawn is Drawn.Failed) return drawn.answer
+        val (image, cache) = (drawn as Drawn.Ready).let { it.image to it.cacheSeconds }
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         // the image is drawn here (DeparturesImage) to check its texts: on the render dispatcher, as its rasterizing
         withContext(renderDispatcher) { image.undrawableText() }?.let {
@@ -300,12 +344,34 @@ class SharedImages(
                 cache,
             )
         }
+        return rasterize(view, image)?.let { Answer(HttpStatusCode.OK, ContentType.Image.PNG, it, cache) }
+            ?: Answer.text(HttpStatusCode.InternalServerError, "Rendering failed")
+    }
+
+    /**
+     * The image of [view] for [parameters] (as for [answer]) and its text alternative, from a single call of the tool;
+     * its text alternative only when it cannot be drawn.
+     */
+    suspend fun attachment(view: String, parameters: Parameters): Attachment {
+        val shared = views[view] ?: return Attachment.Failure(HttpStatusCode.NotFound, "Not found")
+        val image =
+            when (val drawn = draw(shared, parameters)) {
+                is Drawn.Failed -> return Attachment.Failure(drawn.answer.status, drawn.answer.text)
+                is Drawn.Ready -> drawn.image
+            }
+        val text = image.altText()
+        if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text)
+        return rasterize(view, image)?.let { Attachment.Image(it, text) } ?: Attachment.Text(text)
+    }
+
+    /** The PNG of [image], rasterized on the render dispatcher; null when the rendering fails or without resvg. */
+    private suspend fun rasterize(view: String, image: SharedImage): ByteArray? {
+        val renderer = resvg ?: return null
         return try {
-            val png = withContext(renderDispatcher) { resvg!!.png(image.svg()) }
-            Answer(HttpStatusCode.OK, ContentType.Image.PNG, png, cache)
+            withContext(renderDispatcher) { renderer.png(image.svg()) }
         } catch (e: RenderException) {
             logger.error(e) { "Rendering of the $view image failed" }
-            Answer.text(HttpStatusCode.InternalServerError, "Rendering failed")
+            null
         }
     }
 

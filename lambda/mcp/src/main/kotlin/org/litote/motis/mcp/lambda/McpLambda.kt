@@ -8,7 +8,6 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import kotlinx.coroutines.runBlocking
 import org.litote.motis.mcp.MCP_ROUTE
-import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
@@ -80,15 +79,7 @@ class McpLambda internal constructor(
 fun createMcpLambda(): McpLambda {
     val config = MotisMcpConfig.fromEnv()
     val stores = AwsConfig.fromEnv().stores(config.baseUrl)
-    val motis = config.clientConfiguration()
-    val gateway = MotisGateway(
-        motis,
-        overlays = config.realtimeOverlays(motis.userAgent, trains = stores.sncfTrains),
-        alertSources = config.alertSources(motis.userAgent, trains = stores.sncfTrains),
-        repairShapes = config.repairShapes,
-        sharedCache = stores.sharedCache,
-        dataUpdate = stores.dataUpdate,
-    )
+    val gateway = motisGateway(config, stores)
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.warmUp()
     val views = loadViews(config.tiles, config.publicUrl)

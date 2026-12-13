@@ -83,6 +83,8 @@ Japanese, Arabic…) has no image, a `422`, rather than blank names; as a link p
 
 The preview stays on each Mastodon server for about two weeks: the time of the data is written on the image.
 
+A [Mastodon bot](MASTODON-BOT.md) answers the mentions of its account with these images.
+
 ## How they are made
 
 The tool is called in the process, with the arguments of the URL (`render/SharedImages.kt`). Its result is drawn in SVG

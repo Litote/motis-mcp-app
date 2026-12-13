@@ -64,6 +64,12 @@ locals {
   feeds_scheduler = "${local.feeds}-scheduler"
   feeds_log       = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.feeds}"
   feeds_function  = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.feeds}"
+  # Mastodon bots (infra/bot.tf): Lambda, roles, log group, schedule, table
+  bot           = "${var.name}-bot"
+  bot_scheduler = "${local.bot}-scheduler"
+  bot_log       = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.bot}"
+  bot_function  = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.bot}"
+  bot_table     = "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-bot-state"
   # Problems reported from the views and the web chat (infra/reports.tf): personal data, the deploy and plan roles
   # manage the bucket, not its objects
   reports_bucket = "arn:aws:s3:::${var.name}-reports-${local.account_id}"
@@ -243,7 +249,7 @@ data "aws_iam_policy_document" "kill_switch_boundary" {
   statement {
     sid       = "ThrottleFunctions"
     actions   = ["lambda:PutFunctionConcurrency"]
-    resources = ["arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}", local.feeds_function]
+    resources = ["arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}", local.feeds_function, local.bot_function]
   }
 
   statement {
@@ -290,6 +296,64 @@ resource "aws_iam_policy" "feeds_scheduler_boundary" {
   policy      = data.aws_iam_policy_document.feeds_scheduler_boundary.json
 }
 
+# The most the role of the Mastodon bots can do: the tools (the caches of the MCP function), their state, their
+# configurations (SSM SecureString of the AWS managed key, decrypted through SSM), and its logs
+data "aws_iam_policy_document" "bot_boundary" {
+  statement {
+    sid     = "CacheTables"
+    actions = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
+      "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
+    ]
+  }
+
+  statement {
+    sid       = "ReadSncfTrains"
+    actions   = ["dynamodb:BatchGetItem", "dynamodb:GetItem"]
+    resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains"]
+  }
+
+  statement {
+    sid       = "BotState"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+    resources = [local.bot_table]
+  }
+
+  statement {
+    sid       = "BotConfigurations"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${var.name}/bot/*"]
+  }
+
+  statement {
+    sid       = "Logs"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${local.bot_log}:*"]
+  }
+}
+
+resource "aws_iam_policy" "bot_boundary" {
+  name        = "${local.bot}-boundary"
+  description = "Permissions boundary of the ${var.name} Mastodon bots role"
+  policy      = data.aws_iam_policy_document.bot_boundary.json
+}
+
+# The most the role of EventBridge Scheduler can do: run the sweep of the bots
+data "aws_iam_policy_document" "bot_scheduler_boundary" {
+  statement {
+    sid       = "InvokeBot"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [local.bot_function]
+  }
+}
+
+resource "aws_iam_policy" "bot_scheduler_boundary" {
+  name        = "${local.bot_scheduler}-boundary"
+  description = "Permissions boundary of the ${var.name} Mastodon bots scheduler role"
+  policy      = data.aws_iam_policy_document.bot_scheduler_boundary.json
+}
+
 resource "aws_iam_policy" "kill_switch_boundary" {
   name        = "${local.kill_switch}-boundary"
   description = "Permissions boundary of the ${var.name} kill switch role"
@@ -317,6 +381,7 @@ data "aws_iam_policy_document" "deploy" {
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}",
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.kill_switch}",
       local.feeds_function,
+      local.bot_function,
     ]
   }
 
@@ -342,6 +407,8 @@ data "aws_iam_policy_document" "deploy" {
       "arn:aws:iam::${local.account_id}:role/${local.kill_switch}",
       "arn:aws:iam::${local.account_id}:role/${local.feeds}",
       "arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}",
+      "arn:aws:iam::${local.account_id}:role/${local.bot}",
+      "arn:aws:iam::${local.account_id}:role/${local.bot_scheduler}",
     ]
   }
 
@@ -394,7 +461,32 @@ data "aws_iam_policy_document" "deploy" {
     }
   }
 
-  # Stations of the journeys between cities, responses of MOTIS shared by the instances, trains of the SNCF
+  statement {
+    sid       = "BotRoleBoundary"
+    actions   = ["iam:CreateRole", "iam:PutRolePermissionsBoundary"]
+    resources = ["arn:aws:iam::${local.account_id}:role/${local.bot}"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.bot_boundary.arn]
+    }
+  }
+
+  statement {
+    sid       = "BotSchedulerRoleBoundary"
+    actions   = ["iam:CreateRole", "iam:PutRolePermissionsBoundary"]
+    resources = ["arn:aws:iam::${local.account_id}:role/${local.bot_scheduler}"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.bot_scheduler_boundary.arn]
+    }
+  }
+
+  # Stations of the journeys between cities, responses of MOTIS shared by the instances, trains of the SNCF, state of the
+  # Mastodon bots
   statement {
     sid = "CacheTablesManagement"
     actions = [
@@ -413,6 +505,7 @@ data "aws_iam_policy_document" "deploy" {
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains",
+      local.bot_table,
     ]
   }
 
@@ -423,6 +516,7 @@ data "aws_iam_policy_document" "deploy" {
       "arn:aws:iam::${local.account_id}:role/${var.name}-lambda",
       "arn:aws:iam::${local.account_id}:role/${local.kill_switch}",
       "arn:aws:iam::${local.account_id}:role/${local.feeds}",
+      "arn:aws:iam::${local.account_id}:role/${local.bot}",
     ]
     condition {
       test     = "StringEquals"
@@ -434,7 +528,7 @@ data "aws_iam_policy_document" "deploy" {
   statement {
     sid       = "PassFeedsSchedulerRole"
     actions   = ["iam:PassRole"]
-    resources = ["arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}"]
+    resources = ["arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}", "arn:aws:iam::${local.account_id}:role/${local.bot_scheduler}"]
     condition {
       test     = "StringEquals"
       variable = "iam:PassedToService"
@@ -444,9 +538,12 @@ data "aws_iam_policy_document" "deploy" {
 
   # Schedules of the refresh of the feeds (default group)
   statement {
-    sid       = "FeedsSchedules"
-    actions   = ["scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule", "scheduler:GetSchedule"]
-    resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
+    sid     = "FeedsSchedules"
+    actions = ["scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule", "scheduler:GetSchedule"]
+    resources = [
+      "arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*",
+      "arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.bot}-*",
+    ]
   }
 
   # the bucket only (its ARN), not the reports (its objects)
@@ -477,6 +574,8 @@ data "aws_iam_policy_document" "deploy" {
       "${local.kill_switch_log}:*",
       local.feeds_log,
       "${local.feeds_log}:*",
+      local.bot_log,
+      "${local.bot_log}:*",
     ]
   }
 
@@ -515,6 +614,8 @@ data "aws_iam_policy_document" "deploy" {
       aws_iam_policy.kill_switch_boundary.arn,
       aws_iam_policy.feeds_boundary.arn,
       aws_iam_policy.feeds_scheduler_boundary.arn,
+      aws_iam_policy.bot_boundary.arn,
+      aws_iam_policy.bot_scheduler_boundary.arn,
     ]
   }
 
@@ -647,6 +748,7 @@ data "aws_iam_policy_document" "plan" {
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${var.name}",
       "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.kill_switch}",
       local.feeds_function,
+      local.bot_function,
     ]
   }
 
@@ -663,13 +765,18 @@ data "aws_iam_policy_document" "plan" {
       "arn:aws:iam::${local.account_id}:role/${local.kill_switch}",
       "arn:aws:iam::${local.account_id}:role/${local.feeds}",
       "arn:aws:iam::${local.account_id}:role/${local.feeds_scheduler}",
+      "arn:aws:iam::${local.account_id}:role/${local.bot}",
+      "arn:aws:iam::${local.account_id}:role/${local.bot_scheduler}",
     ]
   }
 
   statement {
-    sid       = "FeedsSchedules"
-    actions   = ["scheduler:GetSchedule"]
-    resources = ["arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*"]
+    sid     = "FeedsSchedules"
+    actions = ["scheduler:GetSchedule"]
+    resources = [
+      "arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.feeds}-*",
+      "arn:aws:scheduler:${var.aws_region}:${local.account_id}:schedule/default/${local.bot}-*",
+    ]
   }
 
   # the configuration of the bucket (ListBucket: its HeadBucket), not the reports (s3:GetObject applies to the objects)
@@ -713,6 +820,7 @@ data "aws_iam_policy_document" "plan" {
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-city-stations",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains",
+      local.bot_table,
     ]
   }
 
@@ -726,6 +834,8 @@ data "aws_iam_policy_document" "plan" {
       "${local.kill_switch_log}:*",
       local.feeds_log,
       "${local.feeds_log}:*",
+      local.bot_log,
+      "${local.bot_log}:*",
     ]
   }
 
@@ -757,6 +867,8 @@ data "aws_iam_policy_document" "plan" {
       aws_iam_policy.kill_switch_boundary.arn,
       aws_iam_policy.feeds_boundary.arn,
       aws_iam_policy.feeds_scheduler_boundary.arn,
+      aws_iam_policy.bot_boundary.arn,
+      aws_iam_policy.bot_scheduler_boundary.arn,
     ]
   }
 

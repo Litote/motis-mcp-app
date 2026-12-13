@@ -1,0 +1,24 @@
+{
+  "language": "it",
+  "departures": ["partenze", "prossime partenze", "partenza", "orari"],
+  "arrivals": ["arrivi", "prossimi arrivi"],
+  "from": ["da", "dalla", "dal", "dallo"],
+  "to": ["a", "per", "verso", "fino a", "alla", "al"],
+  "at": ["alle", "alle ore", "verso le", "ore"],
+  "arriveBy": ["arrivo entro le", "arrivo alle", "arrivare alle", "arrivo entro", "entro le"],
+  "departAt": ["partenza alle", "partire alle", "dopo le"],
+  "hourSuffixes": [],
+  "today": ["oggi", "stasera", "stamattina", "oggi pomeriggio"],
+  "tomorrow": ["domani", "domattina", "domani sera"],
+  "dayAfterTomorrow": ["dopodomani"],
+  "help": ["aiuto", "help", "?"],
+  "messages": {
+    "help": "Chiedimi le partenze o un percorso, per esempio «partenze Milano Centrale» o «Milano → Torino domani 8:00».",
+    "departures": "Partenze · {stop}",
+    "arrivals": "Arrivi · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Non sono riuscito a rispondere: {message}",
+    "error": "Mi dispiace, non sono riuscito a rispondere ora. Riprova più tardi.",
+    "tooMany": "Troppe richieste per ora: riprova tra un'ora."
+  }
+}

@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":lambda:common"))
     implementation(project(":lambda:mcp"))
     implementation(project(":lambda:feeds"))
+    implementation(project(":lambda:bot"))
     implementation(libs.kotlin.logging)
     implementation(libs.lambda.runtime)
     // logback (reflection, XML configuration) replaced by slf4j-simple, logging to stderr (CloudWatch)
@@ -124,6 +125,8 @@ val nativeCompileKey by tasks.registering {
         project(":lambda:common").file("build.gradle.kts"),
         project(":lambda:mcp").file("build.gradle.kts"),
         project(":lambda:feeds").file("build.gradle.kts"),
+        project(":lambda:bot").file("build.gradle.kts"),
+        project(":mastodon-bot").file("build.gradle.kts"),
         file("build.gradle.kts"),
     )
     val keyFile = layout.buildDirectory.file("native-compile-key.txt")

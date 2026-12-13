@@ -195,3 +195,26 @@ variable "legal_pages" {
   type        = bool
   default     = false
 }
+
+variable "mastodon_bots" {
+  description = "Ids of the Mastodon bots answering their mentions (bot.tf, docs/MASTODON-BOT.md), each configured by the SSM SecureString parameter /<name>/bot/<id> written after its enrolment. Empty: no bot function."
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for id in var.mastodon_bots : can(regex("^[a-z0-9-]{1,32}$", id))])
+    error_message = "The id of a bot is made of lowercase letters, digits and - (at most 32)."
+  }
+}
+
+variable "mastodon_bot_requests_per_hour" {
+  description = "Answers of a Mastodon bot to an account in an hour: beyond, a notice once, then nothing until the next hour (bot.tf)."
+  type        = number
+  default     = 5
+}
+
+variable "mastodon_bot_images_per_30_minutes" {
+  description = "Images posted by a Mastodon bot in 30 minutes, all its replies together, beyond which it replies with text: under the limit of media uploads of its server (30 in 30 minutes by default on Mastodon)."
+  type        = number
+  default     = 25
+}

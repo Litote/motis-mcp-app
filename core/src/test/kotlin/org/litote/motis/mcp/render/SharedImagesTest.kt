@@ -193,6 +193,46 @@ class SharedImagesTest {
         }
 
     @Test
+    fun `a local time of departures is read by the tool in the time zone of the stop, and fixes the image`() =
+        runBlocking {
+            val motis = transitous()
+            val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "time" to "2026-10-12T10:00"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, answer.cacheSeconds)
+            // the first request reads the time zone of the stop: Lyon Part Dieu, 10:00 in Paris in October
+            val stopTimes = motis.requests.first { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["time"] != null }.url.parameters
+            assertEquals("2026-10-12T08:00:00Z", stopTimes["time"])
+        }
+
+    @Test
+    fun `an attachment is the text alternative of the result without resvg, the error of the tool without result`() =
+        runBlocking {
+            val parameters = parameters("stopId" to "stop", "lang" to "fr", "layout" to "full")
+            val attachment = images().attachment("departures", parameters)
+            assertTrue(attachment is SharedImages.Attachment.Text, attachment.toString())
+            assertEquals(images().answer("departures", "txt", parameters).text, attachment.text)
+            val nowhere =
+                MockMotis { request ->
+                    if (request.url.encodedPath == "/api/v6/stoptimes") respondJson("""{"error":"stop not found"}""", HttpStatusCode.NotFound) else respondJson("[]")
+                }
+            val failure = images(nowhere).attachment("departures", parameters("stop" to "Nowhere"))
+            assertTrue(failure is SharedImages.Attachment.Failure, failure.toString())
+            assertEquals(HttpStatusCode.NotFound, failure.status)
+            assertEquals(HttpStatusCode.NotFound, (images().attachment("unknown", parameters) as SharedImages.Attachment.Failure).status)
+        }
+
+    @Test
+    fun `an attachment is the PNG of the result with its text alternative`() =
+        runBlocking {
+            val resvg = Resvg.load()
+            assumeTrue(resvg != null, "libresvg.so not built (./gradlew :core:buildResvg)")
+            val attachment = images(resvg = resvg).attachment("departures", parameters("stopId" to "stop", "layout" to "full"))
+            assertTrue(attachment is SharedImages.Attachment.Image, attachment.toString())
+            assertEquals(1280, ImageIO.read(attachment.png.inputStream()).width)
+            assertTrue(attachment.text.startsWith("Departures · "), attachment.text)
+        }
+
+    @Test
     fun `the image of a departures board is a PNG of the layout asked`() =
         runBlocking {
             val resvg = Resvg.load()

@@ -95,7 +95,7 @@ fun Server.addAreaTools(gateway: MotisGateway, views: AppViews) {
         // RAIL: the rail network, its metros included
         val modes = args.modes("modes", railIsTrains = false)
         val (stops, routes) = gateway.area(bbox, zoom, modes, language)
-        // filtered here as well: MOTIS (Transitous) ignores the modes of the stops, and the routes have none
+        // filtered here as well: the routes of MOTIS have no filter on the modes
         val result = routes.toAreaResult(title, bbox, zoom, stops, modes)
         result.output(result.summary())
     }

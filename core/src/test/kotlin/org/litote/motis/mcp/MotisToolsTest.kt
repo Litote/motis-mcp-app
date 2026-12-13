@@ -1827,8 +1827,11 @@ class MotisToolsTest {
             assertEquals(listOf("\"nord\"", "\"lyon\""), candidates)
             val map = motis.requests.first { it.url.encodedPath == "/api/v6/map/stops" }.url.parameters
             assertEquals("true", map["grouped"])
-            // MOTIS (Transitous) reads the first mode only
-            assertEquals("REGIONAL_RAIL", map.getAll("modes")?.first())
+            // a single comma-separated value: MOTIS (Transitous) reads the first one of repeated modes only
+            assertEquals(
+                listOf("HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL,REGIONAL_FAST_RAIL,REGIONAL_RAIL,SUBURBAN"),
+                map.getAll("modes"),
+            )
         }
     }
 

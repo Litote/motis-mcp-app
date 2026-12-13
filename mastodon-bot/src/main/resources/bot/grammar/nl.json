@@ -1,0 +1,24 @@
+{
+  "language": "nl",
+  "departures": ["vertrektijden", "vertrekken", "volgende vertrekken", "vertrek", "vertrekstaat"],
+  "arrivals": ["aankomsten", "aankomsttijden"],
+  "from": ["van", "vanaf", "vanuit"],
+  "to": ["naar", "tot"],
+  "at": ["om", "rond", "tegen"],
+  "arriveBy": ["aankomst om", "aankomst voor", "aankomen om", "aankomen voor", "voor"],
+  "departAt": ["vertrek om", "vertrekken om", "na"],
+  "hourSuffixes": ["uur", "u"],
+  "today": ["vandaag", "vanavond", "vanochtend", "vanmiddag"],
+  "tomorrow": ["morgen", "morgenochtend", "morgenavond"],
+  "dayAfterTomorrow": ["overmorgen"],
+  "help": ["hulp", "help", "?"],
+  "messages": {
+    "help": "Vraag me naar vertrektijden of een reis, bijvoorbeeld „vertrektijden Utrecht Centraal” of „Utrecht → Amsterdam morgen 8:00”.",
+    "departures": "Vertrektijden · {stop}",
+    "arrivals": "Aankomsten · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Ik kon niet antwoorden: {message}",
+    "error": "Sorry, ik kon nu niet antwoorden. Probeer het later opnieuw.",
+    "tooMany": "Te veel verzoeken: probeer het over een uur opnieuw."
+  }
+}

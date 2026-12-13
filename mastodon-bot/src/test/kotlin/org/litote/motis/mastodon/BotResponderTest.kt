@@ -1,0 +1,101 @@
+package org.litote.motis.mastodon
+
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import kotlinx.coroutines.runBlocking
+import org.litote.motis.mastodon.grammar.BotQuery
+import org.litote.motis.mastodon.grammar.Lexicon
+import org.litote.motis.mastodon.grammar.QueryTime
+import org.litote.motis.mastodon.grammar.Route
+import org.litote.motis.mcp.render.SharedImages.Attachment
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class BotResponderTest {
+    private val fr = Lexicon.of("fr")!!
+    private val png = byteArrayOf(1, 2, 3)
+    private val asked = mutableListOf<Pair<String, Parameters>>()
+
+    private fun responder(answer: (String, Parameters) -> Attachment) =
+        BotResponder(
+            { view, parameters -> asked += view to parameters; answer(view, parameters) },
+            publicUrl = "https://errance.example.org/",
+            zone = ZoneId.of("Europe/Paris"),
+            // 21:00 in Paris
+            clock = { Instant.parse("2026-12-10T20:00:00Z") },
+        )
+
+    @Test
+    fun `departures are answered with their image, its text alternative and the link to their page`() =
+        runBlocking {
+            val reply =
+                responder { _, _ -> Attachment.Image(png, "Départs · Gare de Lyon\n08:00 TGV") }
+                    .reply(BotQuery.Departures("Gare de Lyon", time = QueryTime(1, null, LocalTime.of(8, 0))), fr)
+            assertEquals(
+                BotReply(
+                    "Départs · Gare de Lyon\nhttps://errance.example.org/v/departures?stop=Gare+de+Lyon&time=2026-12-11T08%3A00&lang=fr",
+                    png,
+                    "Départs · Gare de Lyon\n08:00 TGV",
+                    // without the image: the result as text
+                    "Départs · Gare de Lyon\n08:00 TGV\nhttps://errance.example.org/v/departures?stop=Gare+de+Lyon&time=2026-12-11T08%3A00&lang=fr",
+                ),
+                reply,
+            )
+            val (view, parameters) = asked.single()
+            assertEquals("departures", view)
+            assertEquals("full", parameters["layout"])
+            assertEquals("2026-12-11T08:00", parameters["time"])
+        }
+
+    @Test
+    fun `arrivals, and the image in the language of the status`() =
+        runBlocking {
+            responder { _, _ -> Attachment.Image(png, "x") }.reply(BotQuery.Departures("Lyon", arrivals = true), fr, imageLanguage = "pl-PL")
+            val parameters = asked.single().second
+            assertEquals("true", parameters["arriveBy"])
+            assertEquals("pl", parameters["lang"])
+            assertEquals(null, parameters["time"])
+        }
+
+    @Test
+    fun `a result that cannot be drawn is answered with its text, cut to fit in a post`() =
+        runBlocking {
+            val lines = (1..100).joinToString("\n") { "08:%02d Train $it" .format(it % 60) }
+            val reply = responder { _, _ -> Attachment.Text("Départs · 東京\n$lines") }.reply(BotQuery.Departures("東京"), fr)
+            assertEquals(null, reply.image)
+            assertTrue(reply.text.startsWith("Départs · 東京\n08:01 Train 1\n"), reply.text)
+            // the length counted by Mastodon: 23 characters for a link
+            val counted = reply.text.replace(Regex("https://\\S+"), "x".repeat(23)).length
+            assertTrue(counted <= BotResponder.MAX_TEXT, counted.toString())
+            assertTrue("…\nhttps://errance.example.org/v/departures?" in reply.text, reply.text)
+        }
+
+    @Test
+    fun `a journey whose places are not found tries the next cut of the text`() =
+        runBlocking {
+            val reply =
+                responder { _, parameters ->
+                    if (parameters["from"] == "Aix") Attachment.Failure(HttpStatusCode.NotFound, "No place found for 'Port à Binson'") else Attachment.Image(png, "alt")
+                }.reply(BotQuery.Journey(listOf(Route("Aix", "Port à Binson"), Route("Aix à Port", "Binson")), arriveBy = true), fr)
+            assertEquals(png, reply.image)
+            assertTrue(reply.text.startsWith("Aix à Port → Binson\n"), reply.text)
+            assertEquals(listOf("Aix", "Aix à Port"), asked.map { it.second["from"] })
+            assertEquals("true", asked.last().second["arriveBy"])
+        }
+
+    @Test
+    fun `places never found, a failure of the server, and the help`() =
+        runBlocking {
+            val notFound =
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for 'Nowhere'") }
+                    .reply(BotQuery.Journey(listOf(Route("Lille", "Nowhere"))), fr)
+            assertEquals(BotReply("Je n'ai pas pu répondre : No place found for 'Nowhere'"), notFound)
+            val failure = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(BotQuery.Departures("Lyon"), fr)
+            assertEquals(BotReply(fr.messages.error), failure)
+            assertEquals(BotReply(fr.messages.help), responder { _, _ -> error("not called") }.reply(BotQuery.Help, fr))
+        }
+}

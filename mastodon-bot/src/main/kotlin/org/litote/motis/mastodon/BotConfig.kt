@@ -1,0 +1,42 @@
+package org.litote.motis.mastodon
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.litote.mastodon.ktor.sdk.configuration.SdkConfiguration
+import org.litote.mastodon.ktor.sdk.push.PushKeys
+import org.litote.mastodon.ktor.sdk.push.WebPushKeys
+
+/**
+ * A bot account: its Mastodon server and token, and its Web Push subscription (the keys that decrypt its pushes, the
+ * VAPID key of the server that signs them, the endpoint they are sent to). Written by [enroll], kept as a secret
+ * (an SSM SecureString parameter for the Lambda).
+ */
+@Serializable
+data class BotConfig(
+    val id: String,
+    val server: String,
+    val token: String,
+    val privateKey: String,
+    val p256dh: String,
+    val auth: String,
+    val serverKey: String,
+    val endpoint: String,
+) {
+    val sdk: SdkConfiguration get() = SdkConfiguration(server = server, token = token, visibility = "unlisted")
+
+    suspend fun keys(): WebPushKeys = WebPushKeys.of(privateKey, PushKeys(p256dh, auth))
+
+    /** The origin of the endpoint, the audience of the VAPID tokens of its server. */
+    val audience: String get() = Regex("""^https://[^/]+""").find(endpoint)?.value ?: endpoint
+
+    /** Without the secrets. */
+    override fun toString(): String = "BotConfig(id=$id, server=$server, endpoint=$endpoint)"
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun parse(text: String): BotConfig = json.decodeFromString(serializer(), text)
+
+        fun BotConfig.toJson(): String = json.encodeToString(serializer(), this)
+    }
+}

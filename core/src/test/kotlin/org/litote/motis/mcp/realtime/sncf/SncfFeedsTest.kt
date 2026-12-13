@@ -254,7 +254,7 @@ class SncfFeedsTest {
 
         time += 300.milliseconds
         progress.responded()
-        progress.body(ByteArray(1000).inputStream()).use { it.readBytes() }
+        assertEquals(1000, progress.body(ByteArray(1000).inputStream()).use { it.readBytes() }.size)
         time += 10.seconds
 
         assertEquals("response in 300ms, 1000 bytes read, the last ones 10s ago", progress.toString())
@@ -319,7 +319,8 @@ class SncfFeedsTest {
             // a server sending the beginning of the feed, then nothing until the end of the test
             ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
                 thread(isDaemon = true) {
-                    runCatching {
+                    // the socket closed at the end of the test
+                    val _ = runCatching {
                         server.accept().use { socket ->
                             socket.getInputStream().read(ByteArray(4096))
                             val head = "<Siri><ServiceDelivery>"

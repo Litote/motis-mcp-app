@@ -1,0 +1,40 @@
+// The Mastodon bot: answers the mentions asking for departures or a journey with the image of the result
+// (core/render/SharedImages), through mastodon-ktor-sdk. Run by the Lambda (lambda/BotLambda).
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    jacoco
+    application
+}
+
+dependencies {
+    implementation(project(":core"))
+    api(libs.mastodon.sdk.read)
+    api(libs.mastodon.sdk.send)
+    api(libs.mastodon.sdk.push)
+    api(libs.mastodon.sdk.configuration)
+    implementation(libs.ktor.server.core)
+    implementation(libs.serialization.json)
+    implementation(libs.kotlin.logging)
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.ktor.client.mock)
+}
+
+kotlin {
+    jvmToolchain(25)
+}
+
+// Enrolment of a bot account: ./gradlew :mastodon-bot:run --args="--bot <id> --server <host> --endpoint <url>"
+// (the token of the account in MASTODON_TOKEN)
+application {
+    mainClass = "org.litote.motis.mastodon.EnrollKt"
+}
+
+jacoco {
+    toolVersion = libs.versions.jacoco.get()
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
