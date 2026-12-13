@@ -210,7 +210,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         private val HOUR = Regex("""(?<![\p{L}\p{N}:])(\d{1,2}) ?(?:h|:) ?(\d{2})?(?![\p{L}\p{N}])""")
 
         /** Punctuation around a query or a place: question marks, quotes, commas. */
-        private val PUNCTUATION = Regex("""^[\s,;:!?.«»"“”'…\-–—]+|[\s,;:!?.«»"“”…\-–—]+$""")
+        private val PUNCTUATION = Regex("""(?:^[\s,;:!?.«»"“”'…\-–—]+)|(?:[\s,;:!?.«»"“”…\-–—]+$)""")
 
         internal fun trimPunctuation(text: String): String = text.replace(PUNCTUATION, "")
 

@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.kotlin.logging)
 
     testImplementation(kotlin("test"))
+    testImplementation(testFixtures(project(":mastodon-bot")))
 }
 
 kotlin {

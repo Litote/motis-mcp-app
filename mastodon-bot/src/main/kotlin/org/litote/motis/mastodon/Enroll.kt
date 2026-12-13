@@ -8,6 +8,7 @@ import org.litote.mastodon.ktor.sdk.read.ReadResult
 import org.litote.mastodon.ktor.sdk.push.WebPushKeys
 import org.litote.motis.mastodon.BotConfig.Companion.toJson
 import java.io.File
+import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.system.exitProcess
@@ -20,22 +21,34 @@ import kotlin.system.exitProcess
  * `MASTODON_TOKEN` (scopes `read:notifications write:statuses write:media write:notifications read:accounts push`).
  */
 fun main(args: Array<String>) {
-    val options = args.toList().chunked(2).associate { (name, value) -> name.removePrefix("--") to value }
+    val code = runBlocking { enrollCommand(args.toList(), System.getenv("MASTODON_TOKEN")) }
+    if (code != 0) exitProcess(code)
+}
+
+/** The enrolment of the command line [args], with the [token] of the account: the exit code of the command. */
+internal suspend fun enrollCommand(
+    args: List<String>,
+    token: String?,
+    out: PrintStream = System.out,
+    err: PrintStream = System.err,
+    enroll: suspend (id: String, server: String, token: String, endpoint: String) -> BotConfig = { i, s, t, e -> org.litote.motis.mastodon.enroll(i, s, t, e) },
+): Int {
+    val options = args.chunked(2).filter { it.size == 2 }.associate { (name, value) -> name.removePrefix("--") to value }
     val id = options["bot"]
     val server = options["server"]
     val endpoint = options["endpoint"]
-    val token = System.getenv("MASTODON_TOKEN")
     if (id == null || server == null || endpoint == null || token.isNullOrBlank()) {
-        System.err.println("Usage: MASTODON_TOKEN=<token> enroll --bot <id> --server <host> --endpoint <https url> [--output <file>]")
-        exitProcess(2)
+        err.println("Usage: MASTODON_TOKEN=<token> enroll --bot <id> --server <host> --endpoint <https url> [--output <file>]")
+        return 2
     }
     val output = File(options["output"] ?: "bot-$id.json")
-    val config = runBlocking { enroll(id, server, token, endpoint) }
+    val config = enroll(id, server, token, endpoint)
     Files.createFile(output.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
     output.writeText(config.toJson())
-    println("Bot $id subscribed to its mentions on $endpoint. Its configuration (secret) is in $output: store it, e.g.")
-    println("  aws ssm put-parameter --type SecureString --name /<name>/bot/$id --value file://$output --overwrite")
-    println("then delete $output.")
+    out.println("Bot $id subscribed to its mentions on $endpoint. Its configuration (secret) is in $output: store it, e.g.")
+    out.println("  aws ssm put-parameter --type SecureString --name /<name>/bot/$id --value file://$output --overwrite")
+    out.println("then delete $output.")
+    return 0
 }
 
 /** Generates the keys of [id] and subscribes its [token] to the pushes of its mentions on [endpoint]. */

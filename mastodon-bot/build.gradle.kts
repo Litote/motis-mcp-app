@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     jacoco
     application
+    // MockMastodon and PushSender, for the tests of lambda/bot as well
+    `java-test-fixtures`
 }
 
 dependencies {
@@ -18,7 +20,7 @@ dependencies {
     implementation(libs.kotlin.logging)
 
     testImplementation(kotlin("test"))
-    testImplementation(libs.ktor.client.mock)
+    testFixturesApi(libs.ktor.client.mock)
 }
 
 kotlin {

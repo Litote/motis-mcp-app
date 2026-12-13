@@ -88,25 +88,60 @@ class BotLambda(private val bots: Map<String, EnrolledBot>) {
 }
 
 /**
- * The bots of the environment: `MOTIS_BOTS` (their ids, separated by commas), each configured by the SSM SecureString
- * parameter `MOTIS_BOT_PARAMETER_PREFIX<id>` (the JSON written by the enrolment), their state in `MOTIS_BOT_TABLE`, their
- * limits in `MOTIS_BOT_REQUESTS_PER_HOUR` (by account) and `MOTIS_BOT_IMAGES_PER_30_MINUTES` (by bot).
+ * The settings of the bots in the environment: `MOTIS_BOTS` (their ids, separated by commas), each configured by the
+ * SSM SecureString parameter `MOTIS_BOT_PARAMETER_PREFIX<id>` (the JSON written by the enrolment), their state in
+ * `MOTIS_BOT_TABLE`, their limits in `MOTIS_BOT_REQUESTS_PER_HOUR` (by account) and `MOTIS_BOT_IMAGES_PER_30_MINUTES`
+ * (by bot), the time zone of the times without place in `MOTIS_BOT_TIME_ZONE`.
  */
+internal class BotSettings(
+    val ids: List<String>,
+    val parameterPrefix: String,
+    val table: String,
+    val zone: ZoneId,
+    val limits: MastodonBot.Limits,
+) {
+    companion object {
+        fun of(env: Map<String, String>): BotSettings =
+            BotSettings(
+                ids = env["MOTIS_BOTS"].orEmpty().split(',').map(String::trim).filter(String::isNotEmpty),
+                parameterPrefix = env["MOTIS_BOT_PARAMETER_PREFIX"] ?: "/motis/bot/",
+                table = checkNotNull(env["MOTIS_BOT_TABLE"]) { "MOTIS_BOT_TABLE is required by the bots" },
+                zone = ZoneId.of(env["MOTIS_BOT_TIME_ZONE"] ?: "Europe/Paris"),
+                limits =
+                    MastodonBot.Limits(
+                        requestsPerHour = env["MOTIS_BOT_REQUESTS_PER_HOUR"]?.toInt() ?: MastodonBot.REQUESTS_PER_HOUR,
+                        imagesPerWindow = env["MOTIS_BOT_IMAGES_PER_30_MINUTES"]?.toInt() ?: MastodonBot.IMAGES_PER_WINDOW,
+                    ),
+            )
+    }
+}
+
+/** The bots of [configs], answering with [responder], their state in [store]. */
+internal fun enrolledBots(
+    configs: List<BotConfig>,
+    responder: BotResponder,
+    store: BotStore,
+    limits: MastodonBot.Limits,
+): Map<String, EnrolledBot> =
+    configs.associate { bot ->
+        val mastodon = MastodonBot(bot.id, ReadSdk(bot.sdk), SendSdk(bot.sdk), responder, store, limits = limits)
+        bot.id to EnrolledBot(bot, mastodon, PushReceiver(bot, mastodon))
+    }
+
+/** The bots of the environment (see [BotSettings]). */
 fun createBotLambda(): BotLambda {
-    val env = System.getenv()
+    val settings = BotSettings.of(System.getenv())
     val config = MotisMcpConfig.fromEnv()
     val aws = AwsConfig.fromEnv()
     val region = checkNotNull(aws.region) { "AWS_REGION is required by the bots" }
-    val ids = env["MOTIS_BOTS"].orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
-    val prefix = env["MOTIS_BOT_PARAMETER_PREFIX"] ?: "/motis/bot/"
-    val store: BotStore = DynamoDbBotStore.create(checkNotNull(env["MOTIS_BOT_TABLE"]) { "MOTIS_BOT_TABLE is required by the bots" }, region, aws.dynamoDbEndpoint)
+    val store = DynamoDbBotStore.create(settings.table, region, aws.dynamoDbEndpoint)
     val configs =
         runBlocking {
             SsmClient { this.region = region }.use { ssm ->
-                ids.map { id ->
+                settings.ids.map { id ->
                     val parameter =
                         ssm.getParameter {
-                            name = "$prefix$id"
+                            name = "${settings.parameterPrefix}$id"
                             withDecryption = true
                         }
                     BotConfig.parse(checkNotNull(parameter.parameter?.value) { "No configuration for bot $id" })
@@ -114,21 +149,9 @@ fun createBotLambda(): BotLambda {
             }
         }
     val stores = aws.stores(config.baseUrl)
-    val gateway = motisGateway(config, stores)
     val views = loadViews(config.tiles, config.publicUrl)
-    val images = SharedImages.of(createMotisMcpServer(gateway, config, views, stores), Resvg.load(), config)
-    val zone = ZoneId.of(env["MOTIS_BOT_TIME_ZONE"] ?: "Europe/Paris")
-    val limits =
-        MastodonBot.Limits(
-            requestsPerHour = env["MOTIS_BOT_REQUESTS_PER_HOUR"]?.toInt() ?: MastodonBot.REQUESTS_PER_HOUR,
-            imagesPerWindow = env["MOTIS_BOT_IMAGES_PER_30_MINUTES"]?.toInt() ?: MastodonBot.IMAGES_PER_WINDOW,
-        )
-    val responder = BotResponder(images::attachment, config.publicUrl, zone)
-    val bots =
-        configs.associate { bot ->
-            val mastodon = MastodonBot(bot.id, ReadSdk(bot.sdk), SendSdk(bot.sdk), responder, store, limits = limits)
-            bot.id to EnrolledBot(bot, mastodon, PushReceiver(bot, mastodon))
-        }
+    val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, views, stores), Resvg.load(), config)
+    val bots = enrolledBots(configs, BotResponder(images::attachment, config.publicUrl, settings.zone), store, settings.limits)
     logger.info { "Bots ${bots.keys.joinToString()} started" }
     return BotLambda(bots)
 }

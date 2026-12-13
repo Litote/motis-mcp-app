@@ -1,4 +1,4 @@
-# Mastodon bots (docs/MASTODON-BOT.md): accounts answering their mentions asking for departures or a journey with the
+# Mastodon bots (their page in docs/): accounts answering their mentions asking for departures or a journey with the
 # images of the tools. The servers of the accounts send a Web Push request to the function URL of the bot function (the
 # same executable as the MCP one, handler `bot`) for each mention: signed by the server (VAPID) and encrypted for the
 # bot, it is checked and answered there. A sweep every 15 minutes answers the mentions whose push was lost. The state
