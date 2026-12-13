@@ -499,6 +499,24 @@ private fun decimal(value: Double): String =
     java.math.BigDecimal.valueOf(value).setScale(7, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
 /**
+ * Station names that are internal ids or notes of the provider, not names: the parking spots of Dott ("id_47388") and
+ * of Lime ("updated", "Audit Feb 26", "August 1.9k missing pins", "feb' 4 routific 2", "name 12"...) in Paris.
+ */
+private val RAW_STATION_NAMES =
+    listOf("^id_", "^updated$", "^(new |add )?name \\d+$", "^pp[ _]", "^like scooters").map { Regex(it, RegexOption.IGNORE_CASE) }
+
+/** Words of the internal notes of Lime used as station names, anywhere in the name. */
+private val RAW_STATION_NAME_WORDS =
+    listOf("audit", "routific", "automated report", "missing pins", "merged lat", "settings update", "emilia", "suggested adds")
+
+/** The station name [name] is an internal id or note of the provider (see [RAW_STATION_NAMES]). */
+internal fun isRawStationName(name: String): Boolean =
+    RAW_STATION_NAMES.any { it.containsMatchIn(name) } || RAW_STATION_NAME_WORDS.any { name.contains(it, ignoreCase = true) }
+
+/** Tag of the internal category of a parking spot before its address, in the names of Lime: "*MAIRIE* - 4 RUE BALARD". */
+private val STATION_NAME_TAG = Regex("^\\*[^*]+\\*\\s*-\\s*")
+
+/**
  * With [dropEmptyProviders], the providers without station nor vehicle in the area are dropped: MOTIS returns some
  * whose declared service area is wrong (e.g. a provider of Konstanz in Paris).
  */
@@ -522,6 +540,7 @@ fun MapClient.RentalsResponseBody.toDto(title: String, bbox: BoundingBox?, dropE
                     formFactors = p.formFactors.map { it.serialName() },
                     stations = stations.count { it.providerId == p.id },
                     vehicles = vehicles.count { it.providerId == p.id },
+                    stationVehicles = stations.filter { it.providerId == p.id }.sumOf { it.numVehiclesAvailable },
                     areaVehicles = areaStations.filter { it.providerId == p.id }.sumOf { it.numVehiclesAvailable },
                 )
             }.filter { !dropEmptyProviders || it.stations > 0 || it.vehicles > 0 || it.areaVehicles > 0 },
@@ -529,10 +548,12 @@ fun MapClient.RentalsResponseBody.toDto(title: String, bbox: BoundingBox?, dropE
             stations.sortedBy { byDistance(it.lat, it.lon) }.take(MAX_POINTS).map { s ->
                 RentalStationDto(
                     id = s.id,
-                    name = s.name.trim(),
+                    name = s.name.replace(STATION_NAME_TAG, "").trim(),
                     lat = s.lat,
                     lon = s.lon,
                     providerId = s.providerId,
+                    address = s.address?.trim()?.ifBlank { null },
+                    unnamed = isRawStationName(s.name.trim()),
                     vehiclesAvailable = s.numVehiclesAvailable,
                     docksAvailable = s.vehicleDocksAvailable.values.takeIf { it.isNotEmpty() }?.sum(),
                     distanceKm = bbox?.let { distanceKm(it.centerLat, it.centerLon, s.lat, s.lon) },

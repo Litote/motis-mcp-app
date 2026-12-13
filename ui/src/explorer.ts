@@ -191,9 +191,8 @@ async function openRoute(routeIdx: number): Promise<void> {
   }
 }
 
-/** Popup with the next departures of [stop]. */
-async function openStop(marker: L.CircleMarker, stop: PlaceDto): Promise<void> {
-  const header = `<strong>${esc(stop.name)}</strong>`;
+/** Popup with the next departures of [stop], under [header] (its name by default). */
+async function openStop(marker: L.CircleMarker, stop: Pick<PlaceDto, "name" | "stopId">, header = `<strong>${esc(stop.name)}</strong>`): Promise<void> {
   marker.bindPopup(`${header}<div class="muted">${t("explorer.loadingDepartures")}</div>`, { maxWidth: 320 }).openPopup();
   try {
     const result = await callTool<DeparturesResult>(app, "departures", { stopId: stop.stopId, stop: stop.name, count: 8 });
@@ -228,14 +227,26 @@ function renderReachability(data: ReachabilityResult): void {
   for (const place of [...data.places].reverse()) {
     const minutes = place.durationMinutes ?? max;
     const transfers = place.transfers == null ? "" : ` · ${t("transfers", { count: place.transfers })}`;
-    L.circleMarker([place.lat, place.lon], {
+    const html = `<strong>${esc(place.name)}</strong><br>${minutes} min${transfers}`;
+    const marker = L.circleMarker([place.lat, place.lon], {
       radius: 5,
       stroke: false,
       fillColor: durationColor(minutes, max),
       fillOpacity: 0.85,
     })
-      .bindTooltip(`${esc(place.name)}<br>${minutes} min${transfers}`)
+      .bindTooltip(html)
+      .bindPopup(html, { closeButton: false })
       .addTo(layer);
+    // a place clicked: zoomed on, its details left open in a popup (the tooltip hidden under it), with the next
+    // departures of its stop
+    marker.on("click", () => {
+      map.setView(marker.getLatLng(), Math.max(map.getZoom(), 15));
+      marker.closeTooltip();
+      if (place.stopId) void openStop(marker, place, html);
+    });
+    marker.on("mouseover", () => {
+      if (marker.isPopupOpen()) marker.closeTooltip();
+    });
   }
   L.circleMarker([data.origin.lat, data.origin.lon], { radius: 8, color: "#000", weight: 2, fillColor: "#fff", fillOpacity: 1 })
     .bindTooltip(esc(data.origin.name), { permanent: true, direction: "top", offset: [0, -8] })
