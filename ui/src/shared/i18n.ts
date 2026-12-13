@@ -17,9 +17,29 @@ type BaseKey<K> = K extends `${infer B}${PluralSuffix}` ? B : K;
 export type MessageKey = BaseKey<keyof typeof en>;
 
 let locale: string | undefined;
+/** The locale as the host gave it, before [validLocale]: in the problem reports. */
+let givenLocale: string | undefined;
 
-/** Locale of the host (hostContext.locale), or of the browser until the host gives one. */
-export const hostLocale = (): string | undefined => locale ?? globalThis.navigator?.language;
+/**
+ * BCP 47 tag of the locale [tag], undefined when it is not one: the POSIX form of some hosts (`en_US`, `pl_PL.UTF-8`)
+ * written with a hyphen, without its encoding nor modifier; none for the POSIX locale (`C`, `POSIX`), which is no
+ * language but would pass as one (`posix`). Intl throws a RangeError on an invalid tag.
+ */
+export function validLocale(tag: string | null | undefined): string | undefined {
+  const bcp47 = tag?.split(/[.@]/)[0]?.trim().replaceAll("_", "-");
+  if (!bcp47 || /^(c|posix)$/i.test(bcp47)) return undefined;
+  try {
+    return Intl.getCanonicalLocales(bcp47)[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/** Locale of the host (hostContext.locale), or of the browser until the host gives one (or when it is not valid). */
+export const hostLocale = (): string | undefined => locale ?? validLocale(globalThis.navigator?.language);
+
+/** The locale given by the host, as it gave it. */
+export const hostLocaleTag = (): string | undefined => givenLocale;
 
 /**
  * Sets the locale of the host. The static texts are translated again only when the language changes: they are
@@ -27,7 +47,8 @@ export const hostLocale = (): string | undefined => locale ?? globalThis.navigat
  */
 export function setLocale(value: string | undefined): void {
   const previous = language();
-  locale = value;
+  givenLocale = value;
+  locale = validLocale(value);
   if (language() !== previous) translateDocument();
 }
 

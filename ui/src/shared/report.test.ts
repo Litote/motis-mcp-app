@@ -1,6 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportSource } from "./app";
+import { setLocale } from "./i18n";
 import { enableReport, installReport, reportContextText, type ReportContext } from "./report";
 
 const context: ReportContext = {
@@ -33,6 +34,16 @@ describe("report", () => {
     expect(text).toContain('arguments: {"stop":"Lyon Part-Dieu","count":5}');
     expect(text).toContain("host: Claude 1.2");
     expect(reportContextText({ view: "rentals", args: {} })).not.toContain("tool:");
+  });
+
+  it("gives the locale of the host as it gave it", () => {
+    setLocale("en_US");
+    try {
+      expect(reportContextText(context)).toContain("language: en\nlocale: en_US\n");
+    } finally {
+      setLocale(undefined);
+    }
+    expect(reportContextText(context)).not.toContain("locale:");
   });
 
   it("names the source of a view from its name", () => {

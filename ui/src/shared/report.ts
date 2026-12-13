@@ -1,7 +1,7 @@
 // "Report a problem" of the views: a panel under the header, sent to the server tool report_problem (reserved to the
 // views), with what the view shows, checked and editable by the user before sending.
 import type { App } from "@modelcontextprotocol/ext-apps";
-import { language, t } from "./i18n";
+import { hostLocaleTag, language, t } from "./i18n";
 import { captureNode } from "./screenshot";
 
 /** Bounds of the fields, those of the server tool (core/.../tools/ReportTools.kt). */
@@ -34,6 +34,7 @@ export function reportContextText(context: ReportContext): string {
     context.tool && `tool: ${context.tool}`,
     `arguments: ${JSON.stringify(context.args)}`,
     `language: ${language()}`,
+    hostLocaleTag() && `locale: ${hostLocaleTag()}`,
     context.host && `host: ${context.host}`,
     context.displayMode && `display: ${context.displayMode}`,
     typeof navigator === "undefined" ? undefined : `browser: ${navigator.userAgent}`,

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { language, resolveLanguage, route, setLocale, t, textDirection, tOptional } from "./i18n";
+import { hostLocale, hostLocaleTag, language, resolveLanguage, route, setLocale, t, textDirection, tOptional, validLocale } from "./i18n";
 
 // relative to ui/, the root of the tests (import.meta.url is not a file URL in jsdom)
 const LOCALES = "src/shared/locales";
@@ -57,6 +57,24 @@ describe("i18n", () => {
     expect(t("transfers", { count: 2 })).toBe("2 transfers");
     setLocale("fr-FR");
     expect(t("transfers", { count: 2 })).toBe("2 correspondances");
+  });
+
+  it("reads the locales written in the POSIX form of some hosts (ChatGPT iOS), ignores the invalid ones", () => {
+    expect(validLocale("en_US")).toBe("en-US");
+    expect(validLocale("pl_PL.UTF-8")).toBe("pl-PL");
+    expect(validLocale("de-DE")).toBe("de-DE");
+    expect(validLocale("not a locale")).toBeUndefined();
+    expect(validLocale("")).toBeUndefined();
+    expect(validLocale("POSIX")).toBeUndefined();
+    expect(validLocale("C.UTF-8")).toBeUndefined();
+    vi.stubGlobal("navigator", { language: "fr-CA" });
+    setLocale("pl_PL");
+    expect(hostLocale()).toBe("pl-PL");
+    expect(hostLocaleTag()).toBe("pl_PL");
+    expect(language()).toBe("pl");
+    // an invalid one: the locale of the browser
+    setLocale("??");
+    expect(hostLocale()).toBe("fr-CA");
   });
 
   it("writes Arabic from right to left, the arrows pointing left and the ends isolated", () => {

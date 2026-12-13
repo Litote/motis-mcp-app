@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardTime, legColors, lineColor, shade, time } from "./format";
+import { boardTime, day, distance, legColors, lineColor, shade, time } from "./format";
 import { setLocale } from "./i18n";
 import { SNCF_BOARD_BLUE } from "./sncf";
 
@@ -47,6 +47,19 @@ describe("times", () => {
       expect(boardTime("2026-11-27T13:05:00Z", "UTC")).toBe("13:05");
       expect(boardTime("2026-11-27T00:05:00Z", "UTC")).toBe("00:05");
       expect(boardTime(null)).toBe("--:--");
+    } finally {
+      setLocale(undefined);
+    }
+  });
+});
+
+describe("locale of the host", () => {
+  it("formats the dates of a host giving its locale in the POSIX form (en_US) instead of failing", () => {
+    setLocale("en_US");
+    try {
+      expect(day("2026-12-13T09:04:00Z", "Europe/Warsaw")).toBe("Sun, Dec 13");
+      expect(time("2026-12-13T09:04:00Z", "Europe/Warsaw")).toBe("10:04 AM");
+      expect(distance(1500)).toBe("1.5 km");
     } finally {
       setLocale(undefined);
     }
