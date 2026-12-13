@@ -87,7 +87,7 @@ GitHub configuration:
 | variable (optional)          | `WEB_DOMAIN`                                    | custom domain of the chat and of the MCP endpoint, see [Custom domain](#custom-domain) |
 | variable (optional)          | `MOTIS_APP_TITLE`                               | name of the instance shown by the MCP clients and the web chat, e.g. `Errance` (its website: `https://<WEB_DOMAIN>`) |
 | variable (optional)          | `WEB_LEGAL_PAGES`                               | `true`: links of the web chat to `privacy.html` and `terms.html`, those of errance.litote.org (to rewrite for another instance, like those of the MCP apps: `apps/privacy.html`, `apps/terms.html`) |
-| variable (optional)          | `RESERVED_CONCURRENCY`                          | default 10; `-1` while the account concurrency quota is below 20 (new accounts: 10) |
+| variable (optional)          | `RESERVED_CONCURRENCY`                          | default 30; `-1` while the account concurrency quota is below 40 (new accounts: 10) |
 | variable (optional)          | `MONTHLY_BUDGET_USD`                            | monthly budget of the kill switch, default 20, see [Budget and kill switch](#budget-and-kill-switch) |
 | variable (optional)          | `BUDGET_ALERT_EMAIL`                            | e-mail address of the budget and abuse alerts        |
 | variable (optional)          | `RATE_LIMIT_PER_MINUTE`                         | tool calls a minute of a client, default 100, `0`: no limit, see [Abuse protection](#abuse-protection) |
@@ -281,7 +281,7 @@ traffic.
 
 The next deploy (`terraform apply`, so any push to `main`) restores the concurrency: check the cost, or raise the budget,
 before. To restore it without a deploy: `aws lambda put-function-concurrency --function-name <name>
---reserved-concurrent-executions 10` (or `delete-function-concurrency` with `RESERVED_CONCURRENCY=-1`), and for the
+--reserved-concurrent-executions 30` (or `delete-function-concurrency` with `RESERVED_CONCURRENCY=-1`), and for the
 refresh of the feeds, also stopped: `aws lambda delete-function-concurrency --function-name <name>-feeds`.
 
 The role of the kill switch has its own permissions boundary, `<name>-kill-switch-boundary`, created by `bootstrap/`
