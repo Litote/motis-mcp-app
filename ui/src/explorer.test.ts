@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { $, fixture, flush, loadView } from "./test/host";
 import type { AreaResult, DeparturesResult } from "./shared/types";
 
@@ -82,6 +82,28 @@ describe("explorer view", () => {
     expect($("#title").textContent).toBe("Reachable from ");
     expect($("#subtitle").textContent).toBe("56 stops within 10 min");
     expect(texts("#legend span")).toEqual(["0 min", "3 min", "5 min", "8 min", "10 min"]);
+  });
+
+  it("zooms on a reachable place clicked and shows the next departures of its stop", async () => {
+    const { default: L } = await import("leaflet");
+    const app = await loadView("explorer");
+    const clicks = await layerClicks();
+    await app.toolResult({}, fixture("reachability"));
+    const setView = vi.spyOn(L.Map.prototype, "setView");
+    app.answer(fixture("departures"));
+
+    // drawn farthest first: the last click is the closest place, Lyon Part Dieu
+    clicks[clicks.length - 1]();
+    await flush();
+
+    expect(setView).toHaveBeenCalledTimes(1);
+    expect(setView.mock.calls[0][1]).toBeGreaterThanOrEqual(15);
+    setView.mockRestore();
+    expect(app.callServerTool).toHaveBeenLastCalledWith({
+      name: "departures",
+      arguments: { stopId: "ch-opentransportdataswiss27_8772319", stop: "Lyon Part Dieu", count: 8 },
+    });
+    expect(document.querySelector(".leaflet-popup-content")?.textContent).toMatch(/^Lyon Part Dieu1 min.*Lyon Perrache/);
   });
 
   it("opens a route from its shape on the map", async () => {

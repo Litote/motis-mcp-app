@@ -12,8 +12,8 @@ describe("rentals view", () => {
     expect($("#title").textContent).toBe("Shared mobility · 48.8586,2.3470 (1.5 km)");
     expect($("#subtitle").textContent).toBe("2 providers · 2 stations or parking spots · 1 free-floating vehicle");
     expect(providers()).toEqual([
-      "Lime Paris Proper bike · 0 st. · 1 veh. · 5556 in its whole area",
-      "Paris bike · 2 st. · 0 veh.",
+      "Lime Paris Proper bike · 1 free-floating vehicle · 5556 in its whole area",
+      "Paris bike · 2 stations or parking spots · 30 at stations",
     ]);
   });
 
@@ -201,9 +201,48 @@ describe("rentals view", () => {
 
     $("#nearby li[data-key='station:6245']").click();
     expect($("#nearby li.selected").dataset.key).toBe("station:6245");
-    expect(document.querySelector(".leaflet-tooltip")?.textContent).toContain("Ventadour - Opéra");
+    expect(document.querySelector(".leaflet-popup")?.textContent).toContain("Ventadour - Opéra");
 
     $("#nearby li[data-key='station:82328045']").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     expect($("#nearby li.selected").dataset.key).toBe("station:82328045");
+  });
+
+  it("names a station by its provider when its name is an internal id, and finds its address on click", async () => {
+    const app = await loadView("rentals");
+    const data = fixture<RentalsResult>("rentals");
+    data.stations[1] = { ...data.stations[1], name: "id_47388", unnamed: true };
+    await app.toolResult({}, data);
+
+    expect($("#nearby li[data-key='station:6245'] strong").textContent).toBe("Paris parking spot");
+    app.answer({
+      kind: "search",
+      query: "48.866810653323,2.3343884482519",
+      matches: [
+        { id: "node/1", name: "Café", type: "PLACE", lat: 48.8668, lon: 2.3344 },
+        { id: "", name: "2 Rue Ventadour", type: "ADDRESS", lat: 48.8668, lon: 2.3344 },
+      ],
+    });
+    $("#nearby li[data-key='station:6245']").click();
+    await flush();
+
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "search_places", arguments: { text: "48.866810653323,2.3343884482519", limit: 10 } });
+    const popup = document.querySelector(".leaflet-popup")!.textContent!;
+    expect(popup).toContain("Paris parking spot");
+    expect(popup).toContain("2 Rue Ventadour");
+    expect(popup).toContain("1.3 km from the center");
+    expect(popup).not.toContain("id_47388");
+
+    // once per station
+    $("#nearby li[data-key='station:82328045']").click();
+    $("#nearby li[data-key='station:6245']").click();
+    expect(app.callServerTool).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the provider of a vehicle in its details", async () => {
+    const app = await loadView("rentals");
+    await app.toolResult({}, fixture("rentals"));
+
+    $("#nearby li[data-key='vehicle:014105ba-9390-479f-bc55-aa3c30c705fc']").click();
+    expect(document.querySelector(".leaflet-popup")!.textContent).toBe("Lime Paris Properbike, electric assist");
   });
 });

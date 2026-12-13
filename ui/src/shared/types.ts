@@ -199,6 +199,8 @@ export interface RentalProviderDto {
   stations: number;
   /** Free-floating vehicles. */
   vehicles: number;
+  /** Vehicles available at the stations of the area. */
+  stationVehicles?: number;
   /** Vehicles reported for the whole service area of the provider, not located. */
   areaVehicles?: number;
 }
@@ -214,6 +216,10 @@ export interface RentalsResult {
     lat: number;
     lon: number;
     providerId: string;
+    /** Address of the station, when the provider reports one. */
+    address?: string;
+    /** The name is an internal id or note of the provider ("id_47388", "updated"), not to be shown. */
+    unnamed?: boolean;
     vehiclesAvailable: number;
     /** Free docks, when the provider reports them. */
     docksAvailable?: number;

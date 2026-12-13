@@ -203,6 +203,8 @@ class MotisMcpServerTest {
             val lime = data["providers"]!!.jsonArray.map { it.jsonObject }.single { it["id"]?.jsonPrimitive?.content == "fr-gbfs-paris-1" }
             assertEquals(0, lime["stations"]?.jsonPrimitive?.content?.toInt())
             assertEquals(5556, lime["areaVehicles"]?.jsonPrimitive?.content?.toInt())
+            val velib = data["providers"]!!.jsonArray.map { it.jsonObject }.single { it["id"]?.jsonPrimitive?.content == "fr-velib-velos-et-bornes-disponibilite-temps-reel" }
+            assertEquals(30, velib["stationVehicles"]?.jsonPrimitive?.content?.toInt())
 
             val text = (result.content.single() as TextContent).text
             assertTrue(text.contains("5556 vehicle(s) reported for its whole service area (not located)"), text)
@@ -215,6 +217,28 @@ class MotisMcpServerTest {
             // without the vehicles, a free-floating provider has nothing in the area: all the providers are kept
             val withoutVehicles = client.callTool("rentals", mapOf("place" to "48.8586,2.3470", "withVehicles" to false))
             assertTrue((withoutVehicles.content.single() as TextContent).text.lines().first().endsWith(": 3 provider(s)."))
+        }
+    }
+
+    @Test
+    fun `rentals mark the stations named by an internal id and give their address`() {
+        val rentals =
+            MotisMcpServerTest::class.java.getResource("/rentals-paris.json")!!.readText()
+                .replace("\"name\": \"Ventadour - Opéra\"", "\"name\": \"Audit Feb 26\"")
+                .replace("\"name\": \"Victoria - Place du Chatelet\", \"lat\": 48.857992591527, \"lon\": 2.3469167947769, \"address\": \"\"",
+                    "\"name\": \"id_47388\", \"lat\": 48.857992591527, \"lon\": 2.3469167947769, \"address\": \" 1 Rue de Rivoli \"")
+        val motis = MockMotis { respondJson(rentals) }
+        withMcpClient(motis) { client ->
+            val result = client.callTool("rentals", mapOf("place" to "48.8586,2.3470", "radiusKm" to 1.5))
+
+            val stations = assertNotNull(result.meta)["view"]!!.jsonObject["stations"]!!.jsonArray.map { it.jsonObject }
+            assertEquals(listOf("true", "true"), stations.map { it["unnamed"]?.jsonPrimitive?.content })
+            assertEquals("1 Rue de Rivoli", stations.first()["address"]?.jsonPrimitive?.content)
+            assertNull(stations.last()["address"])
+            val text = (result.content.single() as TextContent).text
+            assertTrue(text.contains("Nearest stations with vehicles:\n- 1 Rue de Rivoli (Paris)"), text)
+            assertTrue(text.contains("- parking spot at 48.8668107,2.3343884 (Paris)"), text)
+            assertTrue("id_47388" !in text && "Audit" !in text, text)
         }
     }
 

@@ -6,6 +6,9 @@ import { t, tOptional } from "./shared/i18n";
 import { createMap, fit } from "./shared/map";
 import type { RentalsResult } from "./shared/types";
 
+type Station = RentalsResult["stations"][number];
+type Vehicle = RentalsResult["vehicles"][number];
+
 const title = document.getElementById("title")!;
 const subtitle = document.getElementById("subtitle")!;
 const content = document.getElementById("content")!;
@@ -45,6 +48,8 @@ let sort: "distance" | "availability" = "distance";
 const markers = new Map<string, L.CircleMarker>();
 /** Key of the item of the nearby list shown on the map. */
 let selectedKey: string | null = null;
+/** Addresses found by reverse geocoding for the stations without name nor address, by station id (null: none found). */
+const addresses = new Map<string, string | null>();
 
 /** Arguments of the rentals call, for the refresh. */
 let rentalsArgs: Args = {};
@@ -140,13 +145,13 @@ function center(result: RentalsResult): L.LatLng | null {
 }
 
 function nearbyItems(result: RentalsResult, providerColors: Map<string, string>): NearbyItem[] {
-  const names = new Map(result.providers.map((p) => [p.id, p.name]));
+  const names = providerNames(result);
   const from = center(result);
   const stations: NearbyItem[] = result.stations
     .filter((s) => !hidden.has(s.providerId))
     .map((s) => ({
       key: `station:${s.id}`,
-      name: s.name,
+      name: stationName(s, names),
       detail:
         `${names.get(s.providerId) ?? ""} · ${t("rentals.vehicles", { count: s.vehiclesAvailable })}` +
         (s.docksAvailable != null ? ` · ${t("rentals.docks", { count: s.docksAvailable })}` : ""),
@@ -192,7 +197,64 @@ function showItem(key: string): void {
   selectedKey = key;
   nearbyEl.querySelectorAll<HTMLElement>("li").forEach((li) => li.classList.toggle("selected", li.dataset.key === key));
   map.setView(marker.getLatLng(), Math.max(map.getZoom(), 17));
-  marker.openTooltip();
+  marker.closeTooltip();
+  marker.openPopup();
+  const station = key.startsWith("station:") ? data?.stations.find((s) => `station:${s.id}` === key) : undefined;
+  if (station) void findAddress(station);
+}
+
+/** Name of a station: its address when its name is an internal id of the provider, else "Spot of <provider>". */
+function stationName(s: Station, names: Map<string, string>): string {
+  return s.unnamed ? (s.address ?? t("rentals.spot", { provider: names.get(s.providerId) ?? "" })) : s.name;
+}
+
+function providerNames(result: RentalsResult): Map<string, string> {
+  return new Map(result.providers.map((p) => [p.id, p.name]));
+}
+
+function stationHtml(s: Station, names: Map<string, string>): string {
+  const address = s.unnamed && !s.address ? addresses.get(s.id) : s.unnamed ? undefined : s.address;
+  return (
+    `<strong>${esc(stationName(s, names))}</strong>` +
+    (address ? `<br>${esc(address)}` : "") +
+    `<br>${esc(
+      [
+        names.get(s.providerId) ?? "",
+        t("rentals.vehicles", { count: s.vehiclesAvailable }),
+        ...(s.docksAvailable != null ? [t("rentals.docks", { count: s.docksAvailable })] : []),
+        ...(s.distanceKm != null ? [t("rentals.fromCenter", { distance: distance(s.distanceKm * 1000) })] : []),
+      ].join(" · "),
+    )}` +
+    (s.isRenting ? "" : `<br>${t("rentals.notRenting")}`)
+  );
+}
+
+function vehicleHtml(v: Vehicle, names: Map<string, string>): string {
+  const details = [formFactor(v.formFactor), propulsion(v.propulsion), ...(v.available ? [] : [t("rentals.unavailable")])].join(", ");
+  return `<strong>${esc(names.get(v.providerId) ?? "")}</strong><br>${esc(details)}`;
+}
+
+/**
+ * Finds the address of a station without name nor address by the reverse geocoding of MOTIS (search_places with its
+ * 'lat,lon'): the closest address, shown in its popup and tooltip. Once per station; nothing shown when it fails.
+ */
+async function findAddress(s: Station): Promise<void> {
+  if (!s.unnamed || s.address || addresses.has(s.id)) return;
+  addresses.set(s.id, null);
+  try {
+    const result = await app.callServerTool({ name: "search_places", arguments: { text: `${s.lat},${s.lon}`, limit: 10 } });
+    const matches = (result.structuredContent as { matches?: { name: string; type: string }[] } | undefined)?.matches ?? [];
+    const address = matches.find((m) => m.type === "ADDRESS")?.name;
+    if (!address) return;
+    addresses.set(s.id, address);
+    const marker = markers.get(`station:${s.id}`);
+    if (marker && data) {
+      const html = stationHtml(s, providerNames(data));
+      marker.setPopupContent(html).setTooltipContent(html);
+    }
+  } catch {
+    // no address: the popup keeps the name of the provider
+  }
 }
 
 const itemKey = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>("li[data-key]")?.dataset.key;
@@ -218,16 +280,37 @@ content.querySelectorAll<HTMLButtonElement>("button[data-sort]").forEach((button
 
 function providerLabel(p: RentalsResult["providers"][number], providerColors: Map<string, string>): string {
   const formFactors = p.formFactors.map(formFactor).join(", ");
-  const areaVehicles = p.areaVehicles ? ` · ${t("rentals.areaVehicles", { count: p.areaVehicles })}` : "";
+  const counts = [
+    ...(p.formFactors.length ? [formFactors] : []),
+    ...(p.stations ? [t("rentals.stations", { count: p.stations }), t("rentals.atStations", { count: p.stationVehicles ?? 0 })] : []),
+    ...(p.vehicles ? [t("rentals.freeFloating", { count: p.vehicles })] : []),
+    ...(p.areaVehicles ? [t("rentals.areaVehicles", { count: p.areaVehicles })] : []),
+  ];
   return `
       <label class="chip-toggle" title="${esc(p.operator ?? "")}">
         <input type="checkbox" data-provider="${esc(p.id)}" ${hidden.has(p.id) ? "" : "checked"} />
         <i style="background:${esc(providerColors.get(p.id))}"></i>${esc(p.name)}
-        <span class="muted">${formFactors} · ${t("rentals.providerCounts", { stations: p.stations, vehicles: p.vehicles })}${areaVehicles}</span>
+        <span class="muted">${esc(counts.join(" · "))}</span>
       </label>`;
 }
 
+/**
+ * Binds the details of a station or vehicle to its marker: a tooltip on hover, a popup on click, which also zooms on it
+ * and selects it in the nearby list.
+ */
+function bindDetails(marker: L.CircleMarker, key: string, html: string): void {
+  marker
+    .bindTooltip(html)
+    .bindPopup(html, { closeButton: false })
+    .on("mouseover", () => {
+      if (marker.isPopupOpen()) marker.closeTooltip();
+    })
+    .on("click", () => showItem(key));
+  markers.set(key, marker);
+}
+
 function drawStations(data: RentalsResult, providerColors: Map<string, string>): void {
+  const names = providerNames(data);
   for (const s of data.stations) {
     if (hidden.has(s.providerId)) continue;
     const marker = L.circleMarker([s.lat, s.lon], {
@@ -236,19 +319,13 @@ function drawStations(data: RentalsResult, providerColors: Map<string, string>):
       weight: 2,
       fillColor: providerColors.get(s.providerId),
       fillOpacity: s.vehiclesAvailable > 0 ? 0.6 : 0.1,
-    })
-      .bindTooltip(
-        `<strong>${esc(s.name)}</strong><br>${t("rentals.vehicles", { count: s.vehiclesAvailable })}` +
-          (s.docksAvailable != null ? ` · ${t("rentals.docks", { count: s.docksAvailable })}` : "") +
-          (s.distanceKm != null ? ` · ${Math.round(s.distanceKm * 1000)} m` : "") +
-          (s.isRenting ? "" : `<br>${t("rentals.notRenting")}`),
-      )
-      .addTo(layer);
-    markers.set(`station:${s.id}`, marker);
+    }).addTo(layer);
+    bindDetails(marker, `station:${s.id}`, stationHtml(s, names));
   }
 }
 
 function drawVehicles(data: RentalsResult, providerColors: Map<string, string>): void {
+  const names = providerNames(data);
   for (const v of data.vehicles) {
     if (hidden.has(v.providerId)) continue;
     const marker = L.circleMarker([v.lat, v.lon], {
@@ -256,14 +333,8 @@ function drawVehicles(data: RentalsResult, providerColors: Map<string, string>):
       stroke: false,
       fillColor: providerColors.get(v.providerId),
       fillOpacity: v.available ? 0.9 : 0.3,
-    })
-      .bindTooltip(
-        [formFactor(v.formFactor), propulsion(v.propulsion), ...(v.available ? [] : [t("rentals.unavailable")])]
-          .map(esc)
-          .join(" · "),
-      )
-      .addTo(layer);
-    markers.set(`vehicle:${v.id}`, marker);
+    }).addTo(layer);
+    bindDetails(marker, `vehicle:${v.id}`, vehicleHtml(v, names));
   }
 }
 

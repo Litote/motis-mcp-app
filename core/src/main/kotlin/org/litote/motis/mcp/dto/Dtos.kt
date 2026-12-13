@@ -383,6 +383,8 @@ data class RentalProviderDto(
     val stations: Int,
     /** Free-floating vehicles in the area. */
     val vehicles: Int,
+    /** Vehicles available at the stations of the area (all of them, not only the closest returned). */
+    val stationVehicles: Long = 0,
     /** Vehicles reported by area-wide virtual stations, not located (see AREA_STATION_MIN_VEHICLES). */
     val areaVehicles: Long = 0,
 )
@@ -394,6 +396,10 @@ data class RentalStationDto(
     val lat: Double,
     val lon: Double,
     val providerId: String,
+    /** Address of the station, when the provider reports one. */
+    val address: String? = null,
+    /** The name is an internal id or note of the provider ("id_47388", "updated", "Audit Feb 26"), not to be shown. */
+    val unnamed: Boolean = false,
     val vehiclesAvailable: Long,
     /** Free docks, when the provider reports them. */
     val docksAvailable: Long? = null,

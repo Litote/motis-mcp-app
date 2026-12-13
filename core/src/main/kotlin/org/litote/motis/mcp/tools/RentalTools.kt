@@ -5,6 +5,7 @@ import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.UiView
 import org.litote.motis.mcp.dto.RentalsResult
+import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.toDto
 import kotlin.math.roundToInt
 
@@ -59,6 +60,7 @@ internal fun rentalsSummary(title: String, result: RentalsResult): String =
             val stations = result.stations.filter { it.providerId == p.id }
             append("- ${p.name} (id=\"${p.id}\"${p.operator?.let { ", operator $it" } ?: ""}): ${p.formFactors.joinToString(",")}")
             append(", ${p.stations} station(s) or parking spot(s)")
+            if (p.stations > 0) append(" with ${p.stationVehicles} vehicle(s) available")
             if (stations.isNotEmpty()) append(" (${stations.count { it.vehiclesAvailable > 0 }} shown with vehicles)")
             append(", ${p.vehicles} free-floating vehicle(s)")
             if (p.areaVehicles > 0) append(", ${p.areaVehicles} vehicle(s) reported for its whole service area (not located)")
@@ -70,7 +72,9 @@ internal fun rentalsSummary(title: String, result: RentalsResult): String =
             appendLine("Nearest stations with vehicles:")
             nearest.forEach { s ->
                 val distance = s.distanceKm?.let { " — ${(it * 1000).roundToInt()} m" } ?: ""
-                appendLine("- ${s.name} (${names[s.providerId] ?: s.providerId}): ${s.vehiclesAvailable} vehicle(s)$distance")
+                val provider = names[s.providerId] ?: s.providerId
+                val name = s.address ?: if (s.unnamed) "parking spot at ${latLon(s.lat, s.lon)}" else s.name
+                appendLine("- $name ($provider): ${s.vehiclesAvailable} vehicle(s)$distance")
             }
         }
         if (result.stations.size < result.totalStations || result.vehicles.size < result.totalVehicles) {
