@@ -942,7 +942,17 @@ input[type="checkbox"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* a long name (Amsterdam-Centraal -> Bourg-St-Maurice) cut rather than wider than a phone */
+.chips [data-route] {
+  max-width: 100%;
+  min-width: 0;
+}
+
 .chips .badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
   cursor: pointer;
   transition: box-shadow var(--ease);
 }

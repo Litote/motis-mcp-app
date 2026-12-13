@@ -40,7 +40,7 @@ describe("explorer view", () => {
     await flush();
 
     expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "route_details", arguments: { routeIdx: 940073 } });
-    expect($("#title").textContent).toBe("TRAM T4");
+    expect($("#title").textContent).toBe("Tram T4");
     expect($("#chips").innerHTML).toBe("");
     expect($("#back").hidden).toBe(false);
 
