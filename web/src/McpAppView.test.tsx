@@ -169,6 +169,28 @@ describe("McpAppView", () => {
     expect(bridge.sendHostContextChange).toHaveBeenLastCalledWith({ "errance/formHidden": false });
   });
 
+  it("gives a view on its page the height down to the bottom of the window, a view in the chat a maximum height", async () => {
+    const { AppBridge } = await import("@modelcontextprotocol/ext-apps/app-bridge");
+    vi.stubGlobal("innerHeight", 900);
+    const bridge = await renderView(vi.fn(), { onShared: vi.fn() });
+    // jsdom: the frame at the top of the page, the border and the margin of the page under it
+    expect(vi.mocked(AppBridge).mock.calls.at(-1)![3]?.hostContext?.containerDimensions).toEqual({ height: 874 });
+
+    // from the top of the frame to the bottom of the window
+    vi.spyOn(frame(), "getBoundingClientRect").mockReturnValue({ width: 640, height: 500, top: 190 } as DOMRect);
+    vi.stubGlobal("innerHeight", 1000);
+    window.dispatchEvent(new Event("resize"));
+    expect(bridge.sendHostContextChange).toHaveBeenLastCalledWith({ containerDimensions: { width: 640, height: 784 } });
+    // a low window: a header and a map of 420 px at least
+    vi.stubGlobal("innerHeight", 600);
+    window.dispatchEvent(new Event("resize"));
+    expect(bridge.sendHostContextChange).toHaveBeenLastCalledWith({ containerDimensions: { width: 640, height: 520 } });
+
+    cleanup();
+    await renderView();
+    expect(vi.mocked(AppBridge).mock.calls.at(-1)![3]?.hostContext?.containerDimensions).toEqual({ maxHeight: 6000 });
+  });
+
   it("takes a structured context of a view on its page only", async () => {
     const { AppBridge } = await import("@modelcontextprotocol/ext-apps/app-bridge");
     await renderView();

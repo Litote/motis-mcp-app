@@ -64,6 +64,7 @@ const app = startView("MOTIS shared mobility", {
   },
   themeChanged: setTheme,
   refresh,
+  fillsPage: true,
 });
 
 /**
@@ -363,6 +364,7 @@ const style = document.createElement("style");
 style.textContent = `
   .rentals { display: flex; flex-direction: column; gap: 12px; }
   .rentals .side { display: contents; }
+  :root[data-fill-page] .rentals { flex: 1; }
 
   /* fullscreen: the providers and the nearby list in a side bar, the map beside it; on a phone, the map above */
   :root[data-display-mode="fullscreen"] .rentals { flex: 1; min-height: 0; display: grid; gap: 10px;

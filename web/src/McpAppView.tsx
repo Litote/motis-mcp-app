@@ -97,9 +97,27 @@ interface DisplayMode {
 }
 
 /** Inline, the view sets its height (onsizechange); fullscreen, it fills the window. */
-function containerDimensions(iframe: HTMLIFrameElement, fullscreen: boolean) {
+/** Space under a view on its page (/v): its border and the margin of the page. */
+const PAGE_VIEW_BOTTOM = 26;
+
+/** Least height given to a view on its page, in a low window: its header and a map of 420 px. */
+const PAGE_VIEW_MIN_HEIGHT = 520;
+
+/**
+ * Height of a view on its page: from its top in the page to the bottom of the window, which the views of a map fill (taller
+ * when their content needs it, their frame following their size).
+ */
+function pageHeight(iframe: HTMLIFrameElement): number {
+  const top = iframe.getBoundingClientRect().top + window.scrollY;
+  return Math.max(PAGE_VIEW_MIN_HEIGHT, Math.round(window.innerHeight - top - PAGE_VIEW_BOTTOM));
+}
+
+/** Dimensions given to a view: fullscreen, the ones of its frame; on its page, [pageHeight]; in the chat, a maximum height. */
+function containerDimensions(iframe: HTMLIFrameElement, fullscreen: boolean, page: boolean) {
   const width = Math.round(iframe.getBoundingClientRect().width);
-  return fullscreen ? { width, height: Math.round(iframe.getBoundingClientRect().height) } : { width, maxHeight: 6000 };
+  if (fullscreen) return { width, height: Math.round(iframe.getBoundingClientRect().height) };
+  if (page) return { width, height: pageHeight(iframe) };
+  return { width, maxHeight: 6000 };
 }
 
 function createBridge(
@@ -124,7 +142,7 @@ function createBridge(
         theme: theme(),
         locale: locale(),
         platform: "web",
-        containerDimensions: { maxHeight: 6000 },
+        containerDimensions: props.page ? { height: pageHeight(iframe) } : { maxHeight: 6000 },
         displayMode: "inline",
         availableDisplayModes: ["inline", "fullscreen"],
         ...(props.page ? { [PAGE_CONTEXT_KEY]: true, [FORM_HIDDEN_CONTEXT_KEY]: props.formHidden === true } : {}),
@@ -172,14 +190,18 @@ function createBridge(
     display.set(mode === "fullscreen");
     return Promise.resolve({ mode: display.isFullscreen() ? "fullscreen" : "inline" });
   };
-  const resize = new ResizeObserver(() => {
-    const dimensions = containerDimensions(iframe, display.isFullscreen());
+  const sendDimensions = () => {
+    const dimensions = containerDimensions(iframe, display.isFullscreen(), props.page === true);
     if (dimensions.width > 0) void bridge.sendHostContextChange({ containerDimensions: dimensions });
-  });
+  };
+  const resize = new ResizeObserver(sendDimensions);
   resize.observe(iframe);
+  // on its page, the height of the window: a window made higher with the frame keeping its width
+  if (props.page) window.addEventListener("resize", sendDimensions);
   const onclose = bridge.onclose;
   bridge.onclose = () => {
     resize.disconnect();
+    window.removeEventListener("resize", sendDimensions);
     onclose?.();
   };
   return bridge;

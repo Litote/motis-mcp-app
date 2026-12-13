@@ -50,6 +50,7 @@ const app = startView("MOTIS map explorer", {
   },
   themeChanged: setTheme,
   refresh,
+  fillsPage: true,
 });
 
 /**

@@ -245,4 +245,22 @@ describe("rentals view", () => {
     $("#nearby li[data-key='vehicle:014105ba-9390-479f-bc55-aa3c30c705fc']").click();
     expect(document.querySelector(".leaflet-popup")!.textContent).toBe("Lime Paris Properbike, electric assist");
   });
+
+  it("fills the height of the window on its page, not in the chat", async () => {
+    FakeApp.nextOnPage = true;
+    const app = await loadView("rentals");
+    app.onhostcontextchanged?.({ containerDimensions: { width: 640, height: 868 } });
+    const root = document.documentElement;
+    expect(root.dataset.fillPage).toBe("true");
+    expect(root.style.getPropertyValue("--page-height")).toBe("868px");
+
+    // a maximum height only: the height of the content
+    app.onhostcontextchanged?.({ containerDimensions: { width: 640, maxHeight: 6000 } });
+    expect(root.dataset.fillPage).toBeUndefined();
+    expect(root.style.getPropertyValue("--page-height")).toBe("");
+
+    const chat = await loadView("rentals");
+    chat.onhostcontextchanged?.({ containerDimensions: { width: 640, height: 868 } });
+    expect(root.dataset.fillPage).toBeUndefined();
+  });
 });
