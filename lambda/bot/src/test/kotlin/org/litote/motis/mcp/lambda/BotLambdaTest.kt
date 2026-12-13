@@ -2,6 +2,7 @@ package org.litote.motis.mcp.lambda
 
 import kotlinx.coroutines.runBlocking
 import org.litote.mastodon.ktor.sdk.api.client.ClientConfiguration
+import org.litote.mastodon.ktor.sdk.push.WebPushKeys
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendSdk
 import org.litote.motis.mastodon.BotConfig
@@ -15,18 +16,21 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class BotLambdaTest {
-    // a key pair of the RFC 8291 example, a server key of the RFC 8292 example: nothing is decrypted here
+    // keys generated for the test, the public key of another pair as the key of the server: nothing is decrypted here
     private val config =
-        BotConfig(
-            id = "test",
-            server = "example.social",
-            token = "token",
-            privateKey = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
-            p256dh = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
-            auth = "BTBZMqHH6r4Tts7J_aSIgg",
-            serverKey = "BA1Hxzyi1RUM1b5wjxsn7nGxAszw2u61m164i3MrAIxHF6YK5h4SDYic-dRuU_RCPCfA5aq9ojSwk5Y2EmClBPs",
-            endpoint = "https://bot.example.org/bot/push/test",
-        )
+        runBlocking {
+            val keys = WebPushKeys.generate()
+            BotConfig(
+                id = "test",
+                server = "example.social",
+                token = "token",
+                privateKey = keys.privateKey,
+                p256dh = keys.publicKeys.p256dh,
+                auth = keys.publicKeys.auth,
+                serverKey = WebPushKeys.generate().publicKeys.p256dh,
+                endpoint = "https://bot.example.org/bot/push/test",
+            )
+        }
 
     private fun lambda(): BotLambda {
         val sdk = ClientConfiguration(baseUrl = "https://example.social/")
