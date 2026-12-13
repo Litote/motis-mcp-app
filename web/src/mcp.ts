@@ -49,17 +49,17 @@ export function retryingFetch(
   delays: readonly number[] = THROTTLE_RETRY_DELAYS,
   sleep: (ms: number) => Promise<void> = wait,
 ): typeof fetch {
-  return async (input, init) => {
-    for (let attempt = 0; ; attempt++) {
-      const response = await fetchImpl(input, init);
-      if (response.status !== 429 || attempt >= delays.length || init?.signal?.aborted) return response;
-      const retryAfter = Number(response.headers.get("retry-after")) * 1000;
-      const delay = retryAfter > 0 ? retryAfter : delays[attempt];
-      if (delay > MAX_RETRY_AFTER_MS) return response;
-      await response.body?.cancel();
-      await sleep(delay);
-    }
+  const send = async (input: Parameters<typeof fetch>[0], init: RequestInit | undefined, attempt: number): Promise<Response> => {
+    const response = await fetchImpl(input, init);
+    if (response.status !== 429 || attempt >= delays.length || init?.signal?.aborted) return response;
+    const retryAfter = Number(response.headers.get("retry-after")) * 1000;
+    const delay = retryAfter > 0 ? retryAfter : delays[attempt];
+    if (delay > MAX_RETRY_AFTER_MS) return response;
+    await response.body?.cancel();
+    await sleep(delay);
+    return send(input, init, attempt + 1);
   };
+  return (input, init) => send(input, init, 0);
 }
 
 export function connectMcp(): Promise<McpServer> {
