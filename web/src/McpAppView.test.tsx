@@ -57,9 +57,22 @@ function frame(): HTMLIFrameElement {
 }
 
 /** Renders the view and plays the sandbox handshake. */
-async function renderView(onMessage = vi.fn(), page?: { onShared: (tool: string, args: Record<string, unknown>, initial: boolean) => void }): Promise<FakeBridge> {
+async function renderView(
+  onMessage = vi.fn(),
+  page?: { onShared: (tool: string, args: Record<string, unknown>, initial: boolean) => void },
+  embeddedFullPageUrl?: string,
+): Promise<FakeBridge> {
   render(
-    <McpAppView toolCallId="call-1" toolName="departures" args={{ stop: "Lyon" }} result={RESULT} onMessage={onMessage} page={!!page} onShared={page?.onShared} />,
+    <McpAppView
+      toolCallId="call-1"
+      toolName="departures"
+      args={{ stop: "Lyon" }}
+      result={RESULT}
+      onMessage={onMessage}
+      page={!!page}
+      onShared={page?.onShared}
+      embeddedFullPageUrl={embeddedFullPageUrl}
+    />,
   );
   await waitFor(() => expect(frame().src).not.toBe(""));
   window.dispatchEvent(new MessageEvent("message", { source: frame().contentWindow, data: { method: "ui/notifications/sandbox-proxy-ready" } }));
@@ -231,6 +244,70 @@ describe("McpAppView", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByText("Close")).toBeNull();
     expect(document.body.style.overflow).toBe("");
+  });
+
+  describe("embedded in another site", () => {
+    const FULL_PAGE = "/v/departures?stop=Lyon";
+    let fullscreenElement: Element | null = null;
+
+    beforeEach(() => {
+      fullscreenElement = null;
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => fullscreenElement });
+      Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
+      document.exitFullscreen = vi.fn(() => {
+        fullscreenElement = null;
+        document.dispatchEvent(new Event("fullscreenchange"));
+        return Promise.resolve();
+      });
+      HTMLElement.prototype.requestFullscreen = vi.fn(function (this: HTMLElement) {
+        fullscreenElement = this;
+        document.dispatchEvent(new Event("fullscreenchange"));
+        return Promise.resolve();
+      });
+      vi.stubGlobal("open", vi.fn());
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, "fullscreenElement");
+      Reflect.deleteProperty(document, "fullscreenEnabled");
+    });
+
+    it("fills the screen, not only its frame, and is back inline when the browser leaves it", async () => {
+      const bridge = await renderView(vi.fn(), undefined, FULL_PAGE);
+
+      let mode: unknown;
+      await act(async () => {
+        mode = await bridge.onrequestdisplaymode!({ mode: "fullscreen" });
+      });
+      expect(mode).toEqual({ mode: "fullscreen" });
+      expect(fullscreenElement).toBe(frame().parentElement);
+
+      // Escape of the browser
+      act(() => {
+        fullscreenElement = null;
+        document.dispatchEvent(new Event("fullscreenchange"));
+      });
+      expect(screen.queryByText("Close")).toBeNull();
+      expect(bridge.sendHostContextChange).toHaveBeenLastCalledWith({ displayMode: "inline" });
+
+      await act(async () => void (await bridge.onrequestdisplaymode!({ mode: "fullscreen" })));
+      fireEvent.click(screen.getByText("Close"));
+      expect(document.exitFullscreen).toHaveBeenCalled();
+      expect(screen.queryByText("Close")).toBeNull();
+    });
+
+    it("opens its page in a tab when the site does not allow fullscreen", async () => {
+      Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: false });
+      const bridge = await renderView(vi.fn(), undefined, FULL_PAGE);
+
+      let mode: unknown;
+      await act(async () => {
+        mode = await bridge.onrequestdisplaymode!({ mode: "fullscreen" });
+      });
+      expect(mode).toEqual({ mode: "inline" });
+      expect(window.open).toHaveBeenCalledWith(FULL_PAGE, "_blank", "noopener,noreferrer");
+      expect(screen.queryByText("Close")).toBeNull();
+    });
   });
 
   it("sends the language chosen in the chat to the view", async () => {
