@@ -16,6 +16,7 @@ aws-sdk-kotlin = "1.9.53"
 mastodon-sdk = "0.4.0"
 
 [libraries]
+kotlin-bom = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
 mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp" }
 mcp-client = { module = "io.modelcontextprotocol:kotlin-sdk-client", version.ref = "mcp" }
 motis-client = { module = "org.litote:motis-ktor-client", version.ref = "motis" }
