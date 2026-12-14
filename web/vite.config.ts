@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import type { Connect, Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import en from "./src/locales/en.json" with { type: "json" };
 
 const { buildSandboxCsp } = createRequire(import.meta.url)("./sandbox-csp.cjs") as {
   buildSandboxCsp: (cspJson: string) => string;
@@ -38,9 +39,38 @@ const DESCRIPTION =
 const escapeAttribute = (value: string) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
 /**
+ * The top of the home page in the HTML itself (in English), replaced by the app when it renders: what the search engines
+ * and the link previews read before or without the JavaScript, the same texts and classes as the home of App.tsx.
+ */
+export function staticHome(title: string): string {
+  const text = (key: keyof typeof en) => escapeAttribute(en[key]);
+  return `<div class="login">
+        <h1 class="home-title"><img class="home-logo" src="/logo.svg" alt="" width="40" height="40" /><span>${escapeAttribute(title)}</span></h1>
+        <p class="home-tagline">${text("home.tagline")}</p>
+        <p>${text("home.intro.before")}<a href="https://transitous.org/">Transitous</a>${text("home.intro.and")}<a href="https://github.com/motis-project/motis">MOTIS</a>${text("home.intro.after")}</p>
+        <p class="login-legal"><a href="https://github.com/Litote/motis-mcp-app">${text("legal.source")}</a></p>
+      </div>`;
+}
+
+/** robots.txt: everything may be crawled; with the public URL of the instance, its sitemap. */
+export function robotsTxt(siteUrl: string | undefined): string {
+  return `User-agent: *\nAllow: /\n${siteUrl ? `\nSitemap: ${siteUrl}/sitemap.xml\n` : ""}`;
+}
+
+/** sitemap.xml: the home page, the main page of the instance. */
+export function sitemapXml(siteUrl: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${escapeAttribute(siteUrl)}/</loc></url>
+</urlset>
+`;
+}
+
+/**
  * The description of index.html, and its link previews (Open Graph, Twitter card) when the build is given the public URL
  * of the instance: SITE_URL (e.g. https://errance.litote.org), and SITE_TITLE for its name. The crawlers of the social
- * networks do not run the JavaScript that reads config.json, hence a build-time setting.
+ * networks do not run the JavaScript that reads config.json, hence a build-time setting. Also the top of the home page
+ * in the HTML (staticHome), robots.txt and, with the public URL, sitemap.xml.
  */
 function socialMeta(): Plugin {
   const siteUrl = process.env.SITE_URL?.trim().replace(/\/+$/, "");
@@ -71,8 +101,14 @@ function socialMeta(): Plugin {
           );
         }
         const withTitle = title ? html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttribute(title)}</title>`) : html;
-        return withTitle.replace("</title>", `</title>\n    ${tags.join("\n    ")}`);
+        return withTitle
+          .replace("</title>", `</title>\n    ${tags.join("\n    ")}`)
+          .replace('<div id="root"></div>', `<div id="root">\n      ${staticHome(title || "MOTIS explorer")}\n    </div>`);
       },
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: robotsTxt(siteUrl) });
+      if (siteUrl) this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemapXml(siteUrl) });
     },
   };
 }
