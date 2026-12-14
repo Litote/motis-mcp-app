@@ -68,16 +68,14 @@ jobs:
 
       # GraalVM CE 25 and Gradle
       - name: Set up GraalVM and Gradle
-        uses: Litote/ci/.github/actions/setup-graalvm@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/setup-graalvm@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       # views (ui/) bundled by the Gradle build
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: Litote/ci/.github/actions/setup-node@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
-          node-version-file: .nvmrc
-          cache: npm
           cache-dependency-path: ui/package-lock.json
 
       # libresvg.so, the rasterizer of the images (native/resvg), in lib/ of the zip: built before the tests, which
@@ -142,7 +140,7 @@ jobs:
 
       # The zip must match the Terraform `architecture`: fail rather than deploy a function that cannot start
       - name: Check the executable is arm64
-        uses: Litote/ci/.github/actions/check-native-arch@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/check-native-arch@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           working-directory: lambda/build/native/nativeCompile
           binaries: bootstrap
@@ -176,10 +174,8 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: Litote/ci/.github/actions/setup-node@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
-          node-version-file: .nvmrc
-          cache: npm
           cache-dependency-path: web/package-lock.json
 
       - name: Install
@@ -235,14 +231,14 @@ jobs:
           path: lambda/build/libs
 
       - name: Configure AWS credentials (OIDC, read-only plan role)
-        uses: Litote/ci/.github/actions/aws-credentials@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/aws-credentials@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
       # exact Terraform version, and init with the committed lock file only
       - name: Set up Terraform
-        uses: Litote/ci/.github/actions/setup-terraform@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/setup-terraform@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
 
@@ -326,14 +322,14 @@ jobs:
           path: lambda/build/libs
 
       - name: Configure AWS credentials (OIDC)
-        uses: Litote/ci/.github/actions/aws-credentials@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/aws-credentials@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
       # exact Terraform version, and init with the committed lock file only
       - name: Set up Terraform
-        uses: Litote/ci/.github/actions/setup-terraform@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/setup-terraform@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
 
@@ -395,14 +391,14 @@ jobs:
           path: web/dist
 
       - name: Configure AWS credentials (OIDC)
-        uses: Litote/ci/.github/actions/aws-credentials@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/aws-credentials@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
       # exact Terraform version, and init with the committed lock file only
       - name: Set up Terraform
-        uses: Litote/ci/.github/actions/setup-terraform@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/setup-terraform@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           state-bucket: ${{ vars.TF_STATE_BUCKET }}
 
