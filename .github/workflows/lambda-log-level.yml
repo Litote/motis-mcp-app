@@ -34,7 +34,7 @@ jobs:
 
     steps:
       - name: Configure AWS credentials (OIDC)
-        uses: Litote/ci/.github/actions/aws-credentials@93600443ca489438cb0659e97f07d7e05fc5cea0 # v0.18.0
+        uses: Litote/ci/.github/actions/aws-credentials@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
