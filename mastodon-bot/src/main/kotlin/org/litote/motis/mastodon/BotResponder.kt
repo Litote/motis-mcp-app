@@ -65,24 +65,27 @@ class BotResponder(
                 val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop)
                 replyOrNotFound("departures", parameters, query.time, lang, title, messages).first
             }
-            is BotQuery.Journey -> {
-                var last: BotReply? = null
-                for (route in query.routes) {
-                    val parameters =
-                        Parameters.build {
-                            append("from", route.from)
-                            append("to", route.to)
-                            if (query.arriveBy) append("arriveBy", "true")
-                        }
-                    val title = messages.format(messages.journey, "from" to route.from, "to" to route.to)
-                    val (reply, notFound) = replyOrNotFound("journey", parameters, query.time, lang, title, messages)
-                    // a place not found: perhaps the cut of the text is wrong, the next one is tried
-                    if (!notFound) return reply
-                    last = reply
-                }
-                last ?: BotReply(messages.help)
-            }
+            is BotQuery.Journey -> journey(query, lang, messages)
         }
+    }
+
+    /** The journeys of the first route of [query] whose places are found, else the reply of the last one. */
+    private suspend fun journey(query: BotQuery.Journey, lang: String, messages: Lexicon.Messages): BotReply {
+        var last: BotReply? = null
+        for (route in query.routes) {
+            val parameters =
+                Parameters.build {
+                    append("from", route.from)
+                    append("to", route.to)
+                    if (query.arriveBy) append("arriveBy", "true")
+                }
+            val title = messages.format(messages.journey, "from" to route.from, "to" to route.to)
+            val (reply, notFound) = replyOrNotFound("journey", parameters, query.time, lang, title, messages)
+            // a place not found: perhaps the cut of the text is wrong, the next one is tried
+            if (!notFound) return reply
+            last = reply
+        }
+        return last ?: BotReply(messages.help)
     }
 
     /** The reply, and whether a place was not found. */
