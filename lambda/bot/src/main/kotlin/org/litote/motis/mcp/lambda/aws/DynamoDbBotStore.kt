@@ -2,7 +2,6 @@ package org.litote.motis.mcp.lambda.aws
 
 import aws.sdk.kotlin.services.dynamodb.DynamoDbClient
 import aws.sdk.kotlin.services.dynamodb.deleteItem
-import aws.sdk.kotlin.services.dynamodb.getItem
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.model.ConditionalCheckFailedException
 import aws.sdk.kotlin.services.dynamodb.model.ReturnValue
@@ -15,8 +14,8 @@ import java.time.Duration
 
 /**
  * The state of the bots in the DynamoDB table [table] (partition key `k`, string; TTL attribute `expiresAt`): the
- * notifications taken (`notif#…`), the cursors of the sweeps (`cursor#…`, value `v`) and the requests of each account
- * in an hour (`rate#…`, count `n`). DynamoDB deletes the expired items up to a few days late: their expiry is checked
+ * notifications taken (`notif#…`), the requests of each account in an hour (`rate#…`, count `n`) and the images of a
+ * bot in a window (`media#…`, count `n`). DynamoDB deletes the expired items up to a few days late: their expiry is checked
  * when a notification is taken.
  */
 class DynamoDbBotStore(
@@ -49,40 +48,22 @@ class DynamoDbBotStore(
         }
     }
 
-    override suspend fun increment(key: String, ttl: Duration): Long =
+    override suspend fun increment(key: String, ttl: Duration, delta: Long): Long =
         client
             .updateItem {
                 tableName = table
                 this.key = mapOf(K to AttributeValue.S(key))
-                updateExpression = "ADD #n :one SET #e = :expiry"
+                updateExpression = "ADD #n :delta SET #e = :expiry"
                 expressionAttributeNames = mapOf("#n" to N, "#e" to EXPIRES_AT)
-                expressionAttributeValues = mapOf(":one" to AttributeValue.N("1"), ":expiry" to expiry(ttl))
+                expressionAttributeValues = mapOf(":delta" to AttributeValue.N(delta.toString()), ":expiry" to expiry(ttl))
                 returnValues = ReturnValue.UpdatedNew
             }.attributes
             ?.get(N)
             ?.asN()
-            ?.toLong() ?: 1L
-
-    override suspend fun get(key: String): String? =
-        client
-            .getItem {
-                tableName = table
-                this.key = mapOf(K to AttributeValue.S(key))
-                consistentRead = true
-            }.item
-            ?.get(V)
-            ?.asS()
-
-    override suspend fun put(key: String, value: String) {
-        client.putItem {
-            tableName = table
-            item = mapOf(K to AttributeValue.S(key), V to AttributeValue.S(value))
-        }
-    }
+            ?.toLong() ?: delta
 
     companion object {
         private const val K = "k"
-        private const val V = "v"
         private const val N = "n"
         private const val EXPIRES_AT = "expiresAt"
 

@@ -20,7 +20,6 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Against DynamoDB Local, when `DYNAMODB_LOCAL_ENDPOINT` is set (see DynamoDbSharedCacheTest): skipped otherwise. */
@@ -75,13 +74,11 @@ class DynamoDbBotStoreTest {
         }
 
     @Test
-    fun `the requests are counted and the cursor kept`() =
+    fun `the requests are counted, and a count given back`() =
         withStore { store ->
             val id = UUID.randomUUID()
             assertEquals(listOf(1L, 2L, 3L), (1..3).map { store.increment("rate#$id", Duration.ofHours(2)) })
-            assertNull(store.get("cursor#$id"))
-            store.put("cursor#$id", "109876")
-            assertEquals("109876", store.get("cursor#$id"))
+            assertEquals(2L, store.increment("rate#$id", Duration.ofHours(2), -1))
         }
 
     private companion object {

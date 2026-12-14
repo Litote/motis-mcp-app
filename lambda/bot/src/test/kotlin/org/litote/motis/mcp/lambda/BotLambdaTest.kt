@@ -17,6 +17,7 @@ import org.litote.motis.mastodon.PushReceiver
 import org.litote.motis.mastodon.PushSender
 import org.litote.motis.mcp.render.SharedImages.Attachment
 import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
 import java.util.Base64
 import kotlin.test.Test
@@ -58,8 +59,6 @@ class BotLambdaTest {
     /** A store that fails, as DynamoDB down. */
     private class FailingStore : BotStore by InMemoryBotStore() {
         override suspend fun claim(key: String, ttl: Duration): Boolean = error("store down")
-
-        override suspend fun get(key: String): String? = error("store down")
     }
 
     private fun event(method: String, path: String, headers: Map<String, String> = emptyMap(), body: ByteArray = byteArrayOf(0, 0, 0)) =
@@ -118,9 +117,9 @@ class BotLambdaTest {
 
     @Test
     fun `the sweep answers the mentions of each bot, a bot failing not stopping the others`() {
-        val answered = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))
-        // the last mention swept before
-        val store = InMemoryBotStore().apply { runBlocking { put("cursor#answered", "1") } }
+        // received a minute ago, not answered by a push
+        val recent = Instant.now().minusSeconds(60).toString()
+        val answered = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon", createdAt = recent)))
         val failing =
             MockMastodon { request ->
                 if (request.url.encodedPath == "/api/v1/notifications") respond("""{"error":"down"}""", HttpStatusCode.ServiceUnavailable) else null
@@ -128,9 +127,9 @@ class BotLambdaTest {
         val lambda =
             BotLambda(
                 mapOf(
-                    "answered" to enrolled(config("answered"), answered, store),
+                    "answered" to enrolled(config("answered"), answered),
                     "failing" to enrolled(config("failing"), failing),
-                    "down" to enrolled(config("down"), MockMastodon(), FailingStore()),
+                    "down" to enrolled(config("down"), MockMastodon(mutableMapOf("4" to MockMastodon.mention("4", "Lyon", createdAt = recent))), FailingStore()),
                 ),
             )
 

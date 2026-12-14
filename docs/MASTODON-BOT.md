@@ -20,8 +20,8 @@ each of them is tried):
 | `@bot help`                                | how to ask                                 |
 
 - The arrows `→`, `->`, `=>` and `>` separate the two places of a journey in every language.
-- A time (`8h`, `8:15`, `8am`, `20 heures`) is in the time zone of the place. A time already past by more than an hour is
-  the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`) give the day.
+- A time (`8h`, `8:15`, `8am`, `20 heures`) is in the time zone of the place. A time already past there by more than an
+  hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`) give the day.
 - When a sentence can be cut in several ways (`Aix à Port à Binson`), each cut is tried until both places are found.
 
 The reply is posted with the visibility of the mention: a direct message gets a direct answer, a public post an
@@ -54,10 +54,12 @@ one such file, added to `Lexicon.LANGUAGES`, without other code.
    - it parses the mention (`mastodon-bot/…/grammar/QueryParser.kt`), with no LLM involved;
    - it calls the tool in the process and draws the image (`SharedImages.attachment`);
    - it posts the reply and dismisses the notification.
-3. Every 15 minutes, a sweep reads the mentions received since the last sweep and answers those that no push brought.
-   This covers a push that was lost or a server that was down.
+3. Every 15 minutes, a sweep reads the mentions not dismissed yet and answers them. This covers a push that was lost, a
+   server that was down and a reply that failed. A mention older than two hours is dismissed without answer: the first
+   sweep does not answer the mentions received before the bot.
 4. Each mention is taken in the table `<name>-bot-state` before it is answered, so the pushes and the sweep answer it
-   only once. A reply that fails gives the mention back, and the next sweep tries it again.
+   only once. A reply that fails, whatever the failure, gives the mention back without dismissing it, and the next sweep
+   tries it again.
 
 The keys, token and VAPID key of the server are the secrets of each bot. They are stored in the SSM SecureString
 parameter `/<name>/bot/<id>` and never in the Terraform state.

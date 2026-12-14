@@ -20,10 +20,10 @@ import org.litote.mastodon.ktor.sdk.api.client.ClientConfiguration
 
 /**
  * A Mastodon server answering the requests of the SDK: the bot account `errance` (id `bot`), and mentions of `alice`.
- * Records the requests, and the statuses posted.
+ * Records the requests, and the statuses posted; a notification dismissed is removed.
  */
 class MockMastodon(
-    /** The notifications, by id. */
+    /** The notifications not dismissed, by id. */
     val notifications: MutableMap<String, String> = mutableMapOf(),
     private val override: (suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData?)? = null,
 ) {
@@ -56,12 +56,17 @@ class MockMastodon(
         return when {
             path == "/api/v1/accounts/verify_credentials" -> json(BOT_CREDENTIALS)
             path == "/api/v1/notifications" -> {
-                // the newest first, after since_id (numeric ids)
+                // the newest first, after since_id and before max_id (numeric ids)
                 val since = request.url.parameters["since_id"]?.toLong() ?: Long.MIN_VALUE
-                val newer = notifications.entries.filter { it.key.toLong() > since }.sortedByDescending { it.key.toLong() }
-                json("[" + newer.joinToString(",") { it.value } + "]")
+                val max = request.url.parameters["max_id"]?.toLong() ?: Long.MAX_VALUE
+                val limit = request.url.parameters["limit"]?.toInt() ?: 40
+                val page = notifications.entries.filter { it.key.toLong() in (since + 1) until max }.sortedByDescending { it.key.toLong() }.take(limit)
+                json("[" + page.joinToString(",") { it.value } + "]")
             }
-            path.endsWith("/dismiss") -> json("{}")
+            path.endsWith("/dismiss") -> {
+                notifications.remove(path.removeSuffix("/dismiss").substringAfterLast('/'))
+                json("{}")
+            }
             path.startsWith("/api/v1/notifications/") ->
                 notifications[path.substringAfterLast('/')]?.let { json(it) } ?: json("""{"error":"Record not found"}""", HttpStatusCode.NotFound)
             path == "/api/v2/media" -> json("""{"id": "media1", "type": "image", "url": "https://files.example.social/media1.png"}""")
@@ -95,8 +100,15 @@ class MockMastodon(
              "visibility": "$visibility", "language": ${language?.let { "\"$it\"" } ?: "null"}, "account": $account}
             """.trimIndent()
 
-        fun mention(id: String, text: String, visibility: String = "public", author: String = account("alice", "alice@other.social"), language: String? = "fr") =
-            """{"id": "$id", "type": "mention", "created_at": "2026-12-10T10:00:00Z", "account": $author,
+        fun mention(
+            id: String,
+            text: String,
+            visibility: String = "public",
+            author: String = account("alice", "alice@other.social"),
+            language: String? = "fr",
+            createdAt: String = "2026-12-10T10:00:00Z",
+        ) =
+            """{"id": "$id", "type": "mention", "created_at": "$createdAt", "account": $author,
                "status": ${status("s$id", "<p><span class=\"h-card\"><a href=\"https://example.social/@errance\" class=\"u-url mention\">@<span>errance</span></a></span> $text</p>", visibility, author, language)}}"""
     }
 }

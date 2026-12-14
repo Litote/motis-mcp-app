@@ -1,8 +1,10 @@
 package org.litote.motis.mastodon
 
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -13,6 +15,7 @@ import org.litote.mastodon.ktor.sdk.send.SendSdk
 import org.litote.motis.mastodon.MastodonBot.Outcome
 import org.litote.motis.mcp.render.SharedImages.Attachment
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -88,13 +91,13 @@ class MastodonBotTest {
             val bot = bot(mastodon, store)
             assertEquals(Outcome.Replied("reply1"), bot.handleNotification("3"))
             assertEquals(Outcome.Ignored("already handled"), bot.handleNotification("3"))
-            // the first sweep notes the last mention, without answering the older ones
+            // answered: dismissed, the sweep no longer sees it
             assertEquals(emptyList(), bot.sweep())
             mastodon.notifications["4"] = MockMastodon.mention("4", "Lille")
             assertEquals(listOf<Outcome>(Outcome.Replied("reply2")), bot.sweep())
             assertEquals(2, mastodon.posted.size)
+            assertEquals(emptyMap(), mastodon.notifications)
             val sweep = mastodon.requests.last { it.url.encodedPath == "/api/v1/notifications" }.url.parameters
-            assertEquals("3", sweep["since_id"])
             assertEquals("mention", sweep["types[]"] ?: sweep["types"])
         }
 
@@ -132,7 +135,7 @@ class MastodonBotTest {
             val failing =
                 MockMastodon(mutableMapOf("8" to MockMastodon.mention("8", "Lyon"))) { request ->
                     if (request.url.encodedPath == "/api/v2/media") {
-                        respond("""{"error":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable, io.ktor.http.headersOf(io.ktor.http.HttpHeaders.ContentType, "application/json"))
+                        respond("""{"error":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "application/json"))
                     } else {
                         null
                     }
@@ -140,7 +143,8 @@ class MastodonBotTest {
             val store = InMemoryBotStore()
             val outcome = bot(failing, store).handleNotification("8")
             assertTrue(outcome is Outcome.Failed, outcome.toString())
-            assertTrue(store.claim("notif#test#8", java.time.Duration.ofDays(1)))
+            assertTrue("8" in failing.notifications, "not dismissed")
+            assertTrue(store.claim("notif#test#8", Duration.ofDays(1)))
             assertEquals(Outcome.Failed("Failed to read notification 404: Record not found"), bot(failing).handleNotification("404"))
         }
 
@@ -154,5 +158,74 @@ class MastodonBotTest {
             val text = posted(mastodon, 2).getValue("status").jsonPrimitive.content
             assertTrue(text.startsWith("@user3 Départs · Lyon\n08:00 TGV\nhttps://errance.example.org/v/departures"), text)
             assertEquals(2, mastodon.requests.count { it.url.encodedPath == "/api/v2/media" })
+        }
+
+    @Test
+    fun `a mention whose reply failed is answered by the next sweep`() =
+        runBlocking {
+            var mediaDown = true
+            val mastodon =
+                MockMastodon(mutableMapOf("8" to MockMastodon.mention("8", "Lyon"))) { request ->
+                    if (request.url.encodedPath == "/api/v2/media" && mediaDown) {
+                        respond("""{"error":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "application/json"))
+                    } else {
+                        null
+                    }
+                }
+            val bot = bot(mastodon)
+            assertTrue(bot.handleNotification("8") is Outcome.Failed)
+            mediaDown = false
+            assertEquals(listOf<Outcome>(Outcome.Replied("reply1")), bot.sweep())
+            assertEquals(emptyMap(), mastodon.notifications)
+        }
+
+    @Test
+    fun `a failure out of the reply gives the mention back`() =
+        runBlocking {
+            val mastodon = MockMastodon(mutableMapOf("9" to MockMastodon.mention("9", "Lyon")))
+            val store =
+                object : BotStore by InMemoryBotStore() {
+                    override suspend fun increment(key: String, ttl: Duration, delta: Long): Long = error("store down")
+                }
+            assertEquals(Outcome.Failed("store down"), bot(mastodon, store).handleNotification("9"))
+            assertTrue(store.claim("notif#test#9", Duration.ofDays(1)), "given back")
+            assertTrue("9" in mastodon.notifications, "not dismissed")
+        }
+
+    @Test
+    fun `the sweep dismisses without answer the mentions too old, and reads every page`() =
+        runBlocking {
+            val mastodon =
+                MockMastodon(
+                    (1..45).associate { id ->
+                        val createdAt = if (id == 1) "2026-12-10T07:00:00Z" else "2026-12-10T09:30:00Z"
+                        "$id" to MockMastodon.mention("$id", "Lyon", author = MockMastodon.account("a$id", "user$id"), createdAt = createdAt)
+                    }.toMutableMap(),
+                )
+            val outcomes = bot(mastodon, limits = MastodonBot.Limits(imagesPerWindow = 100)).sweep()
+            assertEquals(45, outcomes.size)
+            assertEquals(Outcome.Ignored("too old"), outcomes.first())
+            assertEquals(44, outcomes.count { it is Outcome.Replied })
+            assertEquals(emptyMap(), mastodon.notifications)
+            assertEquals(listOf(null, "6"), mastodon.requests.filter { it.url.encodedPath == "/api/v1/notifications" }.map { it.url.parameters["max_id"] })
+        }
+
+    @Test
+    fun `an image that could not be posted is not counted in the window`() =
+        runBlocking {
+            var mediaDown = true
+            val mastodon =
+                MockMastodon((1..2).associate { "$it" to MockMastodon.mention("$it", "Lyon", author = MockMastodon.account("a$it", "user$it")) }.toMutableMap()) { request ->
+                    if (request.url.encodedPath == "/api/v2/media" && mediaDown) {
+                        respond("""{"error":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "application/json"))
+                    } else {
+                        null
+                    }
+                }
+            val bot = bot(mastodon, limits = MastodonBot.Limits(imagesPerWindow = 1))
+            assertTrue(bot.handleNotification("1") is Outcome.Failed)
+            mediaDown = false
+            bot.handleNotification("2")
+            assertTrue("media_ids" in posted(mastodon), "posted with its image")
         }
 }

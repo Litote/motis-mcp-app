@@ -52,6 +52,25 @@ class BotResponderTest {
         }
 
     @Test
+    fun `a time is asked again in the time zone of the place when it gives another date there`() =
+        runBlocking {
+            // 21:00 in Paris, 05:00 the next day in Tokyo: "20h" is the evening of the 10th in Paris, of the 11th in Tokyo
+            val reply =
+                responder { _, _ -> Attachment.Image(png, "Départs · 東京\n20:00", ZoneId.of("Asia/Tokyo")) }
+                    .reply(BotQuery.Departures("東京", time = QueryTime(time = LocalTime.of(20, 0))), fr)
+            assertEquals(listOf("2026-12-10T20:00", "2026-12-11T20:00"), asked.map { it.second["time"] })
+            assertTrue("time=2026-12-11T20%3A00" in reply.text, reply.text)
+        }
+
+    @Test
+    fun `a time giving the same date in the time zone of the place is asked once`() =
+        runBlocking {
+            responder { _, _ -> Attachment.Image(png, "Departures · London\n08:00", ZoneId.of("Europe/London")) }
+                .reply(BotQuery.Departures("London", time = QueryTime(1, null, LocalTime.of(8, 0))), fr)
+            assertEquals(listOf("2026-12-11T08:00"), asked.map { it.second["time"] })
+        }
+
+    @Test
     fun `arrivals, and the image in the language of the status`() =
         runBlocking {
             responder { _, _ -> Attachment.Image(png, "x") }.reply(BotQuery.Departures("Lyon", arrivals = true), fr, imageLanguage = "pl-PL")

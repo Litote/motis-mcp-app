@@ -36,8 +36,9 @@ data class BotReply(val text: String, val image: ByteArray? = null, val altText:
  * Answers a [BotQuery] with the image of its result, drawn by [renderer] as the images of the server (`/img`), and a
  * link to its page (`/v`) on [publicUrl].
  *
- * @param zone Time zone of "today" and of an hour without day, for the date of the query (the tools read the hour in
- * the time zone of the place).
+ * @param zone Time zone of a time asked before its place is known: "today", and an hour without day already past. The
+ * tools read the time in the time zone of the place: when it gives another date-time there, the result is asked again
+ * with it.
  */
 class BotResponder(
     private val renderer: Renderer,
@@ -58,11 +59,10 @@ class BotResponder(
                 val parameters =
                     Parameters.build {
                         append("stop", query.stop)
-                        localTime(query.time)?.let { append("time", it) }
                         if (query.arrivals) append("arriveBy", "true")
                     }
                 val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop)
-                reply("departures", parameters, lang, title, messages)
+                replyOrNotFound("departures", parameters, query.time, lang, title, messages).first
             }
             is BotQuery.Journey -> {
                 var last: BotReply? = null
@@ -71,11 +71,10 @@ class BotResponder(
                         Parameters.build {
                             append("from", route.from)
                             append("to", route.to)
-                            localTime(query.time)?.let { append("time", it) }
                             if (query.arriveBy) append("arriveBy", "true")
                         }
                     val title = messages.format(messages.journey, "from" to route.from, "to" to route.to)
-                    val (reply, notFound) = replyOrNotFound("journey", parameters, lang, title, messages)
+                    val (reply, notFound) = replyOrNotFound("journey", parameters, query.time, lang, title, messages)
                     // a place not found: perhaps the cut of the text is wrong, the next one is tried
                     if (!notFound) return reply
                     last = reply
@@ -85,25 +84,30 @@ class BotResponder(
         }
     }
 
-    private suspend fun reply(view: String, parameters: Parameters, lang: String, title: String, messages: Lexicon.Messages): BotReply =
-        replyOrNotFound(view, parameters, lang, title, messages).first
-
     /** The reply, and whether a place was not found. */
     private suspend fun replyOrNotFound(
         view: String,
-        parameters: Parameters,
+        query: Parameters,
+        time: QueryTime?,
         lang: String,
         title: String,
         messages: Lexicon.Messages,
     ): Pair<BotReply, Boolean> {
-        val imageParameters =
-            Parameters.build {
-                appendAll(parameters)
-                append("layout", "full")
-                append("lang", lang)
+        val now = clock()
+        val asked = localTime(time, now, zone)
+        var parameters = withTime(query, asked)
+        var attachment = renderer.attachment(view, imageParameters(parameters, lang))
+        // the time asked, in the time zone of the place rather than the one of the bot: asked again when it differs
+        val placeZone = attachment.zone
+        if (time != null && placeZone != null && placeZone != zone) {
+            val inPlace = localTime(time, now, placeZone)
+            if (inPlace != asked) {
+                parameters = withTime(query, inPlace)
+                attachment = renderer.attachment(view, imageParameters(parameters, lang))
             }
+        }
         val link = publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang) }.formUrlEncode() }
-        return when (val attachment = renderer.attachment(view, imageParameters)) {
+        return when (attachment) {
             is SharedImages.Attachment.Image -> BotReply(text(title, link), attachment.png, attachment.text, text(title, link, attachment.text)) to false
             is SharedImages.Attachment.Text -> BotReply(text(title, link, attachment.text)) to false
             is SharedImages.Attachment.Failure ->
@@ -125,9 +129,22 @@ class BotResponder(
     private fun cut(text: String, length: Int): String =
         if (text.length <= length) text else text.take(maxOf(0, length - 1)).substringBeforeLast('\n').ifEmpty { text.take(maxOf(0, length - 1)) } + "…"
 
-    /** The local date-time of [time] (in the time zone of the bot), as the `time` of the URLs. */
-    private fun localTime(time: QueryTime?): String? =
-        time?.resolve(LocalDateTime.ofInstant(clock(), zone))?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)?.take("yyyy-MM-ddTHH:mm".length)
+    private fun withTime(parameters: Parameters, time: String?): Parameters =
+        Parameters.build {
+            appendAll(parameters)
+            time?.let { append("time", it) }
+        }
+
+    private fun imageParameters(parameters: Parameters, lang: String): Parameters =
+        Parameters.build {
+            appendAll(parameters)
+            append("layout", "full")
+            append("lang", lang)
+        }
+
+    /** The local date-time of [time] in [zone] at [now], as the `time` of the URLs. */
+    private fun localTime(time: QueryTime?, now: Instant, zone: ZoneId): String? =
+        time?.resolve(LocalDateTime.ofInstant(now, zone))?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)?.take("yyyy-MM-ddTHH:mm".length)
 
     companion object {
         /** Characters of a post, less the mention of the author. */

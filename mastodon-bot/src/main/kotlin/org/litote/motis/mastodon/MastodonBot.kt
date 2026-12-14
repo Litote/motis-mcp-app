@@ -2,6 +2,7 @@ package org.litote.motis.mastodon
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.ContentType
+import kotlinx.coroutines.CancellationException
 import org.litote.mastodon.ktor.sdk.api.client.MediaClient.CreateMediaV2Form
 import org.litote.mastodon.ktor.sdk.api.client.MediaClient.CreateMediaV2FormFile
 import org.litote.mastodon.ktor.sdk.api.model.MediaStatus
@@ -19,6 +20,7 @@ import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryParser
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 
 private val logger = KotlinLogging.logger {}
 
@@ -82,30 +84,91 @@ class MastodonBot(
                     return Outcome.Failed(result.errorMessage)
                 }
             }
-        return answer(notification)
+        return answerClaimed(notification)
     }
 
     /**
-     * Answers the mentions received since the last sweep, that no push brought (a push lost, or the endpoint down);
-     * the first sweep only notes the last mention, without answering the older ones.
+     * Answers the mentions that no push answered (a push lost, a reply that failed, the endpoint down): the mentions not
+     * dismissed yet, as each mention is dismissed once handled, and kept when its reply failed. A mention older than
+     * [MAX_AGE] is dismissed without answer: its "now" is gone, and the first sweep does not answer the mentions received
+     * before the bot.
      */
     suspend fun sweep(): List<Outcome> {
-        val cursorKey = "cursor#$botId"
-        val since = store.get(cursorKey)
         val mentions =
-            when (val result = reader.notifications(NotificationFilter(sinceId = since, types = setOf(NotificationTypeEnum.MENTION)), limit = SWEEP_LIMIT)) {
+            when (val result = pendingMentions()) {
                 is ReadResult.Success -> result.value
                 is ReadResult.Failure -> return listOf(Outcome.Failed(result.errorMessage))
             }
-        // the newest first
-        mentions.firstOrNull()?.let { store.put(cursorKey, it.id) }
-        if (since == null) return emptyList()
+        val oldest = clock.instant().minus(MAX_AGE)
+        // the oldest first
         return mentions.asReversed().map { notification ->
-            if (store.claim(claimKey(notification.id), CLAIM_TTL)) answer(notification) else Outcome.Ignored("already handled")
+            when {
+                createdAt(notification)?.isBefore(oldest) == true -> {
+                    dismiss(notification.id)
+                    Outcome.Ignored("too old")
+                }
+                store.claim(claimKey(notification.id), CLAIM_TTL) -> answerClaimed(notification)
+                // being answered by a push
+                else -> Outcome.Ignored("already handled")
+            }
         }
     }
 
+    /** The mentions not dismissed, the newest first: [SWEEP_PAGES] pages at most. */
+    private suspend fun pendingMentions(): ReadResult<List<Notification>> {
+        val mentions = mutableListOf<Notification>()
+        var maxId: String? = null
+        repeat(SWEEP_PAGES) {
+            val page =
+                when (val result = reader.notifications(NotificationFilter(maxId = maxId, types = setOf(NotificationTypeEnum.MENTION)), limit = SWEEP_LIMIT)) {
+                    is ReadResult.Success -> result.value
+                    is ReadResult.Failure -> return if (mentions.isEmpty()) result else ReadResult.Success(mentions)
+                }
+            mentions += page
+            if (page.size < SWEEP_LIMIT) return ReadResult.Success(mentions)
+            maxId = page.last().id
+        }
+        return ReadResult.Success(mentions)
+    }
+
+    private fun createdAt(notification: Notification): Instant? = runCatching { Instant.parse(notification.createdAt) }.getOrNull()
+
     private fun claimKey(notificationId: String) = "notif#$botId#$notificationId"
+
+    /**
+     * Answers [notification], taken in the [store]: dismissed once handled (replied, or ignored for good), given back
+     * when its reply failed, for the next sweep, whatever the failure (an exception included).
+     */
+    private suspend fun answerClaimed(notification: Notification): Outcome {
+        val outcome =
+            try {
+                answer(notification)
+            } catch (e: CancellationException) {
+                store.release(claimKey(notification.id))
+                throw e
+            } catch (e: Exception) {
+                logger.error(e) { "Bot failure: answer to the notification ${notification.id} of bot $botId" }
+                Outcome.Failed(e.message ?: e.toString())
+            }
+        if (outcome is Outcome.Failed) {
+            // tried again by the next sweep: the notification is not dismissed
+            store.release(claimKey(notification.id))
+        } else {
+            dismiss(notification.id)
+        }
+        return outcome
+    }
+
+    /** Dismisses [notificationId]: a failure only makes the next sweep see it again (already handled, or too old). */
+    private suspend fun dismiss(notificationId: String) {
+        try {
+            sender.dismissNotification(notificationId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn { "Bot $botId: notification $notificationId not dismissed: $e" }
+        }
+    }
 
     private suspend fun answer(notification: Notification): Outcome {
         val status = notification.status
@@ -122,37 +185,46 @@ class MastodonBot(
         val lexicon = Lexicon.of(status.language) ?: Lexicon.default
         val hour = clock.instant().epochSecond / Duration.ofHours(1).seconds
         val count = store.increment("rate#$botId#${author.acct}#$hour", RATE_TTL)
-        val outcome =
-            when {
-                count > limits.requestsPerHour + 1 -> return Outcome.Ignored("too many requests")
-                count == limits.requestsPerHour + 1L -> send(status, BotReply(lexicon.messages.tooMany), lexicon)
-                else -> {
-                    val query = parser.parse(StatusText.of(status.content), status.language)
-                    val reply =
-                        try {
-                            responder.reply(query, lexicon, status.language)
-                        } catch (e: Exception) {
-                            logger.error(e) { "Bot failure: reply to the mention ${status.id} of bot $botId" }
-                            BotReply(lexicon.messages.error)
-                        }
-                    send(status, withinImageLimit(reply), lexicon)
-                }
+        return when {
+            count > limits.requestsPerHour + 1 -> Outcome.Ignored("too many requests")
+            count == limits.requestsPerHour + 1L -> send(status, BotReply(lexicon.messages.tooMany), lexicon)
+            else -> {
+                val query = parser.parse(StatusText.of(status.content), status.language)
+                val reply =
+                    try {
+                        responder.reply(query, lexicon, status.language)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.error(e) { "Bot failure: reply to the mention ${status.id} of bot $botId" }
+                        BotReply(lexicon.messages.error)
+                    }
+                sendWithinImageLimit(status, reply, lexicon)
             }
-        if (outcome is Outcome.Replied) {
-            sender.dismissNotification(notification.id)
-        } else {
-            // tried again by the next sweep
-            store.release(claimKey(notification.id))
         }
-        return outcome
     }
 
-    /** [reply], without its image when the bot posted [Limits.imagesPerWindow] in the current window already. */
-    private suspend fun withinImageLimit(reply: BotReply): BotReply {
-        if (reply.image == null) return reply
-        val window = clock.instant().epochSecond / IMAGE_WINDOW.seconds
-        val images = store.increment("media#$botId#$window", IMAGE_WINDOW.multipliedBy(2))
-        return if (images > limits.imagesPerWindow) reply.withoutImage().also { logger.info { "Bot $botId: image limit reached, text only" } } else reply
+    /**
+     * Replies [reply] to [status], without its image when the bot posted [Limits.imagesPerWindow] in the current window
+     * already; an image that could not be posted is not counted.
+     */
+    private suspend fun sendWithinImageLimit(status: Status, reply: BotReply, lexicon: Lexicon): Outcome {
+        if (reply.image == null) return send(status, reply, lexicon)
+        val window = "media#$botId#${clock.instant().epochSecond / IMAGE_WINDOW.seconds}"
+        val images = store.increment(window, IMAGE_WINDOW.multipliedBy(2))
+        if (images > limits.imagesPerWindow) {
+            logger.info { "Bot $botId: image limit reached, text only" }
+            return send(status, reply.withoutImage(), lexicon)
+        }
+        val outcome =
+            try {
+                send(status, reply, lexicon)
+            } catch (e: Exception) {
+                store.increment(window, IMAGE_WINDOW.multipliedBy(2), -1)
+                throw e
+            }
+        if (outcome is Outcome.Failed) store.increment(window, IMAGE_WINDOW.multipliedBy(2), -1)
+        return outcome
     }
 
     /** Replies [reply] to [status], with the mention of its author. */
@@ -197,8 +269,14 @@ class MastodonBot(
 
         val IMAGE_WINDOW: Duration = Duration.ofMinutes(30)
 
-        /** Mentions read by a sweep: the most the API returns. */
+        /** Mentions of a page read by a sweep: the most the API returns. */
         private const val SWEEP_LIMIT = 40
+
+        /** Pages of mentions read by a sweep, at most. */
+        private const val SWEEP_PAGES = 5
+
+        /** Age of a mention beyond which the sweep no longer answers it. */
+        val MAX_AGE: Duration = Duration.ofHours(2)
 
         /** The text alternative of a media, at most: the limit of the Mastodon servers before 4.4. */
         private const val MAX_ALT_TEXT = 1500
