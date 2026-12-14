@@ -13,7 +13,7 @@
   "dayAfterTomorrow": ["overmorgen"],
   "help": ["hulp", "help", "?"],
   "messages": {
-    "help": "Vraag me naar vertrektijden of een reis, bijvoorbeeld „vertrektijden Utrecht Centraal” of „Utrecht → Amsterdam morgen 8:00”.",
+    "help": "Schrijf een halte voor de vertrektijden („Utrecht Centraal”), voeg „,A” toe voor de aankomsten („Utrecht Centraal,A”), of twee plaatsen gescheiden door een punt voor een reis („Utrecht.Amsterdam morgen 8:00”).",
     "departures": "Vertrektijden · {stop}",
     "arrivals": "Aankomsten · {stop}",
     "journey": "{from} → {to}",

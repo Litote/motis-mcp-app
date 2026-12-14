@@ -13,7 +13,7 @@
   "dayAfterTomorrow": ["übermorgen"],
   "help": ["hilfe", "help", "?"],
   "messages": {
-    "help": "Frag mich nach Abfahrten oder einer Verbindung, zum Beispiel „Abfahrten Berlin Hbf“ oder „Köln → Bonn morgen 8 Uhr“.",
+    "help": "Schreib eine Haltestelle für ihre Abfahrten („Berlin Hbf“), mit „,A“ für ihre Ankünfte („Berlin Hbf,A“), oder zwei Orte getrennt durch einen Punkt für eine Verbindung („Köln.Bonn morgen 8 Uhr“).",
     "departures": "Abfahrten · {stop}",
     "arrivals": "Ankünfte · {stop}",
     "journey": "{from} → {to}",

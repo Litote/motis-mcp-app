@@ -35,6 +35,29 @@ class QueryParserTest {
     }
 
     @Test
+    fun `the short syntax, two places separated by a point, a stop with A or D, in every language`() {
+        assertEquals(journey("Paris gare de Lyon" to "Avignon", time = QueryTime(2)), parse("Paris gare de Lyon.Avignon après-demain"))
+        // the point of the double space of a phone
+        assertEquals(journey("Lille" to "Paris"), parse("Lille. Paris", "en"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV,A"))
+        assertEquals(BotQuery.Departures("avignon tgv", arrivals = true), parse("avignon tgv, a", "de"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV,D"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, time = QueryTime(1, null, LocalTime.of(18, 0))), parse("Avignon TGV demain 18h,A"))
+        // a journey arriving by its time
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true), parse("Paris.Avignon 18h,A"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(8, 30))), parse("Paris.Avignon 8.30", "nl"))
+    }
+
+    @Test
+    fun `the points of abbreviations, and the commas of names, are not the short syntax`() {
+        assertEquals(BotQuery.Departures("St. Gallen"), parse("St. Gallen", "de"))
+        assertEquals(journey("St. Gallen" to "Zürich", "St" to "Gallen.Zürich"), parse("St. Gallen.Zürich", "de"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV."))
+        assertEquals(BotQuery.Departures("Paris, Gare de Lyon"), parse("Paris, Gare de Lyon"))
+    }
+
+    @Test
     fun `an arrow is a journey in every language`() {
         assertEquals(journey("Lille" to "Paris"), parse("Lille → Paris"))
         assertEquals(journey("Köln Hbf" to "Bonn"), parse("Köln Hbf -> Bonn", "de"))

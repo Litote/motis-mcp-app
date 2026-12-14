@@ -13,7 +13,7 @@
   "dayAfterTomorrow": ["day after tomorrow", "the day after tomorrow"],
   "help": ["help", "?"],
   "messages": {
-    "help": "Ask me for departures or a journey, for instance “departures Paris Gare de Lyon” or “Lille → Paris tomorrow 8am”.",
+    "help": "Write a stop for its departures (“Avignon TGV”), add “,A” for its arrivals (“Avignon TGV,A”), or two places separated by a point for a journey (“London.Brighton tomorrow 8am”).",
     "departures": "Departures · {stop}",
     "arrivals": "Arrivals · {stop}",
     "journey": "{from} → {to}",

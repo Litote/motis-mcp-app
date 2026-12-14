@@ -13,7 +13,7 @@
   "dayAfterTomorrow": ["pasado mañana"],
   "help": ["ayuda", "help", "?"],
   "messages": {
-    "help": "Pídeme salidas o un trayecto, por ejemplo «salidas Madrid Atocha» o «Madrid → Toledo mañana 8:00».",
+    "help": "Escribe una parada para sus salidas («Madrid Atocha»), añade «,A» para sus llegadas («Madrid Atocha,A»), o dos lugares separados por un punto para un trayecto («Madrid.Toledo mañana 8:00»).",
     "departures": "Salidas · {stop}",
     "arrivals": "Llegadas · {stop}",
     "journey": "{from} → {to}",

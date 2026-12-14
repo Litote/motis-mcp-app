@@ -6,23 +6,28 @@ several bots, each on its own Mastodon server.
 
 ## Asking
 
-Mention the bot with a request in English, French, German, Spanish, Italian or Dutch (the language of the post, else
-each of them is tried):
+Mention the bot with a request. The short syntax, quick to type on a phone, is the same in every language:
 
-| Request                                    | Answer                                     |
-|--------------------------------------------|--------------------------------------------|
-| `@bot departures Paris Gare de Lyon`       | the next departures of the stop            |
-| `@bot arrivals Lyon Part-Dieu tomorrow 8am`| its arrivals from that time                |
-| `@bot Gare de Lyon`                        | a place alone: its departures              |
-| `@bot Lille → Paris`                       | the next journeys                          |
-| `@bot de Lille à Paris demain 8h`          | the journeys leaving from that time        |
-| `@bot from Lille to Paris arrive by 9:30`  | the journeys arriving before that time     |
-| `@bot help`                                | how to ask                                 |
+| Request                                       | Answer                                    |
+|-----------------------------------------------|-------------------------------------------|
+| `@bot Avignon TGV` (or `@bot Avignon TGV,D`)  | the next departures of the stop           |
+| `@bot Avignon TGV,A`                          | its next arrivals                         |
+| `@bot Paris Gare de Lyon.Avignon`             | the next journeys                         |
+| `@bot Paris Gare de Lyon.Avignon demain 8h`   | the journeys leaving from that time       |
+| `@bot Paris.Avignon 18h,A`                    | the journeys arriving before that time    |
+| `@bot help`                                   | how to ask                                |
 
-- The arrows `→`, `->`, `=>` and `>` separate the two places of a journey in every language.
-- A time (`8h`, `8:15`, `8am`, `20 heures`) is in the time zone of the place. A time already past there by more than an
-  hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`) give the day.
-- When a sentence can be cut in several ways (`Aix à Port à Binson`), each cut is tried until both places are found.
+- A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
+  point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
+- `,A` (arrivals, or a journey arriving by its time) and `,D` (departures) come last, the same in every language. Any
+  other comma stays in the name of the place (`Paris, Gare de Lyon`).
+- A time (`8h`, `8:15`, `8.30`, `8am`, `20 heures`) is in the time zone of the place. A time already past there by more
+  than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`) give the day.
+
+The sentences of English, French, German, Spanish, Italian and Dutch are understood too (the language of the post, else
+each of them is tried): `departures Paris Gare de Lyon`, `de Lille à Paris demain 8h`, `from Lille to Paris arrive by
+9:30`, and the arrows `→`, `->`, `=>`, `>` between two places. When a sentence can be cut in several ways
+(`Aix à Port à Binson`), each cut is tried until both places are found.
 
 The reply is posted with the visibility of the mention: a direct message gets a direct answer, a public post an
 unlisted one. The bot links the page of the result (`/v/…`) when `MOTIS_PUBLIC_URL` is set.

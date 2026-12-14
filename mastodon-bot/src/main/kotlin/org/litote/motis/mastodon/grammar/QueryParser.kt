@@ -6,10 +6,16 @@ import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
 /**
- * Reads the text of a mention (without the mentions and links, see `StatusText`) as a [BotQuery], with the words of the
- * [Lexicon] of its language, and the syntax that every language shares:
+ * Reads the text of a mention (without the mentions and links, see `StatusText`) as a [BotQuery]. First the short syntax,
+ * quick to type on a phone, the same in every language:
+ * - `Paris Gare de Lyon.Avignon après-demain`: a journey, its two places separated by a point;
+ * - `Avignon TGV`, or `Avignon TGV,D`: the departures of a stop; `Avignon TGV,A`: its arrivals;
+ * - `Paris.Avignon 18h,A`: a journey arriving by 18:00;
+ * - the time at the end, before the `,A` or `,D`.
+ *
+ * Then, as a fallback, the words of the [Lexicon] of its language, and the syntax that every language shares:
  * - `Lille → Paris` (or `->`, `>`): a journey;
- * - a hour: `8h`, `8h15`, `08:00`, `8am`, and the hour suffixes of the language (`8 Uhr`); a date `2026-12-24`;
+ * - a hour: `8h`, `8h15`, `08:00`, `8.30`, `8am`, and the hour suffixes of the language (`8 Uhr`); a date `2026-12-24`;
  * - a place alone: its next departures.
  *
  * In its language: `départs Gare de Lyon`, `de Lille à Paris demain à 8h`, `arrivée avant 9h`...
@@ -29,28 +35,59 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     }
 
     private fun parse(text: String, lexicon: Lexicon): Parsed {
-        val cleaned = Phrase(trimPunctuation(text.replace(Regex("\\s+"), " ").trim()))
-        if (cleaned.text.isEmpty() || lexicon.help.any { fold(it) == cleaned.folded }) return Parsed(BotQuery.Help, structured = false)
+        val whole = Phrase(trimPunctuation(text.replace(Regex("\\s+"), " ").trim()))
+        if (whole.text.isEmpty() || lexicon.help.any { fold(it) == whole.folded }) return Parsed(BotQuery.Help, structured = false)
+        // ",A" (arrivals, or a journey arriving by its time) or ",D" (departures) at the end
+        val flag = FLAG.find(whole.folded)
+        val arrival = flag?.let { it.groupValues[1] == "a" }
+        val cleaned = flag?.let { Phrase(trimPunctuation(whole.text.substring(0, it.range.first))) } ?: whole
         val timed = extractTime(cleaned, lexicon)
         val rest = Phrase(trimPunctuation(timed.rest.text.trim()))
-        if (rest.text.isEmpty()) return Parsed(BotQuery.Help, structured = false)
-        return arrowJourney(rest, lexicon, timed)
-            ?: departures(rest, lexicon, timed)
-            ?: wordJourney(rest, lexicon, timed)
-            ?: Parsed(BotQuery.Departures(rest.text, time = timed.time), structured = false)
+        if (rest.text.isEmpty()) return Parsed(BotQuery.Help, structured = flag != null)
+        return pointJourney(rest, lexicon, timed, arrival)
+            ?: arrowJourney(rest, lexicon, timed, arrival)
+            ?: departures(rest, lexicon, timed, arrival)
+            ?: wordJourney(rest, lexicon, timed, arrival)
+            ?: Parsed(BotQuery.Departures(rest.text, arrival == true, timed.time), structured = flag != null)
+    }
+
+    /**
+     * `Paris Gare de Lyon.Avignon`: a journey cut at a point, the points of the abbreviations (`St. Gallen`) and of the
+     * numbers (`8.30`) last, each cut tried in turn as the words of a journey are.
+     */
+    private fun pointJourney(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?): Parsed? {
+        val points = rest.text.indices.filter { rest.text[it] == '.' }
+        if (points.isEmpty()) return null
+        val (likely, unlikely) =
+            points.partition { index ->
+                val before = rest.folded.substring(0, index)
+                val after = rest.folded.substring(index + 1)
+                val number = before.lastOrNull()?.isDigit() == true && after.firstOrNull()?.isDigit() == true
+                val abbreviation = ABBREVIATIONS.any { before.endsWith(it) && rest.boundaryBefore(index - it.length) }
+                !number && !abbreviation
+            }
+        val routes =
+            (likely + unlikely).mapNotNull { index ->
+                val from = stripLeading(Phrase(trimPunctuation(rest.text.substring(0, index).trim())), lexicon.from)
+                val to = stripLeading(Phrase(trimPunctuation(rest.text.substring(index + 1).trim())), lexicon.to)
+                Route(from, to).takeIf { from.isNotEmpty() && to.isNotEmpty() }
+            }.distinct().take(maxRoutes)
+        // only abbreviations or numbers: a stop with a point in its name ("St. Gallen"), unless every cut is tried
+        if (routes.isEmpty() || likely.isEmpty()) return null
+        return Parsed(BotQuery.Journey(routes, timed.time, timed.arriveBy || arrival == true), structured = true)
     }
 
     /** `Lille → Paris`. */
-    private fun arrowJourney(rest: Phrase, lexicon: Lexicon, timed: Timed): Parsed? {
+    private fun arrowJourney(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?): Parsed? {
         val arrow = ARROW.find(rest.text) ?: return null
         val from = stripLeading(Phrase(rest.text.substring(0, arrow.range.first).trim()), lexicon.from)
         val to = stripLeading(Phrase(rest.text.substring(arrow.range.last + 1).trim()), lexicon.to)
         if (from.isEmpty() || to.isEmpty()) return null
-        return Parsed(BotQuery.Journey(listOf(Route(from, to)), timed.time, timed.arriveBy), structured = true)
+        return Parsed(BotQuery.Journey(listOf(Route(from, to)), timed.time, timed.arriveBy || arrival == true), structured = true)
     }
 
     /** `départs Gare de Lyon`, `departures from Lyon`, `Gare de Lyon départs`. */
-    private fun departures(rest: Phrase, lexicon: Lexicon, timed: Timed): Parsed? {
+    private fun departures(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?): Parsed? {
         val kinds = lexicon.departures.map { it to false } + lexicon.arrivals.map { it to true }
         for ((word, arrivals) in kinds.sortedByDescending { it.first.length }) {
             val phrase = fold(word)
@@ -64,13 +101,13 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 }
             val name = trimPunctuation(stop)
             if (name.isEmpty()) return Parsed(BotQuery.Help, structured = true)
-            return Parsed(BotQuery.Departures(name, arrivals, timed.time), structured = true)
+            return Parsed(BotQuery.Departures(name, arrival ?: arrivals, timed.time), structured = true)
         }
         return null
     }
 
     /** `de Lille à Paris`, `from Lille to Paris`: every way of cutting at a word of destination, the first ones first. */
-    private fun wordJourney(rest: Phrase, lexicon: Lexicon, timed: Timed): Parsed? {
+    private fun wordJourney(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?): Parsed? {
         val cuts =
             lexicon.to.flatMap { word ->
                 val phrase = fold(word)
@@ -83,7 +120,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 Route(from, to).takeIf { from.isNotEmpty() && to.isNotEmpty() }
             }.distinct().take(maxRoutes)
         if (routes.isEmpty()) return null
-        return Parsed(BotQuery.Journey(routes, timed.time, timed.arriveBy), structured = true)
+        return Parsed(BotQuery.Journey(routes, timed.time, timed.arriveBy || arrival == true), structured = true)
     }
 
     /** The text without its time, and that time. */
@@ -132,11 +169,12 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             listOfNotNull(
                 AM_PM,
                 HOUR,
+                POINT_HOUR,
                 suffixes.takeIf { it.isNotEmpty() }?.let {
                     Regex("""(?<![\p{L}\p{N}])(\d{1,2})(?:[.:](\d{2}))? ?(?:${it.joinToString("|")})(?![\p{L}\p{N}])""")
                 },
             )
-        return patterns.asSequence().flatMap { it.findAll(phrase.folded) }.sortedBy { it.range.first }.firstNotNullOfOrNull { match ->
+        return patterns.asSequence().flatMap { it.findAll(phrase.folded) }.sortedWith(compareBy({ it.range.first }, { -it.range.last })).firstNotNullOfOrNull { match ->
             val hour = match.groupValues[1].toInt()
             val minute = match.groupValues[2].ifEmpty { "0" }.toInt()
             val meridiem = match.groupValues.getOrNull(3).orEmpty()
@@ -204,9 +242,18 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         /** Ways of cutting a text into an origin and a destination, tried in turn. */
         const val MAX_ROUTES = 3
 
+        /** The flag of the short syntax at the end of the folded text: `,A` (arrivals) or `,D` (departures). */
+        private val FLAG = Regex(""",\s*([ad])\s*[.!?]?$""")
+
+        /** Abbreviations ending with a point in the names of places (folded): not a cut of a journey first. */
+        private val ABBREVIATIONS = listOf("st", "ste", "sta", "sto", "mt", "ft", "dr", "hl", "s")
+
         private val ARROW = Regex("""\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
         private val ISO_DATE = Regex("""(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)""")
         private val AM_PM = Regex("""(?<![\p{L}\p{N}])(\d{1,2})(?::(\d{2}))? ?(am|pm)(?![\p{L}\p{N}])""")
+        /** `8.30`, as written in German or Dutch. */
+        private val POINT_HOUR = Regex("""(?<![\p{L}\p{N}:.])(\d{1,2})\.(\d{2})(?![\p{L}\p{N}.])""")
+
         private val HOUR = Regex("""(?<![\p{L}\p{N}:])(\d{1,2}) ?(?:h|:) ?(\d{2})?(?![\p{L}\p{N}])""")
 
         /** Punctuation around a query or a place: question marks, quotes, commas. */

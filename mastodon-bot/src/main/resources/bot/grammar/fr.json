@@ -13,7 +13,7 @@
   "dayAfterTomorrow": ["après-demain"],
   "help": ["aide", "help", "?"],
   "messages": {
-    "help": "Demandez-moi des départs ou un trajet, par exemple « départs Paris Gare de Lyon » ou « Lille → Paris demain 8h ».",
+    "help": "Écrivez un arrêt pour ses départs (« Avignon TGV »), ajoutez « ,A » pour ses arrivées (« Avignon TGV,A »), ou deux lieux séparés par un point pour un trajet (« Paris Gare de Lyon.Avignon demain 8h »).",
     "departures": "Départs · {stop}",
     "arrivals": "Arrivées · {stop}",
     "journey": "{from} → {to}",

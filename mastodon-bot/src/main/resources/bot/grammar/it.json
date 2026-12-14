@@ -13,7 +13,7 @@
   "dayAfterTomorrow": ["dopodomani"],
   "help": ["aiuto", "help", "?"],
   "messages": {
-    "help": "Chiedimi le partenze o un percorso, per esempio «partenze Milano Centrale» o «Milano → Torino domani 8:00».",
+    "help": "Scrivi una fermata per le sue partenze («Milano Centrale»), aggiungi «,A» per i suoi arrivi («Milano Centrale,A»), o due luoghi separati da un punto per un percorso («Milano.Torino domani 8:00»).",
     "departures": "Partenze · {stop}",
     "arrivals": "Arrivi · {stop}",
     "journey": "{from} → {to}",
