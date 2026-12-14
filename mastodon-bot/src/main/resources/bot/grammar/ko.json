@@ -1,0 +1,24 @@
+{
+  "language": "ko",
+  "departures": ["출발", "출발 시간", "시간표", "출발편"],
+  "arrivals": ["도착", "도착편"],
+  "to": ["에서"],
+  "hourSuffixes": ["시"],
+  "minuteSuffixes": ["분"],
+  "now": ["지금", "현재"],
+  "today": ["오늘", "오늘 밤", "오늘 아침", "오늘 저녁"],
+  "tomorrow": ["내일", "내일 아침", "내일 저녁"],
+  "dayAfterTomorrow": ["모레"],
+  "help": ["도움말", "help", "?"],
+  "spaced": false,
+  "placeEndings": ["까지", "에서"],
+  "messages": {
+    "help": "한 줄에 한 항목씩: 정류장 하나는 출발 정보, 두 장소는 경로, 그다음 날짜나 시간, 도착은 A:\n서울\n부산\n내일 8:00\n한 줄로: ‘서울.부산 내일 8:00’, ‘서울역,A’.",
+    "departures": "출발 · {stop}",
+    "arrivals": "도착 · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "답변하지 못했습니다: {message}",
+    "error": "죄송합니다. 지금은 답변할 수 없습니다. 나중에 다시 시도해 주세요.",
+    "tooMany": "요청이 너무 많습니다. 1시간 후에 다시 시도해 주세요."
+  }
+}

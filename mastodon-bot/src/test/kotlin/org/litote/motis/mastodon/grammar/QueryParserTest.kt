@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class QueryParserTest {
     private val parser = QueryParser()
@@ -47,6 +48,79 @@ class QueryParserTest {
         // a journey arriving by its time
         assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true), parse("Paris.Avignon 18h,A"))
         assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(8, 30))), parse("Paris.Avignon 8.30", "nl"))
+    }
+
+    @Test
+    fun `one item per line, in any order - places, a day or an hour, A or D`() {
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("Paris\nAvignon\ndemain"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("demain\nParis\nAvignon"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, time = QueryTime(time = LocalTime.of(18, 0))), parse("Avignon TGV\n18h A"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV\nA"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV\narrivées"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV\nmaintenant"))
+        assertEquals(
+            journey("Paris" to "Avignon", time = QueryTime(1, null, LocalTime.of(18, 0)), arriveBy = true),
+            parse("Paris\nAvignon\ndemain 18h A"),
+        )
+        // the words of the language and the own time of a place line
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("de Paris\nà Avignon demain"))
+        // a single place keeps the syntax of one line
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("Paris.Avignon\ndemain"))
+        // more than two places: the first and the last; a line with a letter A that is not alone, a place
+        assertEquals(journey("Paris" to "Avignon"), parse("Paris\nLyon\nAvignon"))
+        assertEquals(journey("Terminal A" to "Paris"), parse("Terminal A\nParis"))
+        // the day in French, the post said English: read in French
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("Paris\nAvignon\ndemain", "en"))
+        assertEquals(journey("東京" to "大阪", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("東京\n大阪\n明日 8時", "ja"))
+    }
+
+    @Test
+    fun `now is the current time, removed from the place`() {
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV maintenant"))
+        assertEquals(journey("Paris" to "Avignon"), parse("Paris.Avignon now", "en"))
+        assertEquals(BotQuery.Departures("Berlin Hbf", arrivals = true), parse("Berlin Hbf jetzt,A", "de"))
+        assertEquals(BotQuery.Departures("Москва Курская"), parse("Москва Курская сейчас", "ru"))
+        assertEquals(BotQuery.Departures("東京"), parse("東京 いま", "ja"))
+    }
+
+    @Test
+    fun `the languages of motis-mcp-app, with their words, their hours and their scripts`() {
+        val tomorrow8 = QueryTime(1, null, LocalTime.of(8, 0))
+        assertEquals(journey("Москва" to "Тверь", time = tomorrow8), parse("Москва.Тверь завтра 8:00", "ru"))
+        assertEquals(journey("Kraków" to "Warszawa", time = tomorrow8), parse("z Kraków do Warszawa jutro 8:00", "pl"))
+        assertEquals(journey("København" to "Odense", time = QueryTime(1, null, LocalTime.of(8, 30))), parse("København.Odense i morgen kl. 8.30", "da"))
+        assertEquals(BotQuery.Departures("Helsinki", time = QueryTime(time = LocalTime.of(17, 0))), parse("lähdöt Helsinki klo 17", "fi"))
+        // the capital I of Turkish read as its dotless i
+        assertEquals(journey("ANKARA" to "İstanbul", time = tomorrow8), parse("ANKARA.İstanbul YARIN 8:00", "tr"))
+        assertEquals(BotQuery.Departures("Söğütlüçeşme", arrivals = true), parse("Söğütlüçeşme VARIŞLAR", "tr"))
+        assertEquals(journey("Αθήνα" to "Θεσσαλονίκη", time = tomorrow8), parse("Αθήνα.Θεσσαλονίκη αύριο 8:00", "el"))
+        assertEquals(BotQuery.Departures("Αθήνα Λαρίσης", arrivals = true), parse("Αθήνα Λαρίσης,Α", "el"))
+        assertEquals(journey("الرباط" to "فاس", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("الرباط.فاس غدا ٨:٠٠", "ar"))
+        assertEquals(journey("北京" to "上海", time = QueryTime(1, null, LocalTime.of(8, 30))), parse("从北京到上海明天8点30分", "zh"))
+        assertEquals(journey("台北" to "高雄", time = tomorrow8), parse("台北。高雄 明天 8:00", "zh-TW"))
+        assertEquals(BotQuery.Departures("北京南", arrivals = true), parse("北京南，A", "zh"))
+        assertEquals(journey("東京" to "大阪", time = QueryTime(1, null, LocalTime.of(8, 30))), parse("東京から大阪まで明日8時30分", "ja"))
+        assertEquals(BotQuery.Departures("京都"), parse("京都の発車", "ja"))
+        assertEquals(journey("서울" to "부산", time = tomorrow8), parse("서울에서 부산까지 내일 8시", "ko"))
+        assertEquals(BotQuery.Departures("서울역"), parse("서울역 출발", "ko"))
+        assertEquals(journey("Lisboa" to "Porto", time = tomorrow8), parse("de Lisboa para Porto amanhã 8:00", "pt-BR"))
+        assertEquals(journey("Oslo S" to "Bergen", time = tomorrow8), parse("Oslo S.Bergen i morgen kl 8", "no"))
+    }
+
+    @Test
+    fun `the lexicons of every language, and the language of a post`() {
+        assertEquals(Lexicon.LANGUAGES, Lexicon.ordered(null).map { it.language })
+        assertEquals("zh-Hant", Lexicon.of("zh-TW")?.language)
+        assertEquals("zh-Hans", Lexicon.of("zh")?.language)
+        assertEquals("zh", Lexicon.of("zh-HK")?.postLanguage)
+        assertEquals("nb", Lexicon.of("nn")?.language)
+        assertEquals("pt", Lexicon.of("pt_PT")?.language)
+        Lexicon.LANGUAGES.forEach { language ->
+            val lexicon = Lexicon.of(language)!!
+            assertTrue(lexicon.messages.help.contains(",A"), language)
+            assertTrue("{stop}" in lexicon.messages.departures && "{stop}" in lexicon.messages.arrivals, language)
+            assertTrue("{from}" in lexicon.messages.journey && "{to}" in lexicon.messages.journey && "{message}" in lexicon.messages.notFound, language)
+        }
     }
 
     @Test

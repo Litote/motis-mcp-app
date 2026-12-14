@@ -1,0 +1,24 @@
+{
+  "language": "zh-Hans",
+  "departures": ["出发", "发车", "发车时间", "时刻表", "的出发", "的发车"],
+  "arrivals": ["到达", "的到达", "到站"],
+  "from": ["从", "由"],
+  "to": ["到", "至", "去"],
+  "hourSuffixes": ["点钟", "点"],
+  "minuteSuffixes": ["分"],
+  "now": ["现在", "马上", "立刻"],
+  "today": ["今天", "今晚", "今早", "今天早上", "今天晚上"],
+  "tomorrow": ["明天", "明早", "明晚", "明天早上", "明天晚上"],
+  "dayAfterTomorrow": ["后天"],
+  "help": ["帮助", "help", "?"],
+  "spaced": false,
+  "messages": {
+    "help": "每行一项：一个车站查出发，两个地点查行程，然后是日期或时间，到达加 A：\n北京\n上海\n明天 8:00\n写在一行：“北京。上海 明天 8:00”、“北京南,A”。",
+    "departures": "出发 · {stop}",
+    "arrivals": "到达 · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "无法回答：{message}",
+    "error": "抱歉，现在无法回答，请稍后再试。",
+    "tooMany": "请求过多，请一小时后再试。"
+  }
+}

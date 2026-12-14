@@ -1202,6 +1202,9 @@
       "glob": "kotlin/kotlin.kotlin_builtins"
     },
     {
+      "glob": "bot/grammar/*.json"
+    },
+    {
       "glob": "render/fonts/*"
     },
     {

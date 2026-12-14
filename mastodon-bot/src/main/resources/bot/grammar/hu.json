@@ -1,0 +1,22 @@
+{
+  "language": "hu",
+  "departures": ["indulások", "indulás", "következő indulások", "menetrend"],
+  "arrivals": ["érkezések", "érkezés", "következő érkezések"],
+  "arriveBy": ["érkezés"],
+  "departAt": ["indulás"],
+  "hourSuffixes": ["órakor", "óra"],
+  "now": ["most", "azonnal"],
+  "today": ["ma", "ma este", "ma reggel", "ma délután"],
+  "tomorrow": ["holnap", "holnap reggel", "holnap este"],
+  "dayAfterTomorrow": ["holnapután"],
+  "help": ["segítség", "súgó", "help", "?"],
+  "messages": {
+    "help": "Soronként egy adat: egy megálló az indulásaihoz, vagy két hely egy utazáshoz, aztán a nap vagy az időpont, és A az érkezésekhez:\nBudapest\nDebrecen\nholnap 8:00\nEgy sorban: „Budapest.Debrecen holnap 8:00”, „Szeged,A”.",
+    "departures": "Indulások · {stop}",
+    "arrivals": "Érkezések · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Nem tudtam válaszolni: {message}",
+    "error": "Sajnálom, most nem tudtam válaszolni. Próbáld újra később.",
+    "tooMany": "Túl sok kérés: próbáld újra egy óra múlva."
+  }
+}

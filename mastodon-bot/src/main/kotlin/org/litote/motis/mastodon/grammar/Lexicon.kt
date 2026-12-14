@@ -26,11 +26,21 @@ data class Lexicon(
     val departAt: List<String> = emptyList(),
     /** Words after a number of hours, e.g. "uhr" (besides "h", ":" and "am"/"pm", read in every language). */
     val hourSuffixes: List<String> = emptyList(),
+    /** Words after the minutes of an hour with a suffix, e.g. "分" of "8時30分". */
+    val minuteSuffixes: List<String> = emptyList(),
+    /** Words before a number of hours, e.g. "kl" of "kl. 8". */
+    val hourPrefixes: List<String> = emptyList(),
+    /** Words asking the current time, e.g. "maintenant": the same as no time, removed from the place. */
+    val now: List<String> = emptyList(),
     val today: List<String> = emptyList(),
     val tomorrow: List<String> = emptyList(),
     val dayAfterTomorrow: List<String> = emptyList(),
     /** Words asking the help of the bot. */
     val help: List<String> = emptyList(),
+    /** False for a language written without spaces between its words (Chinese, Japanese), or its particles (Korean). */
+    val spaced: Boolean = true,
+    /** Particles after a place, removed from it, e.g. "まで" of "大阪まで" (to Osaka). */
+    val placeEndings: List<String> = emptyList(),
     val messages: Messages,
 ) {
     /** Texts of the answers: `{name}` replaced by the values given to [Messages.format]. */
@@ -48,9 +58,19 @@ data class Lexicon(
             values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }
     }
 
+    /** The language of a post (ISO 639-1, as Mastodon takes it): `zh` for both scripts of Chinese. */
+    val postLanguage: String get() = language.substringBefore('-')
+
     companion object {
-        /** Languages of the bot, the first one the default. */
-        val LANGUAGES = listOf("en", "fr", "de", "es", "it", "nl")
+        /**
+         * Languages of the bot, the first one the default: those of motis-mcp-app (see `Messages.PAGE_LANGUAGES`),
+         * Portuguese once.
+         */
+        val LANGUAGES =
+            listOf(
+                "en", "fr", "de", "es", "it", "nl", "pt", "pl", "cs", "da", "sv", "nb", "fi", "hu", "ro", "tr", "el", "ru", "uk", "ar",
+                "ja", "ko", "zh-Hans", "zh-Hant",
+            )
 
         private val json = Json { ignoreUnknownKeys = true }
 
@@ -62,8 +82,20 @@ data class Lexicon(
                 json.decodeFromString(serializer(), text).also { require(it.language == language) }
             }
 
-        /** The lexicon of [language] (a BCP 47 tag such as `fr-CA`), null when the bot does not speak it. */
-        fun of(language: String?): Lexicon? = language?.substringBefore('-')?.substringBefore('_')?.lowercase()?.let(lexicons::get)
+        /**
+         * The lexicon of [language] (a BCP 47 tag such as `fr-CA`, `zh-TW`), null when the bot does not speak it: the
+         * traditional script of Chinese for Taiwan, Hong Kong and Macao, Norwegian Bokmål for Norwegian.
+         */
+        fun of(language: String?): Lexicon? {
+            val tag = language?.replace('_', '-')?.lowercase() ?: return null
+            val id =
+                when (val base = tag.substringBefore('-')) {
+                    "zh" -> if (listOf("-hant", "-tw", "-hk", "-mo").any { tag.contains(it) }) "zh-Hant" else "zh-Hans"
+                    "no", "nn" -> "nb"
+                    else -> base
+                }
+            return lexicons[id]
+        }
 
         /** The lexicons, those of [preferred] first. */
         fun ordered(preferred: String?): List<Lexicon> {

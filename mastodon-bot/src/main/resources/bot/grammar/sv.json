@@ -1,0 +1,25 @@
+{
+  "language": "sv",
+  "departures": ["avgångar", "avgång", "nästa avgångar", "tidtabell"],
+  "arrivals": ["ankomster", "ankomst", "nästa ankomster"],
+  "from": ["från"],
+  "to": ["till"],
+  "at": ["vid", "runt", "omkring"],
+  "arriveBy": ["ankomst", "framme", "före", "senast"],
+  "departAt": ["avgång", "efter"],
+  "hourPrefixes": ["kl", "klockan"],
+  "now": ["nu", "just nu"],
+  "today": ["i dag", "idag", "i kväll", "ikväll", "i morse", "i eftermiddag"],
+  "tomorrow": ["i morgon", "imorgon", "i morgon bitti", "i morgon kväll"],
+  "dayAfterTomorrow": ["i övermorgon", "övermorgon"],
+  "help": ["hjälp", "help", "?"],
+  "messages": {
+    "help": "En uppgift per rad: en hållplats för dess avgångar eller två platser för en resa, sedan dag eller tid, och A för ankomster:\nStockholm\nUppsala\ni morgon 8:00\nPå en rad: ”Stockholm.Uppsala i morgon 8:00”, ”Stockholm C,A”.",
+    "departures": "Avgångar · {stop}",
+    "arrivals": "Ankomster · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Jag kunde inte svara: {message}",
+    "error": "Tyvärr kunde jag inte svara just nu. Försök igen senare.",
+    "tooMany": "För många förfrågningar just nu: försök igen om en timme."
+  }
+}

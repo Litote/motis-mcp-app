@@ -1,0 +1,25 @@
+{
+  "language": "cs",
+  "departures": ["odjezdy", "odjezd", "nejbližší odjezdy", "jízdní řád"],
+  "arrivals": ["příjezdy", "příjezd", "nejbližší příjezdy"],
+  "from": ["z", "ze", "od"],
+  "to": ["do"],
+  "at": ["v", "ve", "kolem"],
+  "arriveBy": ["příjezd v", "příjezd do", "příjezd před", "před"],
+  "departAt": ["odjezd v", "po"],
+  "hourSuffixes": ["hodin", "hod"],
+  "now": ["teď", "nyní", "hned"],
+  "today": ["dnes", "dnes večer", "dnes ráno", "dnes odpoledne"],
+  "tomorrow": ["zítra", "zítra ráno", "zítra večer"],
+  "dayAfterTomorrow": ["pozítří"],
+  "help": ["pomoc", "nápověda", "help", "?"],
+  "messages": {
+    "help": "Jeden údaj na řádek: zastávka pro její odjezdy, nebo dvě místa pro spojení, potom den nebo čas, a A pro příjezdy:\nPraha\nBrno\nzítra 8:00\nNa jednom řádku: „Praha.Brno zítra 8:00“, „Brno hlavní nádraží,A“.",
+    "departures": "Odjezdy · {stop}",
+    "arrivals": "Příjezdy · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Nepodařilo se odpovědět: {message}",
+    "error": "Omlouvám se, teď se nepodařilo odpovědět. Zkuste to prosím později.",
+    "tooMany": "Příliš mnoho požadavků: zkuste to znovu za hodinu."
+  }
+}

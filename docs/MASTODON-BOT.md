@@ -6,7 +6,20 @@ several bots, each on its own Mastodon server.
 
 ## Asking
 
-Mention the bot with a request. The short syntax, quick to type on a phone, is the same in every language:
+Mention the bot with a request, one item per line (the Return key is on every keyboard of a phone), in any order:
+
+```
+@bot Paris
+Avignon
+demain 8h
+```
+
+- a place alone on its line: one for its departures, two (the first and the last) for a journey;
+- a day or an hour alone (`demain`, `18h`, `maintenant`), with `A` after it for the arrivals, or a journey arriving by
+  that time (`demain 18h A`);
+- `A` or `D` alone (arrivals, departures), or the word of departures or arrivals of the language.
+
+On one line, the short syntax is the same in every language:
 
 | Request                                       | Answer                                    |
 |-----------------------------------------------|-------------------------------------------|
@@ -21,13 +34,21 @@ Mention the bot with a request. The short syntax, quick to type on a phone, is t
   point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
 - `,A` (arrivals, or a journey arriving by its time) and `,D` (departures) come last, the same in every language. Any
   other comma stays in the name of the place (`Paris, Gare de Lyon`).
-- A time (`8h`, `8:15`, `8.30`, `8am`, `20 heures`) is in the time zone of the place. A time already past there by more
-  than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`) give the day.
+- A time (`8h`, `8:15`, `8.30`, `8am`, `kl. 8`, `8時30分`, `20 heures`) is in the time zone of the place. A time already
+  past there by more than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`)
+  give the day; `now`, `maintenant`, `jetzt`… the current time, as without time.
 
-The sentences of English, French, German, Spanish, Italian and Dutch are understood too (the language of the post, else
-each of them is tried): `departures Paris Gare de Lyon`, `de Lille à Paris demain 8h`, `from Lille to Paris arrive by
-9:30`, and the arrows `→`, `->`, `=>`, `>` between two places. When a sentence can be cut in several ways
-(`Aix à Port à Binson`), each cut is tried until both places are found.
+The bot speaks the languages of motis-mcp-app: English, French, German, Spanish, Italian, Dutch, Portuguese, Polish, Czech,
+Danish, Swedish, Norwegian, Finnish, Hungarian, Romanian, Turkish, Greek, Russian, Ukrainian, Arabic, Japanese, Korean
+and Chinese (simplified, and traditional for `zh-TW`, `zh-HK`). It answers in the language of the post, else in English.
+Their sentences are understood too (the language of the post, else each of them is tried): `departures Paris Gare de
+Lyon`, `de Lille à Paris demain 8h`, `from Lille to Paris arrive by 9:30`, `从北京到上海明天8点`, `東京から大阪まで`, and
+the arrows `→`, `->`, `=>`, `>` between two places. When a sentence can be cut in several ways (`Aix à Port à Binson`),
+each cut is tried until both places are found. Two limits of these sentences, not of the short syntax:
+- the languages that decline the names of places (`z Krakowa do Warszawy`, `из Москвы в Тверь`) give them to the search
+  as written, which may not find them;
+- in Finnish, Hungarian and Turkish, the origin and the destination are endings of the names (`Budapestről
+  Debrecenbe`): only the short syntax and the arrows give a journey.
 
 The reply is posted with the visibility of the mention: a direct message gets a direct answer, a public post an
 unlisted one. The bot links the page of the result (`/v/…`) when `MOTIS_PUBLIC_URL` is set.
@@ -46,7 +67,7 @@ Two limits, set in `terraform.tfvars`:
   by default): without this limit, the replies past it would fail. Lower it if the server of the bot is stricter.
 
 The words of each language are in `mastodon-bot/src/main/resources/bot/grammar/<language>.json`. Adding a language takes
-one such file, added to `Lexicon.LANGUAGES`, without other code.
+one such file, added to `Lexicon.LANGUAGES`, without other code (`spaced: false` for a language written without spaces).
 
 ## How it works
 
@@ -56,7 +77,7 @@ one such file, added to `Lexicon.LANGUAGES`, without other code.
    request:
    - it checks that the server of the bot signed it (VAPID, RFC 8292), otherwise it answers 401 without any work;
    - it decrypts it (RFC 8291) and reads the mention;
-   - it parses the mention (`mastodon-bot/…/grammar/QueryParser.kt`), with no LLM involved;
+   - it parses the mention (`mastodon-bot/…/grammar/QueryParser.kt`, its lines kept by `StatusText`), with no LLM involved;
    - it calls the tool in the process and draws the image (`SharedImages.attachment`);
    - it posts the reply and dismisses the notification.
 3. Every 15 minutes, a sweep reads the mentions not dismissed yet and answers them. This covers a push that was lost, a

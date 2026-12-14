@@ -52,7 +52,8 @@ class BotResponder(
      */
     suspend fun reply(query: BotQuery, lexicon: Lexicon, imageLanguage: String? = null): BotReply {
         val messages = lexicon.messages
-        val lang = imageLanguage?.substringBefore('-')?.lowercase() ?: lexicon.language
+        // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
+        val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
         return when (query) {
             BotQuery.Help -> BotReply(messages.help)
             is BotQuery.Departures -> {

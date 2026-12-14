@@ -239,10 +239,10 @@ class MastodonBot(
         val image = reply.image
         val result =
             if (image == null) {
-                sender.sendText(TextStatus(status = text, inReplyToId = status.id, visibility = visibility, language = lexicon.language))
+                sender.sendText(TextStatus(status = text, inReplyToId = status.id, visibility = visibility, language = lexicon.postLanguage))
             } else {
                 sender.sendMedia(
-                    MediaStatus(status = text, mediaIds = emptyList(), inReplyToId = status.id, visibility = visibility, language = lexicon.language),
+                    MediaStatus(status = text, mediaIds = emptyList(), inReplyToId = status.id, visibility = visibility, language = lexicon.postLanguage),
                     listOf(
                         CreateMediaV2Form(
                             file = CreateMediaV2FormFile(bytes = image, contentType = ContentType.Image.PNG, filename = "errance.png"),

@@ -12,9 +12,16 @@ class StatusTextTest {
     }
 
     @Test
-    fun `remote mentions, entities, line breaks and hashtags are read as text`() {
+    fun `remote mentions, entities, lines and hashtags are read as text`() {
         val html = """<p>@bot@errance.social Lille &amp; Roubaix&nbsp;→ Paris<br/>demain 8h #Lyon</p><p>https://example.org/x &#233;t&#xE9;</p>"""
-        assertEquals("Lille & Roubaix → Paris demain 8h Lyon été", StatusText.of(html))
+        assertEquals("Lille & Roubaix → Paris\ndemain 8h Lyon\nété", StatusText.of(html))
+    }
+
+    @Test
+    fun `the line of the mention alone, the empty lines and the new lines of the source are left out`() {
+        val html = "<p><span class=\"h-card\"><a href=\"https://example.social/@bot\">@<span>bot</span></a></span><br />Paris<br /><br />Avignon<br>\ndemain</p>"
+        assertEquals("Paris\nAvignon\ndemain", StatusText.of(html))
+        assertEquals("Paris Avignon", StatusText.of("<p>Paris\nAvignon</p>"))
     }
 
     @Test
