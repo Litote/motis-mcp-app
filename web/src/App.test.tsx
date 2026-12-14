@@ -82,7 +82,7 @@ describe("App", () => {
     await waitFor(() => expect(mocks.loadConfig).toHaveBeenCalled());
     expect(screen.getByRole("heading", { name: "MOTIS explorer" })).toBeDefined();
     expect(screen.queryByText("Privacy")).toBeNull();
-    expect(screen.getByText("Source code (AGPL)")).toBeDefined();
+    expect(screen.getByText("Source code (AGPL, Litote)")).toBeDefined();
     expect(screen.getByText("Embed in your site").getAttribute("href")).toBe("/v/embed");
   });
 
