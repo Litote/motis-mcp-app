@@ -6,13 +6,12 @@
  */
 import {
   AutoModelForCausalLM,
-  AutoTokenizer,
   DynamicCache,
   env,
   InterruptableStoppingCriteria,
+  PreTrainedTokenizer,
   TextStreamer,
   type PreTrainedModel,
-  type PreTrainedTokenizer,
   type ProgressInfo,
   type Tensor,
 } from "@huggingface/transformers";
@@ -52,18 +51,44 @@ function retried<T>(load: () => Promise<T>, attempts = 5): Promise<T> {
   });
 }
 
+/** A file of the model, at its revision, on Hugging Face. */
+const fileUrl = (file: string) => `https://huggingface.co/${BROWSER_MODEL_REPO}/resolve/${BROWSER_MODEL_REVISION}/${file}`;
+
+/**
+ * The tokenizer of the model, from the files of its revision. Not AutoTokenizer.from_pretrained: it looks for
+ * tokenizer_config.json at the revision "main" whatever the revision asked (Transformers.js 4.3.2), so the tokenizer
+ * could follow main; its class (TokenizersBackend) is PreTrainedTokenizer.
+ */
+async function loadTokenizer(): Promise<PreTrainedTokenizer> {
+  const json = async (file: string) => {
+    const response = await fetch(fileUrl(file));
+    if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+    return response.json();
+  };
+  const [tokenizerJson, tokenizerConfig] = await Promise.all([json("tokenizer.json"), json("tokenizer_config.json")]);
+  return new PreTrainedTokenizer(tokenizerJson, tokenizerConfig);
+}
+
+/** The GPU device of the model, once loaded: its loss (driver reset, memory) ends the worker's use. */
+async function watchDevice(): Promise<void> {
+  const webgpu = (env.backends.onnx as { webgpu?: { device?: Promise<{ lost: Promise<{ message: string; reason: string }> }> } }).webgpu;
+  const device = await webgpu?.device;
+  device?.lost.then((info) => post({ type: "error", message: `GPU device lost: ${info.message || info.reason}` }));
+}
+
 function load(): Promise<Loaded> {
   loading ??= (async () => {
-    const template = await fetch(`https://huggingface.co/${BROWSER_MODEL_REPO}/resolve/${BROWSER_MODEL_REVISION}/chat_template.jinja`);
+    const template = await fetch(fileUrl("chat_template.jinja"));
     if (!template.ok) throw new Error(`chat template: HTTP ${template.status}`);
     const progress = (p: ProgressInfo) => {
       if (p.status === "progress_total") post({ type: "progress", loaded: p.loaded, total: p.total });
     };
     const options = { revision: BROWSER_MODEL_REVISION, progress_callback: progress };
     const [tokenizer, model] = await Promise.all([
-      retried(() => AutoTokenizer.from_pretrained(BROWSER_MODEL_REPO, options)),
+      retried(loadTokenizer),
       retried(() => AutoModelForCausalLM.from_pretrained(BROWSER_MODEL_REPO, { ...options, device: "webgpu", dtype: "q4f16" })),
     ]);
+    await watchDevice().catch(() => {});
     const tokens = { bos: tokenizer.bos_token ?? "", eos: tokenizer.eos_token ?? "" };
     return { tokenizer, model, template: chatTemplate(await template.text()), tokens };
   })();
