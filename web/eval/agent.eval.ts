@@ -21,7 +21,25 @@ import { SCENARIOS } from "./scenarios";
 import { mergeScores } from "./scores";
 
 const env = process.env;
-const key = env.OPENROUTER_API_KEY;
+/**
+ * EVAL_BASE_URL: an OpenAI-compatible server (e.g. llama-server, http://localhost:8080/v1) answering the chat completions
+ * instead of OpenRouter, for local models: no key needed, no fallback models, the OpenRouter-only fields not sent, and
+ * src/model-scores.json left unchanged.
+ * EVAL_DUMP: prefix of the files its requests are written to, numbered (to measure the prompts, in tokens, with the server).
+ */
+const baseUrl = env.EVAL_BASE_URL?.replace(/\/$/, "");
+const key = env.OPENROUTER_API_KEY ?? (baseUrl ? "local" : undefined);
+if (baseUrl) {
+  const realFetch = globalThis.fetch;
+  let requests = 0;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith("https://openrouter.ai/api/v1/chat/completions")) return realFetch(input, init);
+    const { models: _models, provider: _provider, ...body } = JSON.parse(String(init?.body ?? "{}"));
+    if (env.EVAL_DUMP) writeFileSync(`${env.EVAL_DUMP}.${++requests}.json`, JSON.stringify(body));
+    return realFetch(`${baseUrl}/chat/completions`, { ...init, body: JSON.stringify(body) });
+  });
+}
 const mcpUrl = env.EVAL_MCP_URL ?? "http://localhost:3001/mcp";
 const delayMs = Number(env.EVAL_DELAY_MS ?? 0);
 const maxCalls = Number(env.EVAL_MAX_CALLS ?? Infinity);
@@ -49,6 +67,47 @@ vi.mock("../src/openrouter", async (importOriginal) => {
       streamChat.calls++;
       return actual.streamChat(...args);
     },
+  };
+});
+
+/**
+ * EVAL_LITE=1: a lighter prompt for small local models: the description of each tool cut to its first sentence, those of
+ * the parameters to theirs, the paging parameters left out, and the tool results given back to the model cut to
+ * EVAL_LITE_RESULT_CHARS (default 3000) characters. The views would still get the whole results.
+ * For a smaller prompt still (the 4k context of the models in the browser): EVAL_LITE_TOOLS (comma-separated names: only
+ * these tools given to the model), EVAL_LITE_TOOL_CHARS and EVAL_LITE_PARAM_CHARS (maximum length of the descriptions of
+ * the tools and of their parameters, default 200 and 100), EVAL_LITE_DROP (comma-separated parameters left out),
+ * EVAL_LITE_REQUIRE (comma-separated tool.parameter declared required, e.g. departures.stop: with a constrained decoding
+ * of the tool calls, the model can no longer leave them out).
+ */
+/** The language of the interface of the scenario being run (Scenario.ui). */
+let uiLanguage = "en";
+vi.mock("../src/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/i18n")>()),
+  language: () => uiLanguage,
+}));
+
+vi.mock("../src/mcp", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/mcp")>();
+  /**
+   * A tool called again while the server pauses its calls to MOTIS (30 s after a 429 or a 503 of Transitous, each call
+   * failing at once meanwhile): the model judged on its calls, not on the rate limit of the day. Up to 3 times.
+   */
+  const callTool: typeof actual.callTool = async (...args) => {
+    for (let attempt = 0; ; attempt++) {
+      const result = await actual.callTool(...args);
+      if (!(result.isError === true && /MOTIS server unreachable/.test(actual.resultText(result))) || attempt === 3) return result;
+      await new Promise((resolve) => setTimeout(resolve, 35_000));
+    }
+  };
+  if (process.env.EVAL_LITE !== "1") return { ...actual, callTool };
+  const { liteOptionsFromEnv, liteResult, liteTools } = await import("./lite");
+  const options = liteOptionsFromEnv(process.env);
+  return {
+    ...actual,
+    callTool,
+    modelTools: (mcp: Parameters<typeof actual.modelTools>[0]) => liteTools(actual.modelTools(mcp), options),
+    resultText: (result: Parameters<typeof actual.resultText>[0]) => liteResult(actual.resultText(result), options),
   };
 });
 
@@ -86,7 +145,7 @@ rmSync(ACCOUNT_ERROR_FILE, { force: true });
 streamChat.max = maxCalls;
 const planned = key ? await plannedRuns(key) : [];
 /** Models listed by OpenRouter: the fallbacks of each model evaluated are those the chat sends with it. */
-const listed = planned.length ? await listModels() : [];
+const listed = planned.length && !baseUrl ? await listModels() : [];
 /** The planned runs in the order of the plan (missing scenarios before expired ones), grouped while of the same model. */
 const groups: { model: string; runs: PlannedRun[] }[] = [];
 for (const p of planned) {
@@ -102,10 +161,26 @@ async function run(model: string, scenario: Scenario): Promise<RunRecord> {
   // the request of the chat, its fallbacks included: a request OpenRouter refuses fails the runs
   const fallbacks = freeFallbackModels(model, listed);
   const agent = createAgent({ key: () => key ?? null, model: () => model, fallbackModels: () => fallbacks });
-  const message = { role: "user", content: [{ type: "text", text: scenario.prompt }] } as unknown as ThreadMessage;
-  const options = { messages: [message], abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
-  const before = streamChat.calls;
+  uiLanguage = scenario.ui ?? "en";
+  const user = (text: string) => ({ role: "user", content: [{ type: "text", text }] }) as unknown as ThreadMessage;
+  const thread: ThreadMessage[] = [];
   let last: ChatModelRunResult | undefined;
+  // the earlier questions, answered by the agent: the conversation the last one follows
+  for (const earlier of scenario.history ?? []) {
+    thread.push(user(earlier));
+    last = undefined;
+    const earlierOptions = { messages: [...thread], abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
+    try {
+      for await (const result of agent.run(earlierOptions) as AsyncGenerator<ChatModelRunResult>) last = result;
+    } catch (e) {
+      return toRecord([], false, 0, `earlier question: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    thread.push({ role: "assistant", content: last?.content ?? [] } as unknown as ThreadMessage);
+  }
+  thread.push(user(scenario.prompt));
+  const options = { messages: thread, abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
+  const before = streamChat.calls;
+  last = undefined;
   try {
     for await (const result of agent.run(options) as AsyncGenerator<ChatModelRunResult>) last = result;
     const steps = streamChat.calls - before;
@@ -157,6 +232,8 @@ describe.skipIf(!key)(`agent evaluation (MCP server ${mcpUrl})`, () => {
     writeFileSync(`${name}.json`, JSON.stringify(runs.map(({ scenario, ...run }) => ({ ...run, scenario: scenario.id })), null, 2));
     writeFileSync(`${name}.md`, report(runs, mcpUrl));
     console.log(`Report: web/${name}.md (${streamChat.calls} model calls)`);
+    // the scores are those of the models of OpenRouter, from which the chat chooses: not of the local ones
+    if (baseUrl) return;
     const scores = JSON.parse(readFileSync(SCORES_FILE, "utf8"));
     writeFileSync(SCORES_FILE, `${JSON.stringify(mergeScores(scores, runs, today, SCENARIOS.map((s) => s.id)), null, 2)}\n`);
     console.log(`Scores: web/${SCORES_FILE}`);

@@ -12,7 +12,7 @@ import {
 } from "@assistant-ui/react";
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
-import { createAgent } from "./agent";
+import { createAgent, systemPrompt } from "./agent";
 import { locale, suggestions, t, useLanguage } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { ThemeButton } from "./ThemeButton";
@@ -27,9 +27,25 @@ import {
   recommendedPaidModels,
   freeFallbackModels,
   setSelectedModel,
+  startLogin,
   type FreeQuota,
   type Model,
 } from "./openrouter";
+import {
+  BROWSER_MODEL,
+  BROWSER_MODEL_MB,
+  BROWSER_MODEL_NAME,
+  isBrowserModel,
+  isOpenRouterFallback,
+  loadBrowserModel,
+  setOpenRouterFallback,
+  useBrowserModelSupported,
+  prepareBrowserModel,
+  leaveBrowserOnly,
+  useBrowserModelState,
+} from "./browserModel";
+import { BROWSER_PROFILE, liteTools } from "./lite";
+import { connectMcp, modelTools } from "./mcp";
 import { AppendMessageContext, ToolCall } from "./ToolCall";
 import { ReportButton } from "./ReportDialog";
 import { copyOrDownload, reportContext, transcript } from "./transcript";
@@ -145,17 +161,100 @@ function Thread() {
   );
 }
 
-/** Free models, recommended paid models, or every model able to call tools. */
-function ModelPicker({ models, model, onSelect }: Readonly<{ models: Model[]; model: string; onSelect(id: string): void }>) {
+/** The loading of the model in the browser, while it is not ready. */
+function BrowserModelStatus() {
+  const state = useBrowserModelState();
+  if (state.status === "loading") {
+    const percent = state.total ? Math.floor((100 * state.loaded) / state.total) : 0;
+    return (
+      <output className="browser-model-status">{t("browserModel.loading", { percent })}</output>
+    );
+  }
+  if (state.status === "error") {
+    return (
+      <span className="browser-model-status error" role="alert">
+        {t("browserModel.error", { message: state.message })}{" "}
+        <button type="button" onClick={loadBrowserModel}>
+          {t("browserModel.retry")}
+        </button>
+      </span>
+    );
+  }
+  return null;
+}
+
+/** The model in the browser: its download started, then the state after the system prompt and the tools computed. */
+function useBrowserModel(selected: boolean) {
+  useEffect(() => {
+    if (!selected) return;
+    loadBrowserModel();
+    connectMcp().then(
+      (mcp) => prepareBrowserModel(systemPrompt(mcp.instructions), liteTools(modelTools(mcp), BROWSER_PROFILE)),
+      () => {}, // the agent reports it at the first question
+    );
+  }, [selected]);
+}
+
+/**
+ * OpenRouter answering when the model in the browser cannot: an option with an OpenRouter key, else the login to
+ * OpenRouter (the model in the browser kept selected).
+ */
+function OpenRouterFallback({ apiKey }: Readonly<{ apiKey: string | null }>) {
+  const [enabled, setEnabled] = useState(isOpenRouterFallback);
+  if (!apiKey) {
+    return (
+      <button
+        type="button"
+        title={t("model.browserFallbackTitle")}
+        onClick={() => {
+          setOpenRouterFallback(true);
+          startLogin().catch(() => {});
+        }}
+      >
+        {t("browserModel.addOpenRouter")}
+      </button>
+    );
+  }
+  return (
+    <label className="model-all" title={t("model.browserFallbackTitle")}>
+      <input
+        type="checkbox"
+        checked={enabled}
+        onChange={(e) => {
+          setOpenRouterFallback(e.target.checked);
+          setEnabled(e.target.checked);
+        }}
+      />{" "}
+      {t("model.browserFallback")}
+    </label>
+  );
+}
+
+/** Free models, recommended paid models, or every model able to call tools; the model in the browser if it runs here. */
+function ModelPicker({
+  models,
+  model,
+  onSelect,
+  browserOnly,
+}: Readonly<{ models: Model[]; model: string; onSelect(id: string): void; browserOnly: boolean }>) {
   const [all, setAll] = useState(false);
+  // offered where the browser runs it (WebGPU, shader-f16); kept listed while selected, its failure then shown
+  const browserSupported = useBrowserModelSupported();
   const free = models.filter((m) => m.free);
   const paid = all ? models.filter((m) => !m.free) : recommendedPaidModels(models);
-  const listed = [...free, ...paid].some((m) => m.id === model);
+  const listed = isBrowserModel(model) || [...free, ...paid].some((m) => m.id === model);
   const recommended = recommendedModel(models);
   return (
     <span className="model-picker">
       <select value={model} onChange={(e) => onSelect(e.target.value)} aria-label={t("model.label")}>
         {!listed && <option value={model}>{models.find((m) => m.id === model)?.name ?? model}</option>}
+        {(browserSupported || isBrowserModel(model)) && (
+          <optgroup label={t("model.browser")}>
+            <option value={BROWSER_MODEL}>{t("model.browserName", { name: BROWSER_MODEL_NAME, mb: BROWSER_MODEL_MB })}</option>
+          </optgroup>
+        )}
+        {!browserOnly && (
+          <>
         <optgroup label={t("model.free")}>
           {free.map((m) => (
             <option key={m.id} value={m.id}>
@@ -171,10 +270,14 @@ function ModelPicker({ models, model, onSelect }: Readonly<{ models: Model[]; mo
             </option>
           ))}
         </optgroup>
+          </>
+        )}
       </select>
-      <label className="model-all" title={t("model.allTitle")}>
-        <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("model.all")}
-      </label>
+      {!browserOnly && (
+        <label className="model-all" title={t("model.allTitle")}>
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("model.all")}
+        </label>
+      )}
     </span>
   );
 }
@@ -224,17 +327,19 @@ function ExportButton({ messages, model }: Readonly<{ messages(): readonly Threa
 /** Current model settings, read by the agent at each run. */
 const settingsRef: { model: string; models: Model[] } = { model: recommendedModel([]), models: [] };
 
-export default function Chat({ apiKey }: Readonly<{ apiKey: string }>) {
+export default function Chat({ apiKey }: Readonly<{ apiKey: string | null }>) {
   // the header and the thread (not memoized) follow the language chosen; the messages subscribe themselves
   useLanguage();
   const [models, setModels] = useState<Model[]>([]);
   // the model chosen by the user, else the recommended one, which follows the models listed
   const [chosen, setChosen] = useState(getSelectedModel);
-  const model = chosen ?? recommendedModel(models);
+  // without an OpenRouter account: the model in the browser only
+  const model = apiKey ? (chosen ?? recommendedModel(models)) : BROWSER_MODEL;
+  useBrowserModel(isBrowserModel(model));
   const [quota, setQuota] = useState<FreeQuota | null>(null);
 
   const refreshQuota = useCallback(() => {
-    getFreeQuota(apiKey).then(setQuota, () => setQuota(null));
+    if (apiKey) getFreeQuota(apiKey).then(setQuota, () => setQuota(null));
   }, [apiKey]);
 
   useEffect(() => {
@@ -251,6 +356,12 @@ export default function Chat({ apiKey }: Readonly<{ apiKey: string }>) {
         model: () => settingsRef.model,
         // free models fall back on other free models when their provider is rate limited
         fallbackModels: () => freeFallbackModels(settingsRef.model, settingsRef.models),
+        // the model in the browser falls back on the recommended free model of OpenRouter, if the user wants it
+        browserFallback: () => {
+          if (!isOpenRouterFallback()) return null;
+          const recommended = recommendedModel(settingsRef.models);
+          return { model: recommended, fallbackModels: freeFallbackModels(recommended, settingsRef.models) };
+        },
         onRunEnd: refreshQuota,
       }),
     [refreshQuota],
@@ -273,7 +384,9 @@ export default function Chat({ apiKey }: Readonly<{ apiKey: string }>) {
       <AppendMessageContext.Provider value={append}>
         <header className="header">
           <h1>MOTIS explorer</h1>
-          <ModelPicker models={models} model={model} onSelect={selectModel} />
+          <ModelPicker models={models} model={model} onSelect={selectModel} browserOnly={!apiKey} />
+          <BrowserModelStatus />
+          {isBrowserModel(model) && <OpenRouterFallback apiKey={apiKey} />}
           <LocationButton />
           <ExportButton messages={() => runtime.thread.getState().messages} model={model} />
           <ReportButton
@@ -293,15 +406,29 @@ export default function Chat({ apiKey }: Readonly<{ apiKey: string }>) {
           )}
           <ThemeButton />
           <LanguagePicker />
-          <button
-            type="button"
-            onClick={() => {
-              forgetKey();
-              window.location.reload();
-            }}
-          >
-            {t("logout")}
-          </button>
+          {apiKey ? (
+            <button
+              type="button"
+              onClick={() => {
+                forgetKey();
+                window.location.reload();
+              }}
+            >
+              {t("logout")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                // back to the home page, to log in with OpenRouter (then its recommended model)
+                leaveBrowserOnly();
+                setSelectedModel(null);
+                window.location.reload();
+              }}
+            >
+              {t("login.button")}
+            </button>
+          )}
         </header>
         <Thread />
       </AppendMessageContext.Provider>

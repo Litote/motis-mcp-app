@@ -144,6 +144,9 @@ a { color: var(--accent); }
 .login-key input { flex: 1; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--bg); }
 .model-picker { display: flex; align-items: center; gap: 8px; }
 .model-all { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.browser-model-status { color: var(--muted); font-size: 0.85rem; }
+.browser-model-status.error { color: var(--error); }
+.home-browser-model { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .view-loading { height: 420px; display: grid; place-items: center; }
 .view-loading::after {
   content: ""; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--accent);

@@ -17,7 +17,7 @@ for _ in $(seq 30); do curl -sf -o /dev/null "$app/" && break; sleep 1; done
 fail() { echo "✗ $*" >&2; exit 1; }
 
 curl -sf "$app/" | grep -q '<div id="root">' || fail "index.html"
-curl -sfI "$app/" | grep -i '^content-security-policy:' | grep -q "connect-src 'self' https://openrouter.ai https://mcp.example.org/mcp; frame-src https://sandbox.example.org;" \
+curl -sfI "$app/" | grep -i '^content-security-policy:' | grep -q "connect-src 'self' https://openrouter.ai https://huggingface.co https://\*.hf.co https://mcp.example.org/mcp; frame-src https://sandbox.example.org;" \
   || fail "app CSP"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$app/sandbox.html")" = 404 ] || fail "sandbox.html served by the app"
 curl -sf "$app/viewer/viewer.js" -o /dev/null || fail "viewer.js"

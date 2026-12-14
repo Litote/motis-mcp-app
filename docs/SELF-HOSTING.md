@@ -64,7 +64,8 @@ internet access (the map tiles stay external, see `MOTIS_TILE_URL`); otherwise T
 
 - **two origins**: the chat on port 8080, `sandbox.html` (outer frame of the MCP App views) on port 8081. A different
   port is a different origin: a view cannot reach the chat and the OpenRouter key.
-- **CSP of the chat**: scripts of the app only, `connect-src` limited to openrouter.ai and `MCP_URL`, frames limited to
+- **CSP of the chat**: scripts of the app only (and their WebAssembly: the model in the browser), `connect-src` limited
+  to openrouter.ai, Hugging Face (the files of the model in the browser) and `MCP_URL`, frames limited to
   `SANDBOX_ORIGIN`.
 - **pages `/v` and images `/img`** ([views without an assistant](EMBED.md)): proxied to the MCP server at
   `MCP_UPSTREAM` (resolved by the DNS of the container), with their own CSP: embeddable by any site, no model called.
