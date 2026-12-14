@@ -134,7 +134,8 @@ export default defineConfig({
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 40 },
             // AppBridge: loaded with the first view
             { name: "mcp-apps", test: /node_modules[\\/]@modelcontextprotocol[\\/]ext-apps[\\/]/, priority: 35 },
-            { name: "mcp", test: /node_modules[\\/](@modelcontextprotocol|zod|pkce-challenge|eventsource)/, priority: 30 },
+            // with src/zod-config.ts, which sets the global configuration of zod before zod is evaluated in this chunk
+            { name: "mcp", test: /node_modules[\\/](@modelcontextprotocol|zod|pkce-challenge|eventsource)|src[\\/]zod-config\.ts$/, priority: 30 },
             {
               name: "markdown",
               test: /node_modules[\\/](react-markdown|remark-|rehype-|micromark|mdast-|hast-|unified|unist-|vfile|property-information|decode-named|character-|ccount|markdown-table|zwitch|trim-lines|longest-streak|html-url-attributes|space-separated|comma-separated|style-to-|inline-style-parser|estree-util|devlop|bail|trough|is-plain-obj|extend|escape-string-regexp)/,
