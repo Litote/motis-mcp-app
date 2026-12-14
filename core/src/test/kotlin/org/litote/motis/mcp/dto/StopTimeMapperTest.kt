@@ -62,6 +62,19 @@ class StopTimeMapperTest {
     }
 
     @Test
+    fun `a departure whose next stops are all cancelled is cancelled, not its arrival`() {
+        val cancelled = stopTime.place.copy(name = "Lyon Perrache", cancelled = true)
+        val served = stopTime.place.copy(name = "Lyon Perrache", cancelled = false)
+        val ending = stopTime.copy(cancelled = false, tripCancelled = false, nextStops = listOf(cancelled))
+
+        assertEquals(true, ending.toDto(arriveBy = false).cancelled)
+        assertEquals(false, ending.toDto(arriveBy = true).cancelled)
+        assertEquals(false, ending.copy(nextStops = listOf(served, cancelled)).toDto(arriveBy = false).cancelled)
+        assertEquals(false, ending.copy(nextStops = emptyList()).toDto(arriveBy = false).cancelled)
+        assertEquals(false, ending.copy(nextStops = null).toDto(arriveBy = false).cancelled)
+    }
+
+    @Test
     fun `a train does not leave before its scheduled time, a bus may`() {
         val scheduled = Instant.parse("2026-11-19T07:50:00Z")
         val early = Instant.parse("2026-11-19T07:38:00Z")
