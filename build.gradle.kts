@@ -18,6 +18,16 @@ allprojects {
     version = providers.gradleProperty("VERSION_NAME").orNull ?: error("Missing gradle.properties 'VERSION_NAME'")
 }
 
+// Aligns every org.jetbrains.kotlin artifact on the version of the compiler: the Kotlin plugin aligns kotlin-stdlib
+// only, kotlin-reflect kept the version of Ktor (2.3.21 for Kotlin 2.5.0)
+subprojects {
+    plugins.withId("org.jetbrains.kotlin.jvm") {
+        dependencies {
+            "implementation"(platform(rootProject.libs.kotlin.bom))
+        }
+    }
+}
+
 val sonarProjectKey = "Litote_motis-mcp-app"
 // the directories of the Kotlin modules, their project paths with ':' (lambda/common is :lambda:common)
 val coveredProjects = listOf("core", "docker", "lambda", "lambda/bot", "lambda/common", "lambda/feeds", "lambda/mcp", "mastodon-bot")
