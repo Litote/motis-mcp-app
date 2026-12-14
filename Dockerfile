@@ -51,6 +51,8 @@ COPY lambda/build.gradle.kts lambda/
 COPY lambda/common/build.gradle.kts lambda/common/
 COPY lambda/feeds/build.gradle.kts lambda/feeds/
 COPY lambda/mcp/build.gradle.kts lambda/mcp/
+COPY lambda/bot/build.gradle.kts lambda/bot/
+COPY mastodon-bot/build.gradle.kts mastodon-bot/
 COPY tools/station-names/build.gradle.kts tools/station-names/
 # the Gradle distribution and the dependencies of the server in a layer of their own, which only the build files
 # change: reused from the cache of the CI (ci.yml) when only the sources change

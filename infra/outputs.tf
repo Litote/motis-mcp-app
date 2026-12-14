@@ -55,3 +55,8 @@ output "dashboard_url" {
   description = "CloudWatch dashboard of the MCP Lambda (calls, duration, cold starts, errors)."
   value       = "https://${var.aws_region}.console.aws.amazon.com/cloudwatch/home?region=${var.aws_region}#dashboards/dashboard/${aws_cloudwatch_dashboard.lambda.dashboard_name}"
 }
+
+output "bot_push_url" {
+  description = "Function URL of the Mastodon bots: the endpoint of a bot is <url>bot/push/<id> (docs/MASTODON-BOT.md). Null without bots."
+  value       = one(aws_lambda_function_url.bot[*].function_url)
+}

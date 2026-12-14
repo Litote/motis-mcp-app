@@ -30,6 +30,8 @@ lambda/   AWS Lambda executable (GraalVM native): its handler chooses the functi
                       the stores in DynamoDB and S3 configured from the environment (aws/AwsConfig)
   mcp/                the MCP function (`:lambda:mcp`): function URL events run through a Ktor engine without socket, RequestGuard
   feeds/              the refresh of the SNCF feeds (`:lambda:feeds`, infra/feeds.tf)
+  bot/                the function of the Mastodon bots (`:lambda:bot`, infra/bot.tf): their pushes, the sweep of their mentions
+mastodon-bot/  the Mastodon bot without AWS: grammar of the requests, replies, Web Push, enrolment (docs/MASTODON-BOT.md)
 infra/    Terraform (Lambda, function URL, web chat on S3 + CloudFront) and Makefile (native build in Docker, deploy)
 web/      web chat (OpenRouter, assistant-ui): agent loop in the browser, views in a sandbox
   nginx/              Docker image of the web chat (nginx + njs), smoke test

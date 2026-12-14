@@ -11,6 +11,8 @@ dependencies {
     api(libs.serialization.json)
     implementation(libs.kotlin.logging)
     implementation(libs.lambda.runtime)
+    // the client of MOTIS, in the gateway built for the functions (motisGateway)
+    implementation(libs.motis.client)
     api(libs.aws.dynamodb)
     api(libs.aws.s3)
 

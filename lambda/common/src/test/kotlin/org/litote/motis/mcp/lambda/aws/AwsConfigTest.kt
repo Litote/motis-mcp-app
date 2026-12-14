@@ -72,6 +72,8 @@ class AwsConfigTest {
         assertEquals("reports", stored.reportsBucket)
         stored.stores(baseUrl)
         assertEquals("http://localhost:9090", AwsConfig.fromEnv(mapOf("AWS_ENDPOINT_URL_S3" to "http://localhost:9090")).s3Endpoint)
+        // the configurations of the Mastodon bots, from a mock of SSM
+        assertEquals("http://localhost:9002", AwsConfig.fromEnv(mapOf("AWS_ENDPOINT_URL_SSM" to "http://localhost:9002")).ssmEndpoint)
 
         val error = assertFailsWith<IllegalArgumentException> { AwsConfig.fromEnv(mapOf("MOTIS_REPORTS_BUCKET" to "reports")) }
         assertEquals("AWS_REGION is required with MOTIS_REPORTS_BUCKET", error.message)

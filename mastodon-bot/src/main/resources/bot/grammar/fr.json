@@ -1,0 +1,25 @@
+{
+  "language": "fr",
+  "departures": ["départs", "départ", "prochains départs", "prochain départ", "horaires", "passages", "prochains passages"],
+  "arrivals": ["arrivées", "prochaines arrivées"],
+  "from": ["de", "depuis", "du", "d'", "des"],
+  "to": ["à", "a", "vers", "jusqu'à", "pour", "au", "aux"],
+  "at": ["à", "a", "vers", "pour", "dès"],
+  "arriveBy": ["arrivée avant", "arrivée à", "arrivée", "arriver avant", "arriver à", "pour arriver à", "avant"],
+  "departAt": ["départ à", "départ", "partir à", "à partir de", "après"],
+  "hourSuffixes": ["heures", "heure"],
+  "now": ["maintenant", "tout de suite", "immédiatement"],
+  "today": ["aujourd'hui", "ce soir", "ce matin", "cet après-midi", "ce midi"],
+  "tomorrow": ["demain", "demain matin", "demain soir", "demain midi"],
+  "dayAfterTomorrow": ["après-demain"],
+  "help": ["aide", "help", "?"],
+  "messages": {
+    "help": "Un élément par ligne : un arrêt pour ses départs, ou deux lieux pour un trajet, puis le jour ou l'heure, et A pour les arrivées :\nParis\nAvignon\ndemain 8h\nSur une ligne : « Paris.Avignon demain 8h », « Avignon TGV,A ».",
+    "departures": "Départs · {stop}",
+    "arrivals": "Arrivées · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Je n'ai pas pu répondre : {message}",
+    "error": "Désolé, je n'ai pas pu répondre pour l'instant. Réessayez plus tard.",
+    "tooMany": "Trop de demandes pour l'instant : réessayez dans une heure."
+  }
+}

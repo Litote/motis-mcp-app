@@ -430,9 +430,8 @@ class MotisGateway(
 
     /**
      * Railway stations of the map around [city], named [name] (normalized), whose name holds the name of the city
-     * ("Paris Gare de Lyon", not "Saint-Denis"), as matches of the geocoder: those of regional trains (see
-     * [CITY_STATION_MODES]), a station of high-speed trains only being found by name. Empty when MOTIS fails: the
-     * stations found by name are then used.
+     * ("Paris Gare de Lyon", not "Saint-Denis"), as matches of the geocoder: those of the trains (see
+     * [CITY_STATION_MODES]). Empty when MOTIS fails: the stations found by name are then used.
      */
     private suspend fun mapStationsOf(city: Match, name: String, language: List<String>?): List<Match> {
         val bbox = BoundingBox.around(city.lat, city.lon, DISTINCT_PLACES_KM)
@@ -1126,11 +1125,10 @@ class MotisGateway(
             }
 
         /**
-         * Stops of these modes on the map, for the stations of a city: regional trains first, MOTIS (Transitous) reading
-         * the first mode only when the modes are repeated, and the main stations of a city having regional trains.
+         * Stops of these modes on the map, for the stations of a city: those of the trains.
          */
         private val CITY_STATION_MODES =
-            listOf(Mode.REGIONAL_RAIL, Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.SUBURBAN)
+            listOf(Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
 
         /**
          * These stops found by name, a station of two feeds once (see [isSameStation], without city): "Paris Nord" of

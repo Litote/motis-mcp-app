@@ -1,0 +1,40 @@
+package org.litote.motis.mastodon.grammar
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/** What a mention asks the bot. */
+sealed interface BotQuery {
+    /** The next departures (or arrivals) of [stop]. */
+    data class Departures(val stop: String, val arrivals: Boolean = false, val time: QueryTime? = null) : BotQuery
+
+    /**
+     * A journey: its origin and destination, among [routes] (the ways of cutting the text into two places, the most
+     * likely first, see [QueryParser]), leaving (or arriving with [arriveBy]) at [time].
+     */
+    data class Journey(val routes: List<Route>, val time: QueryTime? = null, val arriveBy: Boolean = false) : BotQuery
+
+    /** Nothing understood: the bot answers with its help. */
+    data object Help : BotQuery
+}
+
+/** An origin and a destination, as written. */
+data class Route(val from: String, val to: String)
+
+/**
+ * A time of a query: a day ([date], else [dayOffset] days after today) and an hour ([time]), each one optional.
+ */
+data class QueryTime(val dayOffset: Int = 0, val date: LocalDate? = null, val time: LocalTime? = null) {
+    /**
+     * The local date-time asked, [now] being the current local time: an hour without day already passed by more than
+     * an hour is the one of the next day ("8h" written at 22:00); a day without hour keeps the hour of now.
+     */
+    fun resolve(now: LocalDateTime): LocalDateTime {
+        val day = date ?: now.toLocalDate().plusDays(dayOffset.toLong())
+        val hour = time ?: now.toLocalTime()
+        val asked = LocalDateTime.of(day, hour)
+        val explicitDay = date != null || dayOffset != 0
+        return if (!explicitDay && asked.isBefore(now.minusHours(1))) asked.plusDays(1) else asked
+    }
+}

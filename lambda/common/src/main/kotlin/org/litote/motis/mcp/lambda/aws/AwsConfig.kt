@@ -22,7 +22,8 @@ import org.litote.motis.mcp.reports.ReportSink
  *   feeds in the tool calls;
  * - [reportsBucket]: the S3 bucket of the problems reported from the views and the web chat, null to log them.
  *
- * [dynamoDbEndpoint] and [s3Endpoint] replace the endpoints of the region, e.g. DynamoDB Local or a mock of S3.
+ * [dynamoDbEndpoint], [s3Endpoint] and [ssmEndpoint] replace the endpoints of the region, e.g. DynamoDB Local or a mock of
+ * S3 or of SSM (the configurations of the Mastodon bots).
  */
 data class AwsConfig(
     val region: String? = null,
@@ -33,6 +34,7 @@ data class AwsConfig(
     val reportsBucket: String? = null,
     val dynamoDbEndpoint: String? = null,
     val s3Endpoint: String? = null,
+    val ssmEndpoint: String? = null,
 ) {
     init {
         // checked here, with the other settings: a usage error rather than a failure of the first tool call
@@ -80,6 +82,7 @@ data class AwsConfig(
                 reportsBucket = value("MOTIS_REPORTS_BUCKET"),
                 dynamoDbEndpoint = value("AWS_ENDPOINT_URL_DYNAMODB"),
                 s3Endpoint = value("AWS_ENDPOINT_URL_S3"),
+                ssmEndpoint = value("AWS_ENDPOINT_URL_SSM"),
             )
         }
     }

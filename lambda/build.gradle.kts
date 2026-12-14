@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":lambda:common"))
     implementation(project(":lambda:mcp"))
     implementation(project(":lambda:feeds"))
+    implementation(project(":lambda:bot"))
     implementation(libs.kotlin.logging)
     implementation(libs.lambda.runtime)
     // logback (reflection, XML configuration) replaced by slf4j-simple, logging to stderr (CloudWatch)
@@ -29,6 +30,10 @@ kotlin {
 val tracingSourceSet = sourceSets.create("tracing")
 configurations[tracingSourceSet.implementationConfigurationName].extendsFrom(configurations.implementation.get())
 configurations[tracingSourceSet.runtimeOnlyConfigurationName].extendsFrom(configurations.runtimeOnly.get())
+dependencies {
+    // the mock of a Mastodon server and the Web Push sender of the tracing of the bots (tracingBot)
+    tracingSourceSet.implementationConfigurationName(testFixtures(project(":mastodon-bot")))
+}
 kotlin.target.compilations.named("tracing") {
     // access to the internal declarations of main (lambdaJson)
     associateWith(kotlin.target.compilations.getByName("main"))
@@ -63,20 +68,29 @@ graalvmNative {
         defaultMode.set("standard")
         metadataCopy {
             inputTaskNames.add("tracing")
+            inputTaskNames.add("tracingBot")
             outputDirectories.add("src/main/resources/META-INF/native-image/org.litote/motis-mcp-lambda")
             mergeWithExisting.set(true)
         }
     }
 }
 
-// Records the reflection/resources metadata of the native image: `./gradlew :lambda:tracing -Pagent` then
-// `./gradlew :lambda:metadataCopy` (in the GraalVM image, see infra/Makefile `trace`)
+// Records the reflection/resources metadata of the native image: `./gradlew :lambda:tracing :lambda:tracingBot -Pagent`
+// then `./gradlew :lambda:metadataCopy` (in the GraalVM image, see infra/Makefile `trace`)
 val tracing by tasks.registering(JavaExec::class) {
     group = "graalvm"
     description = "Replays MCP requests through the Lambda handler (with -Pagent: under the native-image agent)."
     mainClass.set("org.litote.motis.mcp.lambda.TracingRunnerKt")
     classpath = tracingSourceSet.runtimeClasspath
     environment("MOTIS_APP_CONTACT", providers.environmentVariable("MOTIS_APP_CONTACT").getOrElse("https://github.com/Litote/motis-mcp-app"))
+}
+
+// The same for the Mastodon bots: a push and a sweep against a mock of a Mastodon server, without MOTIS
+val tracingBot by tasks.registering(JavaExec::class) {
+    group = "graalvm"
+    description = "Replays a push and a sweep through the bot handler (with -Pagent: under the native-image agent)."
+    mainClass.set("org.litote.motis.mcp.lambda.BotTracingRunnerKt")
+    classpath = tracingSourceSet.runtimeClasspath
 }
 
 /** Architecture of the build, named as the Lambda architectures: native-image compiles for the platform it runs on. */
@@ -124,6 +138,8 @@ val nativeCompileKey by tasks.registering {
         project(":lambda:common").file("build.gradle.kts"),
         project(":lambda:mcp").file("build.gradle.kts"),
         project(":lambda:feeds").file("build.gradle.kts"),
+        project(":lambda:bot").file("build.gradle.kts"),
+        project(":mastodon-bot").file("build.gradle.kts"),
         file("build.gradle.kts"),
     )
     val keyFile = layout.buildDirectory.file("native-compile-key.txt")

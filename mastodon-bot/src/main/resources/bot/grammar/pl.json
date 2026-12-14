@@ -1,0 +1,25 @@
+{
+  "language": "pl",
+  "departures": ["odjazdy", "odjazd", "najbliższe odjazdy", "rozkład"],
+  "arrivals": ["przyjazdy", "przyjazd", "najbliższe przyjazdy"],
+  "from": ["z", "ze", "od"],
+  "to": ["do"],
+  "at": ["o", "około"],
+  "arriveBy": ["przyjazd o", "przyjazd przed", "przed"],
+  "departAt": ["odjazd o", "po"],
+  "hourPrefixes": ["godz", "godzina"],
+  "now": ["teraz", "zaraz"],
+  "today": ["dziś", "dzisiaj", "dziś wieczorem", "dziś rano", "dzisiaj wieczorem", "dzisiaj rano"],
+  "tomorrow": ["jutro", "jutro rano", "jutro wieczorem"],
+  "dayAfterTomorrow": ["pojutrze"],
+  "help": ["pomoc", "help", "?"],
+  "messages": {
+    "help": "Jedna informacja w wierszu: przystanek, aby zobaczyć odjazdy, albo dwa miejsca dla podróży, potem dzień lub godzina, i A dla przyjazdów:\nKraków\nWarszawa\njutro 8:00\nW jednym wierszu: „Kraków.Warszawa jutro 8:00”, „Kraków Główny,A”.",
+    "departures": "Odjazdy · {stop}",
+    "arrivals": "Przyjazdy · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Nie udało się odpowiedzieć: {message}",
+    "error": "Przepraszam, nie udało się teraz odpowiedzieć. Spróbuj ponownie później.",
+    "tooMany": "Za dużo zapytań: spróbuj ponownie za godzinę."
+  }
+}

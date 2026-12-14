@@ -108,6 +108,8 @@ class SharedImages(
          * image; null to draw the first result.
          */
         val retry: (CallToolResult, Parameters, Layout, JsonObject) -> JsonObject? = { _, _, _, _ -> null },
+        /** The time zone of the place of a result (the stop, the origin), in which the tool reads a local `time`. */
+        val zone: (CallToolResult) -> String? = { null },
     )
 
     /** The itineraries drawn: the count of the URL, the rows of a card at most. */
@@ -135,16 +137,34 @@ class SharedImages(
     private fun departures(result: CallToolResult): DeparturesResult =
         json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
 
+    private fun journey(result: CallToolResult): JourneyResult =
+        json.decodeFromJsonElement(JourneyResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
+
+    private fun zoneOf(tz: String?): ZoneId? = tz?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+
     private val views: Map<String, View> =
         mapOf(
             "departures" to
                 View(
                     "departures",
-                    image = { d -> DeparturesImage(
-                            departures(d.result),
+                    localTime = true,
+                    zone = { departures(it).stop.tz },
+                    image = { d ->
+                        val departures = departures(d.result)
+                        // a local time of the URL: in the time zone of the stop, as the tool reads it
+                        val asked =
+                            if (d.parameters["at"] != null) {
+                                null
+                            } else {
+                                localTime(d.parameters)?.let { time ->
+                                    time.atZone(zoneOf(departures.stop.tz) ?: ZoneOffset.UTC).toInstant()
+                                }
+                            }
+                        DeparturesImage(
+                            departures,
                             d.layout,
                             d.messages,
-                            d.at,
+                            asked ?: d.at,
                             site,
                             dataSource(d.messages),
                             maxRows = departuresRows(d.parameters, d.layout),
@@ -175,7 +195,7 @@ class SharedImages(
                             buildMap {
                                 stop?.let { put("stop", JsonPrimitive(it.take(MAX_TEXT))) }
                                 stopId?.let { put("stopId", JsonPrimitive(it.take(MAX_TEXT))) }
-                                at?.let { put("time", JsonPrimitive(it.toString())) }
+                                (at?.toString() ?: localTime(parameters)?.toString())?.let { put("time", JsonPrimitive(it)) }
                                 // more departures than drawn: the board of a railway station (SNCF, DB...) draws only its
                                 // trains, its buses and metros (most of the departures of a big station) left out
                                 put("count", JsonPrimitive(departuresRows(parameters, layout) * DEPARTURES_FETCHED_PER_ROW))
@@ -193,8 +213,9 @@ class SharedImages(
                 View(
                     "plan_journey",
                     localTime = true,
+                    zone = { JourneyImage.originTimeZone(journey(it)) },
                     image = { d ->
-                        val journey = json.decodeFromJsonElement(JourneyResult.serializer(), ToolOutput.viewData(d.result) ?: JsonObject(emptyMap()))
+                        val journey = journey(d.result)
                         // the paths of the legs, for the views only: in the _meta of the result
                         val paths = (d.result.meta?.get(LEG_POLYLINES_META) as? JsonObject)?.let { json.decodeFromJsonElement(LegPolylines.serializer(), it) }
                         // a local time of the URL: in the time zone of the origin, as the tool reads it
@@ -203,7 +224,7 @@ class SharedImages(
                                 null
                             } else {
                                 localTime(d.parameters)?.let { time ->
-                                    time.atZone(JourneyImage.originTimeZone(journey)?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC).toInstant()
+                                    time.atZone(zoneOf(JourneyImage.originTimeZone(journey)) ?: ZoneOffset.UTC).toInstant()
                                 }
                             }
                         JourneyImage(
@@ -258,14 +279,37 @@ class SharedImages(
     }
 
     /**
-     * The image (`png`) or text alternative (`txt`) of [view] for the URL [parameters], in the language of their `lang`
-     * (English by default): only the URL chooses the image, the key of its cache (not Accept-Language).
+     * An image of a result and its text alternative, to attach to a post (e.g. a reply of the Mastodon bot): one call
+     * of the tool for both.
      */
-    suspend fun answer(view: String, extension: String, parameters: Parameters): Answer {
-        val shared = views[view]
-        if (shared == null || extension !in setOf("png", "txt")) return Answer.text(HttpStatusCode.NotFound, "Not found")
-        if (extension == "png" && resvg == null) return Answer.text(HttpStatusCode.ServiceUnavailable, "Images are not available on this server")
-        val image =
+    sealed interface Attachment {
+        /** The text alternative of the result, or the error of the tool or of the request. */
+        val text: String
+
+        /** The time zone of the place of the result (the stop, the origin), in which the tool read a local `time`. */
+        val zone: ZoneId? get() = null
+
+        /** The PNG image [png] of the result, described by [text]. */
+        class Image(val png: ByteArray, override val text: String, override val zone: ZoneId? = null) : Attachment
+
+        /** A result that cannot be drawn (no resvg, or names in letters the fonts do not have): its text alternative. */
+        class Text(override val text: String, override val zone: ZoneId? = null) : Attachment
+
+        /** No result: the error of the request or of the tool, with the [status] of its HTTP answer. */
+        class Failure(val status: HttpStatusCode, override val text: String) : Attachment
+    }
+
+    /** A result to draw, or the answer of its error. */
+    private sealed interface Drawn {
+        /** [result]: the result of the tool, read again for the time zone of its place by [attachment] only. */
+        class Ready(val image: SharedImage, val cacheSeconds: Int, val result: CallToolResult) : Drawn
+
+        class Failed(val answer: Answer) : Drawn
+    }
+
+    /** Calls the tool of [shared] with the arguments of [parameters], and builds the image of its result. */
+    private suspend fun draw(shared: View, parameters: Parameters): Drawn {
+        val (image, result) =
             try {
                 val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
                 val theme = Theme.of(parameters["theme"]) ?: throw InvalidShareRequest("invalid theme: 'light' or 'dark'")
@@ -279,13 +323,26 @@ class SharedImages(
                     first.takeIf { it.isError == true }
                         ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
                         ?: first
-                if (result.isError == true) return toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error)
-                shared.image(Drawing(result, parameters, layout, theme, messages, at ?: clock()))
+                if (result.isError == true) return Drawn.Failed(toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error))
+                shared.image(Drawing(result, parameters, layout, theme, messages, at ?: clock())) to result
             } catch (e: InvalidShareRequest) {
-                return Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS)
+                return Drawn.Failed(Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS))
             }
         val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
-        val cache = if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
+        return Drawn.Ready(image, if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS, result)
+    }
+
+    /**
+     * The image (`png`) or text alternative (`txt`) of [view] for the URL [parameters], in the language of their `lang`
+     * (English by default): only the URL chooses the image, the key of its cache (not Accept-Language).
+     */
+    suspend fun answer(view: String, extension: String, parameters: Parameters): Answer {
+        val shared = views[view]
+        if (shared == null || extension !in setOf("png", "txt")) return Answer.text(HttpStatusCode.NotFound, "Not found")
+        if (extension == "png" && resvg == null) return Answer.text(HttpStatusCode.ServiceUnavailable, "Images are not available on this server")
+        val drawn = draw(shared, parameters)
+        if (drawn is Drawn.Failed) return drawn.answer
+        val (image, cache) = (drawn as Drawn.Ready).let { it.image to it.cacheSeconds }
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         // the image is drawn here (DeparturesImage) to check its texts: on the render dispatcher, as its rasterizing
         withContext(renderDispatcher) { image.undrawableText() }?.let {
@@ -300,12 +357,36 @@ class SharedImages(
                 cache,
             )
         }
+        return rasterize(view, image)?.let { Answer(HttpStatusCode.OK, ContentType.Image.PNG, it, cache) }
+            ?: Answer.text(HttpStatusCode.InternalServerError, "Rendering failed")
+    }
+
+    /**
+     * The image of [view] for [parameters] (as for [answer]) and its text alternative, from a single call of the tool;
+     * its text alternative only when it cannot be drawn.
+     */
+    suspend fun attachment(view: String, parameters: Parameters): Attachment {
+        val shared = views[view] ?: return Attachment.Failure(HttpStatusCode.NotFound, "Not found")
+        val drawn =
+            when (val drawn = draw(shared, parameters)) {
+                is Drawn.Failed -> return Attachment.Failure(drawn.answer.status, drawn.answer.text)
+                is Drawn.Ready -> drawn
+            }
+        val image = drawn.image
+        val text = image.altText()
+        val zone = zoneOf(shared.zone(drawn.result))
+        if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
+        return rasterize(view, image)?.let { Attachment.Image(it, text, zone) } ?: Attachment.Text(text, zone)
+    }
+
+    /** The PNG of [image], rasterized on the render dispatcher; null when the rendering fails or without resvg. */
+    private suspend fun rasterize(view: String, image: SharedImage): ByteArray? {
+        val renderer = resvg ?: return null
         return try {
-            val png = withContext(renderDispatcher) { resvg!!.png(image.svg()) }
-            Answer(HttpStatusCode.OK, ContentType.Image.PNG, png, cache)
+            withContext(renderDispatcher) { renderer.png(image.svg()) }
         } catch (e: RenderException) {
             logger.error(e) { "Rendering of the $view image failed" }
-            Answer.text(HttpStatusCode.InternalServerError, "Rendering failed")
+            null
         }
     }
 

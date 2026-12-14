@@ -1,0 +1,25 @@
+{
+  "language": "da",
+  "departures": ["afgange", "afgang", "næste afgange", "køreplan"],
+  "arrivals": ["ankomster", "ankomst", "næste ankomster"],
+  "from": ["fra"],
+  "to": ["til"],
+  "at": ["omkring", "ved"],
+  "arriveBy": ["ankomst", "før", "senest"],
+  "departAt": ["afgang", "efter"],
+  "hourPrefixes": ["kl", "klokken"],
+  "now": ["nu", "lige nu"],
+  "today": ["i dag", "i aften", "i morges", "i eftermiddag"],
+  "tomorrow": ["i morgen", "i morgen tidlig", "i morgen aften"],
+  "dayAfterTomorrow": ["i overmorgen", "overmorgen"],
+  "help": ["hjælp", "help", "?"],
+  "messages": {
+    "help": "Én oplysning pr. linje: et stoppested for dets afgange eller to steder for en rejse, derefter dag eller klokkeslæt, og A for ankomster:\nKøbenhavn\nOdense\ni morgen 8:00\nPå én linje: „København.Odense i morgen 8:00“, „København H,A“.",
+    "departures": "Afgange · {stop}",
+    "arrivals": "Ankomster · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Jeg kunne ikke svare: {message}",
+    "error": "Beklager, jeg kunne ikke svare lige nu. Prøv igen senere.",
+    "tooMany": "For mange forespørgsler lige nu: prøv igen om en time."
+  }
+}

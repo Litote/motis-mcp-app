@@ -8,6 +8,7 @@ on:
     paths:
       - 'core/**'
       - 'lambda/**'
+      - 'mastodon-bot/**'
       - 'native/**'
       - 'ui/**'
       - 'web/**'
@@ -25,6 +26,7 @@ on:
     paths:
       - 'core/**'
       - 'lambda/**'
+      - 'mastodon-bot/**'
       - 'native/**'
       - 'ui/**'
       - 'web/**'

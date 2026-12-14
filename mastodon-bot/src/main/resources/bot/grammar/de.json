@@ -1,0 +1,25 @@
+{
+  "language": "de",
+  "departures": ["abfahrten", "abfahrt", "nächste abfahrten", "abfahrtszeiten", "abfahrtstafel"],
+  "arrivals": ["ankünfte", "ankunft", "nächste ankünfte"],
+  "from": ["von", "ab", "aus"],
+  "to": ["nach", "bis", "zum", "zur"],
+  "at": ["um", "gegen", "ab"],
+  "arriveBy": ["ankunft bis", "ankunft um", "ankunft vor", "an", "bis"],
+  "departAt": ["abfahrt um", "abfahrt ab", "nach"],
+  "hourSuffixes": ["uhr"],
+  "now": ["jetzt", "sofort", "gleich"],
+  "today": ["heute", "heute abend", "heute morgen", "heute nachmittag"],
+  "tomorrow": ["morgen", "morgen früh", "morgen abend"],
+  "dayAfterTomorrow": ["übermorgen"],
+  "help": ["hilfe", "help", "?"],
+  "messages": {
+    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“.",
+    "departures": "Abfahrten · {stop}",
+    "arrivals": "Ankünfte · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Ich konnte nicht antworten: {message}",
+    "error": "Entschuldigung, ich konnte gerade nicht antworten. Bitte versuche es später noch einmal.",
+    "tooMany": "Zu viele Anfragen: Bitte versuche es in einer Stunde noch einmal."
+  }
+}

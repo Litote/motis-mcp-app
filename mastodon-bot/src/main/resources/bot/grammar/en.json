@@ -1,0 +1,25 @@
+{
+  "language": "en",
+  "departures": ["departures", "next departures", "departure board", "departing"],
+  "arrivals": ["arrivals", "next arrivals"],
+  "from": ["from"],
+  "to": ["to"],
+  "at": ["at", "around", "for"],
+  "arriveBy": ["arrive by", "arriving by", "arrival by", "arrive at", "arriving at", "arrival at", "by", "before"],
+  "departAt": ["leave at", "leaving at", "depart at", "departing at", "departure at", "after", "from"],
+  "hourSuffixes": ["o'clock"],
+  "now": ["now", "right now"],
+  "today": ["today", "tonight", "this morning", "this afternoon", "this evening"],
+  "tomorrow": ["tomorrow", "tomorrow morning", "tomorrow evening"],
+  "dayAfterTomorrow": ["day after tomorrow", "the day after tomorrow"],
+  "help": ["help", "?"],
+  "messages": {
+    "help": "One item per line: a stop for its departures, or two places for a journey, then the day or the time, and A for arrivals:\nParis\nAvignon\ntomorrow 8am\nOn one line: “Paris.Avignon tomorrow 8am”, “Avignon TGV,A”.",
+    "departures": "Departures · {stop}",
+    "arrivals": "Arrivals · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "I could not answer: {message}",
+    "error": "Sorry, I could not answer right now. Please try again later.",
+    "tooMany": "Too many requests for now: please try again in an hour."
+  }
+}

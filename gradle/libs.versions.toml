@@ -2,7 +2,7 @@
 kotlin = "2.5.0"
 ktor = "3.6.2"
 mcp = "0.16.0"
-motis = "0.2.0"
+motis = "0.3.0"
 serialization = "1.13.0"
 logback = "1.6.8"
 shadow = "9.6.1"
@@ -13,6 +13,7 @@ graalvm-native = "1.1.20"
 sonarqube = "7.6.0.18749"
 jacoco = "0.8.15"
 aws-sdk-kotlin = "1.9.53"
+mastodon-sdk = "0.4.0"
 
 [libraries]
 mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp" }
@@ -22,6 +23,7 @@ ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 ktor-server-cors = { module = "io.ktor:ktor-server-cors", version.ref = "ktor" }
 ktor-server-compression = { module = "io.ktor:ktor-server-compression", version.ref = "ktor" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -31,6 +33,11 @@ slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 lambda-runtime = { module = "com.asyncant.aws.lambda:runtime-jvm", version.ref = "lambda-runtime" }
 aws-dynamodb = { module = "aws.sdk.kotlin:dynamodb", version.ref = "aws-sdk-kotlin" }
 aws-s3 = { module = "aws.sdk.kotlin:s3", version.ref = "aws-sdk-kotlin" }
+aws-ssm = { module = "aws.sdk.kotlin:ssm", version.ref = "aws-sdk-kotlin" }
+mastodon-sdk-read = { module = "org.litote.mastodon.ktor.sdk:read", version.ref = "mastodon-sdk" }
+mastodon-sdk-send = { module = "org.litote.mastodon.ktor.sdk:send", version.ref = "mastodon-sdk" }
+mastodon-sdk-push = { module = "org.litote.mastodon.ktor.sdk:push", version.ref = "mastodon-sdk" }
+mastodon-sdk-configuration = { module = "org.litote.mastodon.ktor.sdk:configuration", version.ref = "mastodon-sdk" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 
 [plugins]

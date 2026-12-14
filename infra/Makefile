@@ -63,7 +63,7 @@ trace: ui gradle-permissions
 	until $(DYNAMODB_AWS) list-tables > /dev/null 2>&1; do sleep 1; done; \
 	$(DYNAMODB_AWS) create-table --table-name city-stations --billing-mode PAY_PER_REQUEST \
 		--attribute-definitions AttributeName=pair,AttributeType=S --key-schema AttributeName=pair,KeyType=HASH > /dev/null; \
-	$(DOCKER_GRADLE) "$(GRADLE) :lambda:tracing -Pagent && $(GRADLE) :lambda:metadataCopy"; \
+	$(DOCKER_GRADLE) "$(GRADLE) :lambda:tracing :lambda:tracingBot -Pagent && $(GRADLE) :lambda:metadataCopy"; \
 	$(DYNAMODB_AWS) scan --table-name city-stations --query 'Items[].pair.S' --output text
 
 .PHONY: ui
@@ -99,7 +99,7 @@ certificate:
 	$(TF) output certificate_validation_records
 
 # Sources of the Lambda zip: a zip older than their last commit would deploy an old function (ALLOW_STALE_ZIP=1 to skip)
-ZIP_SOURCES := core lambda ui gradle build.gradle.kts settings.gradle.kts gradle.properties
+ZIP_SOURCES := core lambda mastodon-bot ui gradle build.gradle.kts settings.gradle.kts gradle.properties
 
 .PHONY: check-zip
 check-zip:

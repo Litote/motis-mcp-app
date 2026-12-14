@@ -1,0 +1,23 @@
+{
+  "language": "fi",
+  "departures": ["lähdöt", "lähtö", "seuraavat lähdöt", "aikataulu"],
+  "arrivals": ["saapuvat", "saapuminen", "seuraavat saapuvat"],
+  "at": ["noin"],
+  "arriveBy": ["perillä", "saapuminen"],
+  "departAt": ["lähtö"],
+  "hourPrefixes": ["klo", "kello"],
+  "now": ["nyt", "heti"],
+  "today": ["tänään", "tänä iltana", "tänä aamuna", "tänä iltapäivänä"],
+  "tomorrow": ["huomenna", "huomenna aamulla", "huomenna illalla"],
+  "dayAfterTomorrow": ["ylihuomenna"],
+  "help": ["apua", "ohje", "help", "?"],
+  "messages": {
+    "help": "Yksi tieto riviä kohden: pysäkki sen lähtöjä varten tai kaksi paikkaa matkaa varten, sitten päivä tai kellonaika, ja A saapuville:\nHelsinki\nTampere\nhuomenna 8:00\nYhdellä rivillä: ”Helsinki.Tampere huomenna 8:00”, ”Tampere asema,A”.",
+    "departures": "Lähdöt · {stop}",
+    "arrivals": "Saapuvat · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "En voinut vastata: {message}",
+    "error": "Valitettavasti en voinut vastata nyt. Yritä myöhemmin uudelleen.",
+    "tooMany": "Liian monta pyyntöä: yritä uudelleen tunnin kuluttua."
+  }
+}

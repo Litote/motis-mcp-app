@@ -1,5 +1,5 @@
 # Monthly budget of the account, and kill switch: when the actual cost reaches the budget, the budget notifies an SNS
-# topic, whose Lambda sets the reserved concurrency of the MCP and feeds functions to 0. The function URL is public and anonymous:
+# topic, whose Lambda sets the reserved concurrency of the MCP, feeds and bot functions to 0. The function URL is public and anonymous:
 # an SCP (budget action) would not block its invocations, a concurrency of 0 throttles all of them (HTTP 429).
 # The next deploy (terraform apply) restores the concurrency: check the cost before. Budgets refreshes the cost data
 # a few times a day, the cost may exceed the budget by a few hours of traffic.
@@ -101,7 +101,7 @@ resource "aws_iam_role" "kill_switch" {
 data "aws_iam_policy_document" "kill_switch" {
   statement {
     actions   = ["lambda:PutFunctionConcurrency"]
-    resources = [aws_lambda_function.mcp.arn, aws_lambda_function.feeds.arn]
+    resources = concat([aws_lambda_function.mcp.arn, aws_lambda_function.feeds.arn], aws_lambda_function.bot[*].arn)
   }
 
   statement {
@@ -167,7 +167,7 @@ resource "aws_lambda_function" "kill_switch" {
 
   environment {
     variables = {
-      FUNCTION_NAMES = join(",", [aws_lambda_function.mcp.function_name, aws_lambda_function.feeds.function_name])
+      FUNCTION_NAMES = join(",", concat([aws_lambda_function.mcp.function_name, aws_lambda_function.feeds.function_name], aws_lambda_function.bot[*].function_name))
     }
   }
 

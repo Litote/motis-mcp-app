@@ -1,0 +1,25 @@
+{
+  "language": "it",
+  "departures": ["partenze", "prossime partenze", "partenza", "orari"],
+  "arrivals": ["arrivi", "prossimi arrivi"],
+  "from": ["da", "dalla", "dal", "dallo"],
+  "to": ["a", "per", "verso", "fino a", "alla", "al"],
+  "at": ["alle", "alle ore", "verso le", "ore"],
+  "arriveBy": ["arrivo entro le", "arrivo alle", "arrivare alle", "arrivo entro", "entro le"],
+  "departAt": ["partenza alle", "partire alle", "dopo le"],
+  "hourSuffixes": [],
+  "now": ["adesso", "subito"],
+  "today": ["oggi", "stasera", "stamattina", "oggi pomeriggio"],
+  "tomorrow": ["domani", "domattina", "domani sera"],
+  "dayAfterTomorrow": ["dopodomani"],
+  "help": ["aiuto", "help", "?"],
+  "messages": {
+    "help": "Un dato per riga: una fermata per le sue partenze, o due luoghi per un percorso, poi il giorno o l'ora, e A per gli arrivi:\nMilano\nTorino\ndomani 8:00\nIn una riga: «Milano.Torino domani 8:00», «Milano Centrale,A».",
+    "departures": "Partenze · {stop}",
+    "arrivals": "Arrivi · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Non sono riuscito a rispondere: {message}",
+    "error": "Mi dispiace, non sono riuscito a rispondere ora. Riprova più tardi.",
+    "tooMany": "Troppe richieste per ora: riprova tra un'ora."
+  }
+}

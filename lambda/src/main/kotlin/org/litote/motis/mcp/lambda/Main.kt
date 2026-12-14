@@ -26,20 +26,24 @@ private fun applyLogLevel() {
 }
 
 /**
- * The MCP server, or the refresh of the feeds when the `handler` of the function ([LAMBDA_HANDLER_ENV]) is
- * [REFRESH_HANDLER]: both functions run this executable.
+ * The MCP server, the refresh of the feeds when the `handler` of the function ([LAMBDA_HANDLER_ENV]) is
+ * [REFRESH_HANDLER], or the Mastodon bots when it is [BOT_HANDLER]: the three functions run this executable.
  */
 fun main() {
     System.setProperty("kotlin-logging.logStartupMessage", "false")
     applyLogLevel()
-    if (System.getenv(LAMBDA_HANDLER_ENV) == REFRESH_HANDLER) {
-        val refresh = createFeedRefreshLambda()
-        logger.info { "Feed refresh Lambda started" }
-        serveLambda(refresh::handle, requireEnv(RUNTIME_API_ENV))
-    } else {
-        val lambda = createMcpLambda()
-        logger.info { "MCP Lambda started" }
-        serveLambda(lambda::handle, requireEnv(RUNTIME_API_ENV))
+    when (System.getenv(LAMBDA_HANDLER_ENV)) {
+        REFRESH_HANDLER -> {
+            val refresh = createFeedRefreshLambda()
+            logger.info { "Feed refresh Lambda started" }
+            serveLambda(refresh::handle, requireEnv(RUNTIME_API_ENV))
+        }
+        BOT_HANDLER -> serveLambda(createBotLambda()::handle, requireEnv(RUNTIME_API_ENV))
+        else -> {
+            val lambda = createMcpLambda()
+            logger.info { "MCP Lambda started" }
+            serveLambda(lambda::handle, requireEnv(RUNTIME_API_ENV))
+        }
     }
 }
 

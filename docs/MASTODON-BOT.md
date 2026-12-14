@@ -1,0 +1,121 @@
+# Mastodon bot
+
+A Mastodon account that answers its mentions asking for the next departures of a stop or for a journey, with the image
+of the result ([Images to share](IMAGES.md)) and its text alternative, in reply to the mention. One deployment can run
+several bots, each on its own Mastodon server.
+
+## Asking
+
+Mention the bot with a request, one item per line (the Return key is on every keyboard of a phone), in any order:
+
+```
+@bot Paris
+Avignon
+demain 8h
+```
+
+- a place alone on its line: one for its departures, two (the first and the last) for a journey;
+- a day or an hour alone (`demain`, `18h`, `maintenant`), with `A` after it for the arrivals, or a journey arriving by
+  that time (`demain 18h A`);
+- `A` or `D` alone (arrivals, departures), or the word of departures or arrivals of the language.
+
+On one line, the short syntax is the same in every language:
+
+| Request                                       | Answer                                    |
+|-----------------------------------------------|-------------------------------------------|
+| `@bot Avignon TGV` (or `@bot Avignon TGV,D`)  | the next departures of the stop           |
+| `@bot Avignon TGV,A`                          | its next arrivals                         |
+| `@bot Paris Gare de Lyon.Avignon`             | the next journeys                         |
+| `@bot Paris Gare de Lyon.Avignon demain 8h`   | the journeys leaving from that time       |
+| `@bot Paris.Avignon 18h,A`                    | the journeys arriving before that time    |
+| `@bot help`                                   | how to ask                                |
+
+- A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
+  point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
+- `,A` (arrivals, or a journey arriving by its time) and `,D` (departures) come last, the same in every language. Any
+  other comma stays in the name of the place (`Paris, Gare de Lyon`).
+- A time (`8h`, `8:15`, `8.30`, `8am`, `kl. 8`, `8時30分`, `20 heures`) is in the time zone of the place. A time already
+  past there by more than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`)
+  give the day; `now`, `maintenant`, `jetzt`… the current time, as without time.
+
+The bot speaks the languages of motis-mcp-app: English, French, German, Spanish, Italian, Dutch, Portuguese, Polish, Czech,
+Danish, Swedish, Norwegian, Finnish, Hungarian, Romanian, Turkish, Greek, Russian, Ukrainian, Arabic, Japanese, Korean
+and Chinese (simplified, and traditional for `zh-TW`, `zh-HK`). It answers in the language of the post, else in English.
+Their sentences are understood too (the language of the post, else each of them is tried): `departures Paris Gare de
+Lyon`, `de Lille à Paris demain 8h`, `from Lille to Paris arrive by 9:30`, `从北京到上海明天8点`, `東京から大阪まで`, and
+the arrows `→`, `->`, `=>`, `>` between two places. When a sentence can be cut in several ways (`Aix à Port à Binson`),
+each cut is tried until both places are found. Two limits of these sentences, not of the short syntax:
+- the languages that decline the names of places (`z Krakowa do Warszawy`, `из Москвы в Тверь`) give them to the search
+  as written, which may not find them;
+- in Finnish, Hungarian and Turkish, the origin and the destination are endings of the names (`Budapestről
+  Debrecenbe`): only the short syntax and the arrows give a journey.
+
+The reply is posted with the visibility of the mention: a direct message gets a direct answer, a public post an
+unlisted one. The bot links the page of the result (`/v/…`) when `MOTIS_PUBLIC_URL` is set.
+
+The bot ignores:
+- the accounts marked as bots, so two bots never answer each other in a loop;
+- its own posts;
+- the notifications that are not mentions.
+
+Two limits, set in `terraform.tfvars`:
+- **By account**: `mastodon_bot_requests_per_hour` answers an hour (5 by default). The next request gets a notice, and
+  the ones after it are ignored until the next hour. Nobody can call the tools, and Transitous behind them, in a loop
+  through the bot.
+- **By bot**: `mastodon_bot_images_per_30_minutes` images in 30 minutes (25 by default), all replies together. Beyond
+  that, the replies give the result as text. A Mastodon server limits the media uploads of an account (30 in 30 minutes
+  by default): without this limit, the replies past it would fail. Lower it if the server of the bot is stricter.
+
+The words of each language are in `mastodon-bot/src/main/resources/bot/grammar/<language>.json`. Adding a language takes
+one such file, added to `Lexicon.LANGUAGES`, without other code (`spaced: false` for a language written without spaces).
+
+## How it works
+
+1. The Mastodon server of the account sends a [Web Push](https://docs.joinmastodon.org/methods/push/) request for each
+   mention to the endpoint of the bot, `https://<function URL>/bot/push/<id>`.
+2. The bot function (`lambda/bot/…/BotLambda.kt`, the same executable as the MCP function with the handler `bot`) handles the
+   request:
+   - it checks that the server of the bot signed it (VAPID, RFC 8292), otherwise it answers 401 without any work;
+   - it decrypts it (RFC 8291) and reads the mention;
+   - it parses the mention (`mastodon-bot/…/grammar/QueryParser.kt`, its lines kept by `StatusText`), with no LLM involved;
+   - it calls the tool in the process and draws the image (`SharedImages.attachment`);
+   - it posts the reply and dismisses the notification.
+3. Every 15 minutes, a sweep reads the mentions not dismissed yet and answers them. This covers a push that was lost, a
+   server that was down and a reply that failed. A mention older than two hours is dismissed without answer: the first
+   sweep does not answer the mentions received before the bot.
+4. Each mention is taken in the table `<name>-bot-state` before it is answered, so the pushes and the sweep answer it
+   only once. A reply that fails, whatever the failure, gives the mention back without dismissing it, and the next sweep
+   tries it again.
+
+The keys, token and VAPID key of the server are the secrets of each bot. They are stored in the SSM SecureString
+parameter `/<name>/bot/<id>` and never in the Terraform state.
+
+## Adding a bot
+
+1. On its Mastodon server (4.4 or later, for the standard Web Push encryption):
+   - create the account and tick *This is an automated account* in its profile;
+   - in *Preferences → Development*, create an application with the scopes `read:accounts read:notifications
+     write:statuses write:media write:notifications push`, and copy its token.
+2. Add its id to `mastodon_bots` in `terraform.tfvars` (e.g. `mastodon_bots = ["errance"]`) and deploy. Before the first
+   bot, apply `infra/bootstrap/` (its roles and boundaries). The endpoint of the bot comes from the output
+   `bot_push_url`, followed by `bot/push/<id>`.
+3. Enrol the account. This generates its keys, subscribes it to its mentions and writes its configuration to
+   `bot-<id>.json`, readable by you only:
+   ```sh
+   MASTODON_TOKEN=<token> ./gradlew :mastodon-bot:run --args="--bot errance --server mastodon.example --endpoint <bot_push_url>bot/push/errance"
+   ```
+4. Store the configuration, then delete the file:
+   ```sh
+   aws ssm put-parameter --type SecureString --name /<name>/bot/errance --value file://bot-errance.json --overwrite
+   rm bot-errance.json
+   ```
+   The function reads its configurations when an instance starts: a new bot answers once the instances are replaced,
+   at the next deploy or within a few minutes without requests.
+
+To remove a bot, remove its id from `mastodon_bots`, delete its parameter, and revoke the application on its server.
+
+## Monitoring
+
+The alarm `<name>-bot-failures` fires after 3 failures in 30 minutes, i.e. 3 lines with `Bot failure` in the logs of
+`/aws/lambda/<name>-bot`. Common causes are a revoked token, an unreachable server, or a reply refused by the server.
+The kill switch of the budget stops the bot function along with the others.

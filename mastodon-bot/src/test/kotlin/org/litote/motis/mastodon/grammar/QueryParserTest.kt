@@ -1,0 +1,217 @@
+package org.litote.motis.mastodon.grammar
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class QueryParserTest {
+    private val parser = QueryParser()
+
+    private fun parse(text: String, language: String? = "fr") = parser.parse(text, language)
+
+    private fun journey(vararg routes: Pair<String, String>, time: QueryTime? = null, arriveBy: Boolean = false) =
+        BotQuery.Journey(routes.map { (from, to) -> Route(from, to) }, time, arriveBy)
+
+    @Test
+    fun `a place alone asks its departures, in any language`() {
+        assertEquals(BotQuery.Departures("Gare de Lyon"), parse("Gare de Lyon"))
+        assertEquals(BotQuery.Departures("Utrecht Centraal"), parse("Utrecht Centraal", null))
+    }
+
+    @Test
+    fun `the words of departures and arrivals, before or after the stop`() {
+        assertEquals(BotQuery.Departures("Gare de Lyon"), parse("départs Gare de Lyon"))
+        assertEquals(BotQuery.Departures("Gare de Lyon"), parse("Prochains départs de Gare de Lyon ?"))
+        assertEquals(BotQuery.Departures("Gare de Lyon"), parse("DEPARTS Gare de Lyon"))
+        assertEquals(BotQuery.Departures("Gare de Lyon", arrivals = true), parse("Gare de Lyon arrivées"))
+        assertEquals(BotQuery.Departures("Berlin Hbf"), parse("Abfahrten ab Berlin Hbf", "de"))
+        assertEquals(BotQuery.Departures("Madrid Atocha"), parse("próximas salidas desde Madrid Atocha", "es"))
+        assertEquals(
+            BotQuery.Departures("King's Cross", time = QueryTime(time = LocalTime.of(18, 30))),
+            parse("departures from King's Cross at 6:30pm", "en"),
+        )
+    }
+
+    @Test
+    fun `the short syntax, two places separated by a point, a stop with A or D, in every language`() {
+        assertEquals(journey("Paris gare de Lyon" to "Avignon", time = QueryTime(2)), parse("Paris gare de Lyon.Avignon après-demain"))
+        // the point of the double space of a phone
+        assertEquals(journey("Lille" to "Paris"), parse("Lille. Paris", "en"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV,A"))
+        assertEquals(BotQuery.Departures("avignon tgv", arrivals = true), parse("avignon tgv, a", "de"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV,D"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, time = QueryTime(1, null, LocalTime.of(18, 0))), parse("Avignon TGV demain 18h,A"))
+        // a journey arriving by its time
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true), parse("Paris.Avignon 18h,A"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(8, 30))), parse("Paris.Avignon 8.30", "nl"))
+    }
+
+    @Test
+    fun `one item per line, in any order - places, a day or an hour, A or D`() {
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("Paris\nAvignon\ndemain"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("demain\nParis\nAvignon"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, time = QueryTime(time = LocalTime.of(18, 0))), parse("Avignon TGV\n18h A"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV\nA"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV\narrivées"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV\nmaintenant"))
+        assertEquals(
+            journey("Paris" to "Avignon", time = QueryTime(1, null, LocalTime.of(18, 0)), arriveBy = true),
+            parse("Paris\nAvignon\ndemain 18h A"),
+        )
+        // the words of the language and the own time of a place line
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("de Paris\nà Avignon demain"))
+        // a single place keeps the syntax of one line
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("Paris.Avignon\ndemain"))
+        // more than two places: the first and the last; a line with a letter A that is not alone, a place
+        assertEquals(journey("Paris" to "Avignon"), parse("Paris\nLyon\nAvignon"))
+        assertEquals(journey("Terminal A" to "Paris"), parse("Terminal A\nParis"))
+        // the day in French, the post said English: read in French
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1)), parse("Paris\nAvignon\ndemain", "en"))
+        assertEquals(journey("東京" to "大阪", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("東京\n大阪\n明日 8時", "ja"))
+    }
+
+    @Test
+    fun `on several lines, the language understanding the most lines, else that of the post`() {
+        // a day in French in a post said English: not a destination
+        assertEquals(BotQuery.Departures("Avignon", time = QueryTime(1)), parse("Avignon\ndemain", "en"))
+        assertEquals(BotQuery.Departures("Avignon TGV", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("Avignon TGV\ndemain 8h", "en"))
+        assertEquals(BotQuery.Departures("Avignon TGV", time = QueryTime(1)), parse("Avignon TGV\ntomorrow", "fr"))
+        // nothing but places: a journey, whatever the language
+        assertEquals(journey("Paris" to "Avignon"), parse("Paris\nAvignon", "de"))
+    }
+
+    @Test
+    fun `an A or D alone on its line replaces the one of the place`() {
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV,A\nD"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV,D\nA"))
+    }
+
+    @Test
+    fun `now is the current time, removed from the place`() {
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV maintenant"))
+        assertEquals(journey("Paris" to "Avignon"), parse("Paris.Avignon now", "en"))
+        assertEquals(BotQuery.Departures("Berlin Hbf", arrivals = true), parse("Berlin Hbf jetzt,A", "de"))
+        assertEquals(BotQuery.Departures("Москва Курская"), parse("Москва Курская сейчас", "ru"))
+        assertEquals(BotQuery.Departures("東京"), parse("東京 いま", "ja"))
+    }
+
+    @Test
+    fun `the languages of motis-mcp-app, with their words, their hours and their scripts`() {
+        val tomorrow8 = QueryTime(1, null, LocalTime.of(8, 0))
+        assertEquals(journey("Москва" to "Тверь", time = tomorrow8), parse("Москва.Тверь завтра 8:00", "ru"))
+        assertEquals(journey("Kraków" to "Warszawa", time = tomorrow8), parse("z Kraków do Warszawa jutro 8:00", "pl"))
+        assertEquals(journey("København" to "Odense", time = QueryTime(1, null, LocalTime.of(8, 30))), parse("København.Odense i morgen kl. 8.30", "da"))
+        assertEquals(BotQuery.Departures("Helsinki", time = QueryTime(time = LocalTime.of(17, 0))), parse("lähdöt Helsinki klo 17", "fi"))
+        // the capital I of Turkish read as its dotless i
+        assertEquals(journey("ANKARA" to "İstanbul", time = tomorrow8), parse("ANKARA.İstanbul YARIN 8:00", "tr"))
+        assertEquals(BotQuery.Departures("Söğütlüçeşme", arrivals = true), parse("Söğütlüçeşme VARIŞLAR", "tr"))
+        assertEquals(journey("Αθήνα" to "Θεσσαλονίκη", time = tomorrow8), parse("Αθήνα.Θεσσαλονίκη αύριο 8:00", "el"))
+        assertEquals(BotQuery.Departures("Αθήνα Λαρίσης", arrivals = true), parse("Αθήνα Λαρίσης,Α", "el"))
+        assertEquals(journey("الرباط" to "فاس", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("الرباط.فاس غدا ٨:٠٠", "ar"))
+        assertEquals(journey("北京" to "上海", time = QueryTime(1, null, LocalTime.of(8, 30))), parse("从北京到上海明天8点30分", "zh"))
+        assertEquals(journey("台北" to "高雄", time = tomorrow8), parse("台北。高雄 明天 8:00", "zh-TW"))
+        assertEquals(BotQuery.Departures("北京南", arrivals = true), parse("北京南，A", "zh"))
+        assertEquals(journey("東京" to "大阪", time = QueryTime(1, null, LocalTime.of(8, 30))), parse("東京から大阪まで明日8時30分", "ja"))
+        assertEquals(BotQuery.Departures("京都"), parse("京都の発車", "ja"))
+        assertEquals(journey("서울" to "부산", time = tomorrow8), parse("서울에서 부산까지 내일 8시", "ko"))
+        assertEquals(BotQuery.Departures("서울역"), parse("서울역 출발", "ko"))
+        assertEquals(journey("Lisboa" to "Porto", time = tomorrow8), parse("de Lisboa para Porto amanhã 8:00", "pt-BR"))
+        assertEquals(journey("Oslo S" to "Bergen", time = tomorrow8), parse("Oslo S.Bergen i morgen kl 8", "no"))
+    }
+
+    @Test
+    fun `the lexicons of every language, and the language of a post`() {
+        assertEquals(Lexicon.LANGUAGES, Lexicon.ordered(null).map { it.language })
+        assertEquals("zh-Hant", Lexicon.of("zh-TW")?.language)
+        assertEquals("zh-Hans", Lexicon.of("zh")?.language)
+        assertEquals("zh", Lexicon.of("zh-HK")?.postLanguage)
+        assertEquals("nb", Lexicon.of("nn")?.language)
+        assertEquals("pt", Lexicon.of("pt_PT")?.language)
+        Lexicon.LANGUAGES.forEach { language ->
+            val lexicon = Lexicon.of(language)!!
+            assertTrue(lexicon.messages.help.contains(",A"), language)
+            assertTrue("{stop}" in lexicon.messages.departures && "{stop}" in lexicon.messages.arrivals, language)
+            assertTrue("{from}" in lexicon.messages.journey && "{to}" in lexicon.messages.journey && "{message}" in lexicon.messages.notFound, language)
+        }
+    }
+
+    @Test
+    fun `the points of abbreviations, and the commas of names, are not the short syntax`() {
+        assertEquals(BotQuery.Departures("St. Gallen"), parse("St. Gallen", "de"))
+        assertEquals(journey("St. Gallen" to "Zürich", "St" to "Gallen.Zürich"), parse("St. Gallen.Zürich", "de"))
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV."))
+        assertEquals(BotQuery.Departures("Paris, Gare de Lyon"), parse("Paris, Gare de Lyon"))
+    }
+
+    @Test
+    fun `an arrow is a journey in every language`() {
+        assertEquals(journey("Lille" to "Paris"), parse("Lille → Paris"))
+        assertEquals(journey("Köln Hbf" to "Bonn"), parse("Köln Hbf -> Bonn", "de"))
+        assertEquals(journey("Lille" to "Paris"), parse("de Lille > Paris"))
+    }
+
+    @Test
+    fun `the words of a journey, every cut tried, the first ones first`() {
+        assertEquals(journey("Lille" to "Paris"), parse("de Lille à Paris"))
+        assertEquals(journey("Gare de Lyon" to "Lille"), parse("Gare de Lyon à Lille"))
+        assertEquals(journey("Aix" to "Port à Binson", "Aix à Port" to "Binson"), parse("Aix à Port à Binson"))
+        assertEquals(journey("Amsterdam" to "Utrecht"), parse("van Amsterdam naar Utrecht", "nl"))
+        assertEquals(journey("Milano" to "Torino"), parse("da Milano a Torino", "it"))
+    }
+
+    @Test
+    fun `the hour and the day of a query, with the words before them`() {
+        assertEquals(journey("Lille" to "Paris", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("Lille → Paris demain 8h"))
+        assertEquals(journey("Lille" to "Paris", time = QueryTime(1, null, LocalTime.of(8, 15))), parse("de Lille à Paris demain à 8h15"))
+        assertEquals(
+            journey("Lille" to "Paris", time = QueryTime(time = LocalTime.of(9, 0)), arriveBy = true),
+            parse("Lille à Paris arrivée avant 9h"),
+        )
+        assertEquals(journey("Lille" to "Paris", time = QueryTime(2, null, null)), parse("Lille → Paris après-demain"))
+        assertEquals(journey("Köln" to "Bonn", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("von Köln nach Bonn morgen um 8 Uhr", "de"))
+        assertEquals(
+            journey("London" to "Oxford", time = QueryTime(0, null, LocalTime.of(9, 0)), arriveBy = true),
+            parse("London to Oxford today arrive by 9am", "en"),
+        )
+        // "esta mañana" (this morning) is today, not "mañana" (tomorrow)
+        assertEquals(journey("Madrid" to "Toledo", time = QueryTime(0, null, LocalTime.of(10, 0))), parse("Madrid → Toledo esta mañana 10:00", "es"))
+        assertEquals(
+            BotQuery.Departures("Lyon Part-Dieu", time = QueryTime(0, LocalDate.of(2026, 12, 24), LocalTime.of(18, 0))),
+            parse("départs Lyon Part-Dieu 2026-12-24 18:00"),
+        )
+    }
+
+    @Test
+    fun `numbers that are not hours stay in the names`() {
+        assertEquals(BotQuery.Departures("Paris 13"), parse("Paris 13"))
+        assertEquals(BotQuery.Departures("Lyon 25h"), parse("Lyon 25h"))
+    }
+
+    @Test
+    fun `the words of another language than the one of the status are read`() {
+        assertEquals(journey("Lille" to "Paris"), parse("de Lille à Paris", "en"))
+        assertEquals(BotQuery.Departures("Gare du Nord"), parse("départs Gare du Nord", "de"))
+    }
+
+    @Test
+    fun `nothing to read, or a word of help, asks the help`() {
+        assertEquals(BotQuery.Help, parse(""))
+        assertEquals(BotQuery.Help, parse(" ? "))
+        assertEquals(BotQuery.Help, parse("aide"))
+        assertEquals(BotQuery.Help, parse("départs"))
+        assertEquals(BotQuery.Help, parse("demain 8h"))
+    }
+
+    @Test
+    fun `the time asked, from the current local time`() {
+        val now = LocalDateTime.of(2026, 12, 10, 22, 0)
+        assertEquals(LocalDateTime.of(2026, 12, 11, 8, 0), QueryTime(time = LocalTime.of(8, 0)).resolve(now))
+        assertEquals(LocalDateTime.of(2026, 12, 10, 21, 30), QueryTime(time = LocalTime.of(21, 30)).resolve(now))
+        assertEquals(LocalDateTime.of(2026, 12, 10, 8, 0), QueryTime(0, LocalDate.of(2026, 12, 10), LocalTime.of(8, 0)).resolve(now))
+        assertEquals(LocalDateTime.of(2026, 12, 11, 22, 0), QueryTime(dayOffset = 1).resolve(now))
+    }
+}

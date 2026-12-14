@@ -1,0 +1,22 @@
+{
+  "language": "tr",
+  "departures": ["kalkışlar", "kalkış", "sonraki kalkışlar", "sefer saatleri"],
+  "arrivals": ["varışlar", "varış", "sonraki varışlar"],
+  "arriveBy": ["varış"],
+  "departAt": ["kalkış"],
+  "hourPrefixes": ["saat"],
+  "now": ["şimdi", "hemen"],
+  "today": ["bugün", "bu akşam", "bu sabah", "bu öğleden sonra"],
+  "tomorrow": ["yarın", "yarın sabah", "yarın akşam"],
+  "dayAfterTomorrow": ["öbür gün", "yarından sonra"],
+  "help": ["yardım", "help", "?"],
+  "messages": {
+    "help": "Her satıra bir bilgi: kalkışlar için bir durak ya da bir yolculuk için iki yer, ardından gün veya saat, varışlar için A:\nAnkara\nİstanbul\nyarın 8:00\nTek satırda: „Ankara.İstanbul yarın 8:00”, „Söğütlüçeşme,A”.",
+    "departures": "Kalkışlar · {stop}",
+    "arrivals": "Varışlar · {stop}",
+    "journey": "{from} → {to}",
+    "notFound": "Yanıt veremedim: {message}",
+    "error": "Üzgünüm, şu anda yanıt veremedim. Lütfen daha sonra tekrar deneyin.",
+    "tooMany": "Şu an çok fazla istek var: bir saat sonra tekrar deneyin."
+  }
+}

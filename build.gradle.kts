@@ -20,7 +20,7 @@ allprojects {
 
 val sonarProjectKey = "Litote_motis-mcp-app"
 // the directories of the Kotlin modules, their project paths with ':' (lambda/common is :lambda:common)
-val coveredProjects = listOf("core", "docker", "lambda", "lambda/common", "lambda/feeds", "lambda/mcp")
+val coveredProjects = listOf("core", "docker", "lambda", "lambda/bot", "lambda/common", "lambda/feeds", "lambda/mcp", "mastodon-bot")
 
 // Coverage of the Kotlin modules (tests of core, docker and the lambda modules), used by SonarCloud
 val jacocoAggregatedReport by tasks.registering(JacocoReport::class) {
