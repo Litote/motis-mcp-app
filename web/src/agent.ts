@@ -15,7 +15,7 @@ import { language, t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
 import { streamChat, type ChatDelta, type ChatMessage, type ChatRequest, type ChatTool, type ChatToolCall } from "./openrouter";
-import { isBrowserModel, streamBrowserChat } from "./browserModel";
+import { BROWSER_MODEL, browserModelUsable, isBrowserModel, streamBrowserChat } from "./browserModel";
 import { BROWSER_PROFILE, cutText, liteResult, liteTools } from "./lite";
 
 /**
@@ -35,6 +35,11 @@ export interface AgentSettings {
   model(): string;
   /** Models tried by OpenRouter when the selected one fails. */
   fallbackModels(): string[];
+  /**
+   * OpenRouter when the model in the browser cannot answer (browser without WebGPU, loading failed, generation failed):
+   * its model and fallbacks, or null (option off, or no OpenRouter key).
+   */
+  browserFallback?(): { model: string; fallbackModels: string[] } | null;
   /** Called after each run (quota refresh). */
   onRunEnd?(): void;
 }
@@ -233,51 +238,70 @@ function noAnswerNotice(parts: ThreadAssistantMessagePart[]): void {
 
 /** How a model is called: OpenRouter, or the model in the browser with the prompt it was trained with (lite.ts). */
 interface Backend {
+  model: string;
+  fallbacks: string[];
   tools(mcp: McpServer): ChatTool[];
   resultText(result: CallToolResult): string;
   /** The conversation so far, as the model is given it. */
   history(chat: ChatMessage[]): ChatMessage[];
-  fallbacks: string[];
   complete(request: ChatRequest, signal: AbortSignal, onDelta: (delta: ChatDelta) => void): Promise<ChatDelta>;
 }
 
-function backend(settings: AgentSettings): Backend {
-  const key = settings.key();
-  if (isBrowserModel(settings.model())) {
-    return {
-      tools: (mcp) => liteTools(modelTools(mcp), BROWSER_PROFILE),
-      resultText: (result) => liteResult(resultText(result), BROWSER_PROFILE),
-      history: liteHistory,
-      fallbacks: [],
-      complete: streamBrowserChat,
-    };
-  }
-  if (!key) throw new Error(t("error.logInFirst"));
+const browserBackend: Backend = {
+  model: BROWSER_MODEL,
+  fallbacks: [],
+  tools: (mcp) => liteTools(modelTools(mcp), BROWSER_PROFILE),
+  resultText: (result) => liteResult(resultText(result), BROWSER_PROFILE),
+  history: liteHistory,
+  complete: streamBrowserChat,
+};
+
+function openRouterBackend(key: string, model: string, fallbacks: string[]): Backend {
   return {
+    model,
+    fallbacks,
     tools: modelTools,
     resultText,
     history: (chat) => chat,
-    fallbacks: settings.fallbackModels(),
     complete: (request, signal, onDelta) => streamChat(key, request, signal, onDelta),
   };
+}
+
+/** The backend of the selected model, and that of OpenRouter taking over from the model in the browser (if any). */
+function backends(settings: AgentSettings): { selected: Backend; fallback?: Backend } {
+  const key = settings.key();
+  if (isBrowserModel(settings.model())) {
+    const fallback = key ? settings.browserFallback?.() : null;
+    return {
+      selected: browserBackend,
+      fallback: fallback && key ? openRouterBackend(key, fallback.model, fallback.fallbackModels) : undefined,
+    };
+  }
+  if (!key) throw new Error(t("error.logInFirst"));
+  return { selected: openRouterBackend(key, settings.model(), settings.fallbackModels()) };
 }
 
 export function createAgent(settings: AgentSettings): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }) {
-      const model = backend(settings);
+      const { selected, fallback } = backends(settings);
       const mcp = await connectMcp();
-      const tools = model.tools(mcp);
-      const chat: ChatMessage[] = [
+      // the model in the browser unusable (no WebGPU, failed loading): OpenRouter from the start
+      let model = fallback && !(await browserModelUsable()) ? fallback : selected;
+      let tools = model.tools(mcp);
+      const context = questionContext();
+      const startChat = (): ChatMessage[] => [
         { role: "system", content: systemPrompt(mcp.instructions) },
-        ...withContext(model.history(toChatMessages(messages)), questionContext()),
+        ...withContext(model.history(toChatMessages(messages)), context),
       ];
+      const chat = startChat();
+      const started = chat.length;
       // Parts of the answer: completed steps, then the step being streamed
       const done: ThreadAssistantMessagePart[] = [];
       // models that answered (fallback ones included), shown with the message
       const models: string[] = [];
       const requested = settings.model();
-      const fallbacks = model.fallbacks;
+      const fallbacks = [...selected.fallbacks, ...(fallback ? [fallback.model, ...fallback.fallbacks] : [])];
       // set when a fallback model answered instead of the selected one: the chat says so
       const metadata = () => ({ custom: { models: [...models], fallbackFrom: fallbackFrom(models, requested, fallbacks) } });
       const addModel = (model: string | undefined) => {
@@ -306,21 +330,33 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           let wake: (() => void) | undefined;
           let finished = false;
           const last = step === MAX_STEPS - 1;
-          const stepChat = last
-            ? withoutToolCalls([{ ...chat[0], content: `${chat[0].content}\n\n${LAST_STEP_INSTRUCTION}` }, ...chat.slice(1)])
-            : chat;
           const onDelta = (delta: ChatDelta) => {
             addModel(delta.model);
             updates.push(parts(delta.text, last ? [] : delta.toolCalls));
             wake?.();
           };
-          const request = {
-            model: requested,
-            fallbackModels: fallbacks,
-            messages: stepChat,
+          const request = () => ({
+            model: model.model,
+            fallbackModels: model.fallbacks,
+            messages: last
+              ? withoutToolCalls([{ ...chat[0], content: `${chat[0].content}\n\n${LAST_STEP_INSTRUCTION}` }, ...chat.slice(1)])
+              : chat,
             tools: last ? [] : tools,
+          });
+          // the model in the browser failing (generation, worker, GPU): OpenRouter takes over, once
+          const complete = async (): Promise<ChatDelta> => {
+            try {
+              return await model.complete(request(), abortSignal, onDelta);
+            } catch (e) {
+              if (abortSignal.aborted || !fallback || model === fallback) throw e;
+              model = fallback;
+              tools = model.tools(mcp);
+              // nothing done yet in this turn: the whole conversation as OpenRouter is given it (full tool results)
+              if (chat.length === started) chat.splice(0, chat.length, ...startChat());
+              return model.complete(request(), abortSignal, onDelta);
+            }
           };
-          const completion = model.complete(request, abortSignal, onDelta).finally(() => {
+          const completion = complete().finally(() => {
             finished = true;
             wake?.();
           });

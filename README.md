@@ -37,7 +37,7 @@ npx add-mcp https://errance.litote.org/mcp --name errance
 The [demo site](https://errance.litote.org/) is a static web chat. Users bring their own [OpenRouter](https://openrouter.ai) account (free models are available, 50 requests a day
 without credits), and everything runs in the browser. Without an account, a small model fine-tuned for the tools of the
 server ([LFM2.5-350M](https://huggingface.co/Litote/LFM2.5-350M-motis-ONNX), 260 MB, WebGPU) runs in the browser
-itself.
+itself; OpenRouter can answer in its place when it fails, if the user wants it.
 
 <p align="center">
   <img src="web/public/home-journey.png" width="500"

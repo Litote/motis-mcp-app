@@ -134,4 +134,41 @@ describe("browserModel", () => {
     expect(isBrowserModel(BROWSER_MODEL)).toBe(true);
     expect(isBrowserModel("openai/gpt-5")).toBe(false);
   });
+
+  it("rejects the completions waiting for a worker that crashed or lost its GPU, then starts another one", async () => {
+    const { streamBrowserChat, useBrowserModelState, loadBrowserModel } = await browserModel();
+    const { result } = renderHook(() => useBrowserModelState());
+    const ask = () => streamBrowserChat({ messages: [{ role: "user", content: "Next tram?" }], tools: [] }, new AbortController().signal, () => {});
+    const crashed = ask();
+    act(() => FakeWorker.last.onerror?.({ message: "out of memory" } as ErrorEvent));
+    await expect(crashed).rejects.toThrow("out of memory");
+    expect(result.current).toEqual({ status: "error", message: "out of memory" });
+
+    const lost = ask();
+    const second = FakeWorker.last;
+    act(() => second.answer({ type: "error", message: "GPU device lost: destroyed" }));
+    await expect(lost).rejects.toThrow("GPU device lost: destroyed");
+    act(() => loadBrowserModel());
+    expect(second.terminated).toBe(true);
+  });
+
+  it("is usable where the browser runs it and its loading has not failed", async () => {
+    vi.stubGlobal("navigator", { gpu: { requestAdapter: async () => ({ features: new Set(["shader-f16"]) }) } });
+    const { browserModelUsable, loadBrowserModel } = await browserModel();
+    expect(await browserModelUsable()).toBe(true);
+    act(() => loadBrowserModel());
+    act(() => FakeWorker.last.answer({ type: "error", message: "HTTP 404" }));
+    expect(await browserModelUsable()).toBe(false);
+    vi.unstubAllGlobals();
+    vi.stubGlobal("Worker", FakeWorker);
+  });
+
+  it("keeps the choice of OpenRouter as its fallback", async () => {
+    const { isOpenRouterFallback, setOpenRouterFallback } = await browserModel();
+    expect(isOpenRouterFallback()).toBe(false);
+    setOpenRouterFallback(true);
+    expect(isOpenRouterFallback()).toBe(true);
+    setOpenRouterFallback(false);
+    expect(isOpenRouterFallback()).toBe(false);
+  });
 });

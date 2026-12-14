@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, setSelectedModel, startLogin } from "./openrouter";
-import { BROWSER_MODEL, BROWSER_MODEL_MB, browserModelSupported, chooseBrowserOnly, isBrowserOnly } from "./browserModel";
+import { BROWSER_MODEL, BROWSER_MODEL_MB, chooseBrowserOnly, isBrowserOnly, useBrowserModelSupported } from "./browserModel";
 import { DEFAULT_TITLE, loadConfig } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
@@ -51,11 +51,7 @@ const homeReportContext = (): string =>
 
 /** The chat with the model in the browser, without an OpenRouter account: offered when the browser can run it. */
 function BrowserModelChoice({ onChoose }: Readonly<{ onChoose(): void }>) {
-  const [supported, setSupported] = useState(false);
-  useEffect(() => {
-    browserModelSupported().then(setSupported, () => setSupported(false));
-  }, []);
-  if (!supported) return null;
+  if (!useBrowserModelSupported()) return null;
   return (
     <div className="home-browser-model">
       <p>{t("home.browserModel", { mb: BROWSER_MODEL_MB })}</p>
