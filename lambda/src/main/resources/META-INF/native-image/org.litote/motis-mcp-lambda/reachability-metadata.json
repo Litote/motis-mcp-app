@@ -120,6 +120,9 @@
       ]
     },
     {
+      "type": "dev.whyoleg.cryptography.providers.jdk.JdkCryptographyProviderContainer"
+    },
+    {
       "type": "io.ktor.client.HttpClient"
     },
     {
@@ -617,6 +620,91 @@
     },
     {
       "type": "okhttp3.internal.connection.RealCall"
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.CreateStatusRequest",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.CreateStatusRequest$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.CreateStatusResponse",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.CreateStatusResponse$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.CredentialAccount",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.CredentialAccount$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.MediaAttachment",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.MediaAttachment$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.Notification",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.Notification$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
     },
     {
       "type": "org.litote.motis.client.client.MapClient"
@@ -1172,6 +1260,12 @@
   ],
   "resources": [
     {
+      "glob": "META-INF/services/dev.whyoleg.cryptography.CryptographyProviderContainer"
+    },
+    {
+      "glob": "META-INF/services/dev.whyoleg.cryptography.providers.jdk.DefaultJdkSecurityProvider"
+    },
+    {
       "glob": "META-INF/services/io.ktor.serialization.kotlinx.KotlinxSerializationExtensionProvider"
     },
     {
@@ -1196,13 +1290,94 @@
       "glob": "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"
     },
     {
+      "glob": "bot/grammar/*.json"
+    },
+    {
+      "glob": "bot/grammar/*.json"
+    },
+    {
+      "glob": "bot/grammar/ar.json"
+    },
+    {
+      "glob": "bot/grammar/cs.json"
+    },
+    {
+      "glob": "bot/grammar/da.json"
+    },
+    {
+      "glob": "bot/grammar/de.json"
+    },
+    {
+      "glob": "bot/grammar/el.json"
+    },
+    {
+      "glob": "bot/grammar/en.json"
+    },
+    {
+      "glob": "bot/grammar/es.json"
+    },
+    {
+      "glob": "bot/grammar/fi.json"
+    },
+    {
+      "glob": "bot/grammar/fr.json"
+    },
+    {
+      "glob": "bot/grammar/hu.json"
+    },
+    {
+      "glob": "bot/grammar/it.json"
+    },
+    {
+      "glob": "bot/grammar/ja.json"
+    },
+    {
+      "glob": "bot/grammar/ko.json"
+    },
+    {
+      "glob": "bot/grammar/nb.json"
+    },
+    {
+      "glob": "bot/grammar/nl.json"
+    },
+    {
+      "glob": "bot/grammar/pl.json"
+    },
+    {
+      "glob": "bot/grammar/pt.json"
+    },
+    {
+      "glob": "bot/grammar/ro.json"
+    },
+    {
+      "glob": "bot/grammar/ru.json"
+    },
+    {
+      "glob": "bot/grammar/sv.json"
+    },
+    {
+      "glob": "bot/grammar/tr.json"
+    },
+    {
+      "glob": "bot/grammar/uk.json"
+    },
+    {
+      "glob": "bot/grammar/zh-Hans.json"
+    },
+    {
+      "glob": "bot/grammar/zh-Hant.json"
+    },
+    {
       "glob": "kotlin/collections/collections.kotlin_builtins"
     },
     {
       "glob": "kotlin/kotlin.kotlin_builtins"
     },
     {
-      "glob": "bot/grammar/*.json"
+      "glob": "logo/logo-128.png"
+    },
+    {
+      "glob": "logo/logo.svg"
     },
     {
       "glob": "render/fonts/*"
@@ -1218,12 +1393,6 @@
     },
     {
       "glob": "simplelogger.properties"
-    },
-    {
-      "glob": "logo/logo-128.png"
-    },
-    {
-      "glob": "logo/logo.svg"
     },
     {
       "glob": "stations/stations.tsv"
@@ -1260,16 +1429,6 @@
   "foreign": {
     "downcalls": [
       {
-        "returnType": "void*",
-        "parameterTypes": []
-      },
-      {
-        "returnType": "void",
-        "parameterTypes": [
-          "void*"
-        ]
-      },
-      {
         "returnType": "void",
         "parameterTypes": [
           "void*",
@@ -1285,6 +1444,16 @@
         ]
       },
       {
+        "returnType": "void",
+        "parameterTypes": [
+          "void*",
+          "struct(jfloat, jfloat, jfloat, jfloat, jfloat, jfloat)",
+          "jint",
+          "jint",
+          "void*"
+        ]
+      },
+      {
         "returnType": "jint",
         "parameterTypes": [
           "void*",
@@ -1294,12 +1463,12 @@
         ]
       },
       {
+        "returnType": "void*",
+        "parameterTypes": []
+      },
+      {
         "returnType": "void",
         "parameterTypes": [
-          "void*",
-          "struct(jfloat, jfloat, jfloat, jfloat, jfloat, jfloat)",
-          "jint",
-          "jint",
           "void*"
         ]
       }

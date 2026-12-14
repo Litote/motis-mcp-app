@@ -228,4 +228,23 @@ class MastodonBotTest {
             bot.handleNotification("2")
             assertTrue("media_ids" in posted(mastodon), "posted with its image")
         }
+
+    @Test
+    fun `the tries of a reply that failed count once for its author`() =
+        runBlocking {
+            var statusesDown = true
+            val mastodon =
+                MockMastodon(mutableMapOf("1" to MockMastodon.mention("1", "Lyon"))) { request ->
+                    if (request.url.encodedPath == "/api/v2/media" && statusesDown) {
+                        respond("""{"error":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "application/json"))
+                    } else {
+                        null
+                    }
+                }
+            val bot = bot(mastodon, limits = MastodonBot.Limits(requestsPerHour = 1))
+            repeat(3) { assertTrue(bot.sweep().single() is Outcome.Failed) }
+            statusesDown = false
+            assertEquals(listOf<Outcome>(Outcome.Replied("reply1")), bot.sweep())
+            assertTrue("media_ids" in posted(mastodon), "the reply, not the notice of too many requests")
+        }
 }

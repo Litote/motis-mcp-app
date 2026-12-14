@@ -2,6 +2,7 @@ package org.litote.motis.mcp.lambda
 
 import aws.sdk.kotlin.services.ssm.SsmClient
 import aws.sdk.kotlin.services.ssm.getParameter
+import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
@@ -137,7 +138,10 @@ fun createBotLambda(): BotLambda {
     val store = DynamoDbBotStore.create(settings.table, region, aws.dynamoDbEndpoint)
     val configs =
         runBlocking {
-            SsmClient { this.region = region }.use { ssm ->
+            SsmClient {
+                this.region = region
+                endpointUrl = aws.ssmEndpoint?.let(Url::parse)
+            }.use { ssm ->
                 settings.ids.map { id ->
                     val parameter =
                         ssm.getParameter {

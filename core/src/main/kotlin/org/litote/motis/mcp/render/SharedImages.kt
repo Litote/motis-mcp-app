@@ -301,14 +301,15 @@ class SharedImages(
 
     /** A result to draw, or the answer of its error. */
     private sealed interface Drawn {
-        class Ready(val image: SharedImage, val cacheSeconds: Int, val zone: ZoneId? = null) : Drawn
+        /** [result]: the result of the tool, read again for the time zone of its place by [attachment] only. */
+        class Ready(val image: SharedImage, val cacheSeconds: Int, val result: CallToolResult) : Drawn
 
         class Failed(val answer: Answer) : Drawn
     }
 
     /** Calls the tool of [shared] with the arguments of [parameters], and builds the image of its result. */
     private suspend fun draw(shared: View, parameters: Parameters): Drawn {
-        val (image, zone) =
+        val (image, result) =
             try {
                 val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
                 val theme = Theme.of(parameters["theme"]) ?: throw InvalidShareRequest("invalid theme: 'light' or 'dark'")
@@ -323,12 +324,12 @@ class SharedImages(
                         ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
                         ?: first
                 if (result.isError == true) return Drawn.Failed(toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error))
-                shared.image(Drawing(result, parameters, layout, theme, messages, at ?: clock())) to zoneOf(shared.zone(result))
+                shared.image(Drawing(result, parameters, layout, theme, messages, at ?: clock())) to result
             } catch (e: InvalidShareRequest) {
                 return Drawn.Failed(Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS))
             }
         val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
-        return Drawn.Ready(image, if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS, zone)
+        return Drawn.Ready(image, if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS, result)
     }
 
     /**
@@ -373,8 +374,9 @@ class SharedImages(
             }
         val image = drawn.image
         val text = image.altText()
-        if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, drawn.zone)
-        return rasterize(view, image)?.let { Attachment.Image(it, text, drawn.zone) } ?: Attachment.Text(text, drawn.zone)
+        val zone = zoneOf(shared.zone(drawn.result))
+        if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
+        return rasterize(view, image)?.let { Attachment.Image(it, text, zone) } ?: Attachment.Text(text, zone)
     }
 
     /** The PNG of [image], rasterized on the render dispatcher; null when the rendering fails or without resvg. */

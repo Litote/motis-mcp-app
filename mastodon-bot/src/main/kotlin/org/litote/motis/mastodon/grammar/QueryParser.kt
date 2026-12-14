@@ -28,15 +28,25 @@ import java.time.format.DateTimeParseException
  * The words are matched ignoring case and accents, as whole words.
  */
 class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
-    /** A query, and whether the words of a language made it (a place alone does not). */
-    private class Parsed(val query: BotQuery, val structured: Boolean)
+    /**
+     * A query, whether the words of a language made it (a place alone does not), and the lines of a request on several
+     * lines that these words understood (a day, an hour, A or D).
+     */
+    private class Parsed(val query: BotQuery, val structured: Boolean, val understoodLines: Int = 0)
 
     /**
      * The query of [text], written in [language] if known: read with the words of that language first, then of the
-     * others when they do not understand it (a status written in another language than the one of its client).
+     * others when they do not understand it (a status written in another language than the one of its client). On
+     * several lines, the language understanding the most lines, that of [language] when several do: a line of a day in
+     * another language would be read as a place.
      */
     fun parse(text: String, language: String?): BotQuery {
-        val attempts = Lexicon.ordered(language).asSequence().map { parse(text, it) }
+        val lexicons = Lexicon.ordered(language)
+        if (text.lines().count { it.isNotBlank() } > 1) {
+            val best = lexicons.map { parse(text, it) }.maxBy { it.understoodLines }
+            if (best.understoodLines > 0) return best.query
+        }
+        val attempts = lexicons.asSequence().map { parse(text, it) }
         return (attempts.firstOrNull { it.structured } ?: parse(text, Lexicon.of(language) ?: Lexicon.default)).query
     }
 
@@ -48,6 +58,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     /** A request on several lines (see [QueryParser]). */
     private fun multiline(lines: List<String>, lexicon: Lexicon): Parsed {
         var arrival: Boolean? = null
+        var kindLines = 0
         val whens = mutableListOf<String>()
         val places = mutableListOf<String>()
         for (line in lines) {
@@ -55,6 +66,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             val kind = kindOfLine(phrase, lexicon)
             if (kind != null) {
                 arrival = kind
+                kindLines++
                 continue
             }
             // a day or an hour alone, "A" or "D" after it if any: "demain 18h A"
@@ -69,14 +81,17 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         }
         val whenText = whens.joinToString(" ")
         // the lines of a day or a kind understood: the words of this language
-        val understood = whens.isNotEmpty() || arrival != null
+        val understoodLines = whens.size + kindLines
+        val understood = understoodLines > 0
         return when (places.size) {
-            0 -> Parsed(BotQuery.Help, understood)
+            0 -> Parsed(BotQuery.Help, understood, understoodLines)
             // a place, perhaps on one line with its own syntax ("Paris.Avignon")
             1 -> {
+                // the ",A" or ",D" of its own line replaced by the A or D of a line alone
+                val place = arrival?.let { placeLine(places.single(), lexicon).let { line -> places.single().take(line.flagStart) } } ?: places.single()
                 val flagText = arrival?.let { if (it) ",A" else ",D" }.orEmpty()
-                val parsed = line(listOf(places.single(), whenText).filter(String::isNotEmpty).joinToString(" ") + flagText, lexicon)
-                Parsed(parsed.query, parsed.structured || understood)
+                val parsed = line(listOf(trimPunctuation(place), whenText).filter(String::isNotEmpty).joinToString(" ") + flagText, lexicon)
+                Parsed(parsed.query, parsed.structured || understood, understoodLines)
             }
             else -> {
                 val first = placeLine(places.first(), lexicon)
@@ -87,13 +102,13 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 val arriveBy = asked.arriveBy || first.arriveBy || last.arriveBy || (arrival ?: first.arrival ?: last.arrival) == true
                 val journey = BotQuery.Journey(listOf(Route(from, to)), asked.time ?: last.time ?: first.time, arriveBy)
                 // more than two places: perhaps a day in another language, read as a place
-                Parsed(withoutEndings(journey, lexicon), structured = places.size == 2 || understood)
+                Parsed(withoutEndings(journey, lexicon), structured = places.size == 2 || understood, understoodLines)
             }
         }
     }
 
     /** A line of a place: its own time and "A" or "D" if any ("Avignon demain", "Avignon,A"). */
-    private class PlaceLine(val rest: Phrase, val time: QueryTime?, val arriveBy: Boolean, val arrival: Boolean?)
+    private class PlaceLine(val rest: Phrase, val time: QueryTime?, val arriveBy: Boolean, val arrival: Boolean?, val flagStart: Int)
 
     private fun placeLine(line: String, lexicon: Lexicon): PlaceLine {
         val phrase = Phrase(lexicon.spaced, line)
@@ -101,7 +116,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val cleaned = flag?.let { Phrase(lexicon.spaced, trimPunctuation(line.substring(0, it.range.first))) } ?: phrase
         val timed = extractTime(cleaned, lexicon)
         val rest = Phrase(lexicon.spaced, trimPunctuation(timed.rest.text)).takeIf { it.text.isNotEmpty() } ?: cleaned
-        return PlaceLine(rest, timed.time, timed.arriveBy, flag?.let { it.groupValues[1] in ARRIVAL_FLAG })
+        return PlaceLine(rest, timed.time, timed.arriveBy, flag?.let { it.groupValues[1] in ARRIVAL_FLAG }, flag?.range?.first ?: line.length)
     }
 
     /** Whether a line asks arrivals (true) or departures (false): `A`, `D`, or a word of the lexicon alone; else null. */

@@ -184,8 +184,23 @@ class MastodonBot(
         if (ignored != null || status == null) return Outcome.Ignored(ignored ?: "no status")
         val lexicon = Lexicon.of(status.language) ?: Lexicon.default
         val hour = clock.instant().epochSecond / Duration.ofHours(1).seconds
-        val count = store.increment("rate#$botId#${author.acct}#$hour", RATE_TTL)
-        return when {
+        val rateKey = "rate#$botId#${author.acct}#$hour"
+        val count = store.increment(rateKey, RATE_TTL)
+        val outcome =
+            try {
+                reply(status, lexicon, count)
+            } catch (e: Exception) {
+                store.increment(rateKey, RATE_TTL, -1)
+                throw e
+            }
+        // a reply not posted is tried again by the sweep: counted then, not twice
+        if (outcome is Outcome.Failed) store.increment(rateKey, RATE_TTL, -1)
+        return outcome
+    }
+
+    /** The reply to [status], the [count]-th request of its author in the hour. */
+    private suspend fun reply(status: Status, lexicon: Lexicon, count: Long): Outcome =
+        when {
             count > limits.requestsPerHour + 1 -> Outcome.Ignored("too many requests")
             count == limits.requestsPerHour + 1L -> send(status, BotReply(lexicon.messages.tooMany), lexicon)
             else -> {
@@ -202,7 +217,6 @@ class MastodonBot(
                 sendWithinImageLimit(status, reply, lexicon)
             }
         }
-    }
 
     /**
      * Replies [reply] to [status], without its image when the bot posted [Limits.imagesPerWindow] in the current window

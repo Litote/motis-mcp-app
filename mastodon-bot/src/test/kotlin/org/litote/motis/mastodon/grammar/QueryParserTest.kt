@@ -75,6 +75,22 @@ class QueryParserTest {
     }
 
     @Test
+    fun `on several lines, the language understanding the most lines, else that of the post`() {
+        // a day in French in a post said English: not a destination
+        assertEquals(BotQuery.Departures("Avignon", time = QueryTime(1)), parse("Avignon\ndemain", "en"))
+        assertEquals(BotQuery.Departures("Avignon TGV", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("Avignon TGV\ndemain 8h", "en"))
+        assertEquals(BotQuery.Departures("Avignon TGV", time = QueryTime(1)), parse("Avignon TGV\ntomorrow", "fr"))
+        // nothing but places: a journey, whatever the language
+        assertEquals(journey("Paris" to "Avignon"), parse("Paris\nAvignon", "de"))
+    }
+
+    @Test
+    fun `an A or D alone on its line replaces the one of the place`() {
+        assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV,A\nD"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true), parse("Avignon TGV,D\nA"))
+    }
+
+    @Test
     fun `now is the current time, removed from the place`() {
         assertEquals(BotQuery.Departures("Avignon TGV"), parse("Avignon TGV maintenant"))
         assertEquals(journey("Paris" to "Avignon"), parse("Paris.Avignon now", "en"))
