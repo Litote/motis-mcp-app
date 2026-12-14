@@ -8,10 +8,17 @@ const mocks = vi.hoisted(() => ({
   getFreeQuota: vi.fn(),
   forgetKey: vi.fn(),
   connectMcp: vi.fn(),
-  agentSettings: [] as { model(): string; fallbackModels(): string[]; onRunEnd?(): void }[],
+  agentSettings: [] as {
+    model(): string;
+    fallbackModels(): string[];
+    browserFallback?(): { model: string; fallbackModels: string[] } | null;
+    onRunEnd?(): void;
+  }[],
   run: undefined as ChatModelAdapter["run"] | undefined,
   loadBrowserModel: vi.fn(),
   prepareBrowserModel: vi.fn(),
+  browserModelSupported: true,
+  startLogin: vi.fn(),
 }));
 
 vi.mock("./openrouter", async (importOriginal) => ({
@@ -19,6 +26,7 @@ vi.mock("./openrouter", async (importOriginal) => ({
   listModels: mocks.listModels,
   getFreeQuota: mocks.getFreeQuota,
   forgetKey: mocks.forgetKey,
+  startLogin: mocks.startLogin,
 }));
 vi.mock("./mcp", () => ({ connectMcp: mocks.connectMcp, modelTools: () => [] }));
 // no worker in jsdom: the loading of the model in the browser observed
@@ -26,6 +34,8 @@ vi.mock("./browserModel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./browserModel")>()),
   loadBrowserModel: mocks.loadBrowserModel,
   prepareBrowserModel: mocks.prepareBrowserModel,
+  // WebGPU (shader-f16) or not, as the test says
+  useBrowserModelSupported: () => mocks.browserModelSupported,
 }));
 // the evaluation ranks Nemotron first, then Nemotron Ultra
 vi.mock("./model-scores.json", () => ({
@@ -79,6 +89,7 @@ vi.mock("./agent", () => ({
 
 const { default: Chat } = await import("./Chat");
 const RECOMMENDED = "nvidia/nemotron-3.5-super-vl:free";
+const { BROWSER_MODEL } = await import("./browserModel");
 const { chooseLanguage } = await import("./i18n");
 
 const MODELS = [
@@ -116,6 +127,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   mocks.agentSettings.length = 0;
   mocks.run = undefined;
+  mocks.browserModelSupported = true;
 });
 
 describe("Chat", () => {
@@ -130,6 +142,41 @@ describe("Chat", () => {
     expect(screen.getByRole("button", { name: "Log in with OpenRouter" })).toBeDefined();
     expect(screen.queryByText(/free requests left/)).toBeNull();
     expect(mocks.getFreeQuota).not.toHaveBeenCalled();
+  });
+
+  it("offers the model in the browser only where the browser runs it", async () => {
+    mocks.browserModelSupported = false;
+    render(<Chat apiKey="sk-or-v1-key" />);
+    const picker = screen.getByLabelText("Model") as HTMLSelectElement;
+    await waitFor(() => expect(picker.options.length).toBe(5));
+    expect([...picker.options].some((o) => o.value === BROWSER_MODEL)).toBe(false);
+  });
+
+  it("with an OpenRouter key: OpenRouter as the fallback of the model in the browser, if the user wants it", async () => {
+    localStorage.setItem("openrouter-model", BROWSER_MODEL);
+    render(<Chat apiKey="sk-or-v1-key" />);
+    const option = screen.getByLabelText(/OpenRouter if it fails/) as HTMLInputElement;
+    await waitFor(() => expect(mocks.agentSettings[0].browserFallback?.()).toBeNull());
+    expect(option.checked).toBe(false);
+
+    fireEvent.click(option);
+    expect(option.checked).toBe(true);
+    expect(localStorage.getItem("motis.browserFallback")).toBe("1");
+    await waitFor(() =>
+      expect(mocks.agentSettings[0].browserFallback?.()).toEqual({
+        model: RECOMMENDED,
+        fallbackModels: ["nvidia/nemotron-3-ultra-550b-a55b:free"],
+      }),
+    );
+  });
+
+  it("without an OpenRouter account: OpenRouter added as a backup by logging in, the model in the browser kept", async () => {
+    mocks.connectMcp.mockResolvedValue({ instructions: "MOTIS server.", tools: new Map(), resources: new Map() });
+    mocks.startLogin.mockResolvedValue(undefined);
+    render(<Chat apiKey={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add OpenRouter as a backup" }));
+    expect(localStorage.getItem("motis.browserFallback")).toBe("1");
+    expect(mocks.startLogin).toHaveBeenCalled();
   });
 
   it("shows the models, the free quota and the suggestions", async () => {

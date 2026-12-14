@@ -2,7 +2,7 @@
  * The model in the browser, from the page: its worker (worker.ts) started on demand, its loading state for the views,
  * and its completions as those of OpenRouter (streamChat): the same agent runs either.
  */
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ChatDelta, ChatMessage, ChatTool } from "../openrouter";
 import { BROWSER_MODEL } from "./model";
 import type { FromWorker, ToWorker } from "./protocol";
@@ -49,6 +49,17 @@ function post(message: ToWorker) {
   worker!.postMessage(message);
 }
 
+/**
+ * The worker unusable (its loading failed, it crashed, its GPU device was lost): the completions waiting for it
+ * rejected, not left waiting forever; the next [loadBrowserModel] starts another one.
+ */
+function fail(message: string) {
+  setState({ status: "error", message });
+  const waiting = [...pending.values()];
+  pending.clear();
+  waiting.forEach((p) => p.reject(new Error(message)));
+}
+
 /** Starts the worker and the loading of the model (once). */
 export function loadBrowserModel(): void {
   if (worker && state.status !== "error") return;
@@ -70,7 +81,7 @@ export function loadBrowserModel(): void {
         pending.delete(data.id);
         break;
       case "error":
-        if (data.id === undefined) setState({ status: "error", message: data.message });
+        if (data.id === undefined) fail(data.message);
         else {
           pending.get(data.id)?.reject(new Error(data.message));
           pending.delete(data.id);
@@ -78,7 +89,7 @@ export function loadBrowserModel(): void {
         break;
     }
   };
-  worker.onerror = (event) => setState({ status: "error", message: event.message || "worker error" });
+  worker.onerror = (event) => fail(event.message || "worker error");
   setState({ status: "loading", loaded: 0, total: 0 });
   post({ type: "load" });
 }
@@ -146,6 +157,11 @@ export function browserModelSupported(): Promise<boolean> {
   return support;
 }
 
+/** Whether the model in the browser can answer now: the browser runs it, and its loading has not failed. */
+export async function browserModelUsable(): Promise<boolean> {
+  return state.status !== "error" && (await browserModelSupported());
+}
+
 /** Whether the user chose the model in the browser without an OpenRouter account (kept across visits). */
 const BROWSER_ONLY_KEY = "motis.browserOnly";
 
@@ -159,4 +175,25 @@ export function chooseBrowserOnly(): void {
 
 export function leaveBrowserOnly(): void {
   localStorage.removeItem(BROWSER_ONLY_KEY);
+}
+
+/** Whether OpenRouter answers when the model in the browser cannot (an option of the user, kept across visits). */
+const OPENROUTER_FALLBACK_KEY = "motis.browserFallback";
+
+export function isOpenRouterFallback(): boolean {
+  return localStorage.getItem(OPENROUTER_FALLBACK_KEY) === "1";
+}
+
+export function setOpenRouterFallback(enabled: boolean): void {
+  if (enabled) localStorage.setItem(OPENROUTER_FALLBACK_KEY, "1");
+  else localStorage.removeItem(OPENROUTER_FALLBACK_KEY);
+}
+
+/** Whether the browser runs the model, for a view: false until known. */
+export function useBrowserModelSupported(): boolean {
+  const [supported, setSupported] = useState(false);
+  useEffect(() => {
+    browserModelSupported().then(setSupported, () => setSupported(false));
+  }, []);
+  return supported;
 }

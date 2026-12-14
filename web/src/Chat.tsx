@@ -28,6 +28,7 @@ import {
   recommendedPaidModels,
   freeFallbackModels,
   setSelectedModel,
+  startLogin,
   type FreeQuota,
   type Model,
 } from "./openrouter";
@@ -36,7 +37,10 @@ import {
   BROWSER_MODEL_MB,
   BROWSER_MODEL_NAME,
   isBrowserModel,
+  isOpenRouterFallback,
   loadBrowserModel,
+  setOpenRouterFallback,
+  useBrowserModelSupported,
   prepareBrowserModel,
   leaveBrowserOnly,
   useBrowserModelState,
@@ -158,7 +162,6 @@ function Thread() {
   );
 }
 
-/** Free models, recommended paid models, or every model able to call tools. */
 /** The loading of the model in the browser, while it is not ready. */
 function BrowserModelStatus() {
   const state = useBrowserModelState();
@@ -193,6 +196,42 @@ function useBrowserModel(selected: boolean) {
   }, [selected]);
 }
 
+/**
+ * OpenRouter answering when the model in the browser cannot: an option with an OpenRouter key, else the login to
+ * OpenRouter (the model in the browser kept selected).
+ */
+function OpenRouterFallback({ apiKey }: Readonly<{ apiKey: string | null }>) {
+  const [enabled, setEnabled] = useState(isOpenRouterFallback);
+  if (!apiKey) {
+    return (
+      <button
+        type="button"
+        title={t("model.browserFallbackTitle")}
+        onClick={() => {
+          setOpenRouterFallback(true);
+          startLogin().catch(() => {});
+        }}
+      >
+        {t("browserModel.addOpenRouter")}
+      </button>
+    );
+  }
+  return (
+    <label className="model-all" title={t("model.browserFallbackTitle")}>
+      <input
+        type="checkbox"
+        checked={enabled}
+        onChange={(e) => {
+          setOpenRouterFallback(e.target.checked);
+          setEnabled(e.target.checked);
+        }}
+      />{" "}
+      {t("model.browserFallback")}
+    </label>
+  );
+}
+
+/** Free models, recommended paid models, or every model able to call tools; the model in the browser if it runs here. */
 function ModelPicker({
   models,
   model,
@@ -200,6 +239,8 @@ function ModelPicker({
   browserOnly,
 }: Readonly<{ models: Model[]; model: string; onSelect(id: string): void; browserOnly: boolean }>) {
   const [all, setAll] = useState(false);
+  // offered where the browser runs it (WebGPU, shader-f16); kept listed while selected, its failure then shown
+  const browserSupported = useBrowserModelSupported();
   const free = models.filter((m) => m.free);
   const paid = all ? models.filter((m) => !m.free) : recommendedPaidModels(models);
   const listed = isBrowserModel(model) || [...free, ...paid].some((m) => m.id === model);
@@ -208,9 +249,11 @@ function ModelPicker({
     <span className="model-picker">
       <select value={model} onChange={(e) => onSelect(e.target.value)} aria-label={t("model.label")}>
         {!listed && <option value={model}>{models.find((m) => m.id === model)?.name ?? model}</option>}
-        <optgroup label={t("model.browser")}>
-          <option value={BROWSER_MODEL}>{t("model.browserName", { name: BROWSER_MODEL_NAME, mb: BROWSER_MODEL_MB })}</option>
-        </optgroup>
+        {(browserSupported || isBrowserModel(model)) && (
+          <optgroup label={t("model.browser")}>
+            <option value={BROWSER_MODEL}>{t("model.browserName", { name: BROWSER_MODEL_NAME, mb: BROWSER_MODEL_MB })}</option>
+          </optgroup>
+        )}
         {!browserOnly && (
           <>
         <optgroup label={t("model.free")}>
@@ -315,6 +358,12 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
         model: () => settingsRef.model,
         // free models fall back on other free models when their provider is rate limited
         fallbackModels: () => freeFallbackModels(settingsRef.model, settingsRef.models),
+        // the model in the browser falls back on the recommended free model of OpenRouter, if the user wants it
+        browserFallback: () => {
+          if (!isOpenRouterFallback()) return null;
+          const recommended = recommendedModel(settingsRef.models);
+          return { model: recommended, fallbackModels: freeFallbackModels(recommended, settingsRef.models) };
+        },
         onRunEnd: refreshQuota,
       }),
     [refreshQuota],
@@ -339,6 +388,7 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
           <h1>{title}</h1>
           <ModelPicker models={models} model={model} onSelect={selectModel} browserOnly={!apiKey} />
           <BrowserModelStatus />
+          {isBrowserModel(model) && <OpenRouterFallback apiKey={apiKey} />}
           <LocationButton />
           <ExportButton messages={() => runtime.thread.getState().messages} model={model} />
           <ReportButton
