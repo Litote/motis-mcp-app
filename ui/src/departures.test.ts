@@ -914,6 +914,97 @@ describe("departures view", () => {
     expect($("#refresh").hasAttribute("aria-busy")).toBe(false);
   });
 
+  describe("automatic refresh", () => {
+    beforeEach(() => vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date", "setInterval", "clearInterval"] }));
+
+    /** The board a minute later: the first train 5 min late. */
+    function later(): DeparturesResult {
+      const data = board();
+      data.stopTimes[0].time = "2026-10-12T21:21:00Z";
+      return data;
+    }
+
+    it("loads again the board from now every minute, without a loading status", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      expect(rows()[0]).toContain("+3");
+
+      vi.advanceTimersByTime(45_000);
+      expect(app.callServerTool).not.toHaveBeenCalled();
+
+      let answer: (value: unknown) => void = () => undefined;
+      app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      vi.advanceTimersByTime(15_000);
+      expect(app.callServerTool).toHaveBeenCalledExactlyOnceWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1" } });
+      expect($("#status").textContent).toBe("");
+      // one refresh at a time
+      vi.advanceTimersByTime(15_000);
+      expect(app.callServerTool).toHaveBeenCalledTimes(1);
+
+      answer({ content: [], structuredContent: later() });
+      await flush();
+      expect(rows()[0]).toContain("+5");
+      // a minute after the board loaded again
+      vi.advanceTimersByTime(45_000);
+      expect(app.callServerTool).toHaveBeenCalledTimes(1);
+      app.answer(later());
+      vi.advanceTimersByTime(15_000);
+      expect(app.callServerTool).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the board shown when it cannot be loaded again", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      app.answer(new Error("MOTIS error: timeout"));
+      vi.advanceTimersByTime(60_000);
+      await flush();
+      expect($("#status").textContent).toBe("MOTIS error: timeout");
+      expect(rows()[0]).toContain("+3");
+    });
+
+    it("does not load again a board at a time asked, a later page or a view not seen", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1", time: "2026-10-12T08:00:00+02:00" }, board());
+      vi.advanceTimersByTime(120_000);
+      expect(app.callServerTool).not.toHaveBeenCalled();
+
+      await app.toolResult({ stopId: "S1" }, { ...board(), nextPageCursor: "p2" });
+      app.answer(board());
+      $("button[data-action=next]").click();
+      await flush();
+      vi.advanceTimersByTime(120_000);
+      expect(app.callServerTool).toHaveBeenCalledTimes(1);
+
+      // the board from now again (an earlier page is not): loaded again while the view is seen
+      app.answer(board());
+      $("#refresh").click();
+      await flush();
+      const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      vi.advanceTimersByTime(120_000);
+      expect(app.callServerTool).toHaveBeenCalledTimes(2);
+      visibility.mockReturnValue("visible");
+      app.answer(board());
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(app.callServerTool).toHaveBeenCalledTimes(3);
+      visibility.mockRestore();
+    });
+
+    it("leaves the board asked by the user while loading", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      let answer: (value: unknown) => void = () => undefined;
+      app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      vi.advanceTimersByTime(60_000);
+
+      app.answer({ ...board(), arriveBy: true });
+      $("button[data-action=arrivals]").click();
+      await flush();
+      answer({ content: [], structuredContent: later() });
+      await flush();
+      expect($("button[data-action=arrivals]").getAttribute("aria-pressed")).toBe("true");
+    });
+  });
+
   it("refreshes the trip shown in place of the board, the board kept to go back to", async () => {
     const app = await loadView("departures");
     await app.toolResult({ stopId: "S1" }, board());
@@ -1342,6 +1433,34 @@ describe("departures view", () => {
       // the clock left of all the buttons of the header, the local time of the station in its tooltip
       expect($(".clock").previousElementSibling?.className).toBe("titles");
       expect($(".clock").title).toBe("Local time in Lyon Part Dieu");
+    });
+
+    it("loads again both boards from now and the trip of the panel every minute, drawn at once", async () => {
+      vi.useFakeTimers({ now: new Date("2026-10-12T10:00:00Z"), toFake: ["Date", "setInterval", "clearInterval"] });
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      app.answer({ ...board(), arriveBy: true });
+      await fullscreen(app, "fullscreen");
+      const trip = { ...fixture<TripResult>("trip"), tripId: board().stopTimes[0].tripId };
+      app.answer(trip);
+      (columns()[0].querySelector("tr[data-index='0']") as HTMLElement).click();
+      await flush();
+      app.callServerTool.mockClear();
+
+      const late = board();
+      late.stopTimes[0].time = "2026-10-12T21:21:00Z";
+      app.answer(late, { ...board(), arriveBy: true }, trip);
+      vi.advanceTimersByTime(60_000);
+      await flush();
+
+      expect(app.callServerTool.mock.calls.map(([call]) => call)).toEqual([
+        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1" } },
+        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } },
+        { name: "trip_details", arguments: { tripId: board().stopTimes[0].tripId } },
+      ]);
+      expect(columns()).toHaveLength(2);
+      expect(text(columns()[0].querySelector("tr[data-index='0']")!)).toContain("+5");
+      expect($(".trip-panel strong").textContent).toBe("TGV INOUI 6633 → Lyon Perrache");
     });
 
     it("draws the other board again on its own when it comes after the board", async () => {

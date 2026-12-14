@@ -73,6 +73,9 @@ const app = startView("MOTIS departures", {
     }
     const departures = data as unknown as DeparturesResult;
     const rendering = ++lastRender;
+    boardPage = undefined;
+    oppositePage = undefined;
+    boardLoadedAt = Date.now();
     boardArgs = { ...args, pageCursor: undefined };
     hostArgs = args;
     pagingModes = false;
@@ -132,6 +135,105 @@ async function refresh(): Promise<void> {
   }
   const boards = [reload({ time: undefined, pageCursor: undefined }, true), loadOpposite()];
   await Promise.all([...boards, panelTripId ? loadPanelTrip(panelTripId, panelTripArgs) : undefined]);
+}
+
+// ─── Automatic refresh of the boards from now ───────────────────────────────────
+
+/** Age of the boards from now after which they are loaded again, while the view is seen, in ms. */
+const AUTO_REFRESH_MS = 60_000;
+/** How often the age of the boards is checked, in ms. */
+const AUTO_REFRESH_CHECK_MS = 15_000;
+/** When the board shown was loaded (its result, or its request). */
+let boardLoadedAt = 0;
+/** Page of the board shown, and of the other board in fullscreen: their cursor, undefined for their first page. */
+let boardPage: string | undefined;
+let oppositePage: string | undefined;
+/** An automatic refresh is loading. */
+let autoRefreshing = false;
+let autoRefreshTimer: ReturnType<typeof setInterval> | undefined;
+/** Some of the view is on the screen: false for a view of an earlier message, scrolled out of the conversation. */
+let onScreen = true;
+
+/** Checks the age of the boards every [AUTO_REFRESH_CHECK_MS], and as soon as the view is seen again. */
+function startAutoRefresh(): void {
+  if (autoRefreshTimer) return;
+  autoRefreshTimer = setInterval(() => void autoRefresh(), AUTO_REFRESH_CHECK_MS);
+  document.addEventListener("visibilitychange", () => void autoRefresh());
+  // in the frame of the host, against the screen
+  if (typeof IntersectionObserver === "function")
+    new IntersectionObserver((entries) => {
+      onScreen = entries.some((entry) => entry.isIntersecting);
+      void autoRefresh();
+    }).observe(document.body);
+}
+
+/**
+ * The boards shown can be loaded again without the user noticing other than by their times: a board from now (no time
+ * asked) on its first page, the other board too, the view seen and on the screen, loaded more than [AUTO_REFRESH_MS] ago, and no list of
+ * destinations open (drawn again, it would close).
+ */
+function autoRefreshable(): boolean {
+  return (
+    !autoRefreshing &&
+    document.visibilityState === "visible" &&
+    onScreen &&
+    current?.kind === "departures" &&
+    boardArgs.time === undefined &&
+    boardPage === undefined &&
+    oppositePage === undefined &&
+    Date.now() - boardLoadedAt >= AUTO_REFRESH_MS &&
+    !(document.activeElement instanceof HTMLSelectElement && content.contains(document.activeElement))
+  );
+}
+
+/**
+ * Loads again the boards from now, and the trip of the panel in fullscreen, without a loading status: drawn at once when
+ * all are loaded, where they were scrolled to, unless the user asked something else meanwhile. What the view shares is
+ * left as it is: the same board, at the same time.
+ */
+async function autoRefresh(): Promise<void> {
+  if (!autoRefreshable() || current?.kind !== "departures") return;
+  const board = current;
+  const reloads = lastReload;
+  const opposites = lastOpposite;
+  const tripId = panelTripId;
+  const withOpposite = isFullscreen() && opposite !== null;
+  boardArgs = { ...boardArgs, stopId: boardArgs.stopId ?? board.stop.stopId, stop: boardArgs.stop ?? board.stop.name };
+  const args = { ...boardArgs, pageCursor: undefined };
+  autoRefreshing = true;
+  try {
+    const [data, other, trip] = await Promise.all([
+      callTool<DeparturesResult>(app, "departures", args, { quiet: true }),
+      withOpposite
+        ? callTool<DeparturesResult>(app, "departures", { ...args, arriveBy: !board.arriveBy, via: undefined }, { quiet: true })
+        : undefined,
+      tripId ? callTool<TripResult>(app, "trip_details", panelTripArgs, { quiet: true }) : undefined,
+    ]);
+    // another board, page, direction or trip asked meanwhile: what the user asked is shown
+    if (current !== board || lastReload !== reloads || lastOpposite !== opposites || panelTripId !== tripId) return;
+    boardCache.set(cacheKey(args), { data, at: Date.now() });
+    boardLoadedAt = Date.now();
+    if (other) {
+      if (arrivalsLeft?.board === opposite) arrivalsLeft.board = other;
+      opposite = other;
+    }
+    if (trip) panelTrip = trip;
+    keepingScroll(() => show(data, false, false, false));
+  } catch {
+    // reported in the status bar; the boards shown are kept, loaded again at the next check
+    boardLoadedAt = Date.now();
+  } finally {
+    autoRefreshing = false;
+  }
+}
+
+/** Runs [draw], the boards and the trip panel scrolled back to where they were (fullscreen, where they scroll). */
+function keepingScroll(draw: () => void): void {
+  const scrolled = () => [...content.querySelectorAll<HTMLElement>(".boards, .board-scroll, .trip-panel")];
+  const before = scrolled().map((el) => el.scrollTop);
+  draw();
+  const after = scrolled();
+  if (after.length === before.length) after.forEach((el, i) => (el.scrollTop = before[i]));
 }
 
 /** Number of the last board given by the host: the tabs loaded for the previous ones are ignored. */
@@ -199,10 +301,14 @@ async function loadOpposite(pageCursor?: string): Promise<void> {
     });
     if (request !== lastOpposite || !isFullscreen()) return;
     if (board.arriveBy && current === board) {
+      // the departures of the page asked become the board, the arrivals of its page the other board
+      oppositePage = boardPage;
+      boardPage = pageCursor;
       showDeparturesFirst(data, board);
       return;
     }
     opposite = data;
+    oppositePage = pageCursor;
     if (current?.kind === "departures") showOpposite(current);
   } catch {
     // reported in the status bar
@@ -243,8 +349,10 @@ function backToArrivals(): void {
   // a departures board still loading is ignored
   lastReload++;
   destinationsByTab.clear();
-  if (arrivals) current = arrivals;
-  else void reload({});
+  if (arrivals) {
+    current = arrivals;
+    boardPage = oppositePage;
+  } else void reload({});
 }
 
 // ─── Clock of the boards, in the time zone of the station ───────────────────────
@@ -302,13 +410,18 @@ function tabBar(): string {
   return `<div class="tabs" role="tablist" aria-label="${t("departures.tabs")}">${buttons}</div>`;
 }
 
-/** Shows [data]; [resolved]: the call of the host completed by the view (its tab), not a change of the user. */
-function show(data: BoardData, push: boolean, resolved = false): void {
+/**
+ * Shows [data]; [resolved]: the call of the host completed by the view (its tab), not a change of the user. [share]:
+ * false for the same board loaded again, what the view shares left as it is.
+ */
+function show(data: BoardData, push: boolean, resolved = false, share = true): void {
   if (push && current) history.push(current);
   current = data;
   if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
+  if (data.kind === "departures") startAutoRefresh();
+  if (!share) return;
   // the board of its tab and direction, or the trip in its place
   if (data.kind === "trip") setShared("trip_details", tripArgs, resolved);
   else setShared("departures", sharedBoardArgs(), resolved);
@@ -669,6 +782,7 @@ const cacheKey = (args: Args) =>
  */
 async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null, resolved = false): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
+  const page = typeof pageCursor === "string" ? pageCursor : undefined;
   const stop = current?.kind === "departures" ? current.stop : undefined;
   // 'stop' is required by the schema of departures: a host may check the arguments of the calls of the views
   boardArgs = { ...boardArgs, ...rest, stopId: boardArgs.stopId ?? stop?.stopId, stop: boardArgs.stop ?? stop?.name };
@@ -677,6 +791,8 @@ async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | nul
   const key = cacheKey(args);
   const cached = boardCache.get(key);
   if (!fresh && cached && Date.now() - cached.at < BOARD_CACHE_MS) {
+    boardPage = page;
+    boardLoadedAt = cached.at;
     show(cached.data, false, resolved);
     return true;
   }
@@ -684,7 +800,11 @@ async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | nul
   try {
     const data = await callTool<DeparturesResult>(app, "departures", args, { quiet: !!loadingIn });
     boardCache.set(key, { data, at: Date.now() });
-    if (request === lastReload) show(data, false, resolved);
+    if (request === lastReload) {
+      boardPage = page;
+      boardLoadedAt = Date.now();
+      show(data, false, resolved);
+    }
     return true;
   } catch {
     // reported in the status bar
