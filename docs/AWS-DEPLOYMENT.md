@@ -91,6 +91,7 @@ GitHub configuration:
 | variable (optional)          | `MONTHLY_BUDGET_USD`                            | monthly budget of the kill switch, default 20, see [Budget and kill switch](#budget-and-kill-switch) |
 | variable (optional)          | `BUDGET_ALERT_EMAIL`                            | e-mail address of the budget and abuse alerts        |
 | variable (optional)          | `RATE_LIMIT_PER_MINUTE`                         | tool calls a minute of a client, default 100, `0`: no limit, see [Abuse protection](#abuse-protection) |
+| variable (optional)          | `MASTODON_BOTS`                                 | JSON list of the ids of the Mastodon bots, e.g. `["errance"]`, default none, see [MASTODON-BOT.md](MASTODON-BOT.md#adding-a-bot) |
 | environment                  | `production`                                    | deployment branch policy: `main` only                |
 
 The endpoint uses the **stateless** Streamable HTTP mode: successive requests of a client may reach different Lambda
