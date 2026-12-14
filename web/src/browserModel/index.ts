@@ -185,8 +185,7 @@ export function isOpenRouterFallback(): boolean {
 }
 
 export function setOpenRouterFallback(enabled: boolean): void {
-  if (enabled) localStorage.setItem(OPENROUTER_FALLBACK_KEY, "1");
-  else localStorage.removeItem(OPENROUTER_FALLBACK_KEY);
+  localStorage.setItem(OPENROUTER_FALLBACK_KEY, enabled ? "1" : "0");
 }
 
 /** Whether the browser runs the model, for a view: false until known. */

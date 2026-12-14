@@ -73,7 +73,7 @@ async function loadTokenizer(): Promise<PreTrainedTokenizer> {
 async function watchDevice(): Promise<void> {
   const webgpu = (env.backends.onnx as { webgpu?: { device?: Promise<{ lost: Promise<{ message: string; reason: string }> }> } }).webgpu;
   const device = await webgpu?.device;
-  device?.lost.then((info) => post({ type: "error", message: `GPU device lost: ${info.message || info.reason}` }));
+  void device?.lost.then((info) => post({ type: "error", message: `GPU device lost: ${info.message || info.reason}` }));
 }
 
 function load(): Promise<Loaded> {
