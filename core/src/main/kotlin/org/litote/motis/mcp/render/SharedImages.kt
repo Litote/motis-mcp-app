@@ -50,6 +50,7 @@ import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.JourneyResult
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
 import org.litote.motis.mcp.dto.LegPolylines
+import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.tools.AMBIGUOUS_META
 import org.litote.motis.mcp.tools.NOT_FOUND_META
 import org.litote.motis.mcp.tools.ToolErrorRecorder
@@ -113,6 +114,8 @@ class SharedImages(
         val retry: (CallToolResult, Parameters, Layout, JsonObject) -> JsonObject? = { _, _, _, _ -> null },
         /** The time zone of the place of a result (the stop, the origin), in which the tool reads a local `time`. */
         val zone: (CallToolResult) -> String? = { null },
+        /** What the result holds instead, when nothing matched the filters of the request (see [Attachment.NoMatch]). */
+        val unmatched: (CallToolResult) -> UnmatchedDto? = { null },
     )
 
     /** The itineraries drawn: the count of the URL, the rows of a card at most. */
@@ -152,6 +155,7 @@ class SharedImages(
                     "departures",
                     localTime = true,
                     zone = { departures(it).stop.tz },
+                    unmatched = { departures(it).unmatched },
                     image = { d ->
                         val departures = departures(d.result)
                         // a local time of the URL: in the time zone of the stop, as the tool reads it
@@ -310,6 +314,13 @@ class SharedImages(
         class Text(override val text: String, override val zone: ZoneId? = null) : Attachment
 
         /**
+         * Nothing matched the filters of the request (the lines, the place of 'via'): the destinations (origins of
+         * arrivals) and lines of the [unmatched] results read, for the user to correct the request; [text], the text
+         * alternative of the empty result.
+         */
+        class NoMatch(val unmatched: UnmatchedDto, override val text: String, override val zone: ZoneId? = null) : Attachment
+
+        /**
          * No result: the error of the request or of the tool, with the [status] of its HTTP answer; to tell it in the
          * language of the reader, [ambiguous], the place matching several ones and its candidates, or [notFound], the
          * place found nowhere, as written.
@@ -398,6 +409,7 @@ class SharedImages(
         val image = drawn.image
         val text = image.altText()
         val zone = zoneOf(shared.zone(drawn.result))
+        shared.unmatched(drawn.result)?.let { return Attachment.NoMatch(it, text, zone) }
         if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
         return rasterize(view, image)?.let { Attachment.Image(it, text, zone) } ?: Attachment.Text(text, zone)
     }

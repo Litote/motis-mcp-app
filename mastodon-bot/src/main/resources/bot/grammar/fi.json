@@ -10,9 +10,11 @@
   "today": ["tänään", "tänä iltana", "tänä aamuna", "tänä iltapäivänä"],
   "tomorrow": ["huomenna", "huomenna aamulla", "huomenna illalla"],
   "dayAfterTomorrow": ["ylihuomenna"],
+  "line": ["linja"],
+  "towards": ["suunta"],
   "help": ["apua", "ohje", "help", "?"],
   "messages": {
-    "help": "Yksi tieto riviä kohden: pysäkki sen lähtöjä varten tai kaksi paikkaa matkaa varten, sitten päivä tai kellonaika, ja A saapuville:\nHelsinki\nTampere\nhuomenna 8:00\nYhdellä rivillä: ”Helsinki.Tampere huomenna 8:00”, ”Tampere asema,A”.",
+    "help": "Yksi tieto riviä kohden: pysäkki sen lähtöjä varten tai kaksi paikkaa matkaa varten, sitten päivä tai kellonaika, ja A saapuville:\nHelsinki\nTampere\nhuomenna 8:00\nYhdellä rivillä: ”Helsinki.Tampere huomenna 8:00”, ”Tampere asema,A”, ”Helsinki,D>Tampere”.",
     "departures": "Lähdöt · {stop}",
     "arrivals": "Saapuvat · {stop}",
     "journey": "{from} → {to}",
@@ -20,6 +22,10 @@
     "failed": "En voinut vastata tähän pyyntöön.",
     "ambiguous": "”{place}” vastaa useaa paikkaa, tarkenna mikä:\n{candidates}",
     "error": "Valitettavasti en voinut vastata nyt. Yritä myöhemmin uudelleen.",
-    "tooMany": "Liian monta pyyntöä: yritä uudelleen tunnin kuluttua."
+    "tooMany": "Liian monta pyyntöä: yritä uudelleen tunnin kuluttua.",
+    "noMatch": "{filter}: ei yhtään seuraavista pysäkillä {stop}.",
+    "directions": "Suunnat: {names}",
+    "origins": "Mistä: {names}",
+    "lines": "Linjat: {names}"
   }
 }

@@ -8,6 +8,7 @@ import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
 import org.litote.motis.mastodon.grammar.Route
 import org.litote.motis.mcp.PlaceCandidate
+import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.SharedImages.Attachment
 import java.time.Instant
@@ -171,5 +172,43 @@ class BotResponderTest {
             val failure = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(BotQuery.Departures("Lyon"), fr)
             assertEquals(BotReply(fr.messages.error), failure)
             assertEquals(BotReply(fr.messages.help), responder { _, _ -> error("not called") }.reply(BotQuery.Help, fr))
+        }
+
+    @Test
+    fun `departures of a line through a place, with the lines of the whole station`() =
+        runBlocking {
+            val reply =
+                responder { _, _ -> Attachment.Image(png, "Départs · Châtelet\n08:00 14") }
+                    .reply(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), fr)
+            val parameters = asked.single().second
+            assertEquals("true", parameters["station"])
+            assertEquals("14", parameters["lines"])
+            assertEquals("Saint-Lazare", parameters["via"])
+            assertEquals(
+                "Départs · Châtelet · 14 → Saint-Lazare\n08:00 14\nhttps://errance.example.org/v/departures?stop=Ch%C3%A2telet&station=true&lines=14&via=Saint-Lazare&lang=fr&embed=1",
+                reply.text,
+            )
+        }
+
+    @Test
+    fun `nothing of the line or through the place asked - what there is instead, and the link of the whole board`() =
+        runBlocking {
+            val reply =
+                responder { _, _ -> Attachment.NoMatch(UnmatchedDto(listOf("Olympiades", "Saint-Lazare"), listOf("14", "RER A")), "Départs · Châtelet") }
+                    .reply(BotQuery.Departures("Châtelet", line = "41", via = "St Lazar"), fr)
+            assertEquals(
+                BotReply(
+                    "41 → St Lazar : aucun parmi les prochains passages à Châtelet.\nDirections : Olympiades, Saint-Lazare\nLignes : 14, RER A\n" +
+                        "https://errance.example.org/v/departures?stop=Ch%C3%A2telet&lang=fr&embed=1",
+                ),
+                reply,
+            )
+            val arrivals =
+                responder { _, _ -> Attachment.NoMatch(UnmatchedDto(listOf("Lyon"), emptyList()), "Arrivées · Avignon") }
+                    .reply(BotQuery.Departures("Avignon", arrivals = true, via = "Pariss"), fr)
+            assertEquals(
+                "← Pariss : aucun parmi les prochains passages à Avignon.\nProvenances : Lyon\nhttps://errance.example.org/v/departures?stop=Avignon&arriveBy=true&lang=fr&embed=1",
+                arrivals.text,
+            )
         }
 }

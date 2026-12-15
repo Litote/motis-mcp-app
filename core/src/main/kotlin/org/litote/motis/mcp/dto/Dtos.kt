@@ -237,7 +237,16 @@ data class DeparturesResult(
      * railway station of one of them (see [withTrains]).
      */
     val board: String? = null,
+    /**
+     * Destinations (origins of arrivals) and lines of the stop times read when none matched the requested lines or
+     * 'via': what the request could have asked instead (a name misspelled, a line of another stop).
+     */
+    val unmatched: UnmatchedDto? = null,
 )
+
+/** Destinations (origins of arrivals) and lines of the stop times read, when none matched the request. */
+@Serializable
+data class UnmatchedDto(val directions: List<String>, val lines: List<String>)
 
 /** Line with departures at a station: train brand ("TGV INOUI") for the long-distance trains. */
 @Serializable

@@ -99,20 +99,64 @@ private fun List<StopCallDto>.withTimesOf(twin: StopTimeDto): List<StopCallDto> 
 internal fun delay(time: String?, scheduled: String?): Duration? =
     if (time == null || scheduled == null) null else Instant.parse(time) - Instant.parse(scheduled)
 
-/** Stop times of these [lines] (see [lineName]) only. */
-fun DeparturesResult.onLines(lines: Set<String>): DeparturesResult = copy(stopTimes = stopTimes.filter { it.lineName() in lines })
+/**
+ * Stop times of these [lines] (see [lineName]) only; [loose]: also of the lines named so without the case, the spaces nor
+ * the word of their mode ("14" for "M14", "rer a" for "RER A"), when none is named exactly so.
+ */
+fun DeparturesResult.onLines(lines: Set<String>, loose: Boolean = false): DeparturesResult {
+    val keys = if (loose) lines.mapTo(HashSet(), ::lineKey) else emptySet()
+    return copy(stopTimes = stopTimes.filter { it.lineName() in lines || loose && lineKey(it.lineName()) in keys })
+}
+
+/**
+ * The names among [known] (the lines of a station) of the [wanted] lines, as a person writes them: the same names, else
+ * the same without the case and the spaces ("rer a"), else without the word of their mode ("14" for "M14", "ligne 4");
+ * empty when none matches.
+ */
+fun matchingLines(known: Collection<String>, wanted: Set<String>): Set<String> {
+    known.filterTo(LinkedHashSet()) { it in wanted }.takeIf { it.isNotEmpty() }?.let { return it }
+    fun compact(name: String) = normalizeName(name).replace(" ", "")
+    val compacts = wanted.mapTo(HashSet(), ::compact)
+    known.filterTo(LinkedHashSet()) { compact(it) in compacts }.takeIf { it.isNotEmpty() }?.let { return it }
+    val keys = wanted.mapTo(HashSet(), ::lineKey)
+    return known.filterTo(LinkedHashSet()) { lineKey(it) in keys }
+}
+
+/**
+ * A line name without the case, the spaces, nor the word of its mode or of "line" before it, in a few languages:
+ * "M 14", "Métro 14" and "ligne 14" are "14". The name itself when nothing is left ("M").
+ */
+internal fun lineKey(name: String): String {
+    var words = normalizeName(name).split(' ').filter { it.isNotEmpty() }
+    while (words.size > 1 && words.first() in LINE_WORDS) words = words.drop(1)
+    val compact = words.joinToString("")
+    // "M14", "T3a", "RER": a mode letter glued to a number
+    return LINE_PREFIX.matchEntire(compact)?.groupValues?.get(1) ?: compact
+}
+
+/** Words before the name of a line (normalized): its mode, or "line" in a few languages. */
+private val LINE_WORDS =
+    setOf(
+        "ligne", "line", "linie", "linea", "lijn", "linha", "linia", "linka", "linje", "linja", "metro", "metropolitain", "tram", "tramway", "bus",
+        "rer", "train", "m", "t", "u", "s", "b",
+    )
+
+/** A mode letter glued to the number of a line: "M14", "T3a", "U2", "S1". */
+private val LINE_PREFIX = Regex("""(?:m|t|u|s|b|rer)(\d.*)""")
 
 /**
  * Stop times of the trips through the station [name]: after the stop for a departure (its destination or a stop on the
  * way), before it for an arrival (where it comes from); the headsign of a departure without its stops. A name matches
  * without accent nor punctuation, as written by the feed or in the language of [names] (the names shown by the view). For
  * a train, also as the first words of the name of a station ("Lyon" for "Lyon Part-Dieu"): the stops of the buses are
- * named after streets ("Dijon - Lachambeaudie" in Paris).
+ * named after streets ("Dijon - Lachambeaudie" in Paris). [loose]: also as words of the name, for every mode
+ * ("Saint-Lazare" for "Gare Saint-Lazare"), when the request found nothing otherwise.
  */
-fun DeparturesResult.via(name: String, names: LocalizedNames? = null): DeparturesResult {
+fun DeparturesResult.via(name: String, names: LocalizedNames? = null, loose: Boolean = false): DeparturesResult {
     val wanted = normalizeName(name)
     if (wanted.isEmpty()) return this
-    fun matches(stop: String, prefix: Boolean) = normalizeName(stop).let { it == wanted || prefix && it.startsWith("$wanted ") }
+    fun matches(stop: String, prefix: Boolean) =
+        normalizeName(stop).let { it == wanted || prefix && it.startsWith("$wanted ") || loose && " $it ".contains(" $wanted ") }
     fun served(stop: String, prefix: Boolean) = matches(stop, prefix) || names?.stationName(stop)?.let { matches(it, prefix) } == true
     return copy(
         stopTimes =

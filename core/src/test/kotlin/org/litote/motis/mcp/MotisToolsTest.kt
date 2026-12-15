@@ -773,6 +773,21 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `departures through a place that none reaches list the destinations and lines read instead`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result =
+                client.callTool("departures", mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "via" to "Nowhere at all", "count" to 5))
+
+            val data = result.data(DeparturesResult.serializer())
+            assertTrue(data.stopTimes.isEmpty())
+            val unmatched = assertNotNull(data.unmatched)
+            assertTrue(unmatched.directions.isNotEmpty() && unmatched.lines.isNotEmpty(), unmatched.toString())
+            assertTrue("Destinations of the next ones: " in result.text(), result.text())
+        }
+    }
+
+    @Test
     fun `departures of a stop through a station read its pages until enough stop times`() {
         val motis = transitous()
         withMcpClient(motis) { client ->

@@ -35,6 +35,13 @@ data class Lexicon(
     val today: List<String> = emptyList(),
     val tomorrow: List<String> = emptyList(),
     val dayAfterTomorrow: List<String> = emptyList(),
+    /** Words before the name of a line, e.g. "ligne" of "ligne 14". */
+    val line: List<String> = emptyList(),
+    /**
+     * Words before the place where the departures go (or the arrivals come from), e.g. "vers", "direction". Those that
+     * are also words of [to] ("vers") only when the request asks departures (or arrivals) explicitly: else a journey.
+     */
+    val towards: List<String> = emptyList(),
     /** Words asking the help of the bot. */
     val help: List<String> = emptyList(),
     /** False for a language written without spaces between its words (Chinese, Japanese), or its particles (Korean). */
@@ -58,6 +65,14 @@ data class Lexicon(
         val ambiguous: String,
         val error: String,
         val tooMany: String,
+        /** Nothing matched the line or the place asked (`{filter}`) among the next departures of `{stop}`. */
+        val noMatch: String,
+        /** The destinations of the departures read, `{names}`. */
+        val directions: String,
+        /** The origins of the arrivals read, `{names}`. */
+        val origins: String,
+        /** The lines of the departures read, `{names}`. */
+        val lines: String,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
             values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }

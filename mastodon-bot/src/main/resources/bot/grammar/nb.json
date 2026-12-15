@@ -12,9 +12,11 @@
   "today": ["i dag", "i kveld", "i morges", "i ettermiddag"],
   "tomorrow": ["i morgen", "i morgen tidlig", "i morgen kveld"],
   "dayAfterTomorrow": ["i overmorgen", "overmorgen"],
+  "line": ["linje"],
+  "towards": ["retning", "mot", "til"],
   "help": ["hjelp", "help", "?"],
   "messages": {
-    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen i morgen 8:00», «Oslo S,A».",
+    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen i morgen 8:00», «Oslo S,A», «Oslo S,D>Bergen».",
     "departures": "Avganger · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "Jeg kunne ikke svare på denne forespørselen.",
     "ambiguous": "«{place}» passer til flere steder, angi hvilket:\n{candidates}",
     "error": "Beklager, jeg kunne ikke svare nå. Prøv igjen senere.",
-    "tooMany": "For mange forespørsler nå: prøv igjen om en time."
+    "tooMany": "For mange forespørsler nå: prøv igjen om en time.",
+    "noMatch": "{filter}: ingen blant de neste ved {stop}.",
+    "directions": "Retninger: {names}",
+    "origins": "Fra: {names}",
+    "lines": "Linjer: {names}"
   }
 }

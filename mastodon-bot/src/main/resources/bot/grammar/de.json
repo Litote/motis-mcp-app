@@ -12,9 +12,11 @@
   "today": ["heute", "heute abend", "heute morgen", "heute nachmittag"],
   "tomorrow": ["morgen", "morgen früh", "morgen abend"],
   "dayAfterTomorrow": ["übermorgen"],
+  "line": ["Linie"],
+  "towards": ["Richtung", "in Richtung", "nach", "über"],
   "help": ["hilfe", "help", "?"],
   "messages": {
-    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“.",
+    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“, „Köln Hbf,D>Bonn“.",
     "departures": "Abfahrten · {stop}",
     "arrivals": "Ankünfte · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "Auf diese Anfrage konnte ich nicht antworten.",
     "ambiguous": "„{place}“ passt zu mehreren Orten, bitte genauer angeben:\n{candidates}",
     "error": "Entschuldigung, ich konnte gerade nicht antworten. Bitte versuche es später noch einmal.",
-    "tooMany": "Zu viele Anfragen: Bitte versuche es in einer Stunde noch einmal."
+    "tooMany": "Zu viele Anfragen: Bitte versuche es in einer Stunde noch einmal.",
+    "noMatch": "{filter}: keine unter den nächsten in {stop}.",
+    "directions": "Richtungen: {names}",
+    "origins": "Von: {names}",
+    "lines": "Linien: {names}"
   }
 }

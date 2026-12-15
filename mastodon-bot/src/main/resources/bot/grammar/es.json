@@ -12,9 +12,11 @@
   "today": ["hoy", "esta mañana", "esta tarde", "esta noche"],
   "tomorrow": ["mañana", "mañana por la mañana", "mañana por la tarde"],
   "dayAfterTomorrow": ["pasado mañana"],
+  "line": ["línea", "la línea"],
+  "towards": ["dirección", "hacia", "con destino a"],
   "help": ["ayuda", "help", "?"],
   "messages": {
-    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo mañana 8:00», «Madrid Atocha,A».",
+    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo mañana 8:00», «Madrid Atocha,A», «Madrid Atocha,D>Toledo».",
     "departures": "Salidas · {stop}",
     "arrivals": "Llegadas · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "No pude responder a esta solicitud.",
     "ambiguous": "«{place}» corresponde a varios lugares, indique cuál:\n{candidates}",
     "error": "Lo siento, no he podido responder ahora. Inténtalo más tarde.",
-    "tooMany": "Demasiadas solicitudes por ahora: inténtalo dentro de una hora."
+    "tooMany": "Demasiadas solicitudes por ahora: inténtalo dentro de una hora.",
+    "noMatch": "{filter}: ninguno entre los próximos en {stop}.",
+    "directions": "Destinos: {names}",
+    "origins": "Procedencias: {names}",
+    "lines": "Líneas: {names}"
   }
 }

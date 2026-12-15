@@ -11,20 +11,25 @@ import java.time.format.DateTimeParseException
  * On several lines, the Return key being on every keyboard, each line read for what it holds, in any order:
  * - a day or an hour (`demain`, `18h`, `maintenant`), with `A` or `D` after it if any;
  * - `A` (arrivals, or a journey arriving by its time) or `D` (departures), or the word of departures or arrivals alone;
+ * - a line (`ligne 4`), or the place where the departures go (`> Gare du Nord`, `direction Gare du Nord`; with a word
+ *   that also gives a journey, `vers Gare du Nord`, only with a line, `A` or `D`): filters of the departures of a place;
  * - else a place: one for its departures, two (the first and the last) for a journey.
  *
  * On one line, first the short syntax, the same in every language:
  * - `Paris Gare de Lyon.Avignon après-demain`: a journey, its two places separated by a point;
  * - `Avignon TGV`, or `Avignon TGV,D`: the departures of a stop; `Avignon TGV,A`: its arrivals;
  * - `Paris.Avignon 18h,A`: a journey arriving by 18:00;
- * - the time at the end, before the `,A` or `,D`.
+ * - the time at the end, before the `,A` or `,D`;
+ * - `Montparnasse,D 4>Gare du Nord`: the departures of line 4 towards Gare du Nord, the line and the place each optional
+ *   (`Montparnasse,D 4`, `Avignon TGV,D>Lyon`); `Avignon TGV,A>Paris`: the arrivals coming from Paris.
  *
  * Then, as a fallback, the words of the [Lexicon] of its language, and the syntax that every language shares:
  * - `Lille → Paris` (or `->`, `>`): a journey;
  * - a hour: `8h`, `8h15`, `08:00`, `8.30`, `8am`, and the hour suffixes of the language (`8 Uhr`); a date `2026-12-24`;
  * - a place alone: its next departures.
  *
- * In its language: `départs Gare de Lyon`, `de Lille à Paris demain à 8h`, `arrivée avant 9h`...
+ * In its language: `départs Gare de Lyon`, `de Lille à Paris demain à 8h`, `arrivée avant 9h`, `départs Montparnasse ligne 4
+ * vers Gare du Nord`...
  * The words are matched ignoring case and accents, as whole words.
  */
 class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
@@ -60,13 +65,21 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         var arrival: Boolean? = null
         var kindLines = 0
         val whens = mutableListOf<String>()
-        val places = mutableListOf<String>()
+        // the places, and the lines of a destination with a word that also gives a journey ("vers"), null otherwise
+        val entries = mutableListOf<Pair<String, String?>>()
+        var filters = Filters()
         for (line in lines) {
             val phrase = Phrase(lexicon.spaced, line)
             val kind = kindOfLine(phrase, lexicon)
             if (kind != null) {
                 arrival = kind
                 kindLines++
+                continue
+            }
+            val filter = filterLine(phrase, lexicon)
+            if (filter != null) {
+                kindLines++
+                if (filter.ambiguous) entries += line to filter.via else filters = filters.and(filter.filters)
                 continue
             }
             // a day or an hour alone, "A" or "D" after it if any: "demain 18h A"
@@ -76,9 +89,13 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 whens += time.text
                 flag?.let { arrival = it.groupValues[1] in ARRIVAL_FLAG }
             } else {
-                places += line
+                entries += line to null
             }
         }
+        // a destination with a word of a journey: a filter of departures asked explicitly, else a place
+        val explicit = arrival != null || filters.line != null || filters.via != null
+        val places = entries.map { (line, via) -> if (via != null && explicit) null else line }.filterNotNull()
+        if (explicit) entries.mapNotNull { it.second }.firstOrNull()?.let { via -> filters = filters.and(Filters(via = via)) }
         val whenText = whens.joinToString(" ")
         // the lines of a day or a kind understood: the words of this language
         val understoodLines = whens.size + kindLines
@@ -88,10 +105,13 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             // a place, perhaps on one line with its own syntax ("Paris.Avignon")
             1 -> {
                 // the ",A" or ",D" of its own line replaced by the A or D of a line alone
-                val place = arrival?.let { placeLine(places.single(), lexicon).let { line -> places.single().take(line.flagStart) } } ?: places.single()
-                val flagText = arrival?.let { if (it) ",A" else ",D" }.orEmpty()
+                // a line with its own filters ("Montparnasse,D 4"): its own "D" kept
+                val filtered = FILTER_FLAG.find(Phrase(lexicon.spaced, places.single()).folded) != null
+                val place = arrival?.takeUnless { filtered }?.let { placeLine(places.single(), lexicon).let { line -> places.single().take(line.flagStart) } } ?: places.single()
+                val flagText = arrival?.takeUnless { filtered }?.let { if (it) ",A" else ",D" }.orEmpty()
                 val parsed = line(listOf(trimPunctuation(place), whenText).filter(String::isNotEmpty).joinToString(" ") + flagText, lexicon)
-                Parsed(parsed.query, parsed.structured || understood, understoodLines)
+                val query = (parsed.query as? BotQuery.Departures)?.let { filters.timed(lexicon).applyTo(it) } ?: parsed.query
+                Parsed(query, parsed.structured || understood, understoodLines)
             }
             else -> {
                 val first = placeLine(places.first(), lexicon)
@@ -129,10 +149,107 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             else -> null
         }
 
+    /** The line and the place where the departures go (come from for arrivals), each one optional. */
+    private data class Filters(val line: String? = null, val via: String? = null, val time: QueryTime? = null) {
+        /** These filters, completed with [other]. */
+        fun and(other: Filters) = Filters(line ?: other.line, via ?: other.via, time ?: other.time)
+
+        /** The filters without a time written after them ("vers Gare du Nord demain"), and that time. */
+        fun timed(lexicon: Lexicon, parser: QueryParser): Filters {
+            var time = time
+            fun value(text: String?): String? {
+                text ?: return null
+                val timed = parser.extractTime(Phrase(lexicon.spaced, text), lexicon)
+                val rest = trimPunctuation(timed.rest.text)
+                // nothing of a time, or only it ("ligne 8h": not a time)
+                if (rest == text || rest.isEmpty()) return text
+                time = time ?: timed.time
+                return rest
+            }
+            val line = value(line)
+            val via = value(via)
+            return Filters(line, via, time)
+        }
+
+        /** [query] with these filters, those of the query first. */
+        fun applyTo(query: BotQuery.Departures) =
+            query.copy(line = query.line ?: line, via = query.via ?: via, time = query.time ?: time)
+    }
+
+    private fun Filters.timed(lexicon: Lexicon) = timed(lexicon, this@QueryParser)
+
+    /** A filter on its own line, and whether it is a destination with a word that also gives a journey ("vers"). */
+    private class FilterLine(val filters: Filters, val ambiguous: Boolean) {
+        val via: String? get() = filters.via
+    }
+
+    /** A line of a request on several lines giving a line ("ligne 14") or a destination ("> Lyon", "direction Lyon"). */
+    private fun filterLine(phrase: Phrase, lexicon: Lexicon): FilterLine? {
+        ARROW_START.find(phrase.text)?.let { arrow ->
+            val place = trimPunctuation(phrase.text.substring(arrow.range.last + 1))
+            return if (place.isEmpty()) null else FilterLine(Filters(via = place), ambiguous = false)
+        }
+        val words = lexicon.line.map { it to true } + lexicon.towards.map { it to false }
+        for ((word, isLine) in words.sortedByDescending { it.first.length }) {
+            val folded = fold(word)
+            if (!phrase.folded.startsWith(folded) || !phrase.boundaryAt(folded.length, folded)) continue
+            val value = trimPunctuation(phrase.text.substring(folded.length).trim())
+            if (value.isEmpty()) continue
+            if (isLine) return FilterLine(Filters(line = value), ambiguous = false)
+            return FilterLine(Filters(via = value), ambiguous = lexicon.to.any { fold(it) == folded })
+        }
+        return null
+    }
+
+    /**
+     * [rest] cut at the words of a line ("ligne") and of a destination ("vers") after its start: the stop before them,
+     * and the values after them; [explicit]: departures asked explicitly, the words of a destination that also give a
+     * journey ("vers") read too. Null without such words.
+     */
+    private fun splitFilters(rest: Phrase, lexicon: Lexicon, explicit: Boolean): Pair<String, Filters>? {
+        val towards = lexicon.towards.filter { word -> explicit || lexicon.to.none { fold(it) == fold(word) } }
+        val words = lexicon.line.map { it to true } + towards.map { it to false }
+        // the longest word at each place ("en direction de" rather than "direction")
+        val markers =
+            words.flatMap { (word, isLine) -> fold(word).let { folded -> rest.occurrences(folded).filter { it > 0 }.map { Triple(it, folded.length, isLine) } } }
+                .sortedWith(compareBy({ it.first }, { -it.second }))
+                .fold(mutableListOf<Triple<Int, Int, Boolean>>()) { kept, marker ->
+                    if (kept.none { marker.first < it.first + it.second }) kept += marker
+                    kept
+                }
+        if (markers.isEmpty()) return null
+        val stop = trimPunctuation(rest.text.substring(0, markers.first().first).trim())
+        if (stop.isEmpty()) return null
+        var filters = Filters()
+        markers.forEachIndexed { index, (start, length, isLine) ->
+            val end = markers.getOrNull(index + 1)?.first ?: rest.text.length
+            val value = trimPunctuation(rest.text.substring(start + length, end).trim()).takeIf { it.isNotEmpty() }
+            filters = filters.and(if (isLine) Filters(line = value) else Filters(via = value))
+        }
+        return if (filters.line == null && filters.via == null) null else stop to filters
+    }
+
+    /**
+     * `Montparnasse,D 4>Gare du Nord`, `Montparnasse,D>Gare du Nord`, `Montparnasse,A 4`: the departures (arrivals) of a line,
+     * through a place, the time before the flag or after the line or the place.
+     */
+    private fun filteredDepartures(whole: Phrase, lexicon: Lexicon): Parsed? {
+        val match = FILTER_FLAG.find(whole.folded) ?: return null
+        val line = match.groups["line"]?.range?.let { trimPunctuation(whole.text.substring(it.first, it.last + 1).trim()) }?.takeIf { it.isNotEmpty() }
+        val via = match.groups["via"]?.range?.let { trimPunctuation(whole.text.substring(it.first, it.last + 1).trim()) }?.takeIf { it.isNotEmpty() }
+        if (line == null && via == null) return null
+        val timed = extractTime(Phrase(lexicon.spaced, trimPunctuation(whole.text.substring(0, match.range.first))), lexicon)
+        val stop = trimPunctuation(timed.rest.text.trim())
+        if (stop.isEmpty()) return null
+        val query = BotQuery.Departures(stop, match.groupValues[1] in ARRIVAL_FLAG, timed.time)
+        return Parsed(withoutEndings(Filters(line, via).timed(lexicon).applyTo(query), lexicon), structured = true)
+    }
+
     /** A request on one line (see [QueryParser]). */
     private fun line(text: String, lexicon: Lexicon): Parsed {
         val whole = Phrase(lexicon.spaced, trimPunctuation(text.replace(SPACES, " ").trim()))
         if (whole.text.isEmpty() || lexicon.help.any { fold(it) == whole.folded }) return Parsed(BotQuery.Help, structured = false)
+        filteredDepartures(whole, lexicon)?.let { return it }
         // ",A" (arrivals, or a journey arriving by its time) or ",D" (departures) at the end
         val flag = FLAG.find(whole.folded)
         val arrival = flag?.let { it.groupValues[1] in ARRIVAL_FLAG }
@@ -144,7 +261,10 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             pointJourney(rest, lexicon, timed, arrival)
                 ?: arrowJourney(rest, lexicon, timed, arrival)
                 ?: departures(rest, lexicon, timed, arrival)
+                // a line ("Montparnasse ligne 4 vers Gare du Nord"): departures, not a journey
+                ?: filtered(rest, lexicon, timed, arrival, explicit = lexicon.line.any { rest.occurrences(fold(it)).any { start -> start > 0 } })
                 ?: wordJourney(rest, lexicon, timed, arrival)
+                ?: filtered(rest, lexicon, timed, arrival, explicit = false)
                 ?: Parsed(BotQuery.Departures(rest.text, arrival == true, timed.time, spaceCuts(rest.text, lexicon)), structured = flag != null)
         return Parsed(withoutEndings(parsed.query, lexicon), parsed.structured)
     }
@@ -156,7 +276,8 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         fun place(name: String): String =
             endings.firstOrNull { name.length > it.length && fold(name).endsWith(fold(it)) }?.let { trimPunctuation(name.dropLast(it.length).trim()) } ?: name
         return when (query) {
-            is BotQuery.Departures -> query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct())
+            is BotQuery.Departures ->
+                query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct(), via = query.via?.let(::place))
             is BotQuery.Journey -> query.copy(routes = query.routes.map { Route(place(it.from), place(it.to)) }.distinct())
             BotQuery.Help -> query
         }
@@ -213,9 +334,17 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 }
             val name = trimPunctuation(stop)
             if (name.isEmpty()) return Parsed(BotQuery.Help, structured = true)
-            return Parsed(BotQuery.Departures(name, arrival ?: arrivals, timed.time), structured = true)
+            val query = BotQuery.Departures(name, arrival ?: arrivals, timed.time)
+            val split = splitFilters(Phrase(lexicon.spaced, name), lexicon, explicit = true)
+            return Parsed(split?.let { (place, filters) -> filters.timed(lexicon).applyTo(query.copy(stop = place)) } ?: query, structured = true)
         }
         return null
+    }
+
+    /** The departures of a stop with filters (see [splitFilters]), when [explicit] or without the words of a journey. */
+    private fun filtered(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?, explicit: Boolean): Parsed? {
+        val (stop, filters) = splitFilters(rest, lexicon, explicit) ?: return null
+        return Parsed(filters.timed(lexicon).applyTo(BotQuery.Departures(stop, arrival == true, timed.time)), structured = true)
     }
 
     /** `de Lille à Paris`, `from Lille to Paris`: every way of cutting at a word of destination, the first ones first. */
@@ -391,6 +520,15 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
         /** "A" or "D" after a day or an hour on its own line: "demain 18h A", "18h,A". */
         private val TRAILING_FLAG = Regex("""(?:^|[\s,、،])([adаα])$""")
+
+        /**
+         * The flag of the short syntax followed by filters, at the end of the folded text: `,D 4>Gare du Nord`, `,D 4`,
+         * `,A>Paris`; the letter right after the comma (`Lille, à Paris` is a journey).
+         */
+        private val FILTER_FLAG = Regex("""[,、،]([adаα])(?=[\s>→])\s*(?<line>[^>→]*?)\s*(?:[>→]\s*(?<via>.*?))?\s*[.!?。？！]?$""")
+
+        /** An arrow at the start of a line of a request on several lines: the place where the departures go. */
+        private val ARROW_START = Regex("""^\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
 
         private val SPACES = Regex("""\s+""")
 

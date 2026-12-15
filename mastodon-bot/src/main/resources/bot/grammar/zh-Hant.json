@@ -10,10 +10,12 @@
   "today": ["今天", "今晚", "今早", "今天早上", "今天晚上"],
   "tomorrow": ["明天", "明早", "明晚", "明天早上", "明天晚上"],
   "dayAfterTomorrow": ["後天"],
+  "line": ["線路"],
+  "towards": ["開往"],
   "help": ["幫助", "說明", "help", "?"],
   "spaced": false,
   "messages": {
-    "help": "每行一項：一個車站查出發，兩個地點查行程，然後是日期或時間，到達加 A：\n台北\n高雄\n明天 8:00\n寫在一行：「台北。高雄 明天 8:00」、「台中,A」。",
+    "help": "每行一項：一個車站查出發，兩個地點查行程，然後是日期或時間，到達加 A：\n台北\n高雄\n明天 8:00\n寫在一行：「台北。高雄 明天 8:00」、「台中,A」「台北,D>高雄」。",
     "departures": "出發 · {stop}",
     "arrivals": "到達 · {stop}",
     "journey": "{from} → {to}",
@@ -21,6 +23,10 @@
     "failed": "無法回答這個請求。",
     "ambiguous": "「{place}」對應多個地點，請指明是哪一個：\n{candidates}",
     "error": "抱歉，現在無法回答，請稍後再試。",
-    "tooMany": "請求過多，請一小時後再試。"
+    "tooMany": "請求過多，請一小時後再試。",
+    "noMatch": "{filter}：{stop}接下來的班次中沒有。",
+    "directions": "方向：{names}",
+    "origins": "來自：{names}",
+    "lines": "路線：{names}"
   }
 }

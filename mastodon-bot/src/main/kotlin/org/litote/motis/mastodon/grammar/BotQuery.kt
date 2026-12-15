@@ -7,10 +7,18 @@ import java.time.LocalTime
 /** What a mention asks the bot. */
 sealed interface BotQuery {
     /**
-     * The next departures (or arrivals) of [stop]; [journeys], the ways of cutting a place written alone into two places
+     * The next departures (or arrivals) of [stop]; those of [line] only, and through [via] only (after the stop, or
+     * before it for the arrivals), when given; [journeys], the ways of cutting a place written alone into two places
      * ("paris nantes"), tried as a journey when [stop] is not found or is ambiguous.
      */
-    data class Departures(val stop: String, val arrivals: Boolean = false, val time: QueryTime? = null, val journeys: List<Route> = emptyList()) : BotQuery
+    data class Departures(
+        val stop: String,
+        val arrivals: Boolean = false,
+        val time: QueryTime? = null,
+        val journeys: List<Route> = emptyList(),
+        val line: String? = null,
+        val via: String? = null,
+    ) : BotQuery
 
     /**
      * A journey: its origin and destination, among [routes] (the ways of cutting the text into two places, the most
