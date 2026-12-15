@@ -25,14 +25,14 @@ import org.litote.mastodon.ktor.sdk.api.client.ClientConfiguration
 class MockMastodon(
     /** The notifications not dismissed, by id. */
     val notifications: MutableMap<String, String> = mutableMapOf(),
+    /** The JSON of the client. */
+    private val json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true },
     private val override: (suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData?)? = null,
 ) {
     val requests = mutableListOf<HttpRequestData>()
 
     /** The JSON bodies of the statuses posted. */
     val posted = mutableListOf<String>()
-
-    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
     val config: ClientConfiguration by lazy {
         val client =

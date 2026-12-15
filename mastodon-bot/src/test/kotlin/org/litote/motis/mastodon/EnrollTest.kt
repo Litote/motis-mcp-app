@@ -1,5 +1,8 @@
 package org.litote.motis.mastodon
 
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import org.litote.mastodon.ktor.sdk.push.PushSdk
 import java.io.ByteArrayOutputStream
@@ -54,6 +57,25 @@ class EnrollTest {
                 assertEquals(2, code)
                 assertContains(err.toString(), "Usage:")
             }
+        }
+
+    // the response of mastodon.social: the id of the subscription is a JSON number, unlike the other ids of Mastodon
+    @Test
+    fun `a bot is enrolled when its server sends the id of the subscription as a number`() =
+        runBlocking {
+            val subscription =
+                """{"id":328183,"endpoint":"${config.endpoint}","standard":true,"policy":"all","server_key":"BCk-QqERU0q",
+                "alerts":{"mention":true,"status":false,"reblog":false,"follow":false,"follow_request":false,"favourite":false,
+                "poll":false,"update":false,"admin.sign_up":false,"admin.report":false}}"""
+            val mastodon =
+                MockMastodon(
+                    override = { request ->
+                        if (request.url.encodedPath == "/api/v1/push/subscription") respond(subscription, headers = headersOf(HttpHeaders.ContentType, "application/json")) else null
+                    },
+                    json = subscriptionJson,
+                )
+            val enrolled = enroll("errance", "example.social", "token", config.endpoint, PushSdk(mastodon.config))
+            assertEquals("BCk-QqERU0q", enrolled.serverKey)
         }
 
     @Test
