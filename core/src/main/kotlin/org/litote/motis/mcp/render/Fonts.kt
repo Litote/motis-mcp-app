@@ -26,6 +26,12 @@ class Font(val data: ByteArray) {
     fun width(text: String, size: Double): Double =
         text.codePoints().toArray().sumOf { advance(glyphs[it] ?: 0) } * size / unitsPerEm
 
+    /**
+     * Depth of the letters below their baseline at [size] pixels (the descender of the font, e.g. the leg of a "p"): a
+     * positive length.
+     */
+    fun descent(size: Double): Double = -buffer.getShort(table("hhea") + 6) * size / unitsPerEm
+
     /** True when the font has a glyph for every letter of [text]. */
     fun covers(text: String): Boolean = text.codePoints().allMatch { Character.isWhitespace(it) || it in glyphs }
 
