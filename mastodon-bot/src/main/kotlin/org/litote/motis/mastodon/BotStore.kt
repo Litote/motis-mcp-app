@@ -1,6 +1,8 @@
 package org.litote.motis.mastodon
 
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -25,22 +27,42 @@ interface BotStore {
     suspend fun increment(key: String, ttl: Duration, delta: Long = 1): Long
 }
 
-/** A [BotStore] in memory: tests, and a single process (the server in Docker). Expiry is not enforced. */
-class InMemoryBotStore : BotStore {
-    private val claims: ConcurrentHashMap.KeySetView<String, Boolean> = ConcurrentHashMap.newKeySet<String>()
-    private val counts: ConcurrentHashMap<String, Long> = ConcurrentHashMap()
+/**
+ * A [BotStore] in memory, for a single process (the server in Docker) and the tests: lost when the process stops. A key
+ * expired is as absent; [purge] forgets them, for a process running long.
+ */
+class InMemoryBotStore(private val clock: Clock = Clock.systemUTC()) : BotStore {
+    /** A key: its count ([increment]), and when it expires. */
+    private class Entry(val count: Long, val expiresAt: Instant)
 
-    override suspend fun claim(key: String, ttl: Duration): Boolean = claims.add(key)
+    private val entries: ConcurrentHashMap<String, Entry> = ConcurrentHashMap()
 
-    override suspend fun exists(key: String): Boolean = key in claims
+    private fun live(entry: Entry?): Entry? = entry?.takeIf { it.expiresAt.isAfter(clock.instant()) }
+
+    override suspend fun claim(key: String, ttl: Duration): Boolean {
+        var claimed = false
+        entries.compute(key) { _, entry ->
+            live(entry) ?: Entry(0, clock.instant().plus(ttl)).also { claimed = true }
+        }
+        return claimed
+    }
+
+    override suspend fun exists(key: String): Boolean = live(entries[key]) != null
 
     override suspend fun put(key: String, ttl: Duration) {
-        claims.add(key)
+        entries[key] = Entry(0, clock.instant().plus(ttl))
     }
 
     override suspend fun release(key: String) {
-        claims.remove(key)
+        entries.remove(key)
     }
 
-    override suspend fun increment(key: String, ttl: Duration, delta: Long): Long = counts.merge(key, delta, Long::plus) ?: delta
+    override suspend fun increment(key: String, ttl: Duration, delta: Long): Long =
+        checkNotNull(entries.compute(key) { _, entry -> Entry((live(entry)?.count ?: 0) + delta, clock.instant().plus(ttl)) }).count
+
+    /** Forgets the keys expired. */
+    fun purge() {
+        val now = clock.instant()
+        entries.entries.removeIf { !it.value.expiresAt.isAfter(now) }
+    }
 }

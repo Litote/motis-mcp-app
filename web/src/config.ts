@@ -14,7 +14,7 @@ export interface AppConfig {
   /** Links to the privacy policy and the terms of use (privacy.html, terms.html): those of the instance that wrote them. */
   legalPages?: boolean;
   /** The Mastodon bots of the instance (docs/MASTODON-BOT.md), shown on its page /v/bot: none when absent. */
-  bot?: BotConfig;
+  bot?: BotConfig | null;
 }
 
 /** The Mastodon bots of an instance. */

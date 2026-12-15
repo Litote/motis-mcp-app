@@ -6,7 +6,8 @@ set -euo pipefail
 image=$1
 container=$(docker run -d --rm -p 127.0.0.1::8080 -p 127.0.0.1::8081 \
   -e MCP_URL=https://mcp.example.org/mcp -e APP_ORIGIN=https://chat.example.org \
-  -e SANDBOX_ORIGIN=https://sandbox.example.org -e APP_TITLE=Example -e LEGAL_PAGES=true "$image")
+  -e SANDBOX_ORIGIN=https://sandbox.example.org -e APP_TITLE=Example -e LEGAL_PAGES=true \
+  -e BOT='{"accounts": ["https://mastodon.example/@bot"]}' "$image")
 # logs of the container on failure
 trap 'status=$?; [ "$status" = 0 ] || docker logs "$container"; docker stop "$container" > /dev/null' EXIT
 app=http://$(docker port "$container" 8080)
@@ -26,10 +27,13 @@ views=$(curl -sI "$app/v/departures?stop=x" | grep -i '^content-security-policy:
 echo "$views" | grep -q "frame-ancestors \*" || fail "views CSP: $views"
 echo "$views" | grep -q "openrouter" && fail "views CSP of the chat: $views"
 [ "$(curl -sI "$app/v/departures?stop=x" | grep -ci '^content-security-policy:')" = 1 ] || fail "views: several CSP"
+# pushes of the Mastodon bots: posted to the MCP server (none here: 502), nothing else
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$app/bot/push/x")" = 502 ] || fail "bot push not proxied"
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$app/bot/push/x")" = 403 ] || fail "bot push GET"
 
 curl -sf "$sandbox/config.json" | jq -e '.mcpUrl == "https://mcp.example.org/mcp"
   and .sandboxUrl == "https://sandbox.example.org/sandbox.html" and .hostOrigins == ["https://chat.example.org"]
-  and .title == "Example" and .legalPages == true' > /dev/null \
+  and .title == "Example" and .legalPages == true and .bot.accounts == ["https://mastodon.example/@bot"]' > /dev/null \
   || fail "config.json"
 
 # njs: domains of the csp query parameter, invalid entries dropped

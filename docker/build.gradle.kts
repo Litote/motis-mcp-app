@@ -9,6 +9,7 @@ plugins {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":mastodon-bot"))
     implementation(libs.mcp.server)
     implementation(libs.motis.client)
     implementation(libs.ktor.server.core)
@@ -20,6 +21,7 @@ dependencies {
     runtimeOnly(libs.logback)
 
     testImplementation(kotlin("test"))
+    testImplementation(testFixtures(project(":mastodon-bot")))
 }
 
 kotlin {
@@ -44,10 +46,10 @@ tasks.test {
 }
 
 // Used by the Dockerfile: downloads, in a layer of its own, only what installDist needs (not the tests nor the tools,
-// unlike resolveAllDependencies), that of core included (its compiler plugins)
+// unlike resolveAllDependencies), those of core and of the Mastodon bot included (their compiler plugins)
 tasks.register("resolveInstallDistDependencies") {
     notCompatibleWithConfigurationCache("resolves configurations")
-    dependsOn(":core:resolveInstallDistDependencies")
+    dependsOn(":core:resolveInstallDistDependencies", ":mastodon-bot:resolveInstallDistDependencies")
     doLast {
         listOf(
             "compileClasspath",

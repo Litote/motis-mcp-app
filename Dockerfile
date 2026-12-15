@@ -59,6 +59,8 @@ COPY tools/station-names/build.gradle.kts tools/station-names/
 RUN ./gradlew --no-daemon --console=plain :docker:resolveInstallDistDependencies
 COPY core core
 COPY docker/src docker/src
+# the Mastodon bot (docs/MASTODON-BOT.md), answering in HTTP mode
+COPY mastodon-bot/src/main mastodon-bot/src/main
 # the texts of the views, also those of the images (core/build.gradle.kts)
 COPY ui/src/shared/locales ui/src/shared/locales
 # the pictograms of the SNCF boards, also drawn by the images (core/build.gradle.kts)
@@ -112,6 +114,9 @@ RUN MOTIS_APP_CONTACT=aot-training JAVA_OPTS="-XX:AOTCacheOutput=/opt/motis-mcp-
       /opt/motis-mcp-app/bin/motis-mcp-app --stdio < /tmp/aot-training.jsonl > /dev/null \
     && rm /tmp/aot-training.jsonl && chmod a+r /opt/motis-mcp-app/server.aot
 ENV JAVA_OPTS="-XX:AOTCache=/opt/motis-mcp-app/server.aot"
+# the configurations of the Mastodon bots (MOTIS_BOT_CONFIG_DIR), written by "motis-mcp-app enroll": a named volume there
+# takes its owner, the enrolment writes them as nobody and the server reads them back, the secrets not on the host
+RUN mkdir -p /var/lib/motis-bots && chown nobody /var/lib/motis-bots && chmod 700 /var/lib/motis-bots
 USER nobody
 EXPOSE 3001
 ENTRYPOINT ["/opt/motis-mcp-app/bin/motis-mcp-app"]

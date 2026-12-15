@@ -164,6 +164,8 @@ MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-m
 | `MOTIS_REPAIR_SHAPES`    | `true`                                           | repair of the detours of the shapes of the journeys (see below) |
 | `MOTIS_RESVG_LIBRARY`    | `libresvg.so` in the library path                | resvg library rendering the [images of the results](IMAGES.md) (`/img`); without it, no image |
 | `MOTIS_PUBLIC_URL`       | the host of the request (or its `X-Forwarded-Host`) | public origin of the web app, in the links of the [pages of the views](EMBED.md) (`/v`); without it, the views have no Share button |
+| `MOTIS_BOT_CONFIG_DIR`   | `/var/lib/motis-bots`                            | configurations of the [Mastodon bots](MASTODON-BOT.md#in-docker) (`bot-<id>.json`, written by `motis-mcp-app enroll`), answering in HTTP mode; none, no bot |
+| `MOTIS_BOT_REQUESTS_PER_HOUR`, `MOTIS_BOT_IMAGES_PER_30_MINUTES`, `MOTIS_BOT_TIME_ZONE` | `30`, `25`, `Europe/Paris` | limits and time zone of the bots |
 
 The views and the web chat have a "Report a problem" button: a form where the user describes the problem, may give an
 e-mail address, and checks and edits what is sent with it (the view, the arguments of its last tool call, the language,

@@ -21,6 +21,8 @@ import kotlinx.io.Source
 import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
+import org.litote.motis.mastodon.InMemoryBotStore
+import org.litote.motis.mastodon.enrollCommand
 import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
@@ -35,6 +37,7 @@ private val logger: KLogger by lazy { KotlinLogging.logger {} }
 private const val USAGE: String =
     """
 Usage: motis-mcp-app [--stdio | --http [--port <port>] [--host <host>]]
+       MASTODON_TOKEN=<token> motis-mcp-app enroll --bot <id> --server <host> --endpoint <https url>
 
   --stdio          MCP over stdin/stdout (default)
   --http           MCP over Streamable HTTP, endpoint /mcp (and /mcp/chatgpt, /mcp/claude), and the images of the
@@ -42,6 +45,9 @@ Usage: motis-mcp-app [--stdio | --http [--port <port>] [--host <host>]]
                    assistant at /v, served with the web app (its script /viewer/viewer.js: see docs/EMBED.md)
   --port <port>    HTTP port (default 3001)
   --host <host>    HTTP bind address (default 127.0.0.1)
+  enroll           enrols a Mastodon bot account (docs/MASTODON-BOT.md): subscribes it to its mentions, pushed to
+                   <endpoint> (https://<public origin>/bot/push/<id>), and writes its configuration (secret) in
+                   MOTIS_BOT_CONFIG_DIR, read by the server in HTTP mode at its start
 
 Environment:
   MOTIS_APP_CONTACT    e-mail address or website URL sent in the User-Agent: required with Transitous (usage policy)
@@ -62,6 +68,11 @@ Environment:
                        without it, no image
   MOTIS_PUBLIC_URL     public origin of the web app, in the links of the pages /v (default: the host of the request, or
                        the X-Forwarded-Host of a proxy)
+  MOTIS_BOT_CONFIG_DIR  configurations of the Mastodon bots, bot-<id>.json (default /var/lib/motis-bots): without
+                       them, no bot
+  MOTIS_BOT_REQUESTS_PER_HOUR  answers of a bot to an account in an hour (default 30)
+  MOTIS_BOT_IMAGES_PER_30_MINUTES  images of a bot in 30 minutes, beyond which it replies text (default 25)
+  MOTIS_BOT_TIME_ZONE  time zone of the times asked to a bot without place (default Europe/Paris)
 """
 
 /** Options of the command line. */
@@ -97,6 +108,11 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
         println(USAGE.trimIndent())
         return
     }
+    if (args.firstOrNull() == "enroll") {
+        val code = runBlocking { enroll(args.drop(1), env) }
+        if (code != 0) exitProcess(code)
+        return
+    }
     val (options, config) =
         try {
             parseArguments(args) to MotisMcpConfig.fromEnv(env)
@@ -109,8 +125,12 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
                 "everything in memory or in its logs"
         }
     }
-    serve(options, config, input, output)
+    serve(options, config, input, output, env = env)
 }
+
+/** Enrols a Mastodon bot (`enroll` [args]), its configuration written in the directory of the bots of [env]. */
+internal suspend fun enroll(args: List<String>, env: Map<String, String>): Int =
+    enrollCommand(args, env["MASTODON_TOKEN"], directory = botConfigDir(env), next = { id, _ -> "Restart the server for bot $id to answer its mentions." })
 
 /** Settings of the storage of the AWS Lambda, not read by this server (see `AwsConfig` in lambda/). */
 private val LAMBDA_SETTINGS: List<String> =
@@ -127,9 +147,16 @@ internal fun ignoredLambdaSettings(env: Map<String, String>): List<String> = LAM
 
 /**
  * Serves the MCP server of [config], over HTTP or on [input]/[output] (stdio), until it stops. What outlives a tool call
- * is kept in the process ([stores]).
+ * is kept in the process ([stores]), as the state of the Mastodon bots configured in [env].
  */
-internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, output: Sink, stores: ServerStores = ServerStores()) {
+internal fun serve(
+    options: CliOptions,
+    config: MotisMcpConfig,
+    input: Source,
+    output: Sink,
+    stores: ServerStores = ServerStores(),
+    env: Map<String, String> = emptyMap(),
+) {
     val motis = config.clientConfiguration()
     val gateway = MotisGateway(
         motis,
@@ -173,6 +200,8 @@ internal fun serve(options: CliOptions, config: MotisMcpConfig, input: Source, o
             }
             val images = SharedImages.of(create(null, null), Resvg.load(), config)
             sharedImages(images)
+            val botStore = InMemoryBotStore()
+            mastodonBots(env, images, config.publicUrl, botStore)?.let { mastodonBots(it, botStore) }
             viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl))
         }.start(wait = true)
     } else {

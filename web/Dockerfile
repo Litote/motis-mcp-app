@@ -29,6 +29,8 @@ ENV MCP_URL=http://localhost:3001/mcp \
     # name of the instance (no double quote), and links to its privacy.html and terms.html (true or false)
     APP_TITLE="MOTIS explorer" \
     LEGAL_PAGES=false \
+    # the Mastodon bots of the instance (JSON, null for none): {"accounts": ["https://mastodon.example/@bot"], "requestsPerHour": 30}
+    BOT=null \
     # MCP server as seen by this container, for the pages /v and the images /img (no trailing slash)
     MCP_UPSTREAM=http://mcp:3001 \
     # the DNS servers of the container in NGINX_LOCAL_RESOLVERS, for the resolver of the template

@@ -28,12 +28,25 @@ fun main(args: Array<String>) {
     if (code != 0) exitProcess(code)
 }
 
-/** The enrolment of the command line [args], with the [token] of the account: the exit code of the command. */
-internal suspend fun enrollCommand(
+/** What to do with the configuration [output] of the bot [id] (secret) once enrolled: store it in SSM, by default. */
+fun storeInSsm(id: String, output: File): String =
+    """
+    |Store it, e.g.
+    |  aws ssm put-parameter --type SecureString --name /<name>/bot/$id --value file://$output --overwrite
+    |then delete $output.
+    """.trimMargin()
+
+/**
+ * The enrolment of the command line [args], with the [token] of the account: the exit code of the command. The
+ * configuration is written in `--output`, by default `bot-<id>.json` in [directory]; [next] tells what to do with it.
+ */
+suspend fun enrollCommand(
     args: List<String>,
     token: String?,
     out: PrintStream = System.out,
     err: PrintStream = System.err,
+    directory: File? = null,
+    next: (id: String, output: File) -> String = ::storeInSsm,
     enroll: suspend (id: String, server: String, token: String, endpoint: String) -> BotConfig = { i, s, t, e -> org.litote.motis.mastodon.enroll(i, s, t, e) },
 ): Int {
     val options = args.chunked(2).filter { it.size == 2 }.associate { (name, value) -> name.removePrefix("--") to value }
@@ -44,13 +57,12 @@ internal suspend fun enrollCommand(
         err.println("Usage: MASTODON_TOKEN=<token> enroll --bot <id> --server <host> --endpoint <https url> [--output <file>]")
         return 2
     }
-    val output = File(options["output"] ?: "bot-$id.json")
+    val output = options["output"]?.let(::File) ?: File(directory, "bot-$id.json")
     val config = enroll(id, server, token, endpoint)
     Files.createFile(output.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
     output.writeText(config.toJson())
-    out.println("Bot $id subscribed to its mentions on $endpoint. Its configuration (secret) is in $output: store it, e.g.")
-    out.println("  aws ssm put-parameter --type SecureString --name /<name>/bot/$id --value file://$output --overwrite")
-    out.println("then delete $output.")
+    out.println("Bot $id subscribed to its mentions on $endpoint. Its configuration (secret) is in $output.")
+    out.println(next(id, output))
     return 0
 }
 

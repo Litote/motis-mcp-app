@@ -163,6 +163,36 @@ URL of the profile in the GitHub variable `WEB_ME_LINKS` (`rel="me"` links of th
 
 To remove a bot, remove its id from `mastodon_bots` (or `MASTODON_BOTS`), delete its parameter, and revoke the application on its server.
 
+## In Docker
+
+The MCP server of the Docker image ([Self-hosting](SELF-HOSTING.md)) runs the bots too, in HTTP mode: their pushes on
+`/bot/push/<id>`, and a sweep of their mentions at its start, then every 15 minutes. Without a bot enrolled, nothing
+changes.
+
+The Mastodon server pushes to an HTTPS endpoint only: the origin of the web chat (`APP_ORIGIN`), which proxies
+`/bot/push/` to the MCP server, must be public in HTTPS, behind your reverse proxy (or the path `/bot/push/` of the port
+3001, if it is the one exposed). It is up to you: the bot does nothing until its server reaches it.
+
+1. Create the account and its application on its Mastodon server, as above (*Adding a bot*, step 1).
+2. Enrol it, from the image: its configuration (secret) is written in the volume `bots` of `compose.yaml`
+   (`MOTIS_BOT_CONFIG_DIR`, `/var/lib/motis-bots`), readable by the server only, and never on the host:
+   ```sh
+   docker compose run --rm -e MASTODON_TOKEN=<token> mcp enroll --bot errance --server mastodon.example \
+     --endpoint https://<APP_ORIGIN>/bot/push/errance
+   docker compose restart mcp
+   ```
+   The server reads every `bot-<id>.json` of the directory at its start; one whose endpoint is not HTTPS is left out.
+3. To show the bot on the home page and on `/v/bot`, set `WEB_BOT` in `.env`
+   (`{"accounts": ["https://mastodon.example/@errance"], "requestsPerHour": 30}`).
+
+The limits are `MOTIS_BOT_REQUESTS_PER_HOUR`, `MOTIS_BOT_IMAGES_PER_30_MINUTES` and `MOTIS_BOT_TIME_ZONE` in `.env`.
+The state of the bots (the mentions taken, the counts of the limits, the choice of `/texte`) is kept in memory: a
+restart forgets it, the accounts that asked replies without image get images again. The mentions already answered are
+dismissed on Mastodon, and not answered twice.
+
+To remove a bot, delete its file (`docker compose run --rm --entrypoint rm mcp /var/lib/motis-bots/bot-errance.json`),
+restart, and revoke the application on its server.
+
 ## Monitoring
 
 The alarm `<name>-bot-failures` fires after 3 failures in 30 minutes, i.e. 3 lines with `Bot failure` in the logs of

@@ -10,11 +10,13 @@ import org.litote.mastodon.ktor.sdk.send.SendSdk
 import org.litote.motis.mastodon.BotConfig
 import org.litote.motis.mastodon.BotResponder
 import org.litote.motis.mastodon.BotStore
+import org.litote.motis.mastodon.EnrolledBot
 import org.litote.motis.mastodon.InMemoryBotStore
 import org.litote.motis.mastodon.MastodonBot
 import org.litote.motis.mastodon.MockMastodon
 import org.litote.motis.mastodon.PushReceiver
 import org.litote.motis.mastodon.PushSender
+import org.litote.motis.mastodon.enrolledBots
 import org.litote.motis.mcp.render.SharedImages.Attachment
 import java.time.Duration
 import java.time.Instant

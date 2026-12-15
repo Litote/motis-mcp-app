@@ -1,5 +1,6 @@
 // The Mastodon bot: answers the mentions asking for departures or a journey with the image of the result
-// (core/render/SharedImages), through mastodon-ktor-sdk. Run by the Lambda (lambda/BotLambda).
+// (core/render/SharedImages), through mastodon-ktor-sdk. Run by the Lambda (lambda/BotLambda) and by the server in Docker
+// (docker/Bots.kt).
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -39,4 +40,19 @@ jacoco {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+// Used by the Dockerfile, through :docker:resolveInstallDistDependencies: downloads, in a layer of its own, what the
+// compilation of the bot needs for installDist (not the tests nor the tools)
+tasks.register("resolveInstallDistDependencies") {
+    notCompatibleWithConfigurationCache("resolves configurations")
+    doLast {
+        listOf(
+            "compileClasspath",
+            "runtimeClasspath",
+            "kotlinCompilerClasspath",
+            "kotlinCompilerPluginClasspathMain",
+            "kotlinBuildToolsApiClasspath",
+        ).forEach { configurations.getByName(it).resolve() }
+    }
 }
