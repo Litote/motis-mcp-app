@@ -16,7 +16,7 @@ demain 8h
 
 - a place alone on its line: one for its departures, two (the first and the last) for a journey;
 - a day or an hour alone (`demain`, `18h`, `maintenant`), with `A` after it for the arrivals, or a journey arriving by
-  that time (`demain 18h A`);
+  that time (`demain 18h A`, or `demain <18h`);
 - `A` or `D` alone (arrivals, departures), or the word of departures or arrivals of the language;
 - a line (`ligne 14`, `line 14`, `Linie S5`…) or the place where the departures go, where the arrivals come from
   (`> Gare du Nord`, `direction Gare du Nord`, `Richtung Spandau`…): only those departures of the place. A word that also
@@ -31,7 +31,7 @@ On one line, the short syntax is the same in every language:
 | `@bot Avignon TGV,A`                          | its next arrivals                         |
 | `@bot Paris Gare de Lyon.Avignon`             | the next journeys                         |
 | `@bot Paris Gare de Lyon.Avignon demain 8h`   | the journeys leaving from that time       |
-| `@bot Paris.Avignon 18h,A`                    | the journeys arriving before that time    |
+| `@bot Paris.Avignon <18h` (or `18h,A`)        | the journeys arriving before that time    |
 | `@bot Montparnasse,D 4>Gare du Nord`         | the departures of line 4 to Gare du Nord  |
 | `@bot Montparnasse,D 4`, `@bot Avignon TGV,D>Lyon` | those of a line, to a place         |
 | `@bot Avignon TGV,A>Paris`                    | the arrivals coming from Paris            |
@@ -43,6 +43,8 @@ On one line, the short syntax is the same in every language:
 
 - A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
   point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
+- `<` before an hour (`<18h`, `< 18h`) asks a journey arriving by that time, in every language and in the sentences
+  too (`de Lille à Paris <9h30`): unlike `,A`, it is not the arrivals of a stop.
 - `,A` (arrivals, or a journey arriving by its time) and `,D` (departures) come last, the same in every language. Any
   other comma stays in the name of the place (`Paris, Gare de Lyon`). With `,D`, a word that also gives a journey is a
   destination (`Montparnasse vers Gare du Nord,D`: departures); with `,A`, a journey arriving by its time (`Lille vers
