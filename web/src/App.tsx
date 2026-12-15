@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, startLogin } from "./openrouter";
-import { DEFAULT_TITLE, loadConfig } from "./config";
+import { DEFAULT_TITLE, botHandle, loadConfig } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { ReportButton } from "./ReportDialog";
@@ -14,6 +14,8 @@ const Chat = lazy(() => import("./Chat"));
 interface Instance {
   title: string;
   legalPages: boolean;
+  /** The address to mention of the Mastodon bot of the instance, if any. */
+  bot?: string;
 }
 
 /** Name of the instance and its legal pages (config.json): the defaults until loaded, or if it cannot be. */
@@ -21,7 +23,12 @@ function useInstance(): Instance {
   const [instance, setInstance] = useState<Instance>({ title: DEFAULT_TITLE, legalPages: false });
   useEffect(() => {
     loadConfig().then(
-      (config) => setInstance({ title: config.title?.trim() || DEFAULT_TITLE, legalPages: config.legalPages === true }),
+      (config) =>
+        setInstance({
+          title: config.title?.trim() || DEFAULT_TITLE,
+          legalPages: config.legalPages === true,
+          bot: config.bot?.accounts.map(botHandle).find((handle) => handle !== null) ?? undefined,
+        }),
       () => {},
     );
   }, []);
@@ -160,6 +167,16 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
           <button type="submit">{t("login.useKey")}</button>
         </form>
       </details>
+      {instance.bot && (
+        <>
+          <h2>{t("home.mastodon.title")}</h2>
+          <p>
+            {/* the address isolated (FSI…PDI): in a text written from right to left, its @ stays at its start */}
+            {t("home.mastodon.intro", { account: `\u2068${instance.bot}\u2069` })}{" "}
+            <a href={`/v/bot?lang=${language()}`}>{t("home.mastodon.more")}</a>
+          </p>
+        </>
+      )}
       <p className="home-attribution">
         {t("home.attribution.before")}
         <a href="https://transitous.org/sources/">{t("home.attribution.sources")}</a>

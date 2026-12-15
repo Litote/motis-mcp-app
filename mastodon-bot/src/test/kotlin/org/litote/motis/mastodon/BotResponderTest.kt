@@ -186,7 +186,11 @@ class BotResponderTest {
             assertEquals(BotReply("I could not find “Nowhere”: check its name."), english)
             val failure = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(BotQuery.Departures("Lyon"), fr)
             assertEquals(BotReply(fr.messages.error), failure)
-            assertEquals(BotReply(fr.messages.help), responder { _, _ -> error("not called") }.reply(BotQuery.Help, fr))
+            // the help, then the link of the page telling all the requests, in the language of the lexicon
+            assertEquals(
+                BotReply(fr.messages.help + "\nhttps://errance.example.org/v/bot?lang=fr"),
+                responder { _, _ -> error("not called") }.reply(BotQuery.Help, fr),
+            )
         }
 
     @Test

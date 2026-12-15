@@ -13,6 +13,27 @@ export interface AppConfig {
   title?: string;
   /** Links to the privacy policy and the terms of use (privacy.html, terms.html): those of the instance that wrote them. */
   legalPages?: boolean;
+  /** The Mastodon bots of the instance (docs/MASTODON-BOT.md), shown on its page /v/bot: none when absent. */
+  bot?: BotConfig;
+}
+
+/** The Mastodon bots of an instance. */
+export interface BotConfig {
+  /** URLs of the profiles of the bots, e.g. https://mastodon.social/@errance. */
+  accounts: string[];
+  /** Answers an hour to an account (mastodon_bot_requests_per_hour). */
+  requestsPerHour?: number;
+  /** Days after which the account deletes its replies (its automated post deletion on Mastodon), if it does. */
+  repliesKeptDays?: number;
+}
+
+/**
+ * The address to mention of the bot of the profile [url] (`https://mastodon.social/@errance`: `@errance@mastodon.social`),
+ * null when it is not the URL of a Mastodon profile.
+ */
+export function botHandle(url: string): string | null {
+  const match = /^https:\/\/([^/\s]+)\/@([\w.-]+)\/?$/.exec(url.trim());
+  return match ? `@${match[2]}@${match[1]}` : null;
 }
 
 /**

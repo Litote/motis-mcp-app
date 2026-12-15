@@ -25,6 +25,8 @@ export const RESIZE_MESSAGE = "errance:resize";
 
 /** The page telling how to embed the views in a site (`/v/embed`, EmbedHelp.tsx). */
 export const EMBED_HELP = "embed";
+/** The page telling how to ask the Mastodon bot (BotHelp.tsx). */
+export const BOT_HELP = "bot";
 
 /** The sources of the data of Transitous, to be linked by the sites using it (https://transitous.org/api/). */
 export const TRANSITOUS_SOURCES = "https://transitous.org/sources/";

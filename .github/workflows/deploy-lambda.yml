@@ -283,6 +283,10 @@ jobs:
           TF_VAR_mastodon_bots: ${{ vars.MASTODON_BOTS || '[]' }}
           # answers of a Mastodon bot to an account in an hour (docs/MASTODON-BOT.md)
           TF_VAR_mastodon_bot_requests_per_hour: ${{ vars.MASTODON_BOT_REQUESTS_PER_HOUR || 30 }}
+          # JSON list of the URLs of the Mastodon profiles of the bots, shown by the web app (page /v/bot)
+          TF_VAR_mastodon_bot_accounts: ${{ vars.MASTODON_BOT_ACCOUNTS || '[]' }}
+          # days after which the accounts of the bots delete their replies (set on Mastodon), told by the web app; 0: not told
+          TF_VAR_mastodon_bot_replies_kept_days: ${{ vars.MASTODON_BOT_REPLIES_KEPT_DAYS || 0 }}
         # read-only role: no state lock. The plan is shown in the summary of the run, to review the infra changes
         # there rather than in the logs (the sensitive values are redacted by Terraform)
         run: |

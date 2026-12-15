@@ -4,7 +4,8 @@ import "../zod-config";
 import { createRoot } from "react-dom/client";
 import { applyLanguage, loadLanguage, showLanguage } from "../i18n";
 import { applyTheme, showTheme } from "../theme";
-import { EMBED_HELP, Viewer } from "./Viewer";
+import { BOT_HELP, EMBED_HELP, Viewer } from "./Viewer";
+import { BotHelp } from "./BotHelp";
 import { EmbedHelp } from "./EmbedHelp";
 import { viewName } from "./views";
 import styles from "../styles.css?inline";
@@ -24,5 +25,6 @@ if (theme === "light" || theme === "dark") showTheme(theme);
 // a language not translated: the one of the browser
 if (!(await showLanguage(params.get("lang") ?? undefined))) await loadLanguage();
 
-// the page telling how to embed the views, else a view
-createRoot(document.getElementById("root")!).render(viewName(window.location) === EMBED_HELP ? <EmbedHelp /> : <Viewer />);
+// the pages telling how to embed the views and how to ask the bot, else a view
+const page = viewName(window.location);
+createRoot(document.getElementById("root")!).render(page === EMBED_HELP ? <EmbedHelp /> : page === BOT_HELP ? <BotHelp /> : <Viewer />);

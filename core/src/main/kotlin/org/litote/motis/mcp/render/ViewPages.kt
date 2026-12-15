@@ -88,6 +88,8 @@ class ViewPages(
             "rentals" to PageView("viewer.view.rentals", { it.placeName("place") }),
             // not a view: the page telling how to embed the views (web/src/viewer/EmbedHelp.tsx)
             "embed" to PageView("viewer.view.embed", { null }),
+            // the page telling how to ask the Mastodon bot (web/src/viewer/BotHelp.tsx)
+            "bot" to PageView("viewer.view.bot", { null }),
         )
 
     /** The page of [view] for the URL [parameters], served at [origin] (e.g. `https://errance.litote.org`). */

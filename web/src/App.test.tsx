@@ -80,6 +80,17 @@ describe("App", () => {
     expect(screen.getByText("Terms of use").getAttribute("href")).toBe("/terms.html");
   });
 
+  it("tells the Mastodon bot of the instance, linking the page telling how to ask it", async () => {
+    mocks.completeLogin.mockResolvedValue(false);
+    mocks.loadConfig.mockResolvedValue({ title: "Errance", bot: { accounts: ["https://mastodon.social/@errance"] } });
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "On Mastodon" })).toBeDefined();
+    // the address isolated, for the languages written from right to left
+    expect(screen.getByText("Mention \u2068@errance@mastodon.social\u2069 with", { exact: false })).toBeDefined();
+    expect(screen.getByRole("link", { name: "How to ask it" }).getAttribute("href")).toBe("/v/bot?lang=en");
+  });
+
   it("has a default name and no legal pages without configuration", async () => {
     mocks.completeLogin.mockResolvedValue(false);
     mocks.loadConfig.mockRejectedValue(new Error("config.json: HTTP 404"));

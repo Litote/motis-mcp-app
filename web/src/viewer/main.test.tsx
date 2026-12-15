@@ -10,8 +10,9 @@ vi.mock("../i18n", async (importOriginal) => ({
   loadLanguage: mocks.loadLanguage,
 }));
 vi.mock("../theme", async (importOriginal) => ({ ...(await importOriginal<typeof import("../theme")>()), showTheme: mocks.showTheme }));
-vi.mock("./Viewer", () => ({ EMBED_HELP: "embed", Viewer: () => "viewer" }));
+vi.mock("./Viewer", () => ({ EMBED_HELP: "embed", BOT_HELP: "bot", Viewer: () => "viewer" }));
 vi.mock("./EmbedHelp", () => ({ EmbedHelp: () => "embed help" }));
+vi.mock("./BotHelp", () => ({ BotHelp: () => "bot help" }));
 
 async function start(url: string) {
   vi.resetModules();
@@ -51,5 +52,13 @@ describe("viewer entry", () => {
 
     const element = mocks.render.mock.calls[0][0] as { type: () => string };
     expect(element.type()).toBe("embed help");
+  });
+
+  it("shows the page telling how to ask the Mastodon bot at /v/bot", async () => {
+    mocks.showLanguage.mockResolvedValue(true);
+    await start("/v/bot?lang=fr");
+
+    const element = mocks.render.mock.calls[0][0] as { type: () => string };
+    expect(element.type()).toBe("bot help");
   });
 });

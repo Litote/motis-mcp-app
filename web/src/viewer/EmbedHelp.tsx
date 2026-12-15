@@ -12,16 +12,19 @@ import { CopyButton, RESIZE_MESSAGE, pageUrl } from "./Viewer";
 import { VIEWS } from "./views";
 
 /**
- * The text of [key], its `{name}` placeholders replaced by the elements of [parts] (code, links…). Each piece is its own
- * key: a placeholder appears once in a text, and so does each text between two of them.
+ * The text of [key], its `{name}` placeholders replaced by the elements of [parts] (code, links…). Each piece is keyed by
+ * its text and its occurrence: the same text may come twice between placeholders (` و` in Arabic, `、` in Japanese).
  */
 export function rich(key: MessageKey, parts: Record<string, ReactNode>): ReactNode {
+  const seen = new Map<string, number>();
   return t(key)
     .split(/(\{\w+\})/)
     .filter((piece) => piece !== "")
     .map((piece) => {
       const name = /^\{(\w+)\}$/.exec(piece)?.[1];
-      return <Fragment key={piece}>{name && name in parts ? parts[name] : piece}</Fragment>;
+      const occurrence = (seen.get(piece) ?? 0) + 1;
+      seen.set(piece, occurrence);
+      return <Fragment key={`${piece}#${occurrence}`}>{name && name in parts ? parts[name] : piece}</Fragment>;
     });
 }
 
@@ -60,7 +63,7 @@ function argumentList(args: Argument[], more: boolean | undefined): ReactNode {
 }
 
 /** A block of code, with its copy button. */
-function CodeBlock({ text }: Readonly<{ text: string }>) {
+export function CodeBlock({ text }: Readonly<{ text: string }>) {
   return (
     <div className="embed-help-code">
       <pre>
@@ -68,6 +71,29 @@ function CodeBlock({ text }: Readonly<{ text: string }>) {
       </pre>
       <CopyButton text={text} label={t("embedHelp.copy")} />
     </div>
+  );
+}
+
+/** The header of a page of help: the name of the site, the views, the theme and the language. */
+export function HelpHeader({ site }: Readonly<{ site: string }>) {
+  return (
+    <header className="viewer-header">
+      <a className="viewer-home" href="/">
+        <img src="/logo.svg" alt="" width={28} height={28} />
+        <span>{site}</span>
+      </a>
+      <nav className="viewer-nav" aria-label={t("viewer.views")}>
+        {Object.entries(VIEWS)
+          .filter(([, definition]) => definition.listed)
+          .map(([key, definition]) => (
+            <a key={key} className="viewer-nav-link" href={pageUrl(key, new URLSearchParams())}>
+              {t(definition.title)}
+            </a>
+          ))}
+      </nav>
+      <ThemeButton />
+      <LanguagePicker />
+    </header>
   );
 }
 
@@ -106,23 +132,7 @@ export function EmbedHelp() {
 
   return (
     <div className="viewer embed-help">
-      <header className="viewer-header">
-        <a className="viewer-home" href="/">
-          <img src="/logo.svg" alt="" width={28} height={28} />
-          <span>{site}</span>
-        </a>
-        <nav className="viewer-nav" aria-label={t("viewer.views")}>
-          {Object.entries(VIEWS)
-            .filter(([, definition]) => definition.listed)
-            .map(([key, definition]) => (
-              <a key={key} className="viewer-nav-link" href={pageUrl(key, new URLSearchParams())}>
-                {t(definition.title)}
-              </a>
-            ))}
-        </nav>
-        <ThemeButton />
-        <LanguagePicker />
-      </header>
+      <HelpHeader site={site} />
       <main>
         <h1>{t("embedHelp.title", { site })}</h1>
         <p>{t("embedHelp.intro", { site })}</p>

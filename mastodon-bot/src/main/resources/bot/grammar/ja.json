@@ -15,7 +15,7 @@
   "spaced": false,
   "placeEndings": ["まで", "へ"],
   "messages": {
-    "help": "1行に1項目:駅名で発車時刻、二つの場所で経路、続けて日付や時刻、到着は A:\n東京\n大阪\n明日 8:00\n1行なら「東京。大阪 明日 8:00」「京都,A」「東京,D>大阪」。\n列車:/train 8414 Bordeaux、/train JILL Austerlitz\n画像なし:,T または /text",
+    "help": "1行に1項目:駅名で発車時刻、二つの場所で経路、続けて日付や時刻、到着は A:\n東京\n大阪\n明日 8:00\n1行なら「東京。大阪 明日 8:00」「京都,A」「東京,D>大阪」。\n列車:/train 8414 Bordeaux、/train JILL Austerlitz",
     "departures": "発車 · {stop}",
     "arrivals": "到着 · {stop}",
     "journey": "{from} → {to}",

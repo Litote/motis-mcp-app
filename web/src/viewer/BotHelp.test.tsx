@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { showLanguage } from "../i18n";
+
+const mocks = vi.hoisted(() => ({ loadConfig: vi.fn() }));
+
+vi.mock("../config", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config")>()),
+  loadConfig: mocks.loadConfig,
+}));
+
+const { BotHelp } = await import("./BotHelp");
+
+const CONFIG = {
+  title: "Errance",
+  legalPages: true,
+  bot: { accounts: ["https://mastodon.social/@errance"], requestsPerHour: 30, repliesKeptDays: 7 },
+};
+
+beforeEach(() => {
+  mocks.loadConfig.mockResolvedValue(CONFIG);
+  window.history.replaceState(null, "", "/v/bot");
+});
+
+afterEach(async () => {
+  cleanup();
+  await showLanguage("en");
+});
+
+describe("BotHelp", () => {
+  it("tells how to ask the bot of the instance, mentioned in the examples, in the language of the page", async () => {
+    await showLanguage("fr");
+    const { container } = render(<BotHelp />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Errance sur Mastodon" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "@errance@mastodon.social" }).getAttribute("href")).toBe("https://mastodon.social/@errance");
+    const blocks = [...container.querySelectorAll("pre")].map((pre) => pre.textContent ?? "");
+    expect(blocks[0]).toBe("@errance@mastodon.social Paris\nAvignon\ndemain 8h");
+    expect(blocks[1]).toBe(
+      "@errance@mastodon.social départs Montparnasse ligne 4 vers Gare du Nord\n@errance@mastodon.social de Lille à Paris demain 8h",
+    );
+    expect(screen.getByText("30 réponses par heure", { exact: false })).toBeDefined();
+    expect(screen.getByText("Ses réponses sont supprimées au bout de 7 jours.", { exact: false })).toBeDefined();
+    expect(screen.getByRole("link", { name: "politique de confidentialité" }).getAttribute("href")).toBe("/privacy.html#bot-fr");
+    await waitFor(() => expect(document.title).toBe("Bot Mastodon — Errance"));
+  });
+
+  it("lists the requests on one line with what they answer, the words of the language in them", async () => {
+    render(<BotHelp />);
+
+    await screen.findByRole("link", { name: "@errance@mastodon.social" });
+    const rows = screen.getAllByRole("row").map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
+    expect(rows).toContainEqual(["Paris Gare de Lyon.Avignon tomorrow 8am", "The journeys from that time"]);
+    expect(rows).toContainEqual(["Montparnasse,D 4>Gare du Nord", "The departures of line 4 towards Gare du Nord"]);
+    expect(rows).toContainEqual(["/text", "From now on, all your replies without image"]);
+    expect(rows).toContainEqual(["Paris.Avignon <6pm", "The journeys arriving before that time"]);
+  });
+
+  it("shows a text whose words between two codes repeat, without the error of a duplicate key", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await showLanguage("ar");
+    render(<BotHelp />);
+
+    await screen.findByRole("link", { name: "@errance@mastodon.social" });
+    expect(screen.getByText(",T", { selector: "li code" }).parentElement?.textContent).toContain(" و");
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("mentions a placeholder and leaves out the count and the policy without configuration", async () => {
+    mocks.loadConfig.mockRejectedValue(new Error("config.json: HTTP 404"));
+    const { container } = render(<BotHelp />);
+
+    await waitFor(() => expect(mocks.loadConfig).toHaveBeenCalled());
+    expect(container.querySelector("pre")?.textContent).toBe("@bot Paris\nAvignon\ntomorrow 8am");
+    expect(screen.getByText("A limited number of replies an hour", { exact: false })).toBeDefined();
+    expect(screen.queryByRole("link", { name: "privacy policy" })).toBeNull();
+    expect(screen.queryByText("Its replies are deleted", { exact: false })).toBeNull();
+  });
+});

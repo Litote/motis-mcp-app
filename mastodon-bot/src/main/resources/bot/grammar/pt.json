@@ -16,7 +16,7 @@
   "towards": ["direção", "sentido", "para"],
   "help": ["ajuda", "help", "?"],
   "messages": {
-    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto amanhã 8:00», «Lisboa Oriente,A», «Lisboa Oriente,D>Porto».\nNuma frase: «Lisboa Oriente linha 1 direção Porto» («para» sozinho: uma viagem).\nUm comboio: /train 8414 Bordeaux, /train JILL Austerlitz\nSem imagem: ,T ou /text",
+    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto amanhã 8:00», «Lisboa Oriente,A», «Lisboa Oriente,D>Porto».\nNuma frase: «Lisboa Oriente linha 1 direção Porto» («para» sozinho: uma viagem).\nUm comboio: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Partidas · {stop}",
     "arrivals": "Chegadas · {stop}",
     "journey": "{from} → {to}",

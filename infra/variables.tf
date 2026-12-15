@@ -213,6 +213,23 @@ variable "mastodon_bot_requests_per_hour" {
   default     = 30
 }
 
+variable "mastodon_bot_accounts" {
+  description = "URLs of the Mastodon profiles of the bots (https://mastodon.social/@errance), shown by the web app on the page telling how to ask them (/v/bot) and on its home page. Empty: no bot shown."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for url in var.mastodon_bot_accounts : can(regex("^https://[^/\\s]+/@[\\w.-]+/?$", url))])
+    error_message = "A bot account is the URL of its Mastodon profile, e.g. https://mastodon.social/@errance."
+  }
+}
+
+variable "mastodon_bot_replies_kept_days" {
+  description = "Days after which the Mastodon accounts of the bots delete their replies (automated post deletion, set in their profile on Mastodon), told by the web app. 0: not told."
+  type        = number
+  default     = 0
+}
+
 variable "mastodon_bot_images_per_30_minutes" {
   description = "Images posted by a Mastodon bot in 30 minutes, all its replies together, beyond which it replies with text: under the limit of media uploads of its server (30 in 30 minutes by default on Mastodon)."
   type        = number
