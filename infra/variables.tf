@@ -210,7 +210,7 @@ variable "mastodon_bots" {
 variable "mastodon_bot_requests_per_hour" {
   description = "Answers of a Mastodon bot to an account in an hour: beyond, a notice once, then nothing until the next hour (bot.tf)."
   type        = number
-  default     = 5
+  default     = 30
 }
 
 variable "mastodon_bot_images_per_30_minutes" {
