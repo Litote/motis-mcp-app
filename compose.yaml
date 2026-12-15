@@ -5,6 +5,7 @@
 #   web chat:   http://localhost:8080 (view sandbox on http://localhost:8081), views without an assistant on
 #               http://localhost:8080/v/departures?stop=… (docs/EMBED.md)
 #   MCP server: http://localhost:3001/mcp (Claude Code, MCP Inspector, basic-host…)
+#   Mastodon bot: pushed to ${APP_ORIGIN}/bot/push/<id>, public in HTTPS (docs/MASTODON-BOT.md, "In Docker")
 #
 # Settings in .env (see .env.sample): MOTIS_APP_CONTACT is required with Transitous (default MOTIS server).
 
@@ -32,6 +33,12 @@ services:
       MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-}
       MOTIS_SNCF_REALTIME: ${MOTIS_SNCF_REALTIME:-}
       MOTIS_REPAIR_SHAPES: ${MOTIS_REPAIR_SHAPES:-}
+      # the Mastodon bots, configured in the volume bots by "docker compose run --rm -e MASTODON_TOKEN mcp enroll …"
+      MOTIS_BOT_REQUESTS_PER_HOUR: ${MOTIS_BOT_REQUESTS_PER_HOUR:-}
+      MOTIS_BOT_IMAGES_PER_30_MINUTES: ${MOTIS_BOT_IMAGES_PER_30_MINUTES:-}
+      MOTIS_BOT_TIME_ZONE: ${MOTIS_BOT_TIME_ZONE:-}
+    volumes:
+      - bots:/var/lib/motis-bots
     ports:
       - "127.0.0.1:3001:3001"
     restart: unless-stopped
@@ -47,6 +54,8 @@ services:
       # name of the instance, the same as the one of the MCP server
       APP_TITLE: ${MOTIS_APP_TITLE:-MOTIS explorer}
       LEGAL_PAGES: ${WEB_LEGAL_PAGES:-false}
+      # the bots shown by the home page and /v/bot: {"accounts": ["https://mastodon.example/@bot"], "requestsPerHour": 30}
+      BOT: ${WEB_BOT:-null}
       # MCP server as seen by the web container: pages /v and images /img of the chat origin
       MCP_UPSTREAM: http://mcp:3001
     ports:
@@ -55,3 +64,6 @@ services:
     depends_on:
       - mcp
     restart: unless-stopped
+
+volumes:
+  bots:

@@ -71,6 +71,14 @@ server {
         proxy_pass       $mcp_upstream;
     }
 
+    # the Web Push requests of the Mastodon servers to their bots (docs/MASTODON-BOT.md): a notification id, encrypted
+    location /bot/push/ {
+        limit_except POST { deny all; }
+        client_max_body_size 8k;
+        set              $mcp_upstream ${MCP_UPSTREAM};
+        proxy_pass       $mcp_upstream;
+    }
+
     location = /config.json {
         alias      /etc/nginx/conf.d/web/config.json;
         add_header Cache-Control no-cache;

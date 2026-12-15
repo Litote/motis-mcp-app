@@ -42,6 +42,8 @@ The variables are read from `.env` (see `.env.sample`):
 | `MCP_UPSTREAM` (web image)                                       | `http://mcp:3001`           | MCP server as seen by the web container: the pages `/v` and images `/img` of the chat origin ([views without an assistant](EMBED.md)); its host is resolved by the DNS of the container, not `/etc/hosts` (`extra_hosts`, `localhost`): use an IP address for those |
 | `MOTIS_APP_TITLE`                                                | `MOTIS explorer`            | also the name of the instance in the web chat (`APP_TITLE` of its image) |
 | `WEB_LEGAL_PAGES`                                                | `false`                     | links of the chat to `privacy.html` and `terms.html` (`LEGAL_PAGES` of its image): those of errance.litote.org, to rewrite before, like those of the MCP apps (`apps/privacy.html`, `apps/terms.html`) |
+| `MOTIS_BOT_REQUESTS_PER_HOUR`, `MOTIS_BOT_IMAGES_PER_30_MINUTES`, `MOTIS_BOT_TIME_ZONE` | `30`, `25`, `Europe/Paris` | the [Mastodon bot](MASTODON-BOT.md#in-docker), once enrolled |
+| `WEB_BOT`                                                        | `null`                      | the bot shown by the home page and `/v/bot` (`BOT` of the web image, JSON): `{"accounts": ["https://mastodon.example/@bot"], "requestsPerHour": 30}` |
 
 ### Your own MOTIS server
 
@@ -68,12 +70,13 @@ internet access (the map tiles stay external, see `MOTIS_TILE_URL`); otherwise T
   `SANDBOX_ORIGIN`.
 - **pages `/v` and images `/img`** ([views without an assistant](EMBED.md)): proxied to the MCP server at
   `MCP_UPSTREAM` (resolved by the DNS of the container), with their own CSP: embeddable by any site, no model called.
+- **pushes of the [Mastodon bots](MASTODON-BOT.md#in-docker)** (`POST /bot/push/<id>`): proxied to the MCP server too.
 - **CSP of the sandbox**: built per view from the `csp` query parameter by [njs](https://nginx.org/en/docs/njs/), with
   `web/sandbox-csp.cjs`, the code of the CloudFront Function and of the Vite dev server (`web/nginx/sandbox-csp.njs.js`
   is appended to it when the image is built).
 - **`config.json`**: rendered from `MCP_URL`, `APP_ORIGIN`, `SANDBOX_ORIGIN`, `APP_TITLE` (name of the instance, default
-  `MOTIS explorer`, without double quote) and `LEGAL_PAGES` (`true` or `false`, default `false`) when the container
-  starts (templates of the official nginx image, `web/nginx/templates`).
+  `MOTIS explorer`, without double quote), `LEGAL_PAGES` (`true` or `false`, default `false`) and `BOT` (the Mastodon
+  bots, JSON, default `null`) when the container starts (templates of the official nginx image, `web/nginx/templates`).
 
 ```bash
 docker build -t motis-mcp-app-web web

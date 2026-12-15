@@ -8,6 +8,7 @@ import org.litote.mastodon.ktor.sdk.send.SendSdk
 import org.litote.motis.mastodon.BotConfig
 import org.litote.motis.mastodon.BotConfig.Companion.toJson
 import org.litote.motis.mastodon.BotResponder
+import org.litote.motis.mastodon.EnrolledBot
 import org.litote.motis.mastodon.InMemoryBotStore
 import org.litote.motis.mastodon.MastodonBot
 import org.litote.motis.mastodon.MockMastodon

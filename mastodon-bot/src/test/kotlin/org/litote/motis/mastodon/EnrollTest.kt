@@ -48,6 +48,28 @@ class EnrollTest {
         }
 
     @Test
+    fun `without output, the configuration is written in the directory given, followed by the next step given`() =
+        runBlocking {
+            val dir = createTempDirectory("enroll")
+            try {
+                val out = ByteArrayOutputStream()
+                val args = listOf("--bot", "errance", "--server", "example.social", "--endpoint", config.endpoint)
+
+                val code =
+                    enrollCommand(args, "token", PrintStream(out), PrintStream(ByteArrayOutputStream()), dir.toFile(), { id, _ -> "restart $id" }) { _, _, _, _ ->
+                        config
+                    }
+
+                assertEquals(0, code)
+                assertEquals(config, BotConfig.parse(dir.resolve("bot-errance.json").readText()))
+                assertContains(out.toString(), "restart errance")
+            } finally {
+                @OptIn(kotlin.io.path.ExperimentalPathApi::class)
+                dir.deleteRecursively()
+            }
+        }
+
+    @Test
     fun `the command without its options or its token tells how to use it`() =
         runBlocking {
             val args = listOf("--bot", "errance", "--server", "example.social", "--endpoint", config.endpoint)
