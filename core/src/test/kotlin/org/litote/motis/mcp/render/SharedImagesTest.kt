@@ -285,6 +285,8 @@ class SharedImagesTest {
                 "6633 Lyon Perrache\n21:00 Paris Gare de Lyon Hall 1 - 2\n22:23 Le Creusot-TGV\n22:44 Mâcon Loché TGV\n23:16 Lyon Part Dieu\n23:24 Lyon Perrache",
                 attachment.text,
             )
+            // shorter: from the station where it was asked (Lyon Part Dieu), where the train goes
+            assertEquals("6633 Lyon Perrache\n23:16 Lyon Part Dieu\n23:24 Lyon Perrache", attachment.short)
             assertEquals("20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392", attachment.link?.get("tripId"))
             assertEquals("Europe/Paris", attachment.zone?.id)
             assertEquals(attachment.text, images().answer("trip", "txt", parameters).text)

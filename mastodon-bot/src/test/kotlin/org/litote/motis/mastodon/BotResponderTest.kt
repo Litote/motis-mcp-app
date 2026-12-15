@@ -240,4 +240,19 @@ class BotResponderTest {
             val notFound = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place", notFound = "Bordo") }
             assertEquals(BotReply("Je n'ai pas trouvé « Bordo » : vérifiez son nom."), notFound.reply(BotQuery.Train("8414", "Bordo"), fr))
         }
+
+    @Test
+    fun `a trip too long for a post starts at the station where it was asked, a trip that fits is whole`() =
+        runBlocking {
+            val stops = (0 until 30).map { "17:%02d Arrêt numéro $it voie 1".format(it) }
+            val text = (listOf("JILL Juvisy") + stops).joinToString("\n")
+            val short = (listOf("JILL Juvisy") + stops.drop(25)).joinToString("\n")
+            val tripId = Parameters.build { append("tripId", "rer") }
+            val link = "https://errance.example.org/v/trip?tripId=rer&lang=fr&embed=1"
+            val long = responder { _, _ -> Attachment.Text(text, ZoneId.of("Europe/Paris"), tripId, short = short) }.reply(BotQuery.Train("JILL", "Austerlitz"), fr)
+            assertEquals(BotReply("$short\n$link"), long)
+            val whole = "JILL Juvisy\n17:00 Versailles\n17:30 Austerlitz voie E\n17:52 Juvisy"
+            val fits = responder { _, _ -> Attachment.Text(whole, ZoneId.of("Europe/Paris"), tripId, short = "JILL Juvisy\n17:30 Austerlitz voie E\n17:52 Juvisy") }
+            assertEquals(BotReply("$whole\n$link"), fits.reply(BotQuery.Train("JILL", "Austerlitz"), fr))
+        }
 }

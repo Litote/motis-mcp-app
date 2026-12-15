@@ -908,6 +908,8 @@ class MotisToolsTest {
             val tripId = "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392"
             assertEquals(tripId, trip.tripId)
             assertNull(trip.otherTrains)
+            // asked at Lyon Part Dieu, its fourth stop
+            assertEquals(3, trip.atStop)
             assertEquals(tripId, motis.request("/api/v6/trip").url.parameters["tripId"])
             // the trains of the whole station, from two hours before the time asked, for 8 hours
             val stopTimes = motis.request("/api/v6/stoptimes").url.parameters

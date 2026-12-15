@@ -20,14 +20,27 @@ import java.time.Instant
 class TripText(private val result: TripResult, private val messages: Messages) {
     private val legs = result.itinerary.legs.filter { it.tripId != null }
 
-    fun text(): String =
-        buildString {
-            append(title())
-            legs.forEach { leg ->
-                val stops = listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to
-                stops.forEachIndexed { i, stop -> append('\n').append(stopLine(stop, last = i == stops.lastIndex, leg.realTime)) }
-            }
+    /** The lines of the stops, in the order of the trip. */
+    private val stopLines: List<String> =
+        legs.flatMap { leg ->
+            val stops = listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to
+            stops.mapIndexed { i, stop -> stopLine(stop, last = i == stops.lastIndex, leg.realTime) }
         }
+
+    /** The title and all the stops. */
+    fun text(): String = text(stopLines)
+
+    /**
+     * The title and the stops from the one where the train was asked ([TripResult.atStop]), for a text too long for its
+     * place (a post): the stops after it, where the train goes; null when the train was asked at its first stop, or at
+     * its last one (where it ends: the stops before it are where it comes from), or by its trip.
+     */
+    fun fromAskedStop(): String? {
+        val at = result.atStop?.takeIf { it in 1 until stopLines.lastIndex } ?: return null
+        return text(stopLines.drop(at))
+    }
+
+    private fun text(lines: List<String>): String = (listOf(title()) + lines).joinToString("\n")
 
     /** The number of the train (its line without one) and its terminus. */
     private fun title(): String {

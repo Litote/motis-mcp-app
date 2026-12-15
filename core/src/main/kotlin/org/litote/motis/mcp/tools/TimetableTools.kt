@@ -421,19 +421,26 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
                 val own = gateway.trip(tripId, language).toDto()
                 twin?.await()?.let { own.withRealTimeOf(it) } ?: own
             }
-        val trip = TripResult(tripId = tripId, itinerary = merged.withStops(), otherTrains = found?.others?.takeIf { it.isNotEmpty() })
+        val itinerary = merged.withStops()
+        val trip =
+            TripResult(
+                tripId = tripId,
+                itinerary = itinerary,
+                otherTrains = found?.others?.takeIf { it.isNotEmpty() },
+                atStop = found?.let { itinerary.stopAt(it.stopTime.scheduledTime ?: it.stopTime.time) },
+            )
         val result = (LocalizedNames.of(language)?.trip(trip) ?: trip).withAlerts().withTrains()
-        val itinerary = result.itinerary
+        val tripItinerary = result.itinerary
         val summary =
             buildString {
-                appendLine(itinerary.describe())
-                itinerary.legs.filter { it.tripId != null }.forEach { leg ->
+                appendLine(tripItinerary.describe())
+                tripItinerary.legs.filter { it.tripId != null }.forEach { leg ->
                     val stops = listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to
                     stops.forEach { s -> appendLine(s.tripStopLine(leg.realTime)) }
                 }
                 appendAlerts(result.alerts)
                 result.otherTrains?.let { others ->
-                    val tz = itinerary.legs.firstOrNull()?.from?.tz
+                    val tz = tripItinerary.legs.firstOrNull()?.from?.tz
                     appendLine("Other trains of this number at the stop: " + others.joinToString { "${hhmm(it.time, tz)} ${it.line} to ${it.headsign} (${it.agency}, tripId=\"${it.tripId}\")" })
                 }
             }.trimEnd()
@@ -451,4 +458,15 @@ private suspend fun findTrain(gateway: MotisGateway, args: Args, language: List<
     // a time without offset is in the time zone of the stop
     val time = args.instant("time") { stop.tz ?: gateway.stop(stop.id)?.tz }
     return findTrain(gateway, number, stop, time, language)
+}
+
+/**
+ * The index of the stop of this trip at [time] (the scheduled time of the train at the stop where it was asked), among
+ * the stops of its legs (see [TripResult.atStop]); null when none.
+ */
+private fun ItineraryDto.stopAt(time: String?): Int? {
+    fun instant(value: String?) = value?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    val at = instant(time) ?: return null
+    val stops = legs.filter { it.tripId != null }.flatMap { leg -> listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to }
+    return stops.indexOfFirst { stop -> listOf(stop.scheduledDeparture, stop.scheduledArrival).any { instant(it) == at } }.takeIf { it >= 0 }
 }

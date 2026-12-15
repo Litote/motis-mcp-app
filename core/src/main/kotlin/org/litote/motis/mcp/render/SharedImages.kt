@@ -126,8 +126,11 @@ class SharedImages(
         val otherTrains: (CallToolResult) -> List<OtherTrainDto> = { emptyList() },
     )
 
-    /** A result shown as text only (e.g. the stops of a trip): it has no image. */
-    private class TextOnly(private val text: String) : SharedImage {
+    /**
+     * A result shown as text only (e.g. the stops of a trip): it has no image; [short], its shorter text for a place too
+     * small for it (see [Attachment.Text.short]).
+     */
+    private class TextOnly(private val text: String, val short: String? = null) : SharedImage {
         override fun svg(): Svg = throw UnsupportedOperationException("a text only")
 
         override fun altText(): String = text
@@ -254,7 +257,7 @@ class SharedImages(
                     localTime = true,
                     textOnly = true,
                     zone = { TripText.zone(trip(it)) },
-                    image = { d -> TextOnly(TripText(trip(d.result), d.messages).text()) },
+                    image = { d -> TripText(trip(d.result), d.messages).let { TextOnly(it.text(), it.fromAskedStop()) } },
                     link = { result -> Parameters.build { append("tripId", trip(result).tripId) } },
                     otherTrains = { trip(it).otherTrains.orEmpty() },
                     arguments = { parameters, _, messages, at ->
@@ -362,13 +365,14 @@ class SharedImages(
          * A result that cannot be drawn (no resvg, or names in letters the fonts do not have, or a view of a text only):
          * its text alternative; [link], the parameters of the page of the view showing this result, when the URL asked
          * it otherwise (a train by its number: its trip); [otherTrains], the other trains of the number of a trip asked
-         * by its number.
+         * by its number; [short], a shorter text when [text] does not fit (a trip from the station where it was asked).
          */
         class Text(
             override val text: String,
             override val zone: ZoneId? = null,
             val link: Parameters? = null,
             val otherTrains: List<OtherTrainDto> = emptyList(),
+            val short: String? = null,
         ) : Attachment
 
         /**
@@ -468,7 +472,7 @@ class SharedImages(
         val text = image.altText()
         val zone = zoneOf(shared.zone(drawn.result))
         shared.unmatched(drawn.result)?.let { return Attachment.NoMatch(it, text, zone) }
-        if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result))
+        if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result), (image as? TextOnly)?.short)
         if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
         return rasterize(view, image)?.let { Attachment.Image(it, text, zone) } ?: Attachment.Text(text, zone)
     }

@@ -182,8 +182,14 @@ class BotResponder(
                 BotReply(text(heading, link, firstResult(attachment.text)), attachment.png, attachment.text, text(heading, link, attachment.text)) to null
             }
             // the link of the result itself, when the request asked it otherwise (a train by its number: its trip)
-            is SharedImages.Attachment.Text ->
-                BotReply(text(title ?: attachment.text.lineSequence().first(), attachment.link?.let(::link) ?: link, attachment.text, footer(attachment))) to null
+            is SharedImages.Attachment.Text -> {
+                val heading = title ?: attachment.text.lineSequence().first()
+                val textLink = attachment.link?.let(::link) ?: link
+                val footerText = footer(attachment)
+                // too long for a post: its shorter text if any (a trip from the station where it was asked)
+                val result = attachment.short?.takeUnless { fits(heading, textLink, attachment.text, footerText) } ?: attachment.text
+                BotReply(text(heading, textLink, result, footerText)) to null
+            }
             is SharedImages.Attachment.Failure ->
                 failure(attachment, messages, notFound) to attachment.status
         }
@@ -224,11 +230,23 @@ class BotResponder(
      * any, and the link.
      */
     private fun text(title: String, link: String?, result: String? = null, footer: String? = null): String {
-        val footerText = footer?.let { cut(it, MAX_TEXT / 2) }
-        val budget = MAX_TEXT - title.length - (link?.let { LINK_LENGTH + 2 } ?: 0) - (footerText?.let { it.length + 1 } ?: 0) - 2
-        val body = result?.lines()?.drop(1)?.joinToString("\n")?.let { cut(it, budget) }?.takeIf { it.isNotBlank() }
+        val footerText = footer?.let(::footerText)
+        val body = result?.let(::body)?.let { cut(it, budget(title, link, footerText)) }?.takeIf { it.isNotBlank() }
         return listOfNotNull(title, body, footerText, link).joinToString("\n")
     }
+
+    /** True when the [result] fits in a post with its title, link and footer, without being cut (see [text]). */
+    private fun fits(title: String, link: String?, result: String, footer: String?): Boolean =
+        body(result).length <= budget(title, link, footer?.let(::footerText))
+
+    /** The result as text without its heading: its first line, replaced by the title. */
+    private fun body(result: String): String = result.lines().drop(1).joinToString("\n")
+
+    private fun footerText(footer: String): String = cut(footer, MAX_TEXT / 2)
+
+    /** The characters left for the result in a post, after the title, the link and the footer. */
+    private fun budget(title: String, link: String?, footerText: String?): Int =
+        MAX_TEXT - title.length - (link?.let { LINK_LENGTH + 2 } ?: 0) - (footerText?.let { it.length + 1 } ?: 0) - 2
 
     private fun cut(text: String, length: Int): String =
         if (text.length <= length) text else text.take(maxOf(0, length - 1)).substringBeforeLast('\n').ifEmpty { text.take(maxOf(0, length - 1)) } + "…"

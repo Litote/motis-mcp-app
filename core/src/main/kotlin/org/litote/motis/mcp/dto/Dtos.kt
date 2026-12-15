@@ -338,6 +338,11 @@ data class TripResult(
     val alerts: List<AlertDto>? = null,
     /** The trip asked by its train number at a stop: the other trains of this number there (see [OtherTrainDto]). */
     val otherTrains: List<OtherTrainDto>? = null,
+    /**
+     * The trip asked by its train number at a stop: the index of this stop among the stops of its legs (their first,
+     * intermediate and last stops, in order).
+     */
+    val atStop: Int? = null,
 ) {
     fun legPolylines(): LegPolylines = LegPolylines(itinerary = itinerary.legPolylines())
 }
