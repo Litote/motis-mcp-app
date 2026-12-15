@@ -268,6 +268,9 @@ class SharedImagesTest {
             val failure = images(nowhere).attachment("departures", parameters("stop" to "Nowhere"))
             assertTrue(failure is SharedImages.Attachment.Failure, failure.toString())
             assertEquals(HttpStatusCode.NotFound, failure.status)
+            // the place not found, to tell it in the language of the reader
+            assertEquals("Nowhere", failure.notFound)
+            assertNull(failure.ambiguous)
             assertEquals(HttpStatusCode.NotFound, (images().attachment("unknown", parameters) as SharedImages.Attachment.Failure).status)
         }
 

@@ -17,7 +17,8 @@
     "departures": "출발 · {stop}",
     "arrivals": "도착 · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "답변하지 못했습니다: {message}",
+    "notFound": "'{place}'을(를) 찾지 못했습니다. 이름을 확인해 주세요.",
+    "failed": "이 요청에 답할 수 없었습니다.",
     "ambiguous": "'{place}'에 해당하는 장소가 여러 곳입니다. 어느 곳인지 지정해 주세요:\n{candidates}",
     "error": "죄송합니다. 지금은 답변할 수 없습니다. 나중에 다시 시도해 주세요.",
     "tooMany": "요청이 너무 많습니다. 1시간 후에 다시 시도해 주세요."

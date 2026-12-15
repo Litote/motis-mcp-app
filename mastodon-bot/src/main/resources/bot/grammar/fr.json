@@ -18,7 +18,8 @@
     "departures": "Départs · {stop}",
     "arrivals": "Arrivées · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "Je n'ai pas pu répondre : {message}",
+    "notFound": "Je n'ai pas trouvé « {place} » : vérifiez son nom.",
+    "failed": "Je n'ai pas pu répondre à cette demande.",
     "ambiguous": "« {place} » désigne plusieurs lieux, précisez lequel :\n{candidates}",
     "error": "Désolé, je n'ai pas pu répondre pour l'instant. Réessayez plus tard.",
     "tooMany": "Trop de demandes pour l'instant : réessayez dans une heure."

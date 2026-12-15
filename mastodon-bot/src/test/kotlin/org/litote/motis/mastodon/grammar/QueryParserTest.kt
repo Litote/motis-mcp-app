@@ -154,7 +154,9 @@ class QueryParserTest {
             val lexicon = Lexicon.of(language)!!
             assertTrue(lexicon.messages.help.contains(",A"), language)
             assertTrue("{stop}" in lexicon.messages.departures && "{stop}" in lexicon.messages.arrivals, language)
-            assertTrue("{from}" in lexicon.messages.journey && "{to}" in lexicon.messages.journey && "{message}" in lexicon.messages.notFound, language)
+            assertTrue("{from}" in lexicon.messages.journey && "{to}" in lexicon.messages.journey, language)
+            assertTrue("{place}" in lexicon.messages.notFound && "{place}" in lexicon.messages.ambiguous && "{candidates}" in lexicon.messages.ambiguous, language)
+            assertTrue(lexicon.messages.failed.isNotBlank(), language)
         }
     }
 

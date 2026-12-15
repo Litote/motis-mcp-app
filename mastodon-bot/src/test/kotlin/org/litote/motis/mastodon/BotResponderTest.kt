@@ -127,8 +127,11 @@ class BotResponderTest {
     fun `a place alone found neither as a stop nor as a journey is answered with the failure of the stop`() =
         runBlocking {
             val query = BotQuery.Departures("Gare Nulle", journeys = listOf(Route("Gare", "Nulle")))
-            val reply = responder { view, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for '$view'") }.reply(query, fr)
-            assertEquals(BotReply("Je n'ai pas pu répondre : No place found for 'departures'"), reply)
+            val reply =
+                responder { view, parameters ->
+                    Attachment.Failure(HttpStatusCode.NotFound, "No place found", notFound = if (view == "departures") parameters["stop"] else parameters["from"])
+                }.reply(query, fr)
+            assertEquals(BotReply("Je n'ai pas trouvé « Gare Nulle » : vérifiez son nom."), reply)
             // a failure of the server: no journey asked
             asked.clear()
             responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(query, fr)
@@ -156,9 +159,15 @@ class BotResponderTest {
     fun `places never found, a failure of the server, and the help`() =
         runBlocking {
             val notFound =
-                responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for 'Nowhere'") }
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for \"Nowhere\"", notFound = "Nowhere") }
                     .reply(BotQuery.Journey(listOf(Route("Lille", "Nowhere"))), fr)
-            assertEquals(BotReply("Je n'ai pas pu répondre : No place found for 'Nowhere'"), notFound)
+            assertEquals(BotReply("Je n'ai pas trouvé « Nowhere » : vérifiez son nom."), notFound)
+            // another error of the request, written for a model in English: not shown
+            val invalid = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadRequest, "Invalid argument: 'time'") }.reply(BotQuery.Departures("Lyon"), fr)
+            assertEquals(BotReply("Je n'ai pas pu répondre à cette demande."), invalid)
+            val english = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for \"Nowhere\"", notFound = "Nowhere") }
+                .reply(BotQuery.Departures("Nowhere"), Lexicon.of("en")!!)
+            assertEquals(BotReply("I could not find “Nowhere”: check its name."), english)
             val failure = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(BotQuery.Departures("Lyon"), fr)
             assertEquals(BotReply(fr.messages.error), failure)
             assertEquals(BotReply(fr.messages.help), responder { _, _ -> error("not called") }.reply(BotQuery.Help, fr))

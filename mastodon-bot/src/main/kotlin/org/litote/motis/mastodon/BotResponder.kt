@@ -1,5 +1,6 @@
 package org.litote.motis.mastodon
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.formUrlEncode
@@ -11,6 +12,8 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+private val logger = KotlinLogging.logger {}
 
 /** The image and its text alternative of a result (see [SharedImages.attachment]). */
 fun interface Renderer {
@@ -126,13 +129,26 @@ class BotResponder(
             is SharedImages.Attachment.Image -> BotReply(text(title, link, firstResult(attachment.text)), attachment.png, attachment.text, text(title, link, attachment.text)) to null
             is SharedImages.Attachment.Text -> BotReply(text(title, link, attachment.text)) to null
             is SharedImages.Attachment.Failure ->
-                when (attachment.status) {
-                    // the candidates by their name and area, in the language of the reader (not the error of the tool)
-                    HttpStatusCode.BadRequest if attachment.ambiguous != null -> BotReply(ambiguous(attachment.ambiguous!!, messages)) to attachment.status
-                    HttpStatusCode.NotFound, HttpStatusCode.BadRequest ->
-                        BotReply(messages.format(messages.notFound, "message" to attachment.text.take(MAX_ERROR))) to attachment.status
-                    else -> BotReply(messages.error) to attachment.status
-                }
+                failure(attachment, messages) to attachment.status
+        }
+    }
+
+    /**
+     * The reply to a failure, in the language of the reader: the error of the tool, written for a model in English,
+     * only logged.
+     */
+    private fun failure(failure: SharedImages.Attachment.Failure, messages: Lexicon.Messages): BotReply {
+        val ambiguous = failure.ambiguous
+        val notFound = failure.notFound
+        return when {
+            // the candidates by their name and area
+            ambiguous != null -> BotReply(ambiguous(ambiguous, messages))
+            notFound != null -> BotReply(messages.format(messages.notFound, "place" to notFound.take(MAX_PLACE)))
+            failure.status == HttpStatusCode.NotFound || failure.status == HttpStatusCode.BadRequest -> {
+                logger.warn { "Request not answered (${failure.status.value}): ${failure.text}" }
+                BotReply(messages.failed)
+            }
+            else -> BotReply(messages.error)
         }
     }
 
@@ -179,6 +195,7 @@ class BotResponder(
         /** What Mastodon counts for a link, whatever its length. */
         private const val LINK_LENGTH = 23
 
-        private const val MAX_ERROR = 200
+        /** Characters of a place written in a reply. */
+        private const val MAX_PLACE = 100
     }
 }

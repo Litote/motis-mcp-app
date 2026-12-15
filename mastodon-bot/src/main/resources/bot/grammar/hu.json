@@ -15,7 +15,8 @@
     "departures": "Indulások · {stop}",
     "arrivals": "Érkezések · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "Nem tudtam válaszolni: {message}",
+    "notFound": "Nem találtam: „{place}”. Ellenőrizze a nevet.",
+    "failed": "Erre a kérésre nem tudtam válaszolni.",
     "ambiguous": "„{place}” több helyre is illik, pontosítsa, melyikre:\n{candidates}",
     "error": "Sajnálom, most nem tudtam válaszolni. Próbáld újra később.",
     "tooMany": "Túl sok kérés: próbáld újra egy óra múlva."

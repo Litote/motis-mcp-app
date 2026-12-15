@@ -17,7 +17,8 @@
     "departures": "発車 · {stop}",
     "arrivals": "到着 · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "お答えできませんでした: {message}",
+    "notFound": "「{place}」が見つかりませんでした。名前を確認してください。",
+    "failed": "このリクエストには回答できませんでした。",
     "ambiguous": "「{place}」に該当する場所が複数あります。どれか指定してください：\n{candidates}",
     "error": "申し訳ありません、ただいまお答えできません。後でもう一度お試しください。",
     "tooMany": "リクエストが多すぎます。1時間後にもう一度お試しください。"
