@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.realtime
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -19,7 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Feed loaded at most once a [ttl], then served stale for [staleFor] while it is loaded again in the background: once
@@ -65,15 +66,15 @@ internal class CachedFeed<T : Any>(
     private class FeedTimeoutException(timeout: Duration) : Exception("no answer within $timeout")
 
     /** Name in the measures of the calls, e.g. `sncf-gtfs-rt-alerts` (one word in a log line). */
-    private val slug = name.lowercase().replace(NOT_IN_SLUG, "-")
+    private val slug: String = name.lowercase().replace(NOT_IN_SLUG, "-")
 
     /** Guards [loaded], [loading], [loadingInBackground], [disabledUntil] and [nextBackgroundLoad]. */
-    private val lock = Any()
+    private val lock: Any = Any()
     private var loaded: Loaded<T>? = null
     private var loading: CompletableDeferred<T>? = null
 
     /** True when [loading] is a background load. */
-    private var loadingInBackground = false
+    private var loadingInBackground: Boolean = false
     private var disabledUntil: TimeMark? = null
     private var nextBackgroundLoad: TimeMark? = null
 
@@ -217,7 +218,7 @@ internal class CachedFeed<T : Any>(
 }
 
 /** Characters replaced in the name of a feed in the measures. */
-private val NOT_IN_SLUG = Regex("[^a-z0-9]+")
+private val NOT_IN_SLUG: Regex = Regex("[^a-z0-9]+")
 
 /** Background loads of the feeds, for the life of the process: a failure does not cancel the others. */
-internal val FEED_REFRESH_SCOPE = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("feed refresh"))
+internal val FEED_REFRESH_SCOPE: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("feed refresh"))

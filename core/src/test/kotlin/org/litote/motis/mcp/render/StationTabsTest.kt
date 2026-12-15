@@ -14,8 +14,8 @@ class StationTabsTest {
     private fun line(mode: String, name: String, agency: String = "RATP") =
         StationLineDto(mode, name, agency, train = trainOf(mode, name, agency, null)?.pictogram?.let { TrainDto(pictogram = it) })
 
-    private val trains = listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
-    private val regional = listOf("REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
+    private val trains: List<String> = listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
+    private val regional: List<String> = listOf("REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
 
     @Test
     fun `a station has a tab for its trains, each Île-de-France line, metros, trams and buses, the trains first`() {

@@ -5,10 +5,10 @@ import org.litote.motis.client.model.Reachable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json: Json = Json { ignoreUnknownKeys = true }
 
 class ReachabilityMapperTest {
-    private val reachable =
+    private val reachable: Reachable =
         json.decodeFromString<Reachable>(ReachabilityMapperTest::class.java.getResource("/motis/onetoall.json")!!.readText())
 
     @Test

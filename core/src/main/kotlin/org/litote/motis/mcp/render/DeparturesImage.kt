@@ -6,6 +6,7 @@ import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.tools.hhmm
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -42,22 +43,22 @@ private class Metrics(
     val footerHeight: Double,
     val maxRows: Int,
 ) {
-    val timeWidth = time * 2.9
-    val badgeHeight = badge * 1.7
-    val badgeMaxWidth = badge * 6.5
-    val trackSize = badgeHeight
+    val timeWidth: Double = time * 2.9
+    val badgeHeight: Double = badge * 1.7
+    val badgeMaxWidth: Double = badge * 6.5
+    val trackSize: Double = badgeHeight
 }
 
 /** The rows of a card at most: its rows, and the units of the boards of the countries ([CountryBoardImage]), sized for them. */
-internal const val CARD_MAX_ROWS = 5
+internal const val CARD_MAX_ROWS: Int = 5
 
-private val CARD_METRICS =
+private val CARD_METRICS: Metrics =
     Metrics(
         width = 1200, padding = 48.0, title = 52.0, subtitle = 30.0, headerHeight = 178.0, rowHeight = 76.0, time = 40.0, badge = 26.0,
         label = 34.0, status = 28.0, footer = 24.0, footerHeight = 72.0, maxRows = CARD_MAX_ROWS,
     )
 
-private val FULL_METRICS =
+private val FULL_METRICS: Metrics =
     Metrics(
         width = 1280, padding = 40.0, title = 40.0, subtitle = 24.0, headerHeight = 140.0, rowHeight = 60.0, time = 30.0, badge = 20.0,
         label = 26.0, status = 22.0, footer = 20.0, footerHeight = 60.0, maxRows = 100,
@@ -86,10 +87,10 @@ class DeparturesImage(
     /** The theme of the generic board; the boards of the countries keep the colors of the stations. */
     theme: Theme = Theme.LIGHT,
 ) : SharedImage {
-    private val colors = theme.palette
-    private val metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
-    private val maxRows = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
-    private val tz = result.stop.tz
+    private val colors: Palette = theme.palette
+    private val metrics: Metrics = if (layout == Layout.CARD) CARD_METRICS else FULL_METRICS
+    private val maxRows: Int = minOf(maxRows ?: metrics.maxRows, metrics.maxRows)
+    private val tz: String? = result.stop.tz
 
     /**
      * The board of the stations of the country of a railway station (chosen by the server: DeparturesResult.board), with
@@ -102,7 +103,7 @@ class DeparturesImage(
      * The rows drawn: only the trains on the board of a country, in the order of their scheduled times (a late train
      * keeps its place, as at the stations), as in the view.
      */
-    internal val rows =
+    internal val rows: List<StopTimeDto> =
         board?.let { board ->
             result.stopTimes
                 .filter { onBoard(board, it) }
@@ -128,15 +129,15 @@ class DeparturesImage(
 
     private fun badgeWidth(text: String): Double = maxOf(metrics.badgeHeight * 1.4, Fonts.bold.width(text, metrics.badge) + metrics.badge)
 
-    internal val title get() = messages.t(if (result.arriveBy) "departures.arrivals" else "departures.departures")
+    internal val title: String get() = messages.t(if (result.arriveBy) "departures.arrivals" else "departures.departures")
 
     /** The message of an empty board. */
-    internal val none get() = messages.t(if (result.arriveBy) "departures.noneArrivals" else "departures.none")
+    internal val none: String get() = messages.t(if (result.arriveBy) "departures.noneArrivals" else "departures.none")
 
     private val zone: ZoneId = runCatching { ZoneId.of(tz) }.getOrDefault(ZoneOffset.UTC)
 
     /** Day of the board at the stop. */
-    private val boardDay = at.atZone(zone).toLocalDate()
+    private val boardDay: LocalDate = at.atZone(zone).toLocalDate()
 
     /**
      * Under the name of the stop: departures or arrivals, the day and the time of the data, then the station chosen in the
@@ -316,9 +317,9 @@ class DeparturesImage(
         internal fun onBoard(board: String, st: StopTimeDto): Boolean = if (board == "sncf") SncfBoard.onBoard(st) else st.mode in RAIL_MODE_LABELS
 
         /** Longest text alternative: the limit of the old Mastodon versions is 1 500 characters. */
-        const val MAX_ALT_TEXT = 1400
+        const val MAX_ALT_TEXT: Int = 1400
 
-        private val HEX = Regex("[0-9a-fA-F]{6}")
+        private val HEX: Regex = Regex("[0-9a-fA-F]{6}")
 
         /** True when the fonts of the images can draw [text], without the characters the SVG drops (control characters of a bad feed). */
         fun drawable(text: String): Boolean {

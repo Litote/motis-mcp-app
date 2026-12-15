@@ -4,7 +4,7 @@ import com.asyncant.aws.lambda.runtime.AwsLambdaRuntimeHttp11Client
 import com.asyncant.aws.lambda.runtime.LambdaClient
 
 /** The environment variable giving the address of the Lambda runtime API (`host:port`). */
-const val RUNTIME_API_ENV = "AWS_LAMBDA_RUNTIME_API"
+const val RUNTIME_API_ENV: String = "AWS_LAMBDA_RUNTIME_API"
 
 /**
  * Serves the invocations of the Lambda runtime API at [runtimeApi] (in [RUNTIME_API_ENV]) with [handler], one after

@@ -36,10 +36,10 @@ internal class TtlCache<K : Any, V : Any>(
     private class Entry<V>(val value: V, val expiry: TimeMark, val weight: Long)
 
     // access order: the first entry is the least recently used
-    private val entries = LinkedHashMap<K, Entry<V>>(16, 0.75f, true)
+    private val entries: LinkedHashMap<K, TtlCache.Entry<V>> = LinkedHashMap<K, Entry<V>>(16, 0.75f, true)
 
     /** Sum of the weights of the [entries], guarded by them. */
-    private var totalWeight = 0L
+    private var totalWeight: Long = 0L
 
     /** Total weight of the values kept. */
     internal val weightKept: Long get() = synchronized(entries) { totalWeight }
@@ -72,7 +72,7 @@ internal class TtlCache<K : Any, V : Any>(
     }
 
     /** Loads in progress, guarded by [entries]. */
-    private val loads = mutableMapOf<K, CompletableDeferred<V>>()
+    private val loads: MutableMap<K, CompletableDeferred<V>> = mutableMapOf()
 
     suspend fun getOrPut(key: K, load: suspend () -> V): V {
         val cached: V?

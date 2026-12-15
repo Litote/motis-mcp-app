@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class LocalizedNamesTest {
-    private val names =
+    private val names: LocalizedNames =
         LocalizedNames(
             "fr",
             StationNames(

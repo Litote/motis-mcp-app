@@ -2,13 +2,13 @@ package org.litote.motis.mcp.render
 
 import org.litote.motis.mcp.dto.StopTimeDto
 
-private const val RULE = "#1d3a85"
-private const val WHITE = "#ffffff"
-private const val YELLOW = "#f2e14b"
-private const val PALE = "#d5def5"
+private const val RULE: String = "#1d3a85"
+private const val WHITE: String = "#ffffff"
+private const val YELLOW: String = "#f2e14b"
+private const val PALE: String = "#d5def5"
 
 /** Regional and S-Bahn trains: white pictogram; the others (RE, IR, IC, EC...) red. */
-private val REGIONAL_CATEGORY = Regex("^(R|S|SN)\\d*$")
+private val REGIONAL_CATEGORY: Regex = Regex("^(R|S|SN)\\d*$")
 
 /**
  * Board of a Swiss railway station, like the departure boards of the SBB stations (ui/src/boards/sbb.ts): white on royal
@@ -75,6 +75,6 @@ internal class SbbBoard(image: DeparturesImage) :
 
     private companion object {
         /** Stops shown before the destination. */
-        const val VIA_STOPS = 2
+        const val VIA_STOPS: Int = 2
     }
 }

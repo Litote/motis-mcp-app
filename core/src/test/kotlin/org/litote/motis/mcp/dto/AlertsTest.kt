@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class AlertsTest {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json: Json = Json { ignoreUnknownKeys = true }
 
     /** MOTIS always gives a header and a description, maybe empty. */
     private fun alert(fields: String): Alert =
@@ -20,8 +20,8 @@ class AlertsTest {
 
     private fun period(start: String, end: String) = """[{"start": "$start", "end": "$end"}]"""
 
-    private val at = Instant.parse("2026-11-13T10:25:00Z")
-    private val until = Instant.parse("2026-11-13T10:50:00Z")
+    private val at: Instant = Instant.parse("2026-11-13T10:25:00Z")
+    private val until: Instant = Instant.parse("2026-11-13T10:50:00Z")
 
     @Test
     fun `the HTML of the descriptions becomes plain text`() {

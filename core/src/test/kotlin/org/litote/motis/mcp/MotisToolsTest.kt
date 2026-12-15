@@ -36,7 +36,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** MOTIS answers recorded from Transitous (around Lyon Part-Dieu), reduced: see src/test/resources/motis. */
-internal val FIXTURES =
+internal val FIXTURES: Map<String, String> =
     mapOf(
         "/api/v1/geocode" to "geocode",
         "/api/v1/reverse-geocode" to "reverse",
@@ -58,7 +58,7 @@ internal fun transitous(): MockMotis =
         respondJson(fixture(FIXTURES[request.url.encodedPath] ?: error("unexpected ${request.url}")))
     }
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json: Json = Json { ignoreUnknownKeys = true }
 
 /** Data of the result as the views see it: the structured content with the fields of `_meta.view` put back. */
 private fun <T> CallToolResult.data(deserializer: DeserializationStrategy<T>): T {
@@ -2116,7 +2116,7 @@ class MotisToolsTest {
     }
 
     /** A village of the same name as the city of [cityMotis], almost as likely, at 51.24,4.82. */
-    private val homonymVillage =
+    private val homonymVillage: String =
         """{"type":"PLACE","category":"place_8","name":"Lille","id":"node/2","lat":51.24,"lon":4.82,"score":-20.75,"tokens":[],"areas":[]}"""
 
     @Test

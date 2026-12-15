@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.cities
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -26,7 +27,7 @@ import kotlin.io.encoding.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Journeys between two cities asked by name (e.g. Paris to Nantes), from station to station.
@@ -180,18 +181,18 @@ class CityJourneys(
 
     companion object {
         /** Itineraries between the centers of a discovery: several trains, from several stations. */
-        const val DISCOVERY_ITINERARIES = 10
+        const val DISCOVERY_ITINERARIES: Int = 10
 
         /** Searches of the journeys between two cities (pairs of stations). */
-        const val MAX_STATION_PAIRS = 4
+        const val MAX_STATION_PAIRS: Int = 4
 
         /** Stations of each city at most, the most used first. */
-        private const val MAX_STATIONS = 3
+        private const val MAX_STATIONS: Int = 3
 
         /** Stations of each city kept at most: the least recently seen are dropped. */
-        private const val MAX_KNOWN_STATIONS = 10
+        private const val MAX_KNOWN_STATIONS: Int = 10
 
-        private val random = SecureRandom()
+        private val random: SecureRandom = SecureRandom()
 
         /** True for one call in 100 on average, whatever the Lambda instance: no state to share. */
         val ONE_IN_100: () -> Boolean = { random.nextInt(100) == 0 }
@@ -226,7 +227,7 @@ data class StationPairsCursor(val pairs: List<StationPair>) {
     fun encode(): String = PREFIX + Base64.UrlSafe.encode(Json.encodeToString(serializer(), this).encodeToByteArray())
 
     companion object {
-        private const val PREFIX = "stations:"
+        private const val PREFIX: String = "stations:"
 
         /** True for a cursor of the pairs of stations, false for a cursor of MOTIS. */
         fun isStationPairs(cursor: String): Boolean = cursor.startsWith(PREFIX)

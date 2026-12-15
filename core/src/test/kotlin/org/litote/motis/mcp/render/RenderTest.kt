@@ -16,7 +16,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Departures of Lyon Part-Dieu: on time, late, cancelled, without real time, with a long destination. */
-val SAMPLE_DEPARTURES =
+val SAMPLE_DEPARTURES: DeparturesResult =
     DeparturesResult(
         stop = PlaceDto(name = "Lyon Part-Dieu", lat = 45.7605, lon = 4.8597, tz = "Europe/Paris", country = "FR"),
         arriveBy = false,

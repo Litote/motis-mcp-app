@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.render
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -64,10 +65,10 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** Path of the images: `/img/<view>.png` (the image) and `/img/<view>.txt` (its text alternative). */
-const val IMAGES_PATH = "/img"
+const val IMAGES_PATH: String = "/img"
 
 /** An argument of a shared view that cannot be used: answered by a 400, with its message. */
 class InvalidShareRequest(message: String) : IllegalArgumentException(message)
@@ -548,42 +549,42 @@ class SharedImages(
 
     companion object {
         /** Rows of a link preview: readable once shrunk to 640×360. */
-        const val CARD_ROWS = 5
-        const val DEFAULT_FULL_ROWS = 10
-        const val MAX_FULL_ROWS = 30
+        const val CARD_ROWS: Int = 5
+        const val DEFAULT_FULL_ROWS: Int = 10
+        const val MAX_FULL_ROWS: Int = 30
 
         /** Itineraries of a link preview, of a full image by default, and at most. */
-        const val CARD_JOURNEY_ROWS = 4
-        const val DEFAULT_JOURNEY_ROWS = 5
-        const val MAX_JOURNEY_ROWS = 10
+        const val CARD_JOURNEY_ROWS: Int = 4
+        const val DEFAULT_JOURNEY_ROWS: Int = 5
+        const val MAX_JOURNEY_ROWS: Int = 10
 
         /** Departures asked to the tool for each row of an image: 90 at most ([MAX_FULL_ROWS]), the tool accepts 100. */
-        private const val DEPARTURES_FETCHED_PER_ROW = 3
+        private const val DEPARTURES_FETCHED_PER_ROW: Int = 3
 
         /**
          * Modes of the rows of the boards of the countries ([DeparturesImage.onBoard]): the trains, and the trams of
          * Île-de-France on the SNCF board.
          */
-        private val TRAIN_MODES = listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
+        private val TRAIN_MODES: List<String> = listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
 
         /** Options of plan_journey kept in the image of a journey, as they change its itineraries. */
-        val JOURNEY_OPTIONS = listOf("until", "maxTransfers", "maxWalkMinutes", "walkingSpeed", "wheelchair", "transferMargin", "bike")
+        val JOURNEY_OPTIONS: List<String> = listOf("until", "maxTransfers", "maxWalkMinutes", "walkingSpeed", "wheelchair", "transferMargin", "bike")
 
         /** Longest text argument (a stop name). */
-        private const val MAX_TEXT = 200
+        private const val MAX_TEXT: Int = 200
 
         /** Image of a fixed time (`at`): cached an hour (its real time is the one of its first rendering). */
-        const val FIXED_CACHE_SECONDS = 3600
+        const val FIXED_CACHE_SECONDS: Int = 3600
 
         /** Image of now: cached a minute, the time the Mastodon servers fetch the preview of a new post. */
-        const val NOW_CACHE_SECONDS = 60
+        const val NOW_CACHE_SECONDS: Int = 60
 
-        private const val ERROR_CACHE_SECONDS = 60
+        private const val ERROR_CACHE_SECONDS: Int = 60
 
         /** The image of the site, served with the web app: the preview of a result the images cannot draw. */
-        const val SITE_PREVIEW = "/social-preview.png"
+        const val SITE_PREVIEW: String = "/social-preview.png"
 
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json: Json = Json { ignoreUnknownKeys = true }
 
         /** Footer of the images of [config]: the name of the instance, and the source of the data. */
         fun of(tools: Server, resvg: Resvg?, config: MotisMcpConfig): SharedImages =
@@ -625,9 +626,9 @@ private suspend fun respondImage(call: ApplicationCall, images: SharedImages, he
         // the headers of the GET, without its body
         call.respond(
             object : OutgoingContent.NoContent() {
-                override val status = answer.status
-                override val contentType = answer.contentType
-                override val contentLength = answer.body.size.toLong()
+                override val status: HttpStatusCode = answer.status
+                override val contentType: ContentType = answer.contentType
+                override val contentLength: Long = answer.body.size.toLong()
             },
         )
     } else {

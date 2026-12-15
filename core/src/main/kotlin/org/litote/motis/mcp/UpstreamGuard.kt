@@ -1,5 +1,6 @@
 package org.litote.motis.mcp
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpSend
@@ -16,23 +17,23 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** Markers of the log lines counted by the CloudWatch metric filters of the alarms (infra/alerts.tf). */
-internal const val UPSTREAM_ERROR_MARKER = "UPSTREAM_ERROR"
-internal const val UPSTREAM_PAUSED_MARKER = "UPSTREAM_PAUSED"
+internal const val UPSTREAM_ERROR_MARKER: String = "UPSTREAM_ERROR"
+internal const val UPSTREAM_PAUSED_MARKER: String = "UPSTREAM_PAUSED"
 
 /** Pause of the calls after a 503 with a `Retry-After` of 0. */
-internal val DEFAULT_UPSTREAM_PAUSE = 30.seconds
+internal val DEFAULT_UPSTREAM_PAUSE: Duration = 30.seconds
 
 /**
  * Pause of the requests to an endpoint after a 429 without a `Retry-After` (Transitous sends none): a limit of the
  * requests of a moment (e.g. the journeys between the stations of two cities asked at once), not a server down.
  */
-internal val DEFAULT_RATE_LIMIT_PAUSE = 10.seconds
+internal val DEFAULT_RATE_LIMIT_PAUSE: Duration = 10.seconds
 
 /** Longest pause of the calls, whatever the `Retry-After` asks: the server is tried again by then. */
-internal val MAX_UPSTREAM_PAUSE = 10.minutes
+internal val MAX_UPSTREAM_PAUSE: Duration = 10.minutes
 
 /** A failure of a request seen by an [UpstreamGuard], already logged by it. */
 sealed class UpstreamGuardException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
@@ -49,7 +50,7 @@ class UpstreamUnansweredException(server: String, endpoint: String, cause: Excep
     UpstreamGuardException("$server $endpoint: no response ($cause)", cause)
 
 /** Statuses of a server unavailable or overloaded, counted as failures: not its other errors (a 500 of MOTIS answers a request it cannot handle). */
-private val FAILURE_STATUSES = setOf(429, 502, 503, 504)
+private val FAILURE_STATUSES: Set<Int> = setOf(429, 502, 503, 504)
 
 /**
  * Circuit breaker of the calls to a server ([server], e.g. MOTIS): when it asks to slow down, its calls are paused for
@@ -82,10 +83,10 @@ internal class UpstreamGuard(
     private val log: (String) -> Unit = { message -> logger.warn { message } },
 ) {
     /** End of the pause of all the calls (epoch milliseconds), in the past when they are not paused. */
-    private val pausedUntil = AtomicLong(0)
+    private val pausedUntil: AtomicLong = AtomicLong(0)
 
     /** End of the pause of the calls by endpoint, after a 429. */
-    private val endpointPausedUntil = ConcurrentHashMap<String, AtomicLong>()
+    private val endpointPausedUntil: ConcurrentHashMap<String, AtomicLong> = ConcurrentHashMap()
 
     /** Installs the guard on [client], before the interceptors installed later (a request not sent is not measured). */
     fun install(client: HttpClient): HttpClient =

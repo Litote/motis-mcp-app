@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import org.litote.motis.client.client.TimetableClient
+import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.FEED_ENGINE
 import org.litote.motis.client.model.Itinerary
@@ -43,23 +44,23 @@ import kotlin.time.measureTimedValue
 class SncfFeedsTest {
     private fun resource(path: String): ByteArray = SncfFeedsTest::class.java.getResource(path)!!.readBytes()
 
-    private val recordedFeed = resource("/realtime/sncf-trip-updates.pb")
-    private val recordedSiri = resource("/realtime/sncf-siri-et.xml")
-    private val json = Json { ignoreUnknownKeys = true }
-    private val stopTimes = json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf.json").decodeToString()).stopTimes
-    private val tracksStopTimes =
+    private val recordedFeed: ByteArray = resource("/realtime/sncf-trip-updates.pb")
+    private val recordedSiri: ByteArray = resource("/realtime/sncf-siri-et.xml")
+    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val stopTimes: List<StopTime> = json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf.json").decodeToString()).stopTimes
+    private val tracksStopTimes: List<StopTime> =
         json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()).stopTimes
 
     /** Clock of the tool calls: a minute after the time of the recorded trip updates, before that of the SIRI feed. */
-    private val clock =
+    private val clock: Clock =
         object : Clock {
-            var now = decodeGtfsRt(recordedFeed).feedTime() + 1.minutes
+            var now: Instant = decodeGtfsRt(recordedFeed).feedTime() + 1.minutes
 
             override fun now(): Instant = now
         }
 
     /** Clock of the refresh: a minute after the time of the recorded trip updates. */
-    private val feedClock =
+    private val feedClock: Clock =
         object : Clock {
             override fun now(): Instant = decodeGtfsRt(recordedFeed).feedTime() + 1.minutes
         }
@@ -94,13 +95,13 @@ class SncfFeedsTest {
     private fun published(feed: SncfFeed): Instant? = trains.feedTimes[SncfTrainItems.attribute(feed) + "At"]
 
     /** State of the trains written. */
-    private val trains = InMemorySncfTrainStore()
+    private val trains: InMemorySncfTrainStore = InMemorySncfTrainStore()
 
     /** Requests of the feeds: also those of the background downloads, on another thread. */
     private val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
     /** Background downloads of the feeds, awaited by [awaitRefreshes]. */
-    private val refreshes = CoroutineScope(SupervisorJob())
+    private val refreshes: CoroutineScope = CoroutineScope(SupervisorJob())
 
     private suspend fun awaitRefreshes() = refreshes.coroutineContext.job.children.toList().joinAll()
 
@@ -350,7 +351,7 @@ class SncfFeedsTest {
         assertFailsWith<IllegalArgumentException> { SncfFeed.byId("siri") }
     }
 
-    private val sncfStopTimes get() = stopTimes.withIndex().filter { (_, st) -> st.tripId.contains("_fr-horaires-sncf_") }.map { it.index }.toSet()
+    private val sncfStopTimes: Set<Int> get() = stopTimes.withIndex().filter { (_, st) -> st.tripId.contains("_fr-horaires-sncf_") }.map { it.index }.toSet()
 
     @Test
     fun `the overlay downloads the feeds, kept 1 and 3 minutes, then downloaded again in the background while served stale`() =

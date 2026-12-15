@@ -274,7 +274,7 @@ private fun ResolvedPlace.askedName(): String? = name.takeIf { MotisGateway.pars
  * Words a model writes as the origin when it knows none (normalized as by [normalizeName]): the position of the user, not
  * a place to search ("here" would be any stop named so, anywhere).
  */
-private val UNKNOWN_ORIGINS =
+private val UNKNOWN_ORIGINS: Set<String> =
     setOf(
         // English
         "here", "me", "my location", "current location", "my position", "current position", "my current location",

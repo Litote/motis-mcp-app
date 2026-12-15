@@ -52,9 +52,9 @@ private fun station(name: String, country: String, tz: String, vararg departures
     DeparturesResult(stop = PlaceDto(name = name, lat = 0.0, lon = 0.0, tz = tz, country = country), arriveBy = false, stopTimes = departures.toList()).withTrains()
 
 /** A bus at the station: not on the board of the country. */
-private val BUS = departure("13:07", null, "BUS", "N10", "Nachtbus", listOf("Busbahnhof Nord"))
+private val BUS: StopTimeDto = departure("13:07", null, "BUS", "N10", "Nachtbus", listOf("Busbahnhof Nord"))
 
-private val KOELN =
+private val KOELN: DeparturesResult =
     station(
         "Köln Hbf", "DE", "Europe/Berlin",
         departure("13:20", 0, "HIGHSPEED_RAIL", "ICE", "DB Fernverkehr", listOf("Frankfurt(Main) Flughafen", "Mannheim Hbf", "Basel SBB"), "0546", track = "4"),
@@ -64,7 +64,7 @@ private val KOELN =
         BUS,
     )
 
-private val ZUERICH =
+private val ZUERICH: DeparturesResult =
     station(
         "Zürich HB", "CH", "Europe/Zurich",
         departure("13:09", 0, "LONG_DISTANCE", "IC1", "SBB", listOf("Zürich Flughafen", "Winterthur", "St. Gallen"), "721", track = "31"),
@@ -74,7 +74,7 @@ private val ZUERICH =
         BUS,
     )
 
-private val BRUXELLES =
+private val BRUXELLES: DeparturesResult =
     station(
         "Bruxelles-Midi / Brussel-Zuid", "BE", "Europe/Brussels",
         departure("13:08", 5, "LONG_DISTANCE", "IC", "SNCB/NMBS", listOf("Bruxelles-Central", "Bruxelles-Nord", "Mechelen", "Antwerpen-Centraal"), "1935", track = "17"),
@@ -83,7 +83,7 @@ private val BRUXELLES =
         departure("13:40", null, "REGIONAL_RAIL", "L", "SNCB/NMBS", listOf("Halle", "Braine-le-Comte"), "4565", cancelled = true),
     )
 
-private val AMSTERDAM =
+private val AMSTERDAM: DeparturesResult =
     station(
         "Amsterdam Centraal", "NL", "Europe/Amsterdam",
         departure("13:11", 3, "LONG_DISTANCE", "Intercity", "NS", listOf("Amsterdam Sloterdijk", "Haarlem", "Leiden Centraal", "Den Haag Centraal"), "2147", track = "5b"),
@@ -91,7 +91,7 @@ private val AMSTERDAM =
         departure("13:34", null, "HIGHSPEED_RAIL", "ICE", "DB Fernverkehr", listOf("Utrecht Centraal", "Arnhem Centraal", "Frankfurt(Main) Hbf"), "123", track = "14", cancelled = true),
     )
 
-private val ROMA =
+private val ROMA: DeparturesResult =
     station(
         "Roma Termini", "IT", "Europe/Rome",
         departure("13:15", 0, "HIGHSPEED_RAIL", "FR", "Trenitalia", listOf("Firenze S. M. Novella", "Bologna Centrale", "Milano Centrale"), "9531", track = "9"),
@@ -100,7 +100,7 @@ private val ROMA =
         departure("13:31", null, "REGIONAL_RAIL", "FL1", "Trenitalia", listOf("Roma Tiburtina", "Fiumicino Aeroporto"), cancelled = true),
     )
 
-private val MADRID =
+private val MADRID: DeparturesResult =
     station(
         "Madrid Puerta de Atocha - Almudena Grandes", "ES", "Europe/Madrid",
         departure("13:10", 0, "HIGHSPEED_RAIL", "AVE", "Renfe Viajeros", listOf("Zaragoza Delicias", "Barcelona Sants"), "03063", track = "4"),
@@ -109,7 +109,7 @@ private val MADRID =
         departure("13:22", 0, "SUBURBAN", "C-5", "Renfe Cercanías", listOf("Fuenlabrada", "Humanes"), track = "14", routeColor = "f2b800"),
     )
 
-private val LONDON =
+private val LONDON: DeparturesResult =
     station(
         "London Kings Cross", "GB", "Europe/London",
         departure("13:08", 0, "LONG_DISTANCE", "LNER", "London North Eastern Railway", listOf("Peterborough", "York", "Newcastle", "Edinburgh"), "1S17", track = "4"),
@@ -118,7 +118,7 @@ private val LONDON =
     )
 
 /** A station of each country, and the name of its board. */
-private val STATIONS = listOf(KOELN to "db", ZUERICH to "sbb", BRUXELLES to "sncb", AMSTERDAM to "ns", ROMA to "rfi", MADRID to "adif", LONDON to "nationalRail")
+private val STATIONS: List<Pair<DeparturesResult, String>> = listOf(KOELN to "db", ZUERICH to "sbb", BRUXELLES to "sncb", AMSTERDAM to "ns", ROMA to "rfi", MADRID to "adif", LONDON to "nationalRail")
 
 private fun svg(result: DeparturesResult, layout: Layout = Layout.FULL, language: String = "en") =
     DeparturesImage(result, layout, Messages.of(language), AT, "Errance", "Transitous").svg().content

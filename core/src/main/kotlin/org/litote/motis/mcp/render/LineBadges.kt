@@ -8,24 +8,24 @@ import org.litote.motis.mcp.dto.TrainDto
  */
 internal object LineColors {
     /** Default colors by mode, for a route without color (MODE_COLORS of the views). */
-    private val MODES =
+    private val MODES: Map<String, String> =
         mapOf(
             "WALK" to "#8a8f98", "BIKE" to "#2f9e44", "RENTAL" to "#2f9e44", "CAR" to "#495057", "TRAM" to "#e8590c",
             "SUBWAY" to "#1c7ed6", "METRO" to "#1c7ed6", "BUS" to "#7048e8", "COACH" to "#5f3dc4", "FERRY" to "#0c8599",
             "AIRPLANE" to "#343a40", "HIGHSPEED_RAIL" to "#c92a2a", "LONG_DISTANCE" to "#c92a2a", "NIGHT_RAIL" to "#364fc7",
         )
-    private const val DEFAULT = "#2b8a3e"
+    private const val DEFAULT: String = "#2b8a3e"
 
     /** Blue of the SNCF departures boards, behind the logos of the brands (SNCF_BOARD_BLUE of the views). */
-    const val SNCF_BLUE = "#103e7d"
+    const val SNCF_BLUE: String = "#103e7d"
 
     /** The text colors on a badge: white on a dark color, dark on a light one. */
-    const val WHITE = "#ffffff"
-    private const val DARK = "#111111"
+    const val WHITE: String = "#ffffff"
+    private const val DARK: String = "#111111"
 
-    private val HEX = Regex("[0-9a-fA-F]{6}")
-    private val FILL = Regex("""fill="(#[0-9a-fA-F]{3,6})"""")
-    private val WHITE_OR_BLACK = Regex("^#(f{3}|f{6}|0{3}|0{6})$", RegexOption.IGNORE_CASE)
+    private val HEX: Regex = Regex("[0-9a-fA-F]{6}")
+    private val FILL: Regex = Regex("""fill="(#[0-9a-fA-F]{3,6})"""")
+    private val WHITE_OR_BLACK: Regex = Regex("^#(f{3}|f{6}|0{3}|0{6})$", RegexOption.IGNORE_CASE)
 
     /** A color of a feed (`0088CE`, `#0088ce`) as a CSS color, or null when it is not one. */
     fun hex(value: String?): String? = value?.trim()?.removePrefix("#")?.takeIf { HEX.matches(it) }?.let { "#$it" }
@@ -108,11 +108,11 @@ internal class LineBadge(
     /** The colors of the image: a dark badge outlined on the dark theme. */
     private val palette: Palette = Theme.LIGHT.palette,
 ) {
-    private val size = height * 0.6
-    private val pictogram = SncfPictograms.line(train?.pictogram)
-    private val logo = SncfPictograms.logo(train?.logo).takeIf { pictogram == null }
-    private val padding = size * 0.5
-    private val logoWidth = height * 1.8
+    private val size: Double = height * 0.6
+    private val pictogram: String? = SncfPictograms.line(train?.pictogram)
+    private val logo: String? = SncfPictograms.logo(train?.logo).takeIf { pictogram == null }
+    private val padding: Double = size * 0.5
+    private val logoWidth: Double = height * 1.8
     private val text: String =
         when {
             pictogram != null -> ""

@@ -367,7 +367,7 @@ data class LegPolylines(
 )
 
 /** Key of the [LegPolylines] in the `_meta` of a result. */
-const val LEG_POLYLINES_META = "legPolylines"
+const val LEG_POLYLINES_META: String = "legPolylines"
 
 private fun ItineraryDto.legPolylines(): List<Polyline> = legs.map { it.polyline.simplified() }
 

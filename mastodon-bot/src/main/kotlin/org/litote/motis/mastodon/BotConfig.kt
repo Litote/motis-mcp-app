@@ -33,7 +33,7 @@ data class BotConfig(
     override fun toString(): String = "BotConfig(id=$id, server=$server, endpoint=$endpoint)"
 
     companion object {
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json: Json = Json { ignoreUnknownKeys = true }
 
         fun parse(text: String): BotConfig = json.decodeFromString(serializer(), text)
 

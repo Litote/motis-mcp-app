@@ -18,7 +18,7 @@ interface CityStationsStore {
 
 /** Stations kept by the process (or the warm Lambda instance): at most [maxSize] pairs, the least recently used evicted. */
 class InMemoryCityStationsStore(private val maxSize: Int = 1000) : CityStationsStore {
-    private val entries =
+    private val entries: LinkedHashMap<String, CityStations> =
         object : LinkedHashMap<String, CityStations>(16, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CityStations>): Boolean = size > maxSize
         }

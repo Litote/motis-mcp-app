@@ -11,14 +11,14 @@ internal object StationTabs {
     /** A tab: the departures of its [modes], and of its [lines] only when not null (arguments of the departures tool). */
     data class Tab(val modes: List<String>, val lines: List<String>? = null)
 
-    private val LONG_DISTANCE = listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL")
-    private val REGIONAL = listOf("REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
-    private val TRAINS = LONG_DISTANCE + REGIONAL
-    private val SUBWAY = listOf("SUBWAY", "METRO")
-    private val TRAM = listOf("TRAM")
-    private val BUS = listOf("BUS", "COACH")
+    private val LONG_DISTANCE: List<String> = listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL")
+    private val REGIONAL: List<String> = listOf("REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
+    private val TRAINS: List<String> = LONG_DISTANCE + REGIONAL
+    private val SUBWAY: List<String> = listOf("SUBWAY", "METRO")
+    private val TRAM: List<String> = listOf("TRAM")
+    private val BUS: List<String> = listOf("BUS", "COACH")
 
-    private val IDF_NETWORK = Regex("\\b(RER|Transilien)\\b", RegexOption.IGNORE_CASE)
+    private val IDF_NETWORK: Regex = Regex("\\b(RER|Transilien)\\b", RegexOption.IGNORE_CASE)
 
     /** The tab the view opens on: null when the station has a single tab (no tabs in the view). */
     fun first(lines: List<StationLineDto>): Tab? = tabs(lines).takeIf { it.size > 1 }?.first()

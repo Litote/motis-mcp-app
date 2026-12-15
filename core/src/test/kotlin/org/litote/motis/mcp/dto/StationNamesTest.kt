@@ -13,7 +13,7 @@ class StationNamesTest {
     }
 
     // uic, lat, lon, main, name, city, fr, es, en, nl, de, it
-    private val stations =
+    private val stations: StationNames =
         StationNames(
             listOf(
                 "# comment",
@@ -98,7 +98,7 @@ class StationNamesTest {
         assertEquals("Girona", stations.localize("Girona", 42.5, 3.0, "fr"))
     }
 
-    private val frankfurt =
+    private val frankfurt: StationNames =
         StationNames(
             listOf(
                 "8011068\t50.10715\t8.66379\t1\tFrankfurt (Main) Hbf\tFrankfurt (Main)\tFrancfort-sur-le-Main Hbf\tFráncfort del Meno Hbf\t" +

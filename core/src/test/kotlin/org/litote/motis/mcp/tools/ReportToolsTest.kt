@@ -32,7 +32,7 @@ import kotlin.time.Instant
 class ReportToolsTest {
     private val stored: MutableList<ProblemReport> = Collections.synchronizedList(mutableListOf())
     private val images: MutableList<Screenshot?> = Collections.synchronizedList(mutableListOf())
-    private val sink =
+    private val sink: ReportSink =
         ReportSink { report, screenshot ->
             stored += report
             images += screenshot
@@ -42,7 +42,7 @@ class ReportToolsTest {
         override fun now(): Instant = now
     }
 
-    private val clock = TestClock(Instant.parse("2026-12-02T10:15:00Z"))
+    private val clock: ReportToolsTest.TestClock = TestClock(Instant.parse("2026-12-02T10:15:00Z"))
 
     private fun withClient(reports: ProblemReports = ProblemReports(sink, clock = clock), block: suspend (Client) -> Unit) =
         runBlocking {

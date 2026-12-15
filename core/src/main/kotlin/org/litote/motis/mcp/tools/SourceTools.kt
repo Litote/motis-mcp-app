@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.tools
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.async
@@ -17,20 +18,20 @@ import org.litote.motis.mcp.dto.FeedDto
 import org.litote.motis.mcp.dto.OperatorDto
 import org.litote.motis.mcp.dto.SourceProviderDto
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** Feeds whose departures are read for their operators: one call per feed. */
-private const val SAMPLED_FEEDS = 6
+private const val SAMPLED_FEEDS: Int = 6
 
 /** Departures read at the main stop of each sampled feed. */
-private const val SAMPLED_DEPARTURES = 30
+private const val SAMPLED_DEPARTURES: Int = 30
 
-private const val LISTED_FEEDS = 30
+private const val LISTED_FEEDS: Int = 30
 
-private const val TRANSITOUS_SOURCES = "https://transitous.org/sources/"
-private const val TRANSPORT_DATA_GOUV = "https://transport.data.gouv.fr/"
-private const val OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright"
-private const val ODBL = "ODbL"
+private const val TRANSITOUS_SOURCES: String = "https://transitous.org/sources/"
+private const val TRANSPORT_DATA_GOUV: String = "https://transport.data.gouv.fr/"
+private const val OSM_COPYRIGHT: String = "https://www.openstreetmap.org/copyright"
+private const val ODBL: String = "ODbL"
 
 /**
  * Feed of a MOTIS id: the name of its dataset before the first `_` (`fr-lyon-tcl_302` is in `fr-lyon-tcl`), null when
@@ -38,8 +39,8 @@ private const val ODBL = "ODbL"
  */
 internal fun feedOf(id: String?): String? = id?.substringBefore('_', "")?.takeIf { it.isNotEmpty() }
 
-private val LINK = Regex("""<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.IGNORE_CASE)
-private val TAG = Regex("<[^>]+>")
+private val LINK: Regex = Regex("""<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>""", RegexOption.IGNORE_CASE)
+private val TAG: Regex = Regex("<[^>]+>")
 
 /** Plain text of an HTML attribution, its links as `text (url)`. */
 internal fun attributionText(html: String): String =

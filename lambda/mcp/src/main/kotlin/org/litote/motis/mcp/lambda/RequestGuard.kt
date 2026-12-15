@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.lambda
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -17,35 +18,35 @@ import org.litote.motis.mcp.render.IMAGES_PATH
 import org.litote.motis.mcp.tools.REPORT_PROBLEM_TOOL
 import kotlin.io.encoding.Base64
 
-private val logger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.RequestGuard") }
+private val logger: KLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.RequestGuard") }
 
 /** Secret sent by CloudFront to the function URL in [ORIGIN_SECRET_HEADER]: when set, the other requests are rejected. */
-internal const val ORIGIN_SECRET_ENV = "MOTIS_ORIGIN_SECRET"
+internal const val ORIGIN_SECRET_ENV: String = "MOTIS_ORIGIN_SECRET"
 
 /** Tool calls a minute of a client (IPv4 address, IPv6 /64) on one Lambda instance; 0 or not set: no limit. */
-internal const val RATE_LIMIT_ENV = "MOTIS_RATE_LIMIT_PER_MINUTE"
+internal const val RATE_LIMIT_ENV: String = "MOTIS_RATE_LIMIT_PER_MINUTE"
 
 /** Custom origin header of the CloudFront distribution (infra/web.tf). */
-internal const val ORIGIN_SECRET_HEADER = "x-origin-verify"
+internal const val ORIGIN_SECRET_HEADER: String = "x-origin-verify"
 
 /** Address of the viewer added by CloudFront (`<ip>:<port>`), forwarded by the origin request policy. */
-internal const val VIEWER_ADDRESS_HEADER = "cloudfront-viewer-address"
+internal const val VIEWER_ADDRESS_HEADER: String = "cloudfront-viewer-address"
 
 /** Markers of the log lines counted by the CloudWatch metric filters of the alarms (infra/alerts.tf). */
-internal const val ORIGIN_REJECTED_MARKER = "ORIGIN_REJECTED"
-internal const val RATE_LIMITED_MARKER = "RATE_LIMITED"
+internal const val ORIGIN_REJECTED_MARKER: String = "ORIGIN_REJECTED"
+internal const val RATE_LIMITED_MARKER: String = "RATE_LIMITED"
 
-private const val WINDOW_MILLIS = 60_000L
+private const val WINDOW_MILLIS: Long = 60_000L
 
 /** Problem reports an hour of a client on one Lambda instance: a bound of the reports one user can send. */
-internal const val REPORTS_PER_HOUR = 5
+internal const val REPORTS_PER_HOUR: Int = 5
 
-private const val REPORT_WINDOW_MILLIS = 3_600_000L
+private const val REPORT_WINDOW_MILLIS: Long = 3_600_000L
 
 /** Clients tracked in a window: beyond, new clients are not limited (bounded memory). */
-private const val MAX_CLIENTS = 10_000
+private const val MAX_CLIENTS: Int = 10_000
 
-private const val CONTENT_TYPE_HEADER = "content-type"
+private const val CONTENT_TYPE_HEADER: String = "content-type"
 
 /**
  * Checks a request before the MCP server, at the lowest cost (no MOTIS call):
@@ -73,16 +74,16 @@ internal class RequestGuard(
     // pseudonyms stable across the instances when the secret is set
     private val salt: ByteArray = secret ?: ByteArray(32).also { SecureRandom().nextBytes(it) }
 
-    private var window = -1L
-    private val toolCalls = HashMap<String, Int>()
+    private var window: Long = -1L
+    private val toolCalls: HashMap<String, Int> = HashMap()
 
-    private var reportWindow = -1L
-    private val reports = HashMap<String, Int>()
+    private var reportWindow: Long = -1L
+    private val reports: HashMap<String, Int> = HashMap()
 
-    private var originRejected = 0
+    private var originRejected: Int = 0
     private var originLoggedAt: Long? = null
 
-    private var viewerAddressMissingLogged = false
+    private var viewerAddressMissingLogged: Boolean = false
 
     init {
         require(toolCallsPerMinute >= 0) { "$RATE_LIMIT_ENV must be positive or 0: $toolCallsPerMinute" }

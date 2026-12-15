@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TimetableTextTest {
-    private val tz = "Europe/Paris"
+    private val tz: String = "Europe/Paris"
 
     private fun place(name: String) = PlaceDto(name, 45.76, 4.86, name.lowercase(), tz = tz)
 

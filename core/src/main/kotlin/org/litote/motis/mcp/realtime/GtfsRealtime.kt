@@ -47,8 +47,8 @@ internal data class TripDescriptor(
     @ProtoNumber(4) val scheduleRelationship: Int = SCHEDULED,
 ) {
     companion object {
-        const val SCHEDULED = 0
-        const val CANCELED = 3
+        const val SCHEDULED: Int = 0
+        const val CANCELED: Int = 3
     }
 }
 
@@ -60,8 +60,8 @@ internal data class StopTimeUpdate(
     @ProtoNumber(5) val scheduleRelationship: Int = SCHEDULED,
 ) {
     companion object {
-        const val SCHEDULED = 0
-        const val SKIPPED = 1
+        const val SCHEDULED: Int = 0
+        const val SKIPPED: Int = 1
     }
 }
 

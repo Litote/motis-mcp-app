@@ -12,7 +12,7 @@ import org.litote.motis.mcp.dto.toDto
 import kotlin.math.roundToInt
 
 /** Stations with vehicles listed in the summary, closest first. */
-private const val NEAREST_STATIONS = 5
+private const val NEAREST_STATIONS: Int = 5
 
 fun Server.addRentalTools(gateway: MotisGateway, views: AppViews) {
     motisTool(
@@ -49,7 +49,7 @@ fun Server.addRentalTools(gateway: MotisGateway, views: AppViews) {
 }
 
 /** The stations and vehicles are for the map (up to a thousand of each): the summary tells the nearest to the model. */
-private val RENTALS_VIEW_FIELDS = setOf("stations", "vehicles")
+private val RENTALS_VIEW_FIELDS: Set<String> = setOf("stations", "vehicles")
 
 /** Line of a provider in the summary, with its [stations] shown on the map. */
 private fun providerLine(p: RentalProviderDto, stations: List<RentalStationDto>): String =

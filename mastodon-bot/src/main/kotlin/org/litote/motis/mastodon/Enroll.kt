@@ -59,7 +59,7 @@ internal suspend fun enrollCommand(
  * mastodon-ktor-sdk 0.4.0 reads as a string (the subscription created, then "HTTP 500"). Until its fix is released
  * (Litote/mastodon-ktor-sdk#133).
  */
-internal val subscriptionJson =
+internal val subscriptionJson: Json =
     Json {
         ignoreUnknownKeys = true
         coerceInputValues = true

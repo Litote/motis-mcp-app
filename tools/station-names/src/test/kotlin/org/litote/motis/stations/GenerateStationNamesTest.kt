@@ -70,6 +70,6 @@ class GenerateStationNamesTest {
     }
 
     private companion object {
-        val LANGUAGES_OF_TEST = listOf("fr", "es", "en", "nl", "de", "it")
+        val LANGUAGES_OF_TEST: List<String> = listOf("fr", "es", "en", "nl", "de", "it")
     }
 }

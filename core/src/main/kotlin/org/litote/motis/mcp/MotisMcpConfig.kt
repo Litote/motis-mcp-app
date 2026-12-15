@@ -1,5 +1,6 @@
 package org.litote.motis.mcp
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineFactory
@@ -30,8 +31,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
-const val APP_NAME = "motis-mcp-app"
-const val APP_URL = "https://github.com/Litote/motis-mcp-app"
+const val APP_NAME: String = "motis-mcp-app"
+const val APP_URL: String = "https://github.com/Litote/motis-mcp-app"
 
 /**
  * Name of the instance shown by the MCP clients (`serverInfo`): by default the project, e.g. "Errance" and its website
@@ -42,11 +43,11 @@ data class ServerIdentity(
     val websiteUrl: String = APP_URL,
 ) {
     companion object {
-        const val DEFAULT_TITLE = "MOTIS explorer"
+        const val DEFAULT_TITLE: String = "MOTIS explorer"
     }
 }
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * OkHttp engine of the clients of MOTIS, with [upstreamLimits]: a request ends within [MOTIS_CALL_TIMEOUT], its server
@@ -85,18 +86,18 @@ internal fun OkHttpClient.Builder.upstreamLimits(callTimeout: Duration, readTime
  * A request to MOTIS: the slowest ones (reachability of a large area, long journeys) still answered before the Lambda
  * timeout. Also the time MOTIS may take to answer ([MOTIS_ENGINE]): its response comes at the end of its search.
  */
-internal val MOTIS_CALL_TIMEOUT = 50.seconds
+internal val MOTIS_CALL_TIMEOUT: Duration = 50.seconds
 
 /** A request of a real-time feed (up to 16 MB): its [org.litote.motis.mcp.realtime.CachedFeed] usually times out first. */
-internal val FEED_CALL_TIMEOUT = 25.seconds
+internal val FEED_CALL_TIMEOUT: Duration = 25.seconds
 
 /**
  * Silence of the server of a real-time feed before its request fails: the SIRI Lite feed of the SNCF pauses beyond the
  * 10 s of OkHttp now and then (December 2026), usually read in 2 s. Below [FEED_CALL_TIMEOUT], which bounds the request.
  */
-internal val FEED_READ_TIMEOUT = 20.seconds
+internal val FEED_READ_TIMEOUT: Duration = 20.seconds
 
-internal const val MAX_REQUESTS_PER_HOST = 16
+internal const val MAX_REQUESTS_PER_HOST: Int = 16
 
 /**
  * Server configuration, read from the environment.
@@ -162,7 +163,7 @@ data class MotisMcpConfig(
     }
 
     /** Pause of the calls to MOTIS when it asks to slow down, shared by the clients of [clientConfiguration]. */
-    private val upstreamGuard = UpstreamGuard("MOTIS", ::motisEndpoint)
+    private val upstreamGuard: UpstreamGuard = UpstreamGuard("MOTIS", ::motisEndpoint)
 
     /**
      * The `User-Agent` of the MOTIS clients, without keeping a client (e.g. the refresh of the feeds, which does not call
@@ -232,7 +233,7 @@ data class MotisMcpConfig(
     ): SncfFeedRefresher = SncfFeedRefresher(sncfHttpClient(engine), userAgent, SncfTrainPublisher(trains), sncfFeedBaseUrl)
 
     /** Clients of the open data of the SNCF, by engine: one for the real time and the alerts, with one connection pool. */
-    private val sncfHttpClients = ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient>()
+    private val sncfHttpClients: ConcurrentHashMap<HttpClientEngineFactory<*>, HttpClient> = ConcurrentHashMap()
 
     /** Client of the open data of the SNCF (same server for all its feeds), kept for the life of the process. */
     internal fun sncfHttpClient(engine: HttpClientEngineFactory<*>): HttpClient = sncfHttpClients.computeIfAbsent(engine) { HttpClient(it).measured(::sncfEndpoint) }
@@ -241,7 +242,7 @@ data class MotisMcpConfig(
         /** Name of a feed of the SNCF in the measures, e.g. `sncf-gtfs-rt-trip-updates`. */
         private fun sncfEndpoint(request: HttpRequestBuilder): String = request.url.encodedPath.substringAfterLast('/')
 
-        const val DEFAULT_BASE_URL = "https://api.transitous.org/"
+        const val DEFAULT_BASE_URL: String = "https://api.transitous.org/"
 
         /** True for the Transitous API (usage policy: a way of contact in the `User-Agent`). */
         fun isTransitous(baseUrl: String): Boolean {
@@ -328,9 +329,9 @@ data class MapTiles(
         get() = (listOf(vectorUrl ?: url) + railOverlays.map { it.url }).map(::origin).distinct()
 
     companion object {
-        const val OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        const val OSM_ATTRIBUTION = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"
-        const val PROTOMAPS_ATTRIBUTION =
+        const val OSM_URL: String = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        const val OSM_ATTRIBUTION: String = "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"
+        const val PROTOMAPS_ATTRIBUTION: String =
             "<a href=\"https://protomaps.com\">Protomaps</a> &copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>"
 
         private fun origin(url: String): String {

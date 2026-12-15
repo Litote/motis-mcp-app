@@ -10,21 +10,21 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-private const val STOP_MATCH =
+private const val STOP_MATCH: String =
     """[{"type":"STOP","id":"fr-lyon-tcl_S5520","name":"Gare Part-Dieu V.Merle","lat":45.7615,"lon":4.8578,
        "score":10.0,"tokens":[],"areas":[{"name":"Lyon","adminLevel":8.0,"matched":true,"default":true}],"modes":["SUBWAY"]}]"""
 
-private const val ADDRESS_MATCH =
+private const val ADDRESS_MATCH: String =
     """[{"type":"ADDRESS","id":"addr-1","name":"12 Rue de la République","street":"Rue de la République","houseNumber":"12","lat":45.76,
        "lon":4.83,"score":10.0,"tokens":[],"areas":[{"name":"Lyon","adminLevel":8.0,"matched":true,"default":true}]}]"""
 
-private const val REVERSE_FR =
+private const val REVERSE_FR: String =
     """[{"type":"PLACE","id":"place-1","name":"Lyon","lat":45.76,"lon":4.83,"score":1.0,"tokens":[],"country":"FR",
        "areas":[{"name":"Lyon","adminLevel":8.0,"matched":true,"default":true}]}]"""
 
 class MotisGatewaySharedCacheTest {
-    private val shared = InMemorySharedCache()
-    private val motis =
+    private val shared: InMemorySharedCache = InMemorySharedCache()
+    private val motis: MockMotis =
         MockMotis { request ->
             when {
                 request.url.encodedPath == "/api/v1/reverse-geocode" -> respondJson(REVERSE_FR)

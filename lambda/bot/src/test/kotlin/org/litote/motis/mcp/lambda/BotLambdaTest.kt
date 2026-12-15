@@ -25,8 +25,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class BotLambdaTest {
-    private val server = PushSender()
-    private val endpoint = "https://bot.example.org/bot/push/test"
+    private val server: PushSender = PushSender()
+    private val endpoint: String = "https://bot.example.org/bot/push/test"
 
     // keys generated for the test, the VAPID key of the mock server as the key of the server
     private fun config(id: String = "test"): BotConfig =
@@ -44,7 +44,7 @@ class BotLambdaTest {
             )
         }
 
-    private val responder = BotResponder({ _, _, _ -> Attachment.Text("Departures") }, null, ZoneId.of("UTC"))
+    private val responder: BotResponder = BotResponder({ _, _, _ -> Attachment.Text("Departures") }, null, ZoneId.of("UTC"))
 
     private fun enrolled(config: BotConfig, mastodon: MockMastodon, store: BotStore = InMemoryBotStore()): EnrolledBot {
         val bot = MastodonBot(config.id, ReadSdk(mastodon.config), SendSdk(mastodon.config), responder, store)

@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.lambda
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
@@ -23,10 +24,10 @@ import org.litote.motis.mcp.viewDomain
 import kotlin.time.TimeSource
 
 // lazy: created after the level of the logs is set by the launcher (lambda/Main.kt)
-private val logger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.McpLambda") }
+private val logger: KLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.McpLambda") }
 
 /** One line per request ([requestLine]), always logged like the timing of the tool calls, for the dashboard. */
-private val requestLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.requests") }
+private val requestLogger: KLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.requests") }
 
 /**
  * MCP endpoints `/mcp` and `/mcp/<host>` of the Lambda, in stateless Streamable HTTP mode: successive requests of a client may reach

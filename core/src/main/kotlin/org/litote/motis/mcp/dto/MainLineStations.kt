@@ -4,27 +4,27 @@ import java.time.Duration
 import java.time.Instant
 
 /** Modes of the long-distance trains, whose stations are the ends of the journeys asked between cities. */
-private val MAIN_LINE_MODES = setOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL")
+private val MAIN_LINE_MODES: Set<String> = setOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL")
 
 /** Trains bringing to or from a long-distance train, e.g. a regional train from Le Mans to Nantes after a TGV. */
-private val RAIL_MODES = MAIN_LINE_MODES + setOf("RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL")
+private val RAIL_MODES: Set<String> = MAIN_LINE_MODES + setOf("RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL")
 
 /**
  * Distance from the center of a city within which its stations are: Massy TGV for Paris (16 km), not Le Mans for
  * Nantes.
  */
-private const val CITY_STATIONS_KM = 25.0
+private const val CITY_STATIONS_KM: Double = 25.0
 
 /** Long-distance station of a city beyond [CITY_STATIONS_KM], known by name: [city] is its center as geocoded. */
 private class OuterStation(val name: String, val city: Coordinates, val station: Coordinates)
 
 /** Distance from its geocoded center within which a city has its [OuterStation]s. */
-private const val OUTER_STATION_CITY_KM = 5.0
+private const val OUTER_STATION_CITY_KM: Double = 5.0
 
 /** Distance from an [OuterStation] of its stops: platforms, regional trains, stops of the other feeds. */
-private const val OUTER_STATION_KM = 1.0
+private const val OUTER_STATION_KM: Double = 1.0
 
-private val OUTER_STATIONS =
+private val OUTER_STATIONS: List<OuterStation> =
     listOf(
         // 32 km from the center; Massy TGV (16 km) and Aéroport CDG TGV (23 km) are within CITY_STATIONS_KM
         OuterStation("Marne-la-Vallée – Chessy", city = Coordinates(48.8535, 2.3484), station = Coordinates(48.8700, 2.7826)),

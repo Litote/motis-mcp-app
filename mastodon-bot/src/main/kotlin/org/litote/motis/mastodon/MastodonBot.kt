@@ -1,5 +1,6 @@
 package org.litote.motis.mastodon
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
@@ -23,7 +24,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * The bot of an account: answers each mention asking for departures or a journey with the image of its result, in
@@ -287,24 +288,24 @@ class MastodonBot(
 
     companion object {
         /** Answers to an account in an hour, by default. */
-        const val REQUESTS_PER_HOUR = 30
+        const val REQUESTS_PER_HOUR: Int = 30
 
         /** Images in [IMAGE_WINDOW], by default: under the 30 media uploads in 30 minutes of a Mastodon server. */
-        const val IMAGES_PER_WINDOW = 25
+        const val IMAGES_PER_WINDOW: Int = 25
 
         val IMAGE_WINDOW: Duration = Duration.ofMinutes(30)
 
         /** Mentions of a page read by a sweep: the most the API returns. */
-        private const val SWEEP_LIMIT = 40
+        private const val SWEEP_LIMIT: Int = 40
 
         /** Pages of mentions read by a sweep, at most. */
-        private const val SWEEP_PAGES = 5
+        private const val SWEEP_PAGES: Int = 5
 
         /** Age of a mention beyond which the sweep no longer answers it. */
         val MAX_AGE: Duration = Duration.ofHours(2)
 
         /** The text alternative of a media, at most: the limit of the Mastodon servers before 4.4. */
-        private const val MAX_ALT_TEXT = 1500
+        private const val MAX_ALT_TEXT: Int = 1500
 
         private val CLAIM_TTL: Duration = Duration.ofDays(7)
         private val RATE_TTL: Duration = Duration.ofHours(2)

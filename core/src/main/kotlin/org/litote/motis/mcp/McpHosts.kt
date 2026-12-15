@@ -12,12 +12,12 @@ import io.ktor.server.routing.RoutingContext
 import java.security.MessageDigest
 
 /** Generic MCP endpoint: the views get the default sandbox origin of the host. */
-const val MCP_PATH = "/mcp"
+const val MCP_PATH: String = "/mcp"
 
-private const val HOST_PARAMETER = "host"
+private const val HOST_PARAMETER: String = "host"
 
 /** Route of the MCP endpoints: [MCP_PATH], and `/mcp/<host>` for the hosts of [McpHost]. */
-const val MCP_ROUTE = "$MCP_PATH/{$HOST_PARAMETER?}"
+const val MCP_ROUTE: String = "$MCP_PATH/{$HOST_PARAMETER?}"
 
 /**
  * MCP hosts with a dedicated endpoint `/mcp/<path>`: the dedicated origin of the views (`_meta.ui.domain`) has a

@@ -29,10 +29,10 @@ class OutputSchema(
     viewFields: Set<String> = emptySet(),
     modelFields: Map<String, JsonObject> = emptyMap(),
 ) {
-    private val defs = linkedMapOf<String, JsonObject>()
+    private val defs: LinkedHashMap<String, JsonObject> = linkedMapOf()
 
     /** Name in `$defs` of each class: its simple name, followed by a number if another class has it. */
-    private val defNames = mutableMapOf<String, String>()
+    private val defNames: MutableMap<String, String> = mutableMapOf()
 
     val schema: ToolSchema
 

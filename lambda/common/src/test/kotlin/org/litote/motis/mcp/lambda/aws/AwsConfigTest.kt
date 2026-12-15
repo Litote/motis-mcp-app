@@ -13,7 +13,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class AwsConfigTest {
-    private val baseUrl = "https://api.transitous.org/"
+    private val baseUrl: String = "https://api.transitous.org/"
 
     @Test
     fun `without AWS settings, everything is kept in the process`() {

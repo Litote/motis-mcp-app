@@ -8,6 +8,7 @@ import java.nio.file.FileSystem
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.PathMatcher
 import kotlin.io.path.isRegularFile
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -17,10 +18,10 @@ import kotlin.test.assertTrue
  * missing there is `null` in the Lambda only (e.g. the logo, `serverInfo.icons` empty), never in the JVM tests.
  */
 class NativeResourcesTest {
-    private val metadataPath = "META-INF/native-image/org.litote/motis-mcp-lambda/reachability-metadata.json"
+    private val metadataPath: String = "META-INF/native-image/org.litote/motis-mcp-lambda/reachability-metadata.json"
 
     /** Resources of the server not read by the Lambda. */
-    private val notInNativeImage =
+    private val notInNativeImage: List<PathMatcher> =
         listOf(
             "logback.xml", // JVM server only: logback excluded from the Lambda
             "**/README.md",

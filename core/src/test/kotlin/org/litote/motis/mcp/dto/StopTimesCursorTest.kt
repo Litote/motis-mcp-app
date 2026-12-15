@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class StopTimesCursorTest {
-    private val time = Instant.parse("2026-11-24T08:00:00Z")
+    private val time: Instant = Instant.parse("2026-11-24T08:00:00Z")
 
     @Test
     fun `the cursors have the format of MOTIS`() {

@@ -2,22 +2,22 @@ package org.litote.motis.mcp.render
 
 import org.litote.motis.mcp.dto.StopTimeDto
 
-private const val INK = "#000000"
-private const val WHITE = "#ffffff"
-private const val RED = "#c50014"
+private const val INK: String = "#000000"
+private const val WHITE: String = "#ffffff"
+private const val RED: String = "#c50014"
 
 /** Long-distance trains (high speed, intercity, night trains): in red. */
-internal val LONG_DISTANCE_MODES = setOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL")
+internal val LONG_DISTANCE_MODES: Set<String> = setOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL")
 
-private val LEADING_ZEROS = Regex("^0+(?=\\d)")
+private val LEADING_ZEROS: Regex = Regex("^0+(?=\\d)")
 
 /** The number of a German train without its leading zeros ("546" for "0546"), as on the boards of the Deutsche Bahn. */
 internal fun dbTrainNumber(number: String): String = number.replace(LEADING_ZEROS, "")
 
 /** A category alone ("ICE", "IC"), named by the train number, as in the view: ASCII letters only. */
-private val BARE_CATEGORY = Regex("^[A-Za-z]+$")
+private val BARE_CATEGORY: Regex = Regex("^[A-Za-z]+$")
 
-private val CATEGORY_AND_LINE = Regex("^([A-Za-zÄÖÜäöü]+)(\\d+)$")
+private val CATEGORY_AND_LINE: Regex = Regex("^([A-Za-zÄÖÜäöü]+)(\\d+)$")
 
 /**
  * Board of a German railway station, like the timetables posted at the stations of the Deutsche Bahn
@@ -99,6 +99,6 @@ internal class DbBoard(image: DeparturesImage) :
 
     private companion object {
         /** Width of the column of the trains, in units. */
-        const val PRODUCT = 4.75
+        const val PRODUCT: Double = 4.75
     }
 }

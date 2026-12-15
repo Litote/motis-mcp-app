@@ -9,7 +9,7 @@ class JourneyEndNamesTest {
     private fun leg(mode: String, from: PlaceDto, to: PlaceDto) =
         LegDto(mode, from, to, "t", "t", "t", "t", 60, realTime = false, polyline = Polyline(""))
 
-    private val journey =
+    private val journey: JourneyResult =
         JourneyResult(
             from = place("START"),
             to = place("Versailles", "stop-2"),

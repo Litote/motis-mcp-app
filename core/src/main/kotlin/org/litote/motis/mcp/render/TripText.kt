@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.render
 
+import org.litote.motis.mcp.dto.LegDto
 import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.tools.hhmm
@@ -18,7 +19,7 @@ import java.time.Instant
  * ```
  */
 class TripText(private val result: TripResult, private val messages: Messages) {
-    private val legs = result.itinerary.legs.filter { it.tripId != null }
+    private val legs: List<LegDto> = result.itinerary.legs.filter { it.tripId != null }
 
     /** The lines of the stops, in the order of the trip. */
     private val stopLines: List<String> =

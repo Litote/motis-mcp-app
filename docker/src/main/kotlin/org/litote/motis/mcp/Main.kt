@@ -1,5 +1,6 @@
 package org.litote.motis.mcp
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -29,9 +30,9 @@ import org.litote.motis.mcp.render.viewPages
 import kotlin.system.exitProcess
 
 // lazy: the logging library must be configured before its first use (see main)
-private val logger by lazy { KotlinLogging.logger {} }
+private val logger: KLogger by lazy { KotlinLogging.logger {} }
 
-private const val USAGE =
+private const val USAGE: String =
     """
 Usage: motis-mcp-app [--stdio | --http [--port <port>] [--host <host>]]
 
@@ -66,8 +67,8 @@ Environment:
 /** Options of the command line. */
 internal data class CliOptions(val http: Boolean = false, val port: Int = DEFAULT_PORT, val host: String = DEFAULT_HOST) {
     companion object {
-        const val DEFAULT_PORT = 3001
-        const val DEFAULT_HOST = "127.0.0.1"
+        const val DEFAULT_PORT: Int = 3001
+        const val DEFAULT_HOST: String = "127.0.0.1"
     }
 }
 
@@ -112,7 +113,7 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
 }
 
 /** Settings of the storage of the AWS Lambda, not read by this server (see `AwsConfig` in lambda/). */
-private val LAMBDA_SETTINGS =
+private val LAMBDA_SETTINGS: List<String> =
     listOf(
         "MOTIS_CITY_STATIONS_TABLE",
         "MOTIS_RESPONSE_CACHE_TABLE",

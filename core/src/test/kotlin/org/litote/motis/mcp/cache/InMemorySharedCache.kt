@@ -13,7 +13,7 @@ import kotlin.time.Instant
 class InMemorySharedCache(private val clock: Clock = Clock.System) : SharedCache {
     private class Entry(val value: ByteArray, val expiresAt: Instant)
 
-    private val entries = ConcurrentHashMap<String, Entry>()
+    private val entries: ConcurrentHashMap<String, InMemorySharedCache.Entry> = ConcurrentHashMap<String, Entry>()
 
     /** Keys written, in order: tests. */
     val writes: MutableList<String> = Collections.synchronizedList(mutableListOf())

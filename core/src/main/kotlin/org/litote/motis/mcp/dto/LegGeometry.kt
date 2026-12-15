@@ -74,7 +74,7 @@ class LineShape(private val coordinates: IntArray, val modes: Set<Mode>) {
         }
 
     companion object {
-        private val MICRO_DEGREES = 10.0.pow(PolylineCodec.MICRO_DEGREES_PRECISION)
+        private val MICRO_DEGREES: Double = 10.0.pow(PolylineCodec.MICRO_DEGREES_PRECISION)
 
         /** Shape of the encoded [polyline] (Google format, see [PolylineCodec]) followed by trips in the [modes]. */
         fun decode(polyline: String, precision: Int, modes: Set<Mode>): LineShape =
@@ -104,14 +104,14 @@ fun Leg.withBorrowedShape(shapes: List<LineShape>): Leg {
  */
 internal object LegGeometry {
     /** A stop farther than this from the geometry is not served by it. */
-    private const val MAX_STOP_DISTANCE_KM = 0.5
+    private const val MAX_STOP_DISTANCE_KM: Double = 0.5
 
     /**
      * A part is a detour when longer than [DETOUR_RATIO] times the distance of its stops plus [DETOUR_SLACK_KM]: high
      * enough to keep the real loops of mountain railways (e.g. Bergün -> Preda, about 2.5 times the distance).
      */
-    private const val DETOUR_RATIO = 3.0
-    private const val DETOUR_SLACK_KM = 1.5
+    private const val DETOUR_RATIO: Double = 3.0
+    private const val DETOUR_SLACK_KM: Double = 1.5
 
     /** Part replaced between the stops of indexes [from] and [to], see [ShapeRepair]. */
     data class Part(val from: Int, val to: Int, val drawnKm: Double, val directKm: Double, val offStop: Boolean)
@@ -147,28 +147,28 @@ internal object LegGeometry {
      * A leg drawn straight is shorter than this: below, the straight line is close to the rails (and the search of
      * another shape not worth it).
      */
-    private const val MIN_STRAIGHT_KM = 2.0
+    private const val MIN_STRAIGHT_KM: Double = 2.0
 
     /**
      * Farther than this from a shape, the first or last stop of a leg is not served by it: farther than the
      * intermediate stops, as the point of a large station may be far from its platforms (e.g. 450 m at Paris
      * Montparnasse).
      */
-    private const val MAX_END_DISTANCE_KM = 0.75
+    private const val MAX_END_DISTANCE_KM: Double = 0.75
 
     /**
      * A shape with a segment longer than this is itself drawn from stop to stop (e.g. the coach 931 of BreizhGo from
      * Brest to Quimper in November 2026, 3 points for 60 km): it has nothing to lend. The shapes matched on the
      * OpenStreetMap rails or roads have points every few hundred meters.
      */
-    private const val MAX_SEGMENT_KM = 5.0
+    private const val MAX_SEGMENT_KM: Double = 5.0
 
     /** Modes of the trains, running on the same rails. */
-    private val RAIL_MODES =
+    private val RAIL_MODES: Set<Mode> =
         setOf(Mode.RAIL, Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
 
     /** Modes of the buses and coaches, running on the same roads. */
-    private val ROAD_MODES = setOf(Mode.BUS, Mode.COACH)
+    private val ROAD_MODES: Set<Mode> = setOf(Mode.BUS, Mode.COACH)
 
     /** Modes running on the same tracks as the [mode] (rails, roads...), the [mode] included. */
     fun tracks(mode: Mode): Set<Mode> = listOf(RAIL_MODES, ROAD_MODES).firstOrNull { mode in it } ?: setOf(mode)

@@ -23,14 +23,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UpstreamGuardTest {
-    private var now = 1_000_000L
-    private val logs = mutableListOf<String>()
-    private val requests = AtomicInteger()
-    private val sent get() = requests.get()
+    private var now: Long = 1_000_000L
+    private val logs: MutableList<String> = mutableListOf()
+    private val requests: AtomicInteger = AtomicInteger()
+    private val sent: Int get() = requests.get()
     private var gate: CompletableDeferred<Unit>? = null
-    private val answers = ArrayDeque<() -> Pair<HttpStatusCode, String?>>()
+    private val answers: ArrayDeque<() -> Pair<HttpStatusCode, String?>> = ArrayDeque<() -> Pair<HttpStatusCode, String?>>()
 
-    private val client =
+    private val client: HttpClient =
         UpstreamGuard("MOTIS", ::motisEndpoint, clock = { now }, log = { logs += it })
             .install(
                 HttpClient(

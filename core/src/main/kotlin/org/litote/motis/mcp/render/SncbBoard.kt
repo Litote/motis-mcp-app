@@ -2,11 +2,11 @@ package org.litote.motis.mcp.render
 
 import org.litote.motis.mcp.dto.StopTimeDto
 
-private const val BLUE = "#003a8c"
-private const val DARK = "#002c6b"
-private const val WHITE = "#ffffff"
-private const val PALE = "#c7d5ef"
-private const val YELLOW = "#ffd500"
+private const val BLUE: String = "#003a8c"
+private const val DARK: String = "#002c6b"
+private const val WHITE: String = "#ffffff"
+private const val PALE: String = "#c7d5ef"
+private const val YELLOW: String = "#ffd500"
 
 /**
  * Board of a Belgian railway station, like the screens of the SNCB / NMBS stations (ui/src/boards/sncb.ts): white on

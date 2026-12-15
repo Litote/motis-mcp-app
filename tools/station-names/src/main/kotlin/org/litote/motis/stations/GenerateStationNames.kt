@@ -28,32 +28,32 @@ import java.text.Normalizer
 import java.time.Duration
 import kotlin.system.exitProcess
 
-private const val CSV_URL = "https://raw.githubusercontent.com/trainline-eu/stations/master/stations.csv"
-private const val SPARQL = "https://query.wikidata.org/sparql"
-private const val USER_AGENT = "motis-mcp-app station names generator (https://github.com/litote/motis-mcp-app)"
-private val COUNTRIES = setOf("FR", "ES", "IT", "DE", "BE", "NL", "LU", "CH", "AT")
-private val LANGUAGES = listOf("fr", "es", "en", "nl", "de", "it")
+private const val CSV_URL: String = "https://raw.githubusercontent.com/trainline-eu/stations/master/stations.csv"
+private const val SPARQL: String = "https://query.wikidata.org/sparql"
+private const val USER_AGENT: String = "motis-mcp-app station names generator (https://github.com/litote/motis-mcp-app)"
+private val COUNTRIES: Set<String> = setOf("FR", "ES", "IT", "DE", "BE", "NL", "LU", "CH", "AT")
+private val LANGUAGES: List<String> = listOf("fr", "es", "en", "nl", "de", "it")
 
 // labels used to recognize the city in the local name (Catalan for Girona, Barcelona...)
-private val SOURCE_LANGUAGES = LANGUAGES + "ca"
-private const val BATCH = 25
+private val SOURCE_LANGUAGES: List<String> = LANGUAGES + "ca"
+private const val BATCH: Int = 25
 
 // labels of an area or a region taken for the city ("Brussels metropolitan area"): never a name of station
-private val NOT_A_CITY = Regex(
+private val NOT_A_CITY: Regex = Regex(
     """(?U)metropolitan|metropol|\barea\b|\bregion\b|\bregio\b|\bregión\b|\bregione\b|\bzone\b|\bzona\b|\bagglom|\bgebied\b|\bprovince\b|\bprovincia\b|\bkreis\b|\bbezirk\b|\barrondissement\b|\bdistrict\b|\bcomarca\b|\bcanton\b""",
     RegexOption.IGNORE_CASE,
 )
 
 // the qualifier following the name of a city in the name of its station: "Frankfurt (Main) Hbf", "Ludwigshafen (Rh) Hbf"
-private val QUALIFIER = Regex("""(?U)^\s*\([^)]*\)""")
+private val QUALIFIER: Regex = Regex("""(?U)^\s*\([^)]*\)""")
 
-private val COUNTRY_ITEMS = mapOf(
+private val COUNTRY_ITEMS: Map<String, String> = mapOf(
     "FR" to "Q142", "ES" to "Q29", "IT" to "Q38", "DE" to "Q183", "BE" to "Q31", "NL" to "Q55", "LU" to "Q32", "CH" to "Q39",
     "AT" to "Q40",
 )
 
 // languages the stations of a country are named in
-private val COUNTRY_LANGUAGES = mapOf(
+private val COUNTRY_LANGUAGES: Map<String, List<String>> = mapOf(
     "FR" to listOf("fr"), "ES" to listOf("es", "ca"), "IT" to listOf("it"), "DE" to listOf("de"), "BE" to listOf("fr", "nl"),
     "NL" to listOf("nl"), "LU" to listOf("fr", "de"), "CH" to listOf("de", "fr", "it"), "AT" to listOf("de"),
 )

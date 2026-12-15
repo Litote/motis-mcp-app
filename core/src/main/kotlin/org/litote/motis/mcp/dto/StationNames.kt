@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.dto
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.text.Normalizer
 import kotlin.math.cos
@@ -7,10 +8,10 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.time.measureTimedValue
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** Languages of the names of the stations (columns of `stations/stations.tsv`, in this order). */
-val STATION_LANGUAGES = listOf("fr", "es", "en", "nl", "de", "it")
+val STATION_LANGUAGES: List<String> = listOf("fr", "es", "en", "nl", "de", "it")
 
 /**
  * The first of [this] (ISO 639-1 codes, possibly with a region: "fr-FR") with names of stations, null when there is none
@@ -29,27 +30,27 @@ internal fun normalizeName(text: String): String {
  * Words meaning "station" after the name of a city, normalized: "Strasbourg Bahnhof" of the German feed is the station
  * of Strasbourg, not a station named so.
  */
-internal val STATION_WORDS =
+internal val STATION_WORDS: Set<String> =
     setOf("bahnhof", "bf", "gare", "gare sncf", "station", "train station", "railway station", "estacion", "estacion de tren", "stazione")
 
 /**
  * Words of the names of the stops that say where to board, not where: a stop named with them only ("Gare SNCF", "PEM Gare
  * Routière" of the ZOU ! feed for Sorgues and Orange) is not named after its city.
  */
-private val GENERIC_WORDS =
+private val GENERIC_WORDS: Set<String> =
     setOf(
         "gare", "sncf", "ter", "tgv", "pem", "pole", "echanges", "multimodal", "routiere", "voyageurs", "station", "bahnhof",
         "hauptbahnhof", "stazione", "estacion", "de", "d", "des", "du", "la", "le", "les", "l",
     )
 
 /** The qualifier ending the name of a city: "(Main)" of "Frankfurt (Main)". */
-private val CITY_QUALIFIER = Regex("""\s*\(([^)]*)\)\s*$""")
+private val CITY_QUALIFIER: Regex = Regex("""\s*\(([^)]*)\)\s*$""")
 
 /** The qualifier following the city in the name of a stop: "(M)" of "Frankfurt (M) Hbf". */
-private val LEADING_QUALIFIER = Regex("""^\s*\(([^)]*)\)""")
+private val LEADING_QUALIFIER: Regex = Regex("""^\s*\(([^)]*)\)""")
 
 /** Abbreviations of the words of the names of stations, normalized. */
-private val STATION_ABBREVIATIONS = mapOf("hbf" to "hauptbahnhof", "bf" to "bahnhof")
+private val STATION_ABBREVIATIONS: Map<String, String> = mapOf("hbf" to "hauptbahnhof", "bf" to "bahnhof")
 
 /** The words of [rest] of a name of station, normalized and without abbreviation: "Hbf" and "Hauptbahnhof" are the same. */
 private fun stationWords(rest: String): List<String> =
@@ -82,9 +83,9 @@ class StationNames(tsv: String) {
         /** Name in each of [STATION_LANGUAGES]. */
         val names: List<String>,
     ) {
-        val normalizedCity = normalizeName(city)
+        val normalizedCity: String = normalizeName(city)
 
-        private val cityQualifier = CITY_QUALIFIER.find(city)
+        private val cityQualifier: MatchResult? = CITY_QUALIFIER.find(city)
 
         /** The qualifier of the city, normalized: "main" for "Frankfurt (Main)", null without qualifier. */
         val qualifier: String? = cityQualifier?.let { normalizeName(it.groupValues[1]) }
@@ -120,7 +121,7 @@ class StationNames(tsv: String) {
             .toList()
 
     private val grid: Map<Pair<Int, Int>, List<Station>> = stations.groupBy { cell(it.lat, it.lon) }
-    private val withCity = stations.filter { it.city.isNotEmpty() }
+    private val withCity: List<StationNames.Station> = stations.filter { it.city.isNotEmpty() }
 
     /** The stations by city, with or without its qualifier ("frankfurt main" and "frankfurt"). */
     private val byCity: Map<String, List<Station>> =
@@ -132,7 +133,7 @@ class StationNames(tsv: String) {
             STATION_LANGUAGES.indices.mapNotNull { s.city(it)?.let(::normalizeName) }.filter { it != s.normalizedCity }.distinct().map { it to s }
         }.groupBy({ it.first }, { it.second })
     private val byName: Map<String, List<Station>> = stations.groupBy { normalizeName(it.name) }
-    private val maxCityWords = (byCity.keys + byTranslatedCity.keys).maxOfOrNull { it.count { c -> c == ' ' } + 1 } ?: 0
+    private val maxCityWords: Int = (byCity.keys + byTranslatedCity.keys).maxOfOrNull { it.count { c -> c == ' ' } + 1 } ?: 0
 
     /**
      * [name] of a stop in [language] (one of [STATION_LANGUAGES]): when it begins with the name of a city, this one is
@@ -215,10 +216,10 @@ class StationNames(tsv: String) {
     private fun cell(lat: Double, lon: Double): Pair<Int, Int> = floor(lat * 100).toInt() to floor(lon * 100).toInt()
 
     companion object {
-        private const val METERS_PER_DEGREE = 111_320.0
+        private const val METERS_PER_DEGREE: Double = 111_320.0
 
         /** Distance (m) between a stop and its station: the stops of the same station are not all at the same place. */
-        private const val RADIUS_M = 300.0
+        private const val RADIUS_M: Double = 300.0
 
         /** The stations of the application, empty when the resource is missing. */
         val default: StationNames by lazy {

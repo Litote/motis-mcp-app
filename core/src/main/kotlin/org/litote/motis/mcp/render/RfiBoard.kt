@@ -2,11 +2,11 @@ package org.litote.motis.mcp.render
 
 import org.litote.motis.mcp.dto.StopTimeDto
 
-private const val YELLOW = "#fcd700"
-private const val PALE = "#fde68e"
-private const val GREY = "#4a4a4a"
-private const val BLACK = "#000000"
-private const val WHITE = "#ffffff"
+private const val YELLOW: String = "#fcd700"
+private const val PALE: String = "#fde68e"
+private const val GREY: String = "#4a4a4a"
+private const val BLACK: String = "#000000"
+private const val WHITE: String = "#ffffff"
 
 /**
  * Brand of a category of trains, and the category shown: the Frecce of Trenitalia are high-speed (AV) trains. A brand
@@ -14,7 +14,7 @@ private const val WHITE = "#ffffff"
  */
 private class Brand(val brand: String, val category: String? = null, val agency: Regex? = null)
 
-private val BRANDS =
+private val BRANDS: Map<String, Brand> =
     mapOf(
         "FR" to Brand("Frecciarossa", "AV"),
         "FA" to Brand("Frecciargento", "AV"),
@@ -27,15 +27,15 @@ private val BRANDS =
         "R" to Brand("Regionale"),
     )
 
-private val ITALO = Regex("italo", RegexOption.IGNORE_CASE)
+private val ITALO: Regex = Regex("italo", RegexOption.IGNORE_CASE)
 
 /** Agencies with their own brand: their name rather than the one of the category. */
-private val OWN_BRAND = Regex("trenord|tper|sad\\b", RegexOption.IGNORE_CASE)
+private val OWN_BRAND: Regex = Regex("trenord|tper|sad\\b", RegexOption.IGNORE_CASE)
 
-private val LINE_CATEGORY = Regex("^([A-Za-z]+)\\d+$")
+private val LINE_CATEGORY: Regex = Regex("^([A-Za-z]+)\\d+$")
 
 /** Width of the columns, in units: brand, category, number, (destination), time, delay, platform. */
-private val COLUMNS = listOf(6.25, 4.6, 3.4, 0.0, 3.0, 3.4, 3.4)
+private val COLUMNS: List<Double> = listOf(6.25, 4.6, 3.4, 0.0, 3.0, 3.4, 3.4)
 
 /**
  * Board of an Italian railway station, like the arrivals & departures monitors of RFI (ui/src/boards/rfi.ts): the column
@@ -49,7 +49,7 @@ internal class RfiBoard(image: DeparturesImage) :
         rowUnits = 2.2,
         bandUnits = 1.6,
     ) {
-    private val gap get() = u * 0.375
+    private val gap: Double get() = u * 0.375
 
     /** Left of the columns, the destination taking the room the others leave. */
     private val lefts: List<Double> by lazy {

@@ -5,10 +5,10 @@ import org.litote.motis.client.client.MapClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json: Json = Json { ignoreUnknownKeys = true }
 
 class RentalStationNamesTest {
-    private val rentals =
+    private val rentals: MapClient.RentalsResponseBody =
         json.decodeFromString<MapClient.RentalsResponseBody>(RentalStationNamesTest::class.java.getResource("/rentals-paris.json")!!.readText())
 
     private fun names(vararg names: String): List<Pair<String, Boolean>> {

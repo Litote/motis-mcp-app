@@ -29,7 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SharedImagesTest {
-    private val now = Instant.parse("2026-10-12T08:00:00Z")
+    private val now: Instant = Instant.parse("2026-10-12T08:00:00Z")
 
     private fun images(motis: MockMotis = transitous(), resvg: Resvg? = null): SharedImages {
         val config = MotisMcpConfig(contact = "https://example.org/tests")

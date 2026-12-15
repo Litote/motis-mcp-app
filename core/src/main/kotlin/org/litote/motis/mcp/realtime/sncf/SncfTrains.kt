@@ -10,16 +10,16 @@ internal object SncfTrains {
      * journey of the SNCF, e.g. `<date>_<time>_fr-horaires-sncf_FR:ServiceJourney::SN6823FERRE_…` or
      * `<date>_<time>_fr-trains-express-regionaux-zou-…_SNC:FR:ServiceJourney::SN17703FERRE_…`.
      */
-    private val TRANSITOUS_TRIP = Regex("""ServiceJourney::SN\d""")
+    private val TRANSITOUS_TRIP: Regex = Regex("""ServiceJourney::SN\d""")
 
     /** `OCE` + 2 letters (SN: train, SA, EA, LO: TER and coaches) + train number, e.g. `OCESN5537F…`. */
-    private val FEED_TRIP = Regex("""^OCE[A-Z]{2}0*(\d+)""")
+    private val FEED_TRIP: Regex = Regex("""^OCE[A-Z]{2}0*(\d+)""")
 
     /**
      * NeTEx service journey, as the feeds may name the trips once the SNCF takes its sources from NeTEx and SIRI
      * (announced for the API of the SNCF on 2026-11-24), e.g. `FR:ServiceJourney::SN6823FERRE_…`.
      */
-    private val NETEX_FEED_TRIP = Regex("""ServiceJourney::[A-Z]{2}0*(\d+)""")
+    private val NETEX_FEED_TRIP: Regex = Regex("""ServiceJourney::[A-Z]{2}0*(\d+)""")
 
     fun isSncfTrip(tripId: String?): Boolean = tripId != null && TRANSITOUS_TRIP.containsMatchIn(tripId)
 

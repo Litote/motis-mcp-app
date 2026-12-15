@@ -1,30 +1,30 @@
 package org.litote.motis.mcp.dto
 
-private val WORD = Regex("""\p{L}+""")
+private val WORD: Regex = Regex("""\p{L}+""")
 
-private const val VOWELS = "AEIOUYÀÂÄÁÉÈÊËÍÌÎÏÓÒÔÖÚÙÛÜŸ"
+private const val VOWELS: String = "AEIOUYÀÂÄÁÉÈÊËÍÌÎÏÓÒÔÖÚÙÛÜŸ"
 
 /** Small words of the place names, in lowercase but at the start: "Paris Gare de Lyon", "Saint-Germain-en-Laye". */
-private val SMALL_WORDS =
+private val SMALL_WORDS: Set<String> =
     setOf(
         "de", "du", "des", "la", "le", "les", "et", "en", "sur", "sous", "au", "aux", "lès", "lez",
         "di", "del", "della", "dei", "degli", "da", "al", "am", "im", "an", "der", "bei",
     )
 
 /** Abbreviations without vowel that are not acronyms. */
-private val ABBREVIATIONS = setOf("ST", "MT")
+private val ABBREVIATIONS: Set<String> = setOf("ST", "MT")
 
 /** Spanish prefix of the stops of the Spain-France high-speed feed: "Estación de tren Valence", "Estación de tren NIMES". */
-private val SPANISH_STATION_PREFIX = Regex("""^Estaci[oó]n de tren\s+""", RegexOption.IGNORE_CASE)
+private val SPANISH_STATION_PREFIX: Regex = Regex("""^Estaci[oó]n de tren\s+""", RegexOption.IGNORE_CASE)
 
 /**
  * Feeds that start the name of every station with "Gare de " ("Gare de Clisson" of TER BreizhGo), by the prefix of their
  * stop ids. Not the others: "Gare de Lyon" or "Gare du Nord" is the full name of a metro or RER stop.
  */
-private val GARE_PREFIX_FEEDS = listOf("fr-breizhgo-ter_")
+private val GARE_PREFIX_FEEDS: List<String> = listOf("fr-breizhgo-ter_")
 
 /** "Gare de " or "Gare d'" at the start of a name: "Gare de La Baule-Escoublac" is "La Baule-Escoublac". */
-private val GARE_PREFIX = Regex("""^Gare\s+(?:de\s+|d['’]\s*)(?=\S)""", RegexOption.IGNORE_CASE)
+private val GARE_PREFIX: Regex = Regex("""^Gare\s+(?:de\s+|d['’]\s*)(?=\S)""", RegexOption.IGNORE_CASE)
 
 /**
  * Name of a stop or of a destination as displayed: some feeds write them in capitals ("LYON PERRACHE" of Trenitalia),
@@ -57,7 +57,7 @@ fun displayName(rawName: String, stopId: String? = null): String {
 }
 
 /** Four capital letters: the mission code of an Île-de-France RER or Transilien train ("JUJU"), given as its headsign. */
-private val MISSION_CODE = Regex("""\p{Lu}{4}""")
+private val MISSION_CODE: Regex = Regex("""\p{Lu}{4}""")
 
 /**
  * [headsign] of a trip going to [tripTo] (of stop id [tripToStopId]) as displayed: a mission code ("JUJU", not a word of the name of the terminus
@@ -71,7 +71,7 @@ fun displayHeadsign(headsign: String, tripTo: String?, tripToStopId: String? = n
 }
 
 /** Names of the services of the Shinkansen, in hiragana in the Japanese feed: "のぞみ340号" is the Nozomi 340. */
-private val SHINKANSEN_SERVICES =
+private val SHINKANSEN_SERVICES: Map<String, String> =
     mapOf(
         "のぞみ" to "Nozomi", "ひかり" to "Hikari", "こだま" to "Kodama", "みずほ" to "Mizuho", "さくら" to "Sakura",
         "つばめ" to "Tsubame", "はやぶさ" to "Hayabusa", "はやて" to "Hayate", "やまびこ" to "Yamabiko", "なすの" to "Nasuno",
@@ -80,7 +80,7 @@ private val SHINKANSEN_SERVICES =
     )
 
 /** A Shinkansen service and its number, "号" meaning "number": "のぞみ340号". */
-private val SHINKANSEN_TRAIN = Regex("""^(${SHINKANSEN_SERVICES.keys.joinToString("|")})\s*(\d*)\s*号?$""")
+private val SHINKANSEN_TRAIN: Regex = Regex("""^(${SHINKANSEN_SERVICES.keys.joinToString("|")})\s*(\d*)\s*号?$""")
 
 /** [name] of a line with the service of a Shinkansen in Latin letters ("のぞみ340号" -> "Nozomi 340"), else as is. */
 fun romanizedServiceName(name: String): String {

@@ -12,6 +12,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.litote.motis.client.client.TimetableClient
+import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.realtime.EntitySelector
 import org.litote.motis.mcp.realtime.FeedEntity
 import org.litote.motis.mcp.realtime.FeedMessage
@@ -34,21 +35,21 @@ import kotlin.time.TestTimeSource
 class SncfTrainStoreTest {
     private fun resource(path: String): ByteArray = SncfTrainStoreTest::class.java.getResource(path)!!.readBytes()
 
-    private val json = Json { ignoreUnknownKeys = true }
-    private val recordedFeed = decodeGtfsRt(resource("/realtime/sncf-trip-updates.pb"))
-    private val tracks = TrackIndex.parse(resource("/realtime/sncf-siri-et.xml").inputStream())
-    private val stopTimes = json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf.json").decodeToString()).stopTimes
-    private val tracksStopTimes =
+    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val recordedFeed: FeedMessage = decodeGtfsRt(resource("/realtime/sncf-trip-updates.pb"))
+    private val tracks: TrackIndex = TrackIndex.parse(resource("/realtime/sncf-siri-et.xml").inputStream())
+    private val stopTimes: List<StopTime> = json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf.json").decodeToString()).stopTimes
+    private val tracksStopTimes: List<StopTime> =
         json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()).stopTimes
 
     private val clock =
         object : Clock {
-            var now = Instant.parse("2026-12-08T10:00:00Z")
+            var now: Instant = Instant.parse("2026-12-08T10:00:00Z")
 
             override fun now(): Instant = now
         }
 
-    private val trains = InMemorySncfTrainStore()
+    private val trains: InMemorySncfTrainStore = InMemorySncfTrainStore()
 
     private fun attribute(number: String, attribute: String) = SncfTrainAttribute(SncfTrainItems.trainKey(number), attribute)
 

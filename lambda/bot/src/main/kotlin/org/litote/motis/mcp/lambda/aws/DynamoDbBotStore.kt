@@ -82,9 +82,9 @@ class DynamoDbBotStore(
             ?.toLong() ?: delta
 
     companion object {
-        private const val K = "k"
-        private const val N = "n"
-        private const val EXPIRES_AT = "expiresAt"
+        private const val K: String = "k"
+        private const val N: String = "n"
+        private const val EXPIRES_AT: String = "expiresAt"
 
         fun create(table: String, region: String, endpoint: String? = null): DynamoDbBotStore =
             DynamoDbBotStore(

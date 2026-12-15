@@ -37,10 +37,10 @@ class Messages private constructor(val language: String, private val messages: M
         /** Languages of the pages of the views (ViewPages): all those of the web app, a page having the fonts of the browser. */
         val PAGE_LANGUAGES: Set<String> = LANGUAGES + setOf("ar", "ja", "ko", "zh-Hans", "zh-Hant")
 
-        private const val IMAGE_LOCALES = "/render/locales"
-        private const val PAGE_LOCALES = "/render/viewer"
+        private const val IMAGE_LOCALES: String = "/render/locales"
+        private const val PAGE_LOCALES: String = "/render/viewer"
 
-        private val cache = ConcurrentHashMap<String, Map<String, String>>()
+        private val cache: ConcurrentHashMap<String, Map<String, String>> = ConcurrentHashMap()
 
         /** Messages of the first language of [preferred] (e.g. `fr-CH,fr;q=0.9`, or `fr`) an image can be written in, else English. */
         fun of(preferred: String?): Messages {
@@ -118,10 +118,10 @@ class Messages private constructor(val language: String, private val messages: M
             }
 
         /** Languages under another tag, as in the web app (web/src/i18n.ts): Norwegian is written in Bokmål. */
-        private val ALIASES = mapOf("no" to "nb")
+        private val ALIASES: Map<String, String> = mapOf("no" to "nb")
 
         /** Regions of Chinese written in traditional characters, without a script in the tag. */
-        private val TRADITIONAL_REGIONS = setOf("tw", "hk", "mo")
+        private val TRADITIONAL_REGIONS: Set<String> = setOf("tw", "hk", "mo")
 
         /** Chinese of [tag] (`zh`, `zh-TW`, `zh-Hans-HK`…) in its script, else the one of its region, if one of [languages]. */
         private fun chinese(tag: String, languages: Set<String>): String? {

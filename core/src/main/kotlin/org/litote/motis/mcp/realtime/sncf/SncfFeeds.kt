@@ -2,6 +2,7 @@
 
 package org.litote.motis.mcp.realtime.sncf
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -33,17 +34,17 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlin.time.measureTimedValue
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * The trains written by each refresh, one line by feed (e.g. "SNCF tracks trains: 1494 attributes, 12 set, 0 removed,
  * 0 failed, 14.2 units, in 2.1s since the start of the refresh"), without personal data: always logged by the Lambda,
  * whatever its log level, for the capacity of the table by feed on the dashboard (infra/dashboard.tf).
  */
-private val trainsLogger = KotlinLogging.logger("org.litote.motis.mcp.sncf.trains")
+private val trainsLogger: KLogger = KotlinLogging.logger("org.litote.motis.mcp.sncf.trains")
 
 /** Base URL of the open data feeds of the SNCF (proxy of transport.data.gouv.fr). */
-const val SNCF_FEED_BASE_URL = "https://proxy.transport.data.gouv.fr/resource/"
+const val SNCF_FEED_BASE_URL: String = "https://proxy.transport.data.gouv.fr/resource/"
 
 /**
  * A real-time feed of the SNCF: its [path] at [SNCF_FEED_BASE_URL], the [maxAge] of a feed still published, by its own
@@ -78,7 +79,7 @@ internal class SncfFeedHttpException(val status: Int) : IllegalStateException("H
  * its last bytes were (a server silent, or a connection cut). Written by the thread reading the body, read after it.
  */
 internal class DownloadProgress(private val timeSource: TimeSource = TimeSource.Monotonic) {
-    private val start = timeSource.markNow()
+    private val start: TimeMark = timeSource.markNow()
 
     @Volatile private var response: Duration? = null
 
@@ -296,17 +297,17 @@ internal fun retryReason(e: Throwable): String? =
     }
 
 /** Delay before the second download of a feed whose first one failed, by [SncfFeedRefresher]. */
-internal val SNCF_FEED_RETRY_DELAY = 3.seconds
+internal val SNCF_FEED_RETRY_DELAY: Duration = 3.seconds
 
 /**
  * Time from the start of a refresh within which its downloads end, a second one included: [FEED_CALL_TIMEOUT], that of
  * a single download, leaving 10 s of [SncfTrainStore.BUDGET] (35 s) to the writes of the trains, about 110 units.
  */
-internal val SNCF_FEED_DOWNLOAD_BUDGET = FEED_CALL_TIMEOUT
+internal val SNCF_FEED_DOWNLOAD_BUDGET: Duration = FEED_CALL_TIMEOUT
 
 /**
  * Time left after the delay that a second download needs to be done: the tracks are usually read in 2 s, below 15 s
  * the server silent for the read timeout of the client (20 s) would fail it again. A first download failing within
  * 7 s of the start of the refresh (25 - 3 - 15).
  */
-internal val SNCF_FEED_RETRY_MINIMUM = 15.seconds
+internal val SNCF_FEED_RETRY_MINIMUM: Duration = 15.seconds

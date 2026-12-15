@@ -96,13 +96,13 @@ data class Lexicon(
          * Languages of the bot, the first one the default: those of motis-mcp-app (see `Messages.PAGE_LANGUAGES`),
          * Portuguese once.
          */
-        val LANGUAGES =
+        val LANGUAGES: List<String> =
             listOf(
                 "en", "fr", "de", "es", "it", "nl", "pt", "pl", "cs", "da", "sv", "nb", "fi", "hu", "ro", "tr", "el", "ru", "uk", "ar",
                 "ja", "ko", "zh-Hans", "zh-Hant",
             )
 
-        private val json = Json { ignoreUnknownKeys = true }
+        private val json: Json = Json { ignoreUnknownKeys = true }
 
         private val lexicons: Map<String, Lexicon> =
             LANGUAGES.associateWith { language ->

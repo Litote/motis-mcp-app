@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class TripTextTest {
-    private val fr = Messages.of("fr")
+    private val fr: Messages = Messages.of("fr")
 
     private fun stop(
         name: String,
@@ -66,7 +66,7 @@ class TripTextTest {
         )
     }
 
-    private val stops =
+    private val stops: List<PlaceDto> =
         listOf(
             stop("Versailles Château", "2026-12-15T16:25:00Z", track = "2"),
             stop("Gare d'Austerlitz", "2026-12-15T16:29:00Z", "2026-12-15T16:31:00Z", track = "E"),

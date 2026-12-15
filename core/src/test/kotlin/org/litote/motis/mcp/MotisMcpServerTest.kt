@@ -18,11 +18,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val GEOCODE_PART_DIEU =
+private const val GEOCODE_PART_DIEU: String =
     """[{"type":"STOP","id":"fr-lyon-tcl_S5520","name":"Gare Part-Dieu V.Merle","lat":45.7615,"lon":4.8578,
        "score":10.0,"tokens":[],"areas":[{"name":"Lyon","adminLevel":8.0,"matched":true,"default":true}],"modes":["SUBWAY"]}]"""
 
-private const val STOP_TIMES =
+private const val STOP_TIMES: String =
     """{"place":{"name":"Gare Part-Dieu V.Merle","stopId":"fr-lyon-tcl_S5520","lat":45.7615,"lon":4.8578,"tz":"Europe/Paris"},
        "nextPageCursor":"NEXT","previousPageCursor":"",
        "stopTimes":[{"place":{"name":"Gare Part-Dieu V.Merle","lat":45.7615,"lon":4.8578,"track":"1",

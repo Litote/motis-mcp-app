@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.time.Instant
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json: Json = Json { ignoreUnknownKeys = true }
 
 class TrainEndTest {
     private fun at(hhmm: String) = Instant.parse("2026-11-30T$hhmm:00Z")
@@ -21,14 +21,14 @@ class TrainEndTest {
     private fun place(name: String, lat: Double, lon: Double, hhmm: String) =
         Place(name = name, lat = lat, lon = lon, arrival = at(hhmm), scheduledArrival = at(hhmm), departure = at(hhmm), scheduledDeparture = at(hhmm))
 
-    private val paris = place("Paris Gare de Lyon", 48.844, 2.374, "10:11")
-    private val lyon = place("Lyon-Saint Exupery TGV", 45.721, 5.076, "12:07")
-    private val avignon = place("Avignon TGV", 43.921, 4.786, "13:09")
-    private val aix = place("Aix en Provence TGV", 43.455, 5.317, "13:32")
-    private val marseille = place("Marseille-Saint-Charles", 43.302, 5.380, "13:48")
+    private val paris: Place = place("Paris Gare de Lyon", 48.844, 2.374, "10:11")
+    private val lyon: Place = place("Lyon-Saint Exupery TGV", 45.721, 5.076, "12:07")
+    private val avignon: Place = place("Avignon TGV", 43.921, 4.786, "13:09")
+    private val aix: Place = place("Aix en Provence TGV", 43.455, 5.317, "13:32")
+    private val marseille: Place = place("Marseille-Saint-Charles", 43.302, 5.380, "13:48")
 
     /** The Frecciarossa 6105 of the Italian Trenitalia feed: back to Lyon-Saint Exupery after Marseille. */
-    private val loop =
+    private val loop: List<Place> =
         listOf(
             lyon, avignon, aix, marseille,
             place("Aix en Provence TGV", 43.455, 5.317, "14:32"),

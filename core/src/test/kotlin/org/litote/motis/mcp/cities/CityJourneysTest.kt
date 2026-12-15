@@ -20,24 +20,24 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val MONTPARNASSE = "montparnasse"
-private const val MASSY = "massy"
-private const val NANTES = "nantes"
+private const val MONTPARNASSE: String = "montparnasse"
+private const val MASSY: String = "massy"
+private const val NANTES: String = "nantes"
 
 /** Paris and Nantes geocoded as cities; the journeys from their centers, and from the stations of Paris to Nantes. */
 private class ParisNantes(
     private val failingPairs: Set<String> = emptySet(),
     private val onlyCoaches: Boolean = false,
 ) {
-    private val center = place("START", 48.853, 2.348)
-    private val cite = place("Cité", 48.855, 2.347, "m4-cite")
-    private val saintMichel = place("Saint-Michel", 48.853, 2.344, "rer-stmichel")
-    private val montparnasse = place("Paris Montparnasse", 48.841, 2.320, MONTPARNASSE)
-    private val massy = place("Massy TGV", 48.726, 2.261, MASSY)
-    private val nantes = place("Nantes", 47.217, -1.542, NANTES)
-    private val end = place("END", 47.218, -1.554)
+    private val center: String = place("START", 48.853, 2.348)
+    private val cite: String = place("Cité", 48.855, 2.347, "m4-cite")
+    private val saintMichel: String = place("Saint-Michel", 48.853, 2.344, "rer-stmichel")
+    private val montparnasse: String = place("Paris Montparnasse", 48.841, 2.320, MONTPARNASSE)
+    private val massy: String = place("Massy TGV", 48.726, 2.261, MASSY)
+    private val nantes: String = place("Nantes", 47.217, -1.542, NANTES)
+    private val end: String = place("END", 47.218, -1.554)
 
-    val motis =
+    val motis: MockMotis =
         MockMotis { request ->
             when (request.url.encodedPath) {
                 "/api/v1/geocode" -> {
@@ -126,7 +126,7 @@ private class ParisNantes(
         """{"name":"$name","lat":$lat,"lon":$lon${stopId?.let { ""","stopId":"$it"""" } ?: ""}}"""
 }
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json: Json = Json { ignoreUnknownKeys = true }
 
 private fun CallToolResult.journey(): JourneyResult {
     assertNull(isError, (content.single() as TextContent).text)
@@ -137,9 +137,9 @@ private fun CallToolResult.text(): String = (content.single() as TextContent).te
 
 private fun MockMotis.plans(): List<HttpRequestData> = requests.filter { it.url.encodedPath == "/api/v6/plan" }
 
-private const val PAIR = "48.853,2.348>47.218,-1.554"
+private const val PAIR: String = "48.853,2.348>47.218,-1.554"
 
-private val PARIS_NANTES = mapOf("from" to "Paris", "to" to "Nantes", "time" to "2026-11-04T06:00:00+01:00")
+private val PARIS_NANTES: Map<String, String> = mapOf("from" to "Paris", "to" to "Nantes", "time" to "2026-11-04T06:00:00+01:00")
 
 private fun List<JourneyResult>.trips() = flatMap { journey -> journey.itineraries.map { it.legs.mapNotNull { leg -> leg.tripId } } }
 

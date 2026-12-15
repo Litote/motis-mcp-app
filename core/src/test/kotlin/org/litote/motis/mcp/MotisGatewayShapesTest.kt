@@ -9,9 +9,9 @@ import kotlin.test.assertTrue
 
 class MotisGatewayShapesTest {
     // journey of Transitous (November 2026): its RER A from Gare de Lyon to La Défense goes around Paris by the north
-    private val plan = javaClass.getResource("/motis/plan-rer-a-detour.json")!!.readText()
-    private val query = PlanQuery(from = "48.8443,2.3744", to = "48.8924,2.2378")
-    private val logs = mutableListOf<String>()
+    private val plan: String = javaClass.getResource("/motis/plan-rer-a-detour.json")!!.readText()
+    private val query: PlanQuery = PlanQuery(from = "48.8443,2.3744", to = "48.8924,2.2378")
+    private val logs: MutableList<String> = mutableListOf()
 
     private fun gateway(repairShapes: Boolean): MotisGateway {
         val motis = MockMotis { respondJson(plan) }

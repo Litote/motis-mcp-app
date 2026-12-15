@@ -36,4 +36,4 @@ object NoSharedCache : SharedCache {
 }
 
 /** Requests to the shared cache, ending out of the tool calls that stopped waiting for them. */
-val SHARED_CACHE_SCOPE = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("shared cache"))
+val SHARED_CACHE_SCOPE: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("shared cache"))

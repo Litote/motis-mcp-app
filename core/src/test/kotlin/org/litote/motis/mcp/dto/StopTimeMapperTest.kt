@@ -4,16 +4,17 @@ import kotlinx.serialization.json.Json
 import org.litote.motis.client.client.RoutingClient
 import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.client.model.Mode
+import org.litote.motis.client.model.StopTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-private val json = Json { ignoreUnknownKeys = true }
+private val json: Json = Json { ignoreUnknownKeys = true }
 
 class StopTimeMapperTest {
-    private val stopTime =
+    private val stopTime: StopTime =
         json.decodeFromString<TimetableClient.StoptimesResponseBody>(
                 StopTimeMapperTest::class.java.getResource("/motis/stoptimes.json")!!.readText(),
             ).stopTimes
