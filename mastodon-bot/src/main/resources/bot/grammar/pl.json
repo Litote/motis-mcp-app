@@ -16,7 +16,7 @@
   "towards": ["kierunek", "w kierunku", "do"],
   "help": ["pomoc", "help", "?"],
   "messages": {
-    "help": "Jedna informacja w wierszu: przystanek, aby zobaczyć odjazdy, albo dwa miejsca dla podróży, potem dzień lub godzina, i A dla przyjazdów:\nKraków\nWarszawa\njutro 8:00\nW jednym wierszu: „Kraków.Warszawa jutro 8:00”, „Kraków Główny,A”, „Kraków Główny,D>Warszawa”.\nW zdaniu: „Kraków Główny linia 1 kierunek Warszawa” („do” samo: podróż).\nPociąg: /train 8414 Bordeaux, RER po kodzie kursu: /train JILL Austerlitz",
+    "help": "Jedna informacja w wierszu: przystanek, aby zobaczyć odjazdy, albo dwa miejsca dla podróży, potem dzień lub godzina, i A dla przyjazdów:\nKraków\nWarszawa\njutro 8:00\nW jednym wierszu: „Kraków.Warszawa jutro 8:00”, „Kraków Główny,A”, „Kraków Główny,D>Warszawa”.\nW zdaniu: „Kraków Główny linia 1 kierunek Warszawa” („do” samo: podróż).\nPociąg: /train 8414 Bordeaux, /train JILL Austerlitz\nBez obrazu: ,T lub /text",
     "departures": "Odjazdy · {stop}",
     "arrivals": "Przyjazdy · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Linie: {names}",
     "trainUsage": "Dodaj stację, na której zatrzymuje się pociąg, np.: /train {train} Bordeaux",
     "trainNotFound": "Nie znalazłem pociągu {train} na stacji {stop}.",
-    "otherTrains": "Inne pociągi {train}: {trains}"
+    "otherTrains": "Inne pociągi {train}: {trains}",
+    "imagesOff": "Zapisane: od teraz odpowiadam bez obrazów (wyniki jako tekst). /image, aby je przywrócić.",
+    "imagesOn": "Zapisane: obrazy wracają do moich odpowiedzi."
   }
 }

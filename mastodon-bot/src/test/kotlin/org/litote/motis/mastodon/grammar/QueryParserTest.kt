@@ -238,6 +238,29 @@ class QueryParserTest {
     }
 
     @Test
+    fun `a ,T asks the reply without image, before or after the other flags, in every script`() {
+        val parser = QueryParser()
+        assertEquals("Châtelet" to true, parser.textOnly("Châtelet,T"))
+        assertEquals("Châtelet,D" to true, parser.textOnly("Châtelet,D,T"))
+        assertEquals("Châtelet,D" to true, parser.textOnly("Châtelet ,t ,D"))
+        // the final punctuation kept, trimmed by the parser
+        assertEquals("Paris.Avignon demain 8h." to true, parser.textOnly("Paris.Avignon demain 8h, T."))
+        assertEquals("Montparnasse,D 4>Gare du Nord" to true, parser.textOnly("Montparnasse,D 4>Gare du Nord ,T"))
+        assertEquals("Москва,D" to true, parser.textOnly("Москва,D,Т"))
+        assertEquals("Paris\nAvignon" to true, parser.textOnly("Paris\nAvignon,T"))
+        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse(parser.textOnly("Montparnasse,D 4>Gare du Nord,T").first))
+        // a name after a comma
+        listOf("Lille, Tours", "Paris, T2", "Lille,TGV").forEach { assertEquals(it to false, parser.textOnly(it)) }
+    }
+
+    @Test
+    fun `texte and image are the commands of the images of the account, in every language`() {
+        listOf("/texte", "/text", "/Texte !").forEach { assertEquals(BotQuery.Images(on = false), parse(it, "ja"), it) }
+        listOf("/image", "/images").forEach { assertEquals(BotQuery.Images(on = true), parse(it), it) }
+        Lexicon.LANGUAGES.forEach { assertTrue(",T" in Lexicon.of(it)!!.messages.help, it) }
+    }
+
+    @Test
     fun `the sentences of a line and a direction of the help are departures, in every language`() {
         val examples =
             listOf(

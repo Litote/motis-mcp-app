@@ -13,7 +13,7 @@
   "towards": ["yönü", "istikameti"],
   "help": ["yardım", "help", "?"],
   "messages": {
-    "help": "Her satıra bir bilgi: kalkışlar için bir durak ya da bir yolculuk için iki yer, ardından gün veya saat, varışlar için A:\nAnkara\nİstanbul\nyarın 8:00\nTek satırda: „Ankara.İstanbul yarın 8:00”, „Söğütlüçeşme,A”, „Ankara,D>İstanbul”.\nTren: /train 8414 Bordeaux, RER sefer koduyla: /train JILL Austerlitz",
+    "help": "Her satıra bir bilgi: kalkışlar için bir durak ya da bir yolculuk için iki yer, ardından gün veya saat, varışlar için A:\nAnkara\nİstanbul\nyarın 8:00\nTek satırda: „Ankara.İstanbul yarın 8:00”, „Söğütlüçeşme,A”, „Ankara,D>İstanbul”.\nTren: /train 8414 Bordeaux, /train JILL Austerlitz\nGörselsiz: ,T veya /text",
     "departures": "Kalkışlar · {stop}",
     "arrivals": "Varışlar · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,8 @@
     "lines": "Hatlar: {names}",
     "trainUsage": "Trenin durduğu bir istasyon ekleyin, örn.: /train {train} Bordeaux",
     "trainNotFound": "{stop} istasyonunda {train} treni bulunamadı.",
-    "otherTrains": "Diğer {train} trenleri: {trains}"
+    "otherTrains": "Diğer {train} trenleri: {trains}",
+    "imagesOff": "Not edildi: artık sana görselsiz yanıt veriyorum (sonuçlar metin olarak). Geri almak için /image.",
+    "imagesOn": "Not edildi: yanıtlarımda görseller geri geldi."
   }
 }

@@ -51,7 +51,7 @@ class PushReceiverTest {
 
     private fun receiver(mastodon: MockMastodon, config: BotConfig): PushReceiver {
         val responder =
-            BotResponder({ _, _ -> Attachment.Image(byteArrayOf(1), "alt") }, null, ZoneId.of("Europe/Paris"), { Instant.parse("2026-12-10T10:00:00Z") })
+            BotResponder({ _, _, _ -> Attachment.Image(byteArrayOf(1), "alt") }, null, ZoneId.of("Europe/Paris"), { Instant.parse("2026-12-10T10:00:00Z") })
         val bot = MastodonBot(config.id, ReadSdk(mastodon.config), SendSdk(mastodon.config), responder, InMemoryBotStore())
         return PushReceiver(config, bot)
     }

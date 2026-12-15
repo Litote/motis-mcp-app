@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendSdk
 import org.litote.motis.mastodon.MastodonBot.Outcome
+import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mcp.render.SharedImages.Attachment
 import java.time.Clock
 import java.time.Duration
@@ -26,6 +27,7 @@ import kotlin.test.assertTrue
 class MastodonBotTest {
     private val png = byteArrayOf(1, 2, 3)
     private val rendered = mutableListOf<String>()
+    private val fr = Lexicon.of("fr")!!
 
     private fun bot(
         mastodon: MockMastodon,
@@ -35,7 +37,7 @@ class MastodonBotTest {
     ): MastodonBot {
         val responder =
             BotResponder(
-                { view, parameters -> rendered += "$view ${parameters["stop"] ?: "${parameters["from"]} → ${parameters["to"]}"}"; attachment },
+                { view, parameters, image -> rendered += "$view ${parameters["stop"] ?: "${parameters["from"]} → ${parameters["to"]}"}"; if (!image && attachment is Attachment.Image) Attachment.Text(attachment.text, attachment.zone) else attachment },
                 publicUrl = "https://errance.example.org",
                 zone = ZoneId.of("Europe/Paris"),
                 clock = { Instant.parse("2026-12-10T10:00:00Z") },
@@ -158,6 +160,39 @@ class MastodonBotTest {
             val text = posted(mastodon, 2).getValue("status").jsonPrimitive.content
             assertTrue(text.startsWith("@user3 Départs · Lyon\n08:00 TGV\nhttps://errance.example.org/v/departures"), text)
             assertEquals(2, mastodon.requests.count { it.url.encodedPath == "/api/v2/media" })
+        }
+
+    @Test
+    fun `a mention ending with ,T is replied as text, its image neither drawn nor counted`() =
+        runBlocking {
+            val mastodon = MockMastodon(mutableMapOf("1" to MockMastodon.mention("1", "Lyon,D,T"), "2" to MockMastodon.mention("2", "Lyon")))
+            val bot = bot(mastodon, limits = MastodonBot.Limits(imagesPerWindow = 1))
+            bot.handleNotification("1")
+            bot.handleNotification("2")
+            assertEquals(listOf(false, true), (0..1).map { "media_ids" in posted(mastodon, it) })
+            val text = posted(mastodon, 0).getValue("status").jsonPrimitive.content
+            assertTrue(text.startsWith("@alice@other.social Départs · Lyon\n08:00 TGV\nhttps://errance.example.org/v/departures"), text)
+            assertEquals(listOf("departures Lyon", "departures Lyon"), rendered)
+            assertEquals(1, mastodon.requests.count { it.url.encodedPath == "/api/v2/media" })
+        }
+
+    @Test
+    fun `an account replied without images after its texte, with them again after its image`() =
+        runBlocking {
+            val bob = MockMastodon.account("b", "bob")
+            val mentions = listOf("/texte", "Lyon", "Lyon", "/image", "Lyon")
+            val mastodon =
+                MockMastodon(
+                    (mentions.mapIndexed { index, text -> "${index + 1}" to MockMastodon.mention("${index + 1}", text, author = bob) } +
+                        ("9" to MockMastodon.mention("9", "Lyon", author = MockMastodon.account("e", "eve")))).toMap().toMutableMap(),
+                )
+            val bot = bot(mastodon, limits = MastodonBot.Limits(imagesPerWindow = 100))
+            (1..mentions.size).forEach { bot.handleNotification("$it") }
+            bot.handleNotification("9")
+            val statuses = (0..5).map { posted(mastodon, it) }
+            assertEquals("@bob ${fr.messages.imagesOff}", statuses[0].getValue("status").jsonPrimitive.content)
+            assertEquals("@bob ${fr.messages.imagesOn}", statuses[3].getValue("status").jsonPrimitive.content)
+            assertEquals(listOf(false, false, false, false, true, true), statuses.map { "media_ids" in it })
         }
 
     @Test

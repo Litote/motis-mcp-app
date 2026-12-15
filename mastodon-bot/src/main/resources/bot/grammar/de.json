@@ -16,7 +16,7 @@
   "towards": ["Richtung", "in Richtung", "nach", "über"],
   "help": ["hilfe", "help", "?"],
   "messages": {
-    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“, „Köln Hbf,D>Bonn“.\nAls Satz: „Köln Hbf Linie 16 Richtung Bonn“ („nach“ allein: eine Verbindung).\nEin Zug: /train 8414 Bordeaux, ein RER nach seinem Missionscode: /train JILL Austerlitz",
+    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“, „Köln Hbf,D>Bonn“.\nAls Satz: „Köln Hbf Linie 16 Richtung Bonn“ („nach“ allein: eine Verbindung).\nEin Zug: /train 8414 Bordeaux, /train JILL Austerlitz\nOhne Bild: ,T oder /text",
     "departures": "Abfahrten · {stop}",
     "arrivals": "Ankünfte · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Linien: {names}",
     "trainUsage": "Gib einen Bahnhof an, an dem der Zug hält, z. B.: /train {train} Bordeaux",
     "trainNotFound": "Keinen Zug {train} in {stop} gefunden.",
-    "otherTrains": "Andere Züge {train}: {trains}"
+    "otherTrains": "Andere Züge {train}: {trains}",
+    "imagesOff": "Notiert: Ich antworte dir ab jetzt ohne Bilder (Ergebnisse als Text). /image, um sie zurückzubekommen.",
+    "imagesOn": "Notiert: Meine Antworten an dich haben wieder Bilder."
   }
 }

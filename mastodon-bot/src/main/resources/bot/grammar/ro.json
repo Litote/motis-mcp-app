@@ -16,7 +16,7 @@
   "towards": ["direcția", "spre", "către"],
   "help": ["ajutor", "help", "?"],
   "messages": {
-    "help": "O informație pe rând: o stație pentru plecările ei sau două locuri pentru o călătorie, apoi ziua sau ora, și A pentru sosiri:\nBucurești\nBrașov\nmâine 8:00\nPe un rând: „București.Brașov mâine 8:00”, „București Nord,A”, „București Nord,D>Brașov”.\nÎntr-o frază: „București Nord linia 1 direcția Brașov” („spre” singur: o călătorie).\nUn tren: /train 8414 Bordeaux, un RER după codul misiunii: /train JILL Austerlitz",
+    "help": "O informație pe rând: o stație pentru plecările ei sau două locuri pentru o călătorie, apoi ziua sau ora, și A pentru sosiri:\nBucurești\nBrașov\nmâine 8:00\nPe un rând: „București.Brașov mâine 8:00”, „București Nord,A”, „București Nord,D>Brașov”.\nÎntr-o frază: „București Nord linia 1 direcția Brașov” („spre” singur: o călătorie).\nUn tren: /train 8414 Bordeaux, /train JILL Austerlitz\nFără imagine: ,T sau /text",
     "departures": "Plecări · {stop}",
     "arrivals": "Sosiri · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Linii: {names}",
     "trainUsage": "Adăugați o gară unde oprește trenul, de ex.: /train {train} Bordeaux",
     "trainNotFound": "Nu am găsit trenul {train} în {stop}.",
-    "otherTrains": "Alte trenuri {train}: {trains}"
+    "otherTrains": "Alte trenuri {train}: {trains}",
+    "imagesOff": "Am notat: de acum îți răspund fără imagini (rezultatele ca text). /image pentru a le readuce.",
+    "imagesOn": "Am notat: imaginile revin în răspunsurile mele."
   }
 }

@@ -32,6 +32,12 @@ sealed interface BotQuery {
      */
     data class Train(val number: String, val stop: String?, val time: QueryTime? = null) : BotQuery
 
+    /**
+     * The images of the replies to the account, kept for it: back ([on], `/image`) or not any more (`/texte`, the results
+     * as text).
+     */
+    data class Images(val on: Boolean) : BotQuery
+
     /** Nothing understood: the bot answers with its help. */
     data object Help : BotQuery
 }

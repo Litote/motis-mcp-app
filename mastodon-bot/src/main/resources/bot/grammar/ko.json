@@ -15,7 +15,7 @@
   "spaced": false,
   "placeEndings": ["까지", "에서"],
   "messages": {
-    "help": "한 줄에 한 항목씩: 정류장 하나는 출발 정보, 두 장소는 경로, 그다음 날짜나 시간, 도착은 A:\n서울\n부산\n내일 8:00\n한 줄로: ‘서울.부산 내일 8:00’, ‘서울역,A’, ‘서울역,D>부산’.\n열차: /train 8414 Bordeaux, RER은 운행 코드로: /train JILL Austerlitz",
+    "help": "한 줄에 한 항목씩: 정류장 하나는 출발 정보, 두 장소는 경로, 그다음 날짜나 시간, 도착은 A:\n서울\n부산\n내일 8:00\n한 줄로: ‘서울.부산 내일 8:00’, ‘서울역,A’, ‘서울역,D>부산’.\n열차: /train 8414 Bordeaux, /train JILL Austerlitz\n이미지 없이: ,T 또는 /text",
     "departures": "출발 · {stop}",
     "arrivals": "도착 · {stop}",
     "journey": "{from} → {to}",
@@ -30,6 +30,8 @@
     "lines": "노선: {names}",
     "trainUsage": "열차가 서는 역을 추가하세요. 예: /train {train} Bordeaux",
     "trainNotFound": "{stop}에서 {train} 열차를 찾지 못했습니다.",
-    "otherTrains": "다른 {train} 열차: {trains}"
+    "otherTrains": "다른 {train} 열차: {trains}",
+    "imagesOff": "알겠습니다: 이제 이미지 없이 답장합니다(결과는 텍스트). /image 로 다시 켤 수 있습니다.",
+    "imagesOn": "알겠습니다: 답장에 이미지가 다시 표시됩니다."
   }
 }

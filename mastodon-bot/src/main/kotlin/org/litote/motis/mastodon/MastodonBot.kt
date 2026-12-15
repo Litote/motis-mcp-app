@@ -16,6 +16,7 @@ import org.litote.mastodon.ktor.sdk.read.ReadResult
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendResult
 import org.litote.mastodon.ktor.sdk.send.SendSdk
+import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryParser
 import java.time.Clock
@@ -37,6 +38,9 @@ private val logger = KotlinLogging.logger {}
  *   calls the tools (and the MOTIS server, a shared service) in a loop through the bot;
  * - beyond [limits].imagesPerWindow images in a window of 30 minutes, the replies are the result as text: the
  *   Mastodon servers limit the media uploads of an account (30 in 30 minutes by default), all its replies together.
+ *
+ * The result is replied as text, its image not drawn, to a mention ending with `,T`, and to the accounts that asked it with
+ * `/texte` (kept a year from their last `/texte`, until their `/image`).
  */
 class MastodonBot(
     private val botId: String,
@@ -188,7 +192,7 @@ class MastodonBot(
         val count = store.increment(rateKey, RATE_TTL)
         val outcome =
             try {
-                reply(status, lexicon, count)
+                reply(status, author.acct, lexicon, count)
             } catch (e: Exception) {
                 store.increment(rateKey, RATE_TTL, -1)
                 throw e
@@ -198,16 +202,23 @@ class MastodonBot(
         return outcome
     }
 
-    /** The reply to [status], the [count]-th request of its author in the hour. */
-    private suspend fun reply(status: Status, lexicon: Lexicon, count: Long): Outcome =
+    /** The reply to [status], the [count]-th request of its author [acct] in the hour. */
+    private suspend fun reply(status: Status, acct: String, lexicon: Lexicon, count: Long): Outcome =
         when {
             count > limits.requestsPerHour + 1 -> Outcome.Ignored("too many requests")
             count == limits.requestsPerHour + 1L -> send(status, BotReply(lexicon.messages.tooMany), lexicon)
             else -> {
-                val query = parser.parse(StatusText.of(status.content), status.language)
+                val (text, textOnly) = parser.textOnly(StatusText.of(status.content))
+                val query = parser.parse(text, status.language)
+                val preference = "pref#text#$botId#$acct"
+                if (query is BotQuery.Images) {
+                    if (query.on) store.release(preference) else store.put(preference, PREFERENCE_TTL)
+                }
+                // the preference read for a result with an image only (not a train: its stops are text)
+                val images = (query is BotQuery.Departures || query is BotQuery.Journey) && !textOnly && !store.exists(preference)
                 val reply =
                     try {
-                        responder.reply(query, lexicon, status.language)
+                        responder.reply(query, lexicon, status.language, images)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -297,5 +308,8 @@ class MastodonBot(
 
         private val CLAIM_TTL: Duration = Duration.ofDays(7)
         private val RATE_TTL: Duration = Duration.ofHours(2)
+
+        /** How long the choice of an account of replies without images (`/texte`) is kept after it was made. */
+        private val PREFERENCE_TTL: Duration = Duration.ofDays(365)
     }
 }

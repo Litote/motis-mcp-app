@@ -16,7 +16,7 @@
   "towards": ["dirección", "hacia", "con destino a"],
   "help": ["ayuda", "help", "?"],
   "messages": {
-    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo mañana 8:00», «Madrid Atocha,A», «Madrid Atocha,D>Toledo».\nEn una frase: «Madrid Atocha línea C3 dirección Toledo» («hacia» solo: un trayecto).\nUn tren: /train 8414 Bordeaux, un RER por su código de misión: /train JILL Austerlitz",
+    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo mañana 8:00», «Madrid Atocha,A», «Madrid Atocha,D>Toledo».\nEn una frase: «Madrid Atocha línea C3 dirección Toledo» («hacia» solo: un trayecto).\nUn tren: /train 8414 Bordeaux, /train JILL Austerlitz\nSin imagen: ,T o /text",
     "departures": "Salidas · {stop}",
     "arrivals": "Llegadas · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Líneas: {names}",
     "trainUsage": "Añada una estación donde para el tren, p. ej.: /train {train} Bordeaux",
     "trainNotFound": "No encontré el tren {train} en {stop}.",
-    "otherTrains": "Otros trenes {train}: {trains}"
+    "otherTrains": "Otros trenes {train}: {trains}",
+    "imagesOff": "Anotado: a partir de ahora te respondo sin imágenes (resultados en texto). /image para recuperarlas.",
+    "imagesOn": "Anotado: las imágenes vuelven a mis respuestas."
   }
 }

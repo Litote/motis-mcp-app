@@ -16,7 +16,7 @@
   "towards": ["směr", "směrem na", "do"],
   "help": ["pomoc", "nápověda", "help", "?"],
   "messages": {
-    "help": "Jeden údaj na řádek: zastávka pro její odjezdy, nebo dvě místa pro spojení, potom den nebo čas, a A pro příjezdy:\nPraha\nBrno\nzítra 8:00\nNa jednom řádku: „Praha.Brno zítra 8:00“, „Brno hlavní nádraží,A“, „Praha hlavní nádraží,D>Brno“.\nVětou: „Praha hlavní nádraží linka 1 směr Brno“ („do“ samotné: cesta).\nVlak: /train 8414 Bordeaux, RER podle kódu mise: /train JILL Austerlitz",
+    "help": "Jeden údaj na řádek: zastávka pro její odjezdy, nebo dvě místa pro spojení, potom den nebo čas, a A pro příjezdy:\nPraha\nBrno\nzítra 8:00\nNa jednom řádku: „Praha.Brno zítra 8:00“, „Brno hlavní nádraží,A“, „Praha hlavní nádraží,D>Brno“.\nVětou: „Praha hlavní nádraží linka 1 směr Brno“ („do“ samotné: cesta).\nVlak: /train 8414 Bordeaux, /train JILL Austerlitz\nBez obrázku: ,T nebo /text",
     "departures": "Odjezdy · {stop}",
     "arrivals": "Příjezdy · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Linky: {names}",
     "trainUsage": "Přidejte stanici, kde vlak staví, např.: /train {train} Bordeaux",
     "trainNotFound": "Vlak {train} jsem v {stop} nenašel.",
-    "otherTrains": "Další vlaky {train}: {trains}"
+    "otherTrains": "Další vlaky {train}: {trains}",
+    "imagesOff": "Zaznamenáno: od teď odpovídám bez obrázků (výsledky jako text). /image je vrátí.",
+    "imagesOn": "Zaznamenáno: obrázky se vracejí do mých odpovědí."
   }
 }

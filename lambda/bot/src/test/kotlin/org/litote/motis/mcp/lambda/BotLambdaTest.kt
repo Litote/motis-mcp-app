@@ -44,7 +44,7 @@ class BotLambdaTest {
             )
         }
 
-    private val responder = BotResponder({ _, _ -> Attachment.Text("Departures") }, null, ZoneId.of("UTC"))
+    private val responder = BotResponder({ _, _, _ -> Attachment.Text("Departures") }, null, ZoneId.of("UTC"))
 
     private fun enrolled(config: BotConfig, mastodon: MockMastodon, store: BotStore = InMemoryBotStore()): EnrolledBot {
         val bot = MastodonBot(config.id, ReadSdk(mastodon.config), SendSdk(mastodon.config), responder, store)
