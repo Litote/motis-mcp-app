@@ -19,6 +19,7 @@
     "arrivals": "Przyjazdy · {stop}",
     "journey": "{from} → {to}",
     "notFound": "Nie udało się odpowiedzieć: {message}",
+    "ambiguous": "„{place}” pasuje do kilku miejsc, doprecyzuj które:\n{candidates}",
     "error": "Przepraszam, nie udało się teraz odpowiedzieć. Spróbuj ponownie później.",
     "tooMany": "Za dużo zapytań: spróbuj ponownie za godzinę."
   }

@@ -64,15 +64,25 @@ class BotResponder(
                         if (query.arrivals) append("arriveBy", "true")
                     }
                 val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop)
-                replyOrNotFound("departures", parameters, query.time, lang, title, messages).first
+                val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, title, messages)
+                // not a stop, or an ambiguous one: perhaps two places of a journey ("paris nantes"), the reply when found
+                val placeFailure = failure == HttpStatusCode.NotFound || failure == HttpStatusCode.BadRequest
+                if (placeFailure && query.journeys.isNotEmpty()) {
+                    journey(BotQuery.Journey(query.journeys, query.time, query.arrivals), lang, messages).takeIf { it.second == null }?.first ?: reply
+                } else {
+                    reply
+                }
             }
-            is BotQuery.Journey -> journey(query, lang, messages)
+            is BotQuery.Journey -> journey(query, lang, messages).first
         }
     }
 
-    /** The journeys of the first route of [query] whose places are found, else the reply of the last one. */
-    private suspend fun journey(query: BotQuery.Journey, lang: String, messages: Lexicon.Messages): BotReply {
-        var last: BotReply? = null
+    /**
+     * The journeys of the first route of [query] whose places are found, else the reply of the last one; and the status
+     * of its failure, if any.
+     */
+    private suspend fun journey(query: BotQuery.Journey, lang: String, messages: Lexicon.Messages): Pair<BotReply, HttpStatusCode?> {
+        var last: Pair<BotReply, HttpStatusCode?>? = null
         for (route in query.routes) {
             val parameters =
                 Parameters.build {
@@ -81,23 +91,23 @@ class BotResponder(
                     if (query.arriveBy) append("arriveBy", "true")
                 }
             val title = messages.format(messages.journey, "from" to route.from, "to" to route.to)
-            val (reply, notFound) = replyOrNotFound("journey", parameters, query.time, lang, title, messages)
+            val result = replyOrFailure("journey", parameters, query.time, lang, title, messages)
             // a place not found: perhaps the cut of the text is wrong, the next one is tried
-            if (!notFound) return reply
-            last = reply
+            if (result.second != HttpStatusCode.NotFound) return result
+            last = result
         }
-        return last ?: BotReply(messages.help)
+        return last ?: (BotReply(messages.help) to null)
     }
 
-    /** The reply, and whether a place was not found. */
-    private suspend fun replyOrNotFound(
+    /** The reply, and the status of its failure, if any. */
+    private suspend fun replyOrFailure(
         view: String,
         query: Parameters,
         time: QueryTime?,
         lang: String,
         title: String,
         messages: Lexicon.Messages,
-    ): Pair<BotReply, Boolean> {
+    ): Pair<BotReply, HttpStatusCode?> {
         val now = clock()
         val asked = localTime(time, now, zone)
         var parameters = withTime(query, asked)
@@ -113,19 +123,27 @@ class BotResponder(
         }
         val link = publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
         return when (attachment) {
-            is SharedImages.Attachment.Image -> BotReply(text(title, link, firstResult(attachment.text)), attachment.png, attachment.text, text(title, link, attachment.text)) to false
-            is SharedImages.Attachment.Text -> BotReply(text(title, link, attachment.text)) to false
+            is SharedImages.Attachment.Image -> BotReply(text(title, link, firstResult(attachment.text)), attachment.png, attachment.text, text(title, link, attachment.text)) to null
+            is SharedImages.Attachment.Text -> BotReply(text(title, link, attachment.text)) to null
             is SharedImages.Attachment.Failure ->
                 when (attachment.status) {
+                    // the candidates by their name and area, in the language of the reader (not the error of the tool)
+                    HttpStatusCode.BadRequest if attachment.ambiguous != null -> BotReply(ambiguous(attachment.ambiguous!!, messages)) to attachment.status
                     HttpStatusCode.NotFound, HttpStatusCode.BadRequest ->
-                        BotReply(messages.format(messages.notFound, "message" to attachment.text.take(MAX_ERROR))) to (attachment.status == HttpStatusCode.NotFound)
-                    else -> BotReply(messages.error) to false
+                        BotReply(messages.format(messages.notFound, "message" to attachment.text.take(MAX_ERROR))) to attachment.status
+                    else -> BotReply(messages.error) to attachment.status
                 }
         }
     }
 
     /** The heading and the first result of the text alternative [text] (its first row: one per departure, per itinerary). */
     private fun firstResult(text: String): String = text.lines().take(2).joinToString("\n")
+
+    /** The candidates of an ambiguous place, cut to fit in a post. */
+    private fun ambiguous(ambiguity: SharedImages.Ambiguity, messages: Lexicon.Messages): String {
+        val head = messages.format(messages.ambiguous, "place" to ambiguity.input, "candidates" to "")
+        return messages.format(messages.ambiguous, "place" to ambiguity.input, "candidates" to cut(ambiguity.candidates.joinToString("\n") { "- ${it.text}" }, MAX_TEXT - head.length))
+    }
 
     /** The title, the result as text (its first row only with an image, cut to fit in a post), and the link. */
     private fun text(title: String, link: String?, result: String? = null): String {

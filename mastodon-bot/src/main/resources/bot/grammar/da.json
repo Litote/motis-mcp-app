@@ -19,6 +19,7 @@
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
     "notFound": "Jeg kunne ikke svare: {message}",
+    "ambiguous": "“{place}” passer til flere steder, angiv hvilket:\n{candidates}",
     "error": "Beklager, jeg kunne ikke svare lige nu. Prøv igen senere.",
     "tooMany": "For mange forespørgsler lige nu: prøv igen om en time."
   }

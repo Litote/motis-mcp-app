@@ -44,11 +44,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.litote.motis.mcp.MotisMcpConfig
+import org.litote.motis.mcp.PlaceCandidate
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.JourneyResult
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
 import org.litote.motis.mcp.dto.LegPolylines
+import org.litote.motis.mcp.tools.AMBIGUOUS_META
 import org.litote.motis.mcp.tools.ToolErrorRecorder
 import org.litote.motis.mcp.tools.ToolOutput
 import java.time.Instant
@@ -306,16 +308,22 @@ class SharedImages(
         /** A result that cannot be drawn (no resvg, or names in letters the fonts do not have): its text alternative. */
         class Text(override val text: String, override val zone: ZoneId? = null) : Attachment
 
-        /** No result: the error of the request or of the tool, with the [status] of its HTTP answer. */
-        class Failure(val status: HttpStatusCode, override val text: String) : Attachment
+        /**
+         * No result: the error of the request or of the tool, with the [status] of its HTTP answer; [ambiguous], the place
+         * matching several ones, to show its candidates in the language of the reader.
+         */
+        class Failure(val status: HttpStatusCode, override val text: String, val ambiguous: Ambiguity? = null) : Attachment
     }
+
+    /** A place written as [input] matching several [candidates] (see `AmbiguousPlaceException`). */
+    data class Ambiguity(val input: String, val candidates: List<PlaceCandidate>)
 
     /** A result to draw, or the answer of its error. */
     private sealed interface Drawn {
         /** [result]: the result of the tool, read again for the time zone of its place by [attachment] only. */
         class Ready(val image: SharedImage, val cacheSeconds: Int, val result: CallToolResult) : Drawn
 
-        class Failed(val answer: Answer) : Drawn
+        class Failed(val answer: Answer, val ambiguous: Ambiguity? = null) : Drawn
     }
 
     /** Calls the tool of [shared] with the arguments of [parameters], and builds the image of its result. */
@@ -334,7 +342,9 @@ class SharedImages(
                     first.takeIf { it.isError == true }
                         ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
                         ?: first
-                if (result.isError == true) return Drawn.Failed(toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error))
+                if (result.isError == true) {
+                    return Drawn.Failed(toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error), ambiguity(result))
+                }
                 shared.image(Drawing(result, parameters, layout, theme, messages, at ?: clock())) to result
             } catch (e: InvalidShareRequest) {
                 return Drawn.Failed(Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS))
@@ -380,7 +390,7 @@ class SharedImages(
         val shared = views[view] ?: return Attachment.Failure(HttpStatusCode.NotFound, "Not found")
         val drawn =
             when (val drawn = draw(shared, parameters)) {
-                is Drawn.Failed -> return Attachment.Failure(drawn.answer.status, drawn.answer.text)
+                is Drawn.Failed -> return Attachment.Failure(drawn.answer.status, drawn.answer.text, drawn.ambiguous)
                 is Drawn.Ready -> drawn
             }
         val image = drawn.image
@@ -388,6 +398,19 @@ class SharedImages(
         val zone = zoneOf(shared.zone(drawn.result))
         if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
         return rasterize(view, image)?.let { Attachment.Image(it, text, zone) } ?: Attachment.Text(text, zone)
+    }
+
+    /** The ambiguous place of the error [result], from its `_meta` (see [AMBIGUOUS_META]); null for another error. */
+    private fun ambiguity(result: CallToolResult): Ambiguity? {
+        val ambiguous = result.meta?.get(AMBIGUOUS_META) as? JsonObject ?: return null
+        fun JsonObject.field(name: String) = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val candidates =
+            (ambiguous["candidates"] as? JsonArray).orEmpty().mapNotNull { candidate ->
+                val fields = candidate as? JsonObject ?: return@mapNotNull null
+                val name = fields.field("name") ?: return@mapNotNull null
+                PlaceCandidate(name, fields.field("area"), fields.field("text") ?: name, fields.field("place") ?: name)
+            }
+        return Ambiguity(ambiguous.field("input") ?: return null, candidates).takeIf { candidates.isNotEmpty() }
     }
 
     /** The PNG of [image], rasterized on the render dispatcher; null when the rendering fails or without resvg. */

@@ -7,6 +7,8 @@ import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
 import org.litote.motis.mastodon.grammar.Route
+import org.litote.motis.mcp.PlaceCandidate
+import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.SharedImages.Attachment
 import java.time.Instant
 import java.time.LocalTime
@@ -105,6 +107,49 @@ class BotResponderTest {
             assertTrue(reply.text.startsWith("Aix à Port → Binson\n"), reply.text)
             assertEquals(listOf("Aix", "Aix à Port"), asked.map { it.second["from"] })
             assertEquals("true", asked.last().second["arriveBy"])
+        }
+
+    @Test
+    fun `a place alone that is not a stop, or an ambiguous one, is tried as a journey`() =
+        runBlocking {
+            val query = BotQuery.Departures("paris nantes", time = QueryTime(1), journeys = listOf(Route("paris", "nantes")))
+            val reply =
+                responder { view, _ ->
+                    if (view == "departures") Attachment.Failure(HttpStatusCode.BadRequest, "\"paris nantes\" ('stop') is ambiguous") else Attachment.Image(png, "alt")
+                }.reply(query, fr)
+            assertEquals(png, reply.image)
+            assertTrue(reply.text.startsWith("paris → nantes\n"), reply.text)
+            assertEquals(listOf("departures", "journey"), asked.map { it.first })
+            assertEquals("2026-12-11T21:00", asked.last().second["time"])
+        }
+
+    @Test
+    fun `a place alone found neither as a stop nor as a journey is answered with the failure of the stop`() =
+        runBlocking {
+            val query = BotQuery.Departures("Gare Nulle", journeys = listOf(Route("Gare", "Nulle")))
+            val reply = responder { view, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for '$view'") }.reply(query, fr)
+            assertEquals(BotReply("Je n'ai pas pu répondre : No place found for 'departures'"), reply)
+            // a failure of the server: no journey asked
+            asked.clear()
+            responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(query, fr)
+            assertEquals(listOf("departures"), asked.map { it.first })
+        }
+
+    @Test
+    fun `an ambiguous place is answered with its candidates by their name and area, in the language of the reader`() =
+        runBlocking {
+            val ambiguity =
+                SharedImages.Ambiguity(
+                    "Saint-Michel",
+                    listOf(
+                        PlaceCandidate("Saint Michel", "Bordeaux", "Saint Michel, Bordeaux", "Saint Michel@44.834,-0.563"),
+                        PlaceCandidate("Saint Michel", "Bourges", "Saint Michel, Bourges", "Saint Michel@47.105,2.424"),
+                    ),
+                )
+            val reply =
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.BadRequest, "\"Saint-Michel\" ('stop') is ambiguous, candidates: stopId=...", ambiguity) }
+                    .reply(BotQuery.Departures("Saint-Michel"), fr)
+            assertEquals(BotReply("« Saint-Michel » désigne plusieurs lieux, précisez lequel :\n- Saint Michel, Bordeaux\n- Saint Michel, Bourges"), reply)
         }
 
     @Test

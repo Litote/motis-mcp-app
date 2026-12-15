@@ -19,6 +19,7 @@
     "arrivals": "Příjezdy · {stop}",
     "journey": "{from} → {to}",
     "notFound": "Nepodařilo se odpovědět: {message}",
+    "ambiguous": "„{place}“ odpovídá více místům, upřesněte které:\n{candidates}",
     "error": "Omlouvám se, teď se nepodařilo odpovědět. Zkuste to prosím později.",
     "tooMany": "Příliš mnoho požadavků: zkuste to znovu za hodinu."
   }

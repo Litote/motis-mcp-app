@@ -18,6 +18,7 @@
     "arrivals": "到达 · {stop}",
     "journey": "{from} → {to}",
     "notFound": "无法回答：{message}",
+    "ambiguous": "“{place}”对应多个地点，请指明是哪一个：\n{candidates}",
     "error": "抱歉，现在无法回答，请稍后再试。",
     "tooMany": "请求过多，请一小时后再试。"
   }

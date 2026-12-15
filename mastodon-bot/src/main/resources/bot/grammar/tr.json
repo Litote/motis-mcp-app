@@ -16,6 +16,7 @@
     "arrivals": "Varışlar · {stop}",
     "journey": "{from} → {to}",
     "notFound": "Yanıt veremedim: {message}",
+    "ambiguous": "“{place}” birden fazla yerle eşleşiyor, hangisi olduğunu belirtin:\n{candidates}",
     "error": "Üzgünüm, şu anda yanıt veremedim. Lütfen daha sonra tekrar deneyin.",
     "tooMany": "Şu an çok fazla istek var: bir saat sonra tekrar deneyin."
   }

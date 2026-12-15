@@ -19,6 +19,7 @@
     "arrivals": "Sosiri · {stop}",
     "journey": "{from} → {to}",
     "notFound": "Nu am putut răspunde: {message}",
+    "ambiguous": "„{place}” corespunde mai multor locuri, precizați care:\n{candidates}",
     "error": "Ne pare rău, nu am putut răspunde acum. Încearcă din nou mai târziu.",
     "tooMany": "Prea multe cereri: încearcă din nou peste o oră."
   }

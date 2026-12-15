@@ -51,6 +51,8 @@ data class Lexicon(
         val arrivals: String,
         val journey: String,
         val notFound: String,
+        /** A place matching several ones: `{place}` as written, `{candidates}` one per line. */
+        val ambiguous: String,
         val error: String,
         val tooMany: String,
     ) {

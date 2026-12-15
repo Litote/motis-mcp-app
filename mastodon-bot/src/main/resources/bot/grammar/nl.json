@@ -19,6 +19,7 @@
     "arrivals": "Aankomsten · {stop}",
     "journey": "{from} → {to}",
     "notFound": "Ik kon niet antwoorden: {message}",
+    "ambiguous": "‘{place}’ komt overeen met meerdere plaatsen, geef aan welke:\n{candidates}",
     "error": "Sorry, ik kon nu niet antwoorden. Probeer het later opnieuw.",
     "tooMany": "Te veel verzoeken: probeer het over een uur opnieuw."
   }

@@ -10,7 +10,11 @@ import kotlin.test.assertTrue
 class QueryParserTest {
     private val parser = QueryParser()
 
-    private fun parse(text: String, language: String? = "fr") = parser.parse(text, language)
+    /** The query of [text], without the cuts of a place alone into a journey (see `a place alone of several words...`). */
+    private fun parse(text: String, language: String? = "fr") =
+        parser.parse(text, language).let { if (it is BotQuery.Departures) it.copy(journeys = emptyList()) else it }
+
+    private fun cuts(text: String, language: String? = "fr") = (parser.parse(text, language) as BotQuery.Departures).journeys
 
     private fun journey(vararg routes: Pair<String, String>, time: QueryTime? = null, arriveBy: Boolean = false) =
         BotQuery.Journey(routes.map { (from, to) -> Route(from, to) }, time, arriveBy)
@@ -19,6 +23,21 @@ class QueryParserTest {
     fun `a place alone asks its departures, in any language`() {
         assertEquals(BotQuery.Departures("Gare de Lyon"), parse("Gare de Lyon"))
         assertEquals(BotQuery.Departures("Utrecht Centraal"), parse("Utrecht Centraal", null))
+    }
+
+    @Test
+    fun `a place alone of several words is perhaps a journey, cut at a space not next to a short word`() {
+        assertEquals(listOf(Route("paris", "nantes")), cuts("paris nantes demain"))
+        assertEquals(listOf(Route("Paris", "Gare de Lyon Avignon"), Route("Paris Gare de Lyon", "Avignon")), cuts("Paris Gare de Lyon Avignon"))
+        assertEquals(emptyList(), cuts("Gare de Lyon"))
+        assertEquals(emptyList(), cuts("Le Mans"))
+        assertEquals(emptyList(), cuts("Avignon"))
+        assertEquals(listOf(Route("Lille", "Paris")), cuts("Lille Paris,A"))
+        assertEquals(BotQuery.Departures("paris nantes", time = QueryTime(1), journeys = listOf(Route("paris", "nantes"))), parser.parse("paris nantes demain", "fr"))
+        // the words of departures ask a stop
+        assertEquals(emptyList(), (parser.parse("départs Paris Nantes", "fr") as BotQuery.Departures).journeys)
+        // no space between the words
+        assertEquals(emptyList(), cuts("東京大阪", "ja"))
     }
 
     @Test

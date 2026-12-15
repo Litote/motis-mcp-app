@@ -145,7 +145,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 ?: arrowJourney(rest, lexicon, timed, arrival)
                 ?: departures(rest, lexicon, timed, arrival)
                 ?: wordJourney(rest, lexicon, timed, arrival)
-                ?: Parsed(BotQuery.Departures(rest.text, arrival == true, timed.time), structured = flag != null)
+                ?: Parsed(BotQuery.Departures(rest.text, arrival == true, timed.time, spaceCuts(rest.text, lexicon)), structured = flag != null)
         return Parsed(withoutEndings(parsed.query, lexicon), parsed.structured)
     }
 
@@ -156,7 +156,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         fun place(name: String): String =
             endings.firstOrNull { name.length > it.length && fold(name).endsWith(fold(it)) }?.let { trimPunctuation(name.dropLast(it.length).trim()) } ?: name
         return when (query) {
-            is BotQuery.Departures -> query.copy(stop = place(query.stop))
+            is BotQuery.Departures -> query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct())
             is BotQuery.Journey -> query.copy(routes = query.routes.map { Route(place(it.from), place(it.to)) }.distinct())
             BotQuery.Help -> query
         }
@@ -233,6 +233,22 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             }.distinct().take(maxRoutes)
         if (routes.isEmpty()) return null
         return Parsed(BotQuery.Journey(routes, timed.time, timed.arriveBy || arrival == true), structured = true)
+    }
+
+    /**
+     * `paris nantes`: the ways of cutting a place written alone into two places at a space, the first ones first, not
+     * next to a short word or a word of origin or destination ("Gare de Lyon", "Le Mans"). None in a language written
+     * without spaces.
+     */
+    private fun spaceCuts(text: String, lexicon: Lexicon): List<Route> {
+        if (!lexicon.spaced) return emptyList()
+        val words = text.split(' ').filter(String::isNotEmpty)
+        val particles = (lexicon.from + lexicon.to).map(::fold).toSet()
+        fun joining(word: String): Boolean = fold(trimPunctuation(word)).let { it.length <= 2 || it in particles }
+        return (1 until words.size)
+            .filter { !joining(words[it - 1]) && !joining(words[it]) }
+            .map { Route(words.subList(0, it).joinToString(" "), words.subList(it, words.size).joinToString(" ")) }
+            .take(maxRoutes)
     }
 
     /** The text without its time, and that time. */

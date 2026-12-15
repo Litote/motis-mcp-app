@@ -17,6 +17,7 @@
     "arrivals": "Saapuvat · {stop}",
     "journey": "{from} → {to}",
     "notFound": "En voinut vastata: {message}",
+    "ambiguous": "”{place}” vastaa useaa paikkaa, tarkenna mikä:\n{candidates}",
     "error": "Valitettavasti en voinut vastata nyt. Yritä myöhemmin uudelleen.",
     "tooMany": "Liian monta pyyntöä: yritä uudelleen tunnin kuluttua."
   }
