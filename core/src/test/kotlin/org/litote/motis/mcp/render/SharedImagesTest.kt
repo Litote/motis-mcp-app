@@ -76,6 +76,56 @@ class SharedImagesTest {
             assertEquals(2, motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["radius"] == null })
         }
 
+    @Test
+    fun `the board of a station with tabs draws its first tab, its trains without its RER, as the view opens on it`() =
+        runBlocking {
+            val motis = MockMotis { request -> respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") station(request.url.parameters) else fixture(FIXTURES.getValue(request.url.encodedPath))) }
+            val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "at" to "2026-10-12T08:00:00Z"))
+            assertEquals(HttpStatusCode.OK, answer.status, answer.text)
+            val rows = answer.text.lines().drop(1)
+            assertTrue(rows.isNotEmpty() && rows.all { "TGV" in it }, answer.text)
+            // the URL choosing its modes: drawn as asked
+            val rer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "at" to "2026-10-12T08:00:00Z", "modes" to "REGIONAL_RAIL"))
+            assertTrue(rer.text.lines().drop(1).none { "TGV" in it }, rer.text)
+        }
+
+    /**
+     * The n next stop times of a station of [parameters], of the modes asked: a TGV every 20 minutes, a RER A every 3
+     * minutes, a bus every 5 minutes.
+     */
+    private fun station(parameters: io.ktor.http.Parameters): String {
+        val fixture = Json.parseToJsonElement(fixture("stoptimes")).jsonObject
+        val template = fixture.getValue("stopTimes").jsonArray.first().jsonObject
+        val n = parameters["n"]!!.toInt()
+        val modes = parameters["mode"]?.split(",")
+        val start = Instant.parse("2026-10-12T08:00:00Z")
+        data class Line(val mode: String, val agency: String, val name: String, val every: Long)
+        val lines = listOf(Line("HIGHSPEED_RAIL", "SNCF VOYAGEURS", "TGV INOUI", 1200), Line("REGIONAL_RAIL", "RER", "A", 180), Line("BUS", "RATP", "24", 300))
+        val stopTimes =
+            lines
+                .filter { modes == null || it.mode in modes }
+                .flatMap { line -> (0 until n).map { i -> line to start.plusSeconds(i * line.every + 30) } }
+                .sortedBy { it.second }
+                .take(n)
+                .mapIndexed { i, (line, time) ->
+                    val place = template.getValue("place").jsonObject
+                    val number = if (line.mode == "HIGHSPEED_RAIL") "66${10 + i}" else ""
+                    JsonObject(
+                        template + mapOf(
+                            "mode" to JsonPrimitive(line.mode),
+                            "agencyName" to JsonPrimitive(line.agency),
+                            "routeShortName" to JsonPrimitive(line.name),
+                            "tripShortName" to JsonPrimitive(number),
+                            "displayName" to JsonPrimitive("${line.name} $number".trim()),
+                            "headsign" to JsonPrimitive("${line.name} $i"),
+                            "tripId" to JsonPrimitive("${line.name}-$i"),
+                            "place" to JsonObject(place + mapOf("departure" to JsonPrimitive(time.toString()), "scheduledDeparture" to JsonPrimitive(time.toString()))),
+                        ),
+                    )
+                }
+        return JsonObject(fixture + ("stopTimes" to JsonArray(stopTimes))).toString()
+    }
+
     /**
      * The n next stop times of a RER stop of [parameters]: a train ("Train <i>") every 15 minutes, among buses every 2
      * minutes ("Bus <i>"); the trains only when a mode is asked.
