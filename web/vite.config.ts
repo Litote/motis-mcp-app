@@ -55,6 +55,17 @@ export function staticHome(title: string): string {
       </div>`;
 }
 
+/**
+ * The links of the profiles of the instance (SITE_ME, URLs separated by spaces or commas, e.g. its Mastodon bot
+ * https://mastodon.social/@errance): `rel="me"` in the HTML, so that the profile shows the site as verified.
+ */
+export function meLinks(profiles: string | undefined): string[] {
+  return (profiles ?? "")
+    .split(/[\s,]+/)
+    .filter((url) => /^https:\/\/\S+$/.test(url))
+    .map((url) => `<link rel="me" href="${escapeAttribute(url)}" />`);
+}
+
 /** robots.txt: everything may be crawled; with the public URL of the instance, its sitemap. */
 export function robotsTxt(siteUrl: string | undefined): string {
   return `User-agent: *\nAllow: /\n${siteUrl ? `\nSitemap: ${siteUrl}/sitemap.xml\n` : ""}`;
@@ -85,7 +96,7 @@ function socialMeta(): Plugin {
         if (ctx.path !== "/index.html") return html;
         const meta = (attribute: string, key: string, content: string) =>
           `<meta ${attribute}="${key}" content="${escapeAttribute(content)}" />`;
-        const tags = [meta("name", "description", DESCRIPTION)];
+        const tags = [meta("name", "description", DESCRIPTION), ...meLinks(process.env.SITE_ME)];
         if (siteUrl) {
           tags.push(
             `<link rel="canonical" href="${escapeAttribute(siteUrl)}/" />`,

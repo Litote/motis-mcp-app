@@ -94,11 +94,13 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
 
 1. On its Mastodon server (4.4 or later, for the standard Web Push encryption):
    - create the account and tick *This is an automated account* in its profile;
-   - in *Preferences → Development*, create an application with the scopes `read:accounts read:notifications
-     write:statuses write:media write:notifications push`, and copy its token.
-2. Add its id to `mastodon_bots` in `terraform.tfvars` (e.g. `mastodon_bots = ["errance"]`) and deploy. Before the first
-   bot, apply `infra/bootstrap/` (its roles and boundaries). The endpoint of the bot comes from the output
-   `bot_push_url`, followed by `bot/push/<id>`.
+   - in *Preferences → Development*, create an application with the scopes `profile read:notifications
+     write:statuses write:media write:notifications push` and no other (`profile`: its own account only, enough to know
+     its id; the redirect URI left at `urn:ietf:wg:oauth:2.0:oob`), and copy its token.
+2. Add its id to `mastodon_bots` and deploy: in the GitHub variable `MASTODON_BOTS` for the deploys of the CI (a JSON
+   list, e.g. `["errance"]`), else in `terraform.tfvars` (`mastodon_bots = ["errance"]`). Before the first bot, apply
+   `infra/bootstrap/` (its roles and boundaries). The endpoint of the bot comes from the output `bot_push_url`, followed
+   by `bot/push/<id>`; until its configuration is stored (step 4), the function fails to start.
 3. Enrol the account. This generates its keys, subscribes it to its mentions and writes its configuration to
    `bot-<id>.json`, readable by you only:
    ```sh
@@ -112,7 +114,10 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
    The function reads its configurations when an instance starts: a new bot answers once the instances are replaced,
    at the next deploy or within a few minutes without requests.
 
-To remove a bot, remove its id from `mastodon_bots`, delete its parameter, and revoke the application on its server.
+To show the site of the instance as verified on the profile of the bot, put its URL in a field of the profile, and the
+URL of the profile in the GitHub variable `WEB_ME_LINKS` (`rel="me"` links of the web chat, at the next deploy).
+
+To remove a bot, remove its id from `mastodon_bots` (or `MASTODON_BOTS`), delete its parameter, and revoke the application on its server.
 
 ## Monitoring
 

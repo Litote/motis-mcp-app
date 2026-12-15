@@ -190,12 +190,13 @@ jobs:
         working-directory: web
         run: npm test
 
-      # SITE_URL and SITE_TITLE: the link previews of index.html (web/vite.config.ts)
+      # SITE_URL and SITE_TITLE: the link previews of index.html; SITE_ME: its rel="me" links (web/vite.config.ts)
       - name: Build
         working-directory: web
         env:
           SITE_URL: ${{ vars.WEB_DOMAIN && format('https://{0}', vars.WEB_DOMAIN) || '' }}
           SITE_TITLE: ${{ vars.MOTIS_APP_TITLE }}
+          SITE_ME: ${{ vars.WEB_ME_LINKS }}
         run: npm run build
 
       - name: Upload web dist
@@ -278,6 +279,8 @@ jobs:
           TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
           # tool calls a minute of a client on one Lambda instance, 0: no limit (docs/AWS-DEPLOYMENT.md)
           TF_VAR_rate_limit_per_minute: ${{ vars.RATE_LIMIT_PER_MINUTE || 100 }}
+          # JSON list of the ids of the Mastodon bots, e.g. ["errance"], each enrolled (docs/MASTODON-BOT.md); empty: no bot
+          TF_VAR_mastodon_bots: ${{ vars.MASTODON_BOTS || '[]' }}
         # read-only role: no state lock. The plan is shown in the summary of the run, to review the infra changes
         # there rather than in the logs (the sensitive values are redacted by Terraform)
         run: |
