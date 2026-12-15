@@ -64,7 +64,8 @@ data "aws_iam_policy_document" "bot" {
   }
 
   statement {
-    actions   = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
+    # GetItem: the accounts asking replies without images (pref#text#…)
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
     resources = [aws_dynamodb_table.bot_state[0].arn]
   }
 

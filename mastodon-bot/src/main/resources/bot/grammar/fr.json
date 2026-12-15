@@ -16,7 +16,7 @@
   "towards": ["vers", "direction", "en direction de", "pour", "via"],
   "help": ["aide", "help", "?"],
   "messages": {
-    "help": "Un élément par ligne : un arrêt pour ses départs, ou deux lieux pour un trajet, puis le jour ou l'heure, et A pour les arrivées :\nParis\nAvignon\ndemain 8h\nSur une ligne : « Paris.Avignon demain 8h », « Avignon TGV,A », « Montparnasse,D 4>Gare du Nord ».\nOu : « Montparnasse ligne 4 direction Gare du Nord » (« vers » seul : un trajet).\nUn train : /train 8414 Bordeaux, un RER par sa mission : /train JILL Austerlitz",
+    "help": "Un élément par ligne : un arrêt pour ses départs, ou deux lieux pour un trajet, puis le jour ou l'heure, et A pour les arrivées :\nParis\nAvignon\ndemain 8h\nSur une ligne : « Paris.Avignon demain 8h », « Avignon TGV,A », « Montparnasse,D 4>Gare du Nord ».\nOu : « Montparnasse ligne 4 direction Gare du Nord » (« vers » seul : un trajet).\nUn train : /train 8414 Bordeaux, /train JILL Austerlitz\nSans image : ,T ou /texte",
     "departures": "Départs · {stop}",
     "arrivals": "Arrivées · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Lignes : {names}",
     "trainUsage": "Ajoutez une gare où s'arrête le train, par exemple : /train {train} Bordeaux",
     "trainNotFound": "Je n'ai pas trouvé de train {train} à {stop}.",
-    "otherTrains": "Autres trains {train} : {trains}"
+    "otherTrains": "Autres trains {train} : {trains}",
+    "imagesOff": "C'est noté : je vous réponds désormais sans image (les résultats en texte). /image pour les retrouver.",
+    "imagesOn": "C'est noté : les images reviennent dans mes réponses."
   }
 }

@@ -16,7 +16,7 @@
   "towards": ["towards", "toward", "direction", "to", "via"],
   "help": ["help", "?"],
   "messages": {
-    "help": "One item per line: a stop for its departures, or two places for a journey, then the day or the time, and A for arrivals:\nParis\nAvignon\ntomorrow 8am\nOn one line: “Paris.Avignon tomorrow 8am”, “Avignon TGV,A”, “Montparnasse,D 4>Gare du Nord”.\nOr: “Montparnasse line 4 direction Gare du Nord” (“to” alone: a journey).\nA train: /train 8414 Bordeaux, a RER by its mission code: /train JILL Austerlitz",
+    "help": "One item per line: a stop for its departures, or two places for a journey, then the day or the time, and A for arrivals:\nParis\nAvignon\ntomorrow 8am\nOn one line: “Paris.Avignon tomorrow 8am”, “Avignon TGV,A”, “Montparnasse,D 4>Gare du Nord”.\nOr: “Montparnasse line 4 direction Gare du Nord” (“to” alone: a journey).\nA train: /train 8414 Bordeaux, /train JILL Austerlitz\nNo image: ,T or /text",
     "departures": "Departures · {stop}",
     "arrivals": "Arrivals · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Lines: {names}",
     "trainUsage": "Add a station where the train stops, e.g.: /train {train} Bordeaux",
     "trainNotFound": "No train {train} found at {stop}.",
-    "otherTrains": "Other trains {train}: {trains}"
+    "otherTrains": "Other trains {train}: {trains}",
+    "imagesOff": "Noted: I will reply to you without images (results as text). /image to get them back.",
+    "imagesOn": "Noted: images are back in my replies to you."
   }
 }

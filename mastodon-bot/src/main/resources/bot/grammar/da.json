@@ -16,7 +16,7 @@
   "towards": ["retning", "mod", "til"],
   "help": ["hjælp", "help", "?"],
   "messages": {
-    "help": "Én oplysning pr. linje: et stoppested for dets afgange eller to steder for en rejse, derefter dag eller klokkeslæt, og A for ankomster:\nKøbenhavn\nOdense\ni morgen 8:00\nPå én linje: „København.Odense i morgen 8:00“, „København H,A“, „København H,D>Odense“.\nI en sætning: „København H linje 5 retning Odense“ („til“ alene: en rejse).\nEt tog: /train 8414 Bordeaux, et RER-tog ved sin missionskode: /train JILL Austerlitz",
+    "help": "Én oplysning pr. linje: et stoppested for dets afgange eller to steder for en rejse, derefter dag eller klokkeslæt, og A for ankomster:\nKøbenhavn\nOdense\ni morgen 8:00\nPå én linje: „København.Odense i morgen 8:00“, „København H,A“, „København H,D>Odense“.\nI en sætning: „København H linje 5 retning Odense“ („til“ alene: en rejse).\nEt tog: /train 8414 Bordeaux, /train JILL Austerlitz\nUden billede: ,T eller /text",
     "departures": "Afgange · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,8 @@
     "lines": "Linjer: {names}",
     "trainUsage": "Tilføj en station, hvor toget standser, fx: /train {train} Bordeaux",
     "trainNotFound": "Jeg fandt intet tog {train} i {stop}.",
-    "otherTrains": "Andre tog {train}: {trains}"
+    "otherTrains": "Andre tog {train}: {trains}",
+    "imagesOff": "Noteret: jeg svarer dig nu uden billeder (resultater som tekst). /image for at få dem tilbage.",
+    "imagesOn": "Noteret: billederne er tilbage i mine svar."
   }
 }

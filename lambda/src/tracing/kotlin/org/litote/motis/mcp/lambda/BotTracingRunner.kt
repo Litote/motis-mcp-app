@@ -43,7 +43,7 @@ fun main() {
         // an image for the departures (the media upload), the text alternative for the journeys
         val responder =
             BotResponder(
-                { view, _ -> if (view == "departures") Attachment.Image(byteArrayOf(1, 2, 3), "Departures\n08:00 TGV", ZoneId.of("Europe/Paris")) else Attachment.Text("Lille → Paris\n08:00 → 09:02") },
+                { view, _, _ -> if (view == "departures") Attachment.Image(byteArrayOf(1, 2, 3), "Departures\n08:00 TGV", ZoneId.of("Europe/Paris")) else Attachment.Text("Lille → Paris\n08:00 → 09:02") },
                 publicUrl = "https://errance.example.org",
                 zone = ZoneId.of("Europe/Paris"),
             )

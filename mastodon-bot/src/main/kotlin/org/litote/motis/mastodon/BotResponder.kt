@@ -19,7 +19,8 @@ private val logger = KotlinLogging.logger {}
 
 /** The image and its text alternative of a result (see [SharedImages.attachment]). */
 fun interface Renderer {
-    suspend fun attachment(view: String, parameters: Parameters): SharedImages.Attachment
+    /** The attachment of [view] for [parameters]; its text alternative only without [image]. */
+    suspend fun attachment(view: String, parameters: Parameters, image: Boolean): SharedImages.Attachment
 }
 
 /**
@@ -54,17 +55,19 @@ class BotResponder(
 ) {
     /**
      * The reply to [query], in the language of [lexicon]; the image in [imageLanguage] (one of the 20 languages of the
-     * images, more than those of the bot), else in the language of the lexicon.
+     * images, more than those of the bot), else in the language of the lexicon; without [images], the result as text, its
+     * image not drawn.
      */
-    suspend fun reply(query: BotQuery, lexicon: Lexicon, imageLanguage: String? = null): BotReply {
+    suspend fun reply(query: BotQuery, lexicon: Lexicon, imageLanguage: String? = null, images: Boolean = true): BotReply {
         val messages = lexicon.messages
         // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
         val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
         return when (query) {
             BotQuery.Help -> BotReply(messages.help)
-            is BotQuery.Departures -> departures(query, lang, messages)
-            is BotQuery.Journey -> journey(query, lang, messages).first
-            is BotQuery.Train -> train(query, lang, messages)
+            is BotQuery.Images -> BotReply(if (query.on) messages.imagesOn else messages.imagesOff)
+            is BotQuery.Departures -> departures(query, lang, images, messages)
+            is BotQuery.Journey -> journey(query, lang, images, messages).first
+            is BotQuery.Train -> train(query, lang, images, messages)
         }
     }
 
@@ -72,7 +75,7 @@ class BotResponder(
      * The stops of the train of [query], found by its number at its station: titled by its number and terminus (the first
      * line of its text), the other trains of this number there in a line after them, the link of its trip.
      */
-    private suspend fun train(query: BotQuery.Train, lang: String, messages: Lexicon.Messages): BotReply {
+    private suspend fun train(query: BotQuery.Train, lang: String, images: Boolean, messages: Lexicon.Messages): BotReply {
         val stop = query.stop ?: return BotReply(messages.format(messages.trainUsage, "train" to query.number))
         val parameters =
             Parameters.build {
@@ -86,11 +89,11 @@ class BotResponder(
                 messages.format(messages.otherTrains, "train" to query.number, "trains" to others.joinToString(", ") { "${hhmm(it.time, zone)} ${it.headsign}" })
             }
         }
-        return replyOrFailure("trip", parameters, query.time, lang, messages, Texts(title = null, notFound = notFound, footer = others)).first
+        return replyOrFailure("trip", parameters, query.time, lang, images, messages, Texts(title = null, notFound = notFound, footer = others)).first
     }
 
     /** The departures (arrivals) of [query], of its line and through its place if any. */
-    private suspend fun departures(query: BotQuery.Departures, lang: String, messages: Lexicon.Messages): BotReply {
+    private suspend fun departures(query: BotQuery.Departures, lang: String, images: Boolean, messages: Lexicon.Messages): BotReply {
         val parameters =
             Parameters.build {
                 append("stop", query.stop)
@@ -105,11 +108,11 @@ class BotResponder(
         // "4 → Gare du Nord", "← Paris" for the arrivals coming from there
         val filter = listOfNotNull(query.line, query.via?.let { if (query.arrivals) "← $it" else "→ $it" }).joinToString(" ").ifEmpty { null }
         val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop) + (filter?.let { " · $it" } ?: "")
-        val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, messages, Texts(title, noMatch = { noMatch(it.unmatched, query, filter, messages) }))
+        val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, images, messages, Texts(title, noMatch = { noMatch(it.unmatched, query, filter, messages) }))
         // not a stop, or an ambiguous one: perhaps two places of a journey ("paris nantes"), the reply when found
         val placeFailure = failure == HttpStatusCode.NotFound || failure == HttpStatusCode.BadRequest
         if (!placeFailure || query.journeys.isEmpty()) return reply
-        return journey(BotQuery.Journey(query.journeys, query.time, query.arrivals), lang, messages).takeIf { it.second == null }?.first ?: reply
+        return journey(BotQuery.Journey(query.journeys, query.time, query.arrivals), lang, images, messages).takeIf { it.second == null }?.first ?: reply
     }
 
     /** Nothing of the line or through the place of [query] ([filter]): the destinations (origins) and lines read instead. */
@@ -124,7 +127,7 @@ class BotResponder(
      * The journeys of the first route of [query] whose places are found, else the reply of the last one; and the status
      * of its failure, if any.
      */
-    private suspend fun journey(query: BotQuery.Journey, lang: String, messages: Lexicon.Messages): Pair<BotReply, HttpStatusCode?> {
+    private suspend fun journey(query: BotQuery.Journey, lang: String, images: Boolean, messages: Lexicon.Messages): Pair<BotReply, HttpStatusCode?> {
         var last: Pair<BotReply, HttpStatusCode?>? = null
         for (route in query.routes) {
             val parameters =
@@ -134,7 +137,7 @@ class BotResponder(
                     if (query.arriveBy) append("arriveBy", "true")
                 }
             val title = messages.format(messages.journey, "from" to route.from, "to" to route.to)
-            val result = replyOrFailure("journey", parameters, query.time, lang, messages, Texts(title))
+            val result = replyOrFailure("journey", parameters, query.time, lang, images, messages, Texts(title))
             // a place not found: perhaps the cut of the text is wrong, the next one is tried
             if (result.second != HttpStatusCode.NotFound) return result
             last = result
@@ -160,6 +163,7 @@ class BotResponder(
         query: Parameters,
         time: QueryTime?,
         lang: String,
+        images: Boolean,
         messages: Lexicon.Messages,
         texts: Texts,
     ): Pair<BotReply, HttpStatusCode?> {
@@ -167,14 +171,14 @@ class BotResponder(
         val now = clock()
         val asked = localTime(time, now, zone)
         var parameters = withTime(query, asked)
-        var attachment = renderer.attachment(view, imageParameters(parameters, lang))
+        var attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
         // the time asked, in the time zone of the place rather than the one of the bot: asked again when it differs
         val placeZone = attachment.zone
         if (time != null && placeZone != null && placeZone != zone) {
             val inPlace = localTime(time, now, placeZone)
             if (inPlace != asked) {
                 parameters = withTime(query, inPlace)
-                attachment = renderer.attachment(view, imageParameters(parameters, lang))
+                attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
             }
         }
         fun link(parameters: Parameters) =

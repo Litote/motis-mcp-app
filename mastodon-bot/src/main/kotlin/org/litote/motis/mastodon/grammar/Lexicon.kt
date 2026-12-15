@@ -79,6 +79,10 @@ data class Lexicon(
         val trainNotFound: String,
         /** Other trains of the number `{train}` at the station: `{trains}`, their time and destination. */
         val otherTrains: String,
+        /** `/texte`: the replies to the account without images from now on, `/image` to get them back. */
+        val imagesOff: String,
+        /** `/image`: the images back in the replies to the account. */
+        val imagesOn: String,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
             values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }

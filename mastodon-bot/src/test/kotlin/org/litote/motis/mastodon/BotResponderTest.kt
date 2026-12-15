@@ -23,10 +23,11 @@ class BotResponderTest {
     private val fr = Lexicon.of("fr")!!
     private val png = byteArrayOf(1, 2, 3)
     private val asked = mutableListOf<Pair<String, Parameters>>()
+    private val images = mutableListOf<Boolean>()
 
     private fun responder(answer: (String, Parameters) -> Attachment) =
         BotResponder(
-            { view, parameters -> asked += view to parameters; answer(view, parameters) },
+            { view, parameters, image -> asked += view to parameters; images += image; answer(view, parameters) },
             publicUrl = "https://errance.example.org/",
             zone = ZoneId.of("Europe/Paris"),
             // 21:00 in Paris
@@ -52,9 +53,21 @@ class BotResponderTest {
                 reply,
             )
             val (view, parameters) = asked.single()
+            assertEquals(listOf(true), images)
             assertEquals("departures", view)
             assertEquals("full", parameters["layout"])
             assertEquals("2026-12-11T08:00", parameters["time"])
+        }
+
+    @Test
+    fun `without images, the result is asked without its image and replied as text`() =
+        runBlocking {
+            val board = "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER\n08:10 RER A\n08:15 RER D"
+            val reply = responder { _, _ -> Attachment.Text(board) }.reply(BotQuery.Departures("Gare de Lyon"), fr, images = false)
+            assertEquals(BotReply("$board\nhttps://errance.example.org/v/departures?stop=Gare+de+Lyon&lang=fr&embed=1"), reply)
+            assertEquals(listOf(false), images)
+            assertEquals(BotReply(fr.messages.imagesOff), responder { _, _ -> error("not called") }.reply(BotQuery.Images(on = false), fr))
+            assertEquals(BotReply(fr.messages.imagesOn), responder { _, _ -> error("not called") }.reply(BotQuery.Images(on = true), fr))
         }
 
     @Test

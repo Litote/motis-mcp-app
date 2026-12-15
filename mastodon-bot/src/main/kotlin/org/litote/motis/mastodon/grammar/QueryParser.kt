@@ -21,7 +21,11 @@ import java.time.format.DateTimeParseException
  * - `Paris.Avignon 18h,A`: a journey arriving by 18:00;
  * - the time at the end, before the `,A` or `,D`;
  * - `Montparnasse,D 4>Gare du Nord`: the departures of line 4 towards Gare du Nord, the line and the place each optional
- *   (`Montparnasse,D 4`, `Avignon TGV,D>Lyon`); `Avignon TGV,A>Paris`: the arrivals coming from Paris.
+ *   (`Montparnasse,D 4`, `Avignon TGV,D>Lyon`); `Avignon TGV,A>Paris`: the arrivals coming from Paris;
+ * - `,T` at the end, before or after the `,A` or `,D`: the reply without image (see [textOnly]).
+ *
+ * The commands `/train <number> <station>` (see [train]), `/texte` and `/image` (the images of the replies to the account,
+ * off or back) are the same in every language.
  *
  * Then, as a fallback, the words of the [Lexicon] of its language, and the syntax that every language shares:
  * - `Lille → Paris` (or `->`, `>`): a journey;
@@ -47,6 +51,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
      */
     fun parse(text: String, language: String?): BotQuery {
         val lexicons = Lexicon.ordered(language)
+        images(text)?.let { return it }
         train(text, lexicons)?.let { return it }
         if (text.lines().count { it.isNotBlank() } > 1) {
             val best = lexicons.map { parse(text, it) }.maxBy { it.understoodLines }
@@ -322,6 +327,25 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         return BotQuery.Train(number, stop.ifEmpty { null }, timed.time)
     }
 
+    /**
+     * [text] without its `,T` (a reply without image: at the end of a line, or before another `,A` or `,D`), and whether it
+     * had one.
+     */
+    fun textOnly(text: String): Pair<String, Boolean> {
+        if (!TEXT_FLAG.containsMatchIn(text)) return text to false
+        return text.replace(TEXT_FLAG, "").lines().joinToString("\n") { it.trimEnd() } to true
+    }
+
+    /** The command `/texte` (images off) or `/image` (images back), the same in every language; null for another text. */
+    private fun images(text: String): BotQuery? {
+        val command = fold(trimPunctuation(text.trim().split(SPACES).first()))
+        return when (command) {
+            in TEXT_COMMANDS -> BotQuery.Images(on = false)
+            in IMAGE_COMMANDS -> BotQuery.Images(on = true)
+            else -> null
+        }
+    }
+
     /** The places of [query] without the particles that follow them ("大阪まで", "부산까지"). */
     private fun withoutEndings(query: BotQuery, lexicon: Lexicon): BotQuery {
         if (lexicon.placeEndings.isEmpty()) return query
@@ -332,7 +356,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             is BotQuery.Departures ->
                 query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct(), via = query.via?.let(::place))
             is BotQuery.Journey -> query.copy(routes = query.routes.map { Route(place(it.from), place(it.to)) }.distinct())
-            is BotQuery.Train, BotQuery.Help -> query
+            is BotQuery.Train, is BotQuery.Images, BotQuery.Help -> query
         }
     }
 
@@ -570,6 +594,16 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
         /** The flag of the short syntax at the end of the folded text: `,A` (arrivals) or `,D` (departures). */
         private val FLAG = Regex("""[,、،]\s*([adаα])\s*[.!?。？！]?$""")
+
+        /**
+         * The `,T` of a reply without image (Latin, or the Cyrillic or Greek letter of the same look): at the end of a line,
+         * before its final punctuation, or before another flag (`Châtelet,T,D`); not `Lille, Tours`.
+         */
+        private val TEXT_FLAG = Regex("""\s*[,、،]\s*[tTтТτΤ]\s*(?=[,、،]|[.!?。？！]?\s*$)""", RegexOption.MULTILINE)
+
+        /** The commands of the images of the replies to an account (see [images]), folded. */
+        private val TEXT_COMMANDS = setOf("/texte", "/text")
+        private val IMAGE_COMMANDS = setOf("/image", "/images")
 
         /** "A" or "D" after a day or an hour on its own line: "demain 18h A", "18h,A". */
         private val TRAILING_FLAG = Regex("""(?:^|[\s,、،])([adаα])$""")

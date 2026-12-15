@@ -462,9 +462,9 @@ class SharedImages(
 
     /**
      * The image of [view] for [parameters] (as for [answer]) and its text alternative, from a single call of the tool;
-     * its text alternative only when it cannot be drawn.
+     * its text alternative only when it cannot be drawn, or without [withImage] (a reply asked without image: not drawn).
      */
-    suspend fun attachment(view: String, parameters: Parameters): Attachment {
+    suspend fun attachment(view: String, parameters: Parameters, withImage: Boolean = true): Attachment {
         val shared = views[view] ?: return Attachment.Failure(HttpStatusCode.NotFound, "Not found")
         val drawn =
             when (val drawn = draw(shared, parameters)) {
@@ -476,7 +476,7 @@ class SharedImages(
         val zone = zoneOf(shared.zone(drawn.result))
         shared.unmatched(drawn.result)?.let { return Attachment.NoMatch(it, text, zone) }
         if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result), (image as? TextOnly)?.short)
-        if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
+        if (!withImage || resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
         return rasterize(view, image)?.let { Attachment.Image(it, text, zone, image.altTextResults()) } ?: Attachment.Text(text, zone)
     }
 
