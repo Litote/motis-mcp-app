@@ -288,4 +288,22 @@ class QueryParserTest {
         // without a word of departures nor a line, "vers" gives a journey
         assertEquals(journey("Lille" to "Paris"), parse("Lille vers Paris"))
     }
+
+    @Test
+    fun `the command train asks the stops of a train by its number at a station, in any language`() {
+        assertEquals(BotQuery.Train("8414", "Bordeaux"), parse("/train 8414 Bordeaux"))
+        assertEquals(BotQuery.Train("8414", "Bordeaux Saint-Jean", QueryTime(1, null, LocalTime.of(17, 0))), parse("/train 8414 Bordeaux Saint-Jean demain 17h"))
+        assertEquals(BotQuery.Train("ICE597", "Köln Hbf", QueryTime(1)), parse("/Train ICE597 Köln Hbf morgen", "de"))
+        // on several lines, the time in another language than the one of the status
+        assertEquals(BotQuery.Train("8414", "Bordeaux", QueryTime(1)), parse("/train 8414\nBordeaux\ndemain", "en"))
+        // a RER by its mission code, in capitals: a word of the station otherwise
+        assertEquals(BotQuery.Train("JILL", "Gare d'Austerlitz"), parse("/train JILL Gare d'Austerlitz"))
+        assertEquals(BotQuery.Help, parse("/train jill Austerlitz"))
+        // without station: the bot tells how to ask; without number: its help
+        assertEquals(BotQuery.Train("8414", null), parse("/train 8414"))
+        assertEquals(BotQuery.Help, parse("/train"))
+        assertEquals(BotQuery.Help, parse("/train Bordeaux"))
+        // not the command: a place
+        assertEquals(BotQuery.Departures("trainville"), parse("trainville"))
+    }
 }

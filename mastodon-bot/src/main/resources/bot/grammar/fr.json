@@ -16,7 +16,7 @@
   "towards": ["vers", "direction", "en direction de", "pour", "via"],
   "help": ["aide", "help", "?"],
   "messages": {
-    "help": "Un élément par ligne : un arrêt pour ses départs, ou deux lieux pour un trajet, puis le jour ou l'heure, et A pour les arrivées :\nParis\nAvignon\ndemain 8h\nSur une ligne : « Paris.Avignon demain 8h », « Avignon TGV,A », « Montparnasse,D 4>Gare du Nord » (ligne 4 vers Gare du Nord).",
+    "help": "Un élément par ligne : un arrêt pour ses départs, ou deux lieux pour un trajet, puis le jour ou l'heure, et A pour les arrivées :\nParis\nAvignon\ndemain 8h\nSur une ligne : « Paris.Avignon demain 8h », « Avignon TGV,A », « Montparnasse,D 4>Gare du Nord » (ligne 4 vers Gare du Nord).\nUn train : /train 8414 Bordeaux, un RER par sa mission : /train JILL Austerlitz",
     "departures": "Départs · {stop}",
     "arrivals": "Arrivées · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter} : aucun parmi les prochains passages à {stop}.",
     "directions": "Directions : {names}",
     "origins": "Provenances : {names}",
-    "lines": "Lignes : {names}"
+    "lines": "Lignes : {names}",
+    "trainUsage": "Ajoutez une gare où s'arrête le train, par exemple : /train {train} Bordeaux",
+    "trainNotFound": "Je n'ai pas trouvé de train {train} à {stop}.",
+    "otherTrains": "Autres trains {train} : {trains}"
   }
 }

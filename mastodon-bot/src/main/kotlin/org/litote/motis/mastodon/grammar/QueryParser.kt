@@ -47,6 +47,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
      */
     fun parse(text: String, language: String?): BotQuery {
         val lexicons = Lexicon.ordered(language)
+        train(text, lexicons)?.let { return it }
         if (text.lines().count { it.isNotBlank() } > 1) {
             val best = lexicons.map { parse(text, it) }.maxBy { it.understoodLines }
             if (best.understoodLines > 0) return best.query
@@ -296,6 +297,26 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         return Parsed(withoutEndings(parsed.query, lexicon), parsed.structured)
     }
 
+    /**
+     * The command `/train <number> <station> [day, hour]` (on one line or several), the same in every language: the
+     * first word with a digit, or of four capital letters (the mission code of a RER or Transilien train, `JUJU`), is the
+     * train, the rest the station, without the day and hour of the first of [lexicons] that reads one; [BotQuery.Help]
+     * without a train; null when the text is not this command.
+     */
+    private fun train(text: String, lexicons: List<Lexicon>): BotQuery? {
+        val words = text.split(SPACES).filter { it.isNotEmpty() }
+        if (words.isEmpty() || fold(words.first()) !in TRAIN_COMMANDS) return null
+        val numberIndex =
+            words.indexOfFirst { word -> word.any(Char::isDigit) || MISSION_CODE.matches(trimPunctuation(word)) }.takeIf { it > 0 } ?: return BotQuery.Help
+        val number = trimPunctuation(words[numberIndex])
+        val rest = trimPunctuation((words.subList(1, numberIndex) + words.drop(numberIndex + 1)).joinToString(" ").trim())
+        if (number.isEmpty()) return BotQuery.Help
+        if (rest.isEmpty()) return BotQuery.Train(number, null)
+        val timed = lexicons.map { extractTime(Phrase(it.spaced, rest), it) }.let { all -> all.firstOrNull { it.time != null } ?: all.first() }
+        val stop = trimPunctuation(timed.rest.text.replace(SPACES, " ").trim())
+        return BotQuery.Train(number, stop.ifEmpty { null }, timed.time)
+    }
+
     /** The places of [query] without the particles that follow them ("大阪まで", "부산까지"). */
     private fun withoutEndings(query: BotQuery, lexicon: Lexicon): BotQuery {
         if (lexicon.placeEndings.isEmpty()) return query
@@ -306,7 +327,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             is BotQuery.Departures ->
                 query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct(), via = query.via?.let(::place))
             is BotQuery.Journey -> query.copy(routes = query.routes.map { Route(place(it.from), place(it.to)) }.distinct())
-            BotQuery.Help -> query
+            is BotQuery.Train, BotQuery.Help -> query
         }
     }
 
@@ -558,6 +579,12 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         private val ARROW_START = Regex("""^\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
 
         private val SPACES = Regex("""\s+""")
+
+        /** The command of the stops of a train by its number (see [train]), folded. */
+        private val TRAIN_COMMANDS = setOf("/train")
+
+        /** The mission code of a RER or Transilien train, as written: four capital letters (`JUJU`). */
+        private val MISSION_CODE = Regex("""\p{Lu}{4}""")
 
         /** The A of ",A": Latin, or the Cyrillic or Greek letter of the same look, typed without changing keyboard. */
         private val ARRIVAL_FLAG = setOf("a", "а", "α")

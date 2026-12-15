@@ -26,6 +26,12 @@ sealed interface BotQuery {
      */
     data class Journey(val routes: List<Route>, val time: QueryTime? = null, val arriveBy: Boolean = false) : BotQuery
 
+    /**
+     * The stops of the train numbered [number] (`/train 8414 Bordeaux`), found at the station [stop] (null when not
+     * written: the bot tells how to ask), the closest to [time] (now when null).
+     */
+    data class Train(val number: String, val stop: String?, val time: QueryTime? = null) : BotQuery
+
     /** Nothing understood: the bot answers with its help. */
     data object Help : BotQuery
 }

@@ -9,6 +9,7 @@ import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.tools.hhmm
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -63,7 +64,29 @@ class BotResponder(
             BotQuery.Help -> BotReply(messages.help)
             is BotQuery.Departures -> departures(query, lang, messages)
             is BotQuery.Journey -> journey(query, lang, messages).first
+            is BotQuery.Train -> train(query, lang, messages)
         }
+    }
+
+    /**
+     * The stops of the train of [query], found by its number at its station: titled by its number and terminus (the first
+     * line of its text), the other trains of this number there in a line after them, the link of its trip.
+     */
+    private suspend fun train(query: BotQuery.Train, lang: String, messages: Lexicon.Messages): BotReply {
+        val stop = query.stop ?: return BotReply(messages.format(messages.trainUsage, "train" to query.number))
+        val parameters =
+            Parameters.build {
+                append("train", query.number)
+                append("stop", stop)
+            }
+        val notFound = messages.format(messages.trainNotFound, "train" to query.number.take(MAX_PLACE), "stop" to stop.take(MAX_PLACE))
+        val others = { text: SharedImages.Attachment.Text ->
+            text.otherTrains.takeIf { it.isNotEmpty() }?.let { others ->
+                val zone = text.zone?.id
+                messages.format(messages.otherTrains, "train" to query.number, "trains" to others.joinToString(", ") { "${hhmm(it.time, zone)} ${it.headsign}" })
+            }
+        }
+        return replyOrFailure("trip", parameters, query.time, lang, title = null, messages, notFound = notFound, footer = others).first
     }
 
     /** The departures (arrivals) of [query], of its line and through its place if any. */
@@ -125,8 +148,10 @@ class BotResponder(
         query: Parameters,
         time: QueryTime?,
         lang: String,
-        title: String,
+        title: String?,
         messages: Lexicon.Messages,
+        notFound: String? = null,
+        footer: (SharedImages.Attachment.Text) -> String? = { null },
         noMatch: (SharedImages.Attachment.NoMatch) -> String = { it.text },
     ): Pair<BotReply, HttpStatusCode?> {
         val now = clock()
@@ -152,10 +177,15 @@ class BotResponder(
                 val budget = MAX_TEXT - (unfiltered?.let { LINK_LENGTH + 1 } ?: 0)
                 BotReply(listOfNotNull(cut(noMatch(attachment), budget), unfiltered).joinToString("\n")) to null
             }
-            is SharedImages.Attachment.Image -> BotReply(text(title, link, firstResult(attachment.text)), attachment.png, attachment.text, text(title, link, attachment.text)) to null
-            is SharedImages.Attachment.Text -> BotReply(text(title, link, attachment.text)) to null
+            is SharedImages.Attachment.Image -> {
+                val heading = title ?: attachment.text.lineSequence().first()
+                BotReply(text(heading, link, firstResult(attachment.text)), attachment.png, attachment.text, text(heading, link, attachment.text)) to null
+            }
+            // the link of the result itself, when the request asked it otherwise (a train by its number: its trip)
+            is SharedImages.Attachment.Text ->
+                BotReply(text(title ?: attachment.text.lineSequence().first(), attachment.link?.let(::link) ?: link, attachment.text, footer(attachment))) to null
             is SharedImages.Attachment.Failure ->
-                failure(attachment, messages) to attachment.status
+                failure(attachment, messages, notFound) to attachment.status
         }
     }
 
@@ -163,13 +193,15 @@ class BotResponder(
      * The reply to a failure, in the language of the reader: the error of the tool, written for a model in English,
      * only logged.
      */
-    private fun failure(failure: SharedImages.Attachment.Failure, messages: Lexicon.Messages): BotReply {
+    private fun failure(failure: SharedImages.Attachment.Failure, messages: Lexicon.Messages, notFoundMessage: String? = null): BotReply {
         val ambiguous = failure.ambiguous
         val notFound = failure.notFound
         return when {
             // the candidates by their name and area
             ambiguous != null -> BotReply(ambiguous(ambiguous, messages))
             notFound != null -> BotReply(messages.format(messages.notFound, "place" to notFound.take(MAX_PLACE)))
+            // the place found, not what was asked there (a train by its number)
+            notFoundMessage != null && failure.status == HttpStatusCode.NotFound -> BotReply(notFoundMessage)
             failure.status == HttpStatusCode.NotFound || failure.status == HttpStatusCode.BadRequest -> {
                 logger.warn { "Request not answered (${failure.status.value}): ${failure.text}" }
                 BotReply(messages.failed)
@@ -187,11 +219,15 @@ class BotResponder(
         return messages.format(messages.ambiguous, "place" to ambiguity.input, "candidates" to cut(ambiguity.candidates.joinToString("\n") { "- ${it.text}" }, MAX_TEXT - head.length))
     }
 
-    /** The title, the result as text (its first row only with an image, cut to fit in a post), and the link. */
-    private fun text(title: String, link: String?, result: String? = null): String {
-        val budget = MAX_TEXT - title.length - (link?.let { LINK_LENGTH + 2 } ?: 0) - 2
+    /**
+     * The title, the result as text (its first row only with an image, cut to fit in a post), the [footer] after it if
+     * any, and the link.
+     */
+    private fun text(title: String, link: String?, result: String? = null, footer: String? = null): String {
+        val footerText = footer?.let { cut(it, MAX_TEXT / 2) }
+        val budget = MAX_TEXT - title.length - (link?.let { LINK_LENGTH + 2 } ?: 0) - (footerText?.let { it.length + 1 } ?: 0) - 2
         val body = result?.lines()?.drop(1)?.joinToString("\n")?.let { cut(it, budget) }?.takeIf { it.isNotBlank() }
-        return listOfNotNull(title, body, link).joinToString("\n")
+        return listOfNotNull(title, body, footerText, link).joinToString("\n")
     }
 
     private fun cut(text: String, length: Int): String =

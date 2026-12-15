@@ -8,6 +8,7 @@ import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
 import org.litote.motis.mastodon.grammar.Route
 import org.litote.motis.mcp.PlaceCandidate
+import org.litote.motis.mcp.dto.OtherTrainDto
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.SharedImages.Attachment
@@ -210,5 +211,33 @@ class BotResponderTest {
                 "← Pariss : aucun parmi les prochains passages à Avignon.\nProvenances : Lyon\nhttps://errance.example.org/v/departures?stop=Avignon&arriveBy=true&lang=fr&embed=1",
                 arrivals.text,
             )
+        }
+
+    @Test
+    fun `a train by its number - its stops, the other trains of its number, and the link of its trip`() =
+        runBlocking {
+            val text = "8414 Paris Montparnasse Hall 1 - 2\n17:08 Bordeaux Saint-Jean voie 3\n19:11 Massy TGV\n19:21 Paris Montparnasse Hall 1 - 2"
+            val other = OtherTrainDto("other", "2026-12-10T05:12:00Z", "IC 8414", "Lyon Part-Dieu", "SNCF")
+            val reply =
+                responder { _, _ -> Attachment.Text(text, ZoneId.of("Europe/Paris"), Parameters.build { append("tripId", "trip 1") }, listOf(other)) }
+                    .reply(BotQuery.Train("8414", "Bordeaux"), fr)
+            val link = "https://errance.example.org/v/trip?tripId=trip+1&lang=fr&embed=1"
+            assertEquals(BotReply("$text\nAutres trains 8414 : 06:12 Lyon Part-Dieu\n$link"), reply)
+            val (view, parameters) = asked.single()
+            assertEquals("trip", view)
+            assertEquals("8414", parameters["train"])
+            assertEquals("Bordeaux", parameters["stop"])
+        }
+
+    @Test
+    fun `a train without station, and a train not found at its station`() =
+        runBlocking {
+            val responder = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No train 8414 found") }
+            assertEquals(BotReply("Ajoutez une gare où s'arrête le train, par exemple : /train 8414 Bordeaux"), responder.reply(BotQuery.Train("8414", null), fr))
+            assertTrue(asked.isEmpty())
+            assertEquals(BotReply("Je n'ai pas trouvé de train 8414 à Bordeaux."), responder.reply(BotQuery.Train("8414", "Bordeaux"), fr))
+            // the station not found: as for the other requests
+            val notFound = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place", notFound = "Bordo") }
+            assertEquals(BotReply("Je n'ai pas trouvé « Bordo » : vérifiez son nom."), notFound.reply(BotQuery.Train("8414", "Bordo"), fr))
         }
 }

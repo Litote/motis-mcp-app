@@ -275,6 +275,24 @@ class SharedImagesTest {
         }
 
     @Test
+    fun `the stops of a train by its number at a station are a text only, with the link of its trip`() =
+        runBlocking {
+            val parameters = parameters("train" to "6633", "stopId" to "stop", "time" to "2026-10-12T23:00", "lang" to "fr", "layout" to "full")
+            val attachment = images().attachment("trip", parameters)
+            assertTrue(attachment is SharedImages.Attachment.Text, attachment.text)
+            // the number and terminus of the train, then its stops
+            assertEquals(
+                "6633 Lyon Perrache\n21:00 Paris Gare de Lyon Hall 1 - 2\n22:23 Le Creusot-TGV\n22:44 Mâcon Loché TGV\n23:16 Lyon Part Dieu\n23:24 Lyon Perrache",
+                attachment.text,
+            )
+            assertEquals("20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392", attachment.link?.get("tripId"))
+            assertEquals("Europe/Paris", attachment.zone?.id)
+            assertEquals(attachment.text, images().answer("trip", "txt", parameters).text)
+            assertEquals(HttpStatusCode.NotFound, images().answer("trip", "png", parameters).status)
+            assertEquals(HttpStatusCode.BadRequest, (images().attachment("trip", parameters("train" to "6633")) as SharedImages.Attachment.Failure).status)
+        }
+
+    @Test
     fun `the failure of an ambiguous place gives its candidates, to show them in the language of the reader`() =
         runBlocking {
             val homonyms =

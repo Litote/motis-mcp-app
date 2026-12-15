@@ -73,6 +73,12 @@ data class Lexicon(
         val origins: String,
         /** The lines of the departures read, `{names}`. */
         val lines: String,
+        /** `/train {train}` without a station: how to ask the stops of a train. */
+        val trainUsage: String,
+        /** No train `{train}` found at `{stop}`. */
+        val trainNotFound: String,
+        /** Other trains of the number `{train}` at the station: `{trains}`, their time and destination. */
+        val otherTrains: String,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
             values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }

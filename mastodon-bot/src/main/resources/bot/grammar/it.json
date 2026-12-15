@@ -16,7 +16,7 @@
   "towards": ["direzione", "verso", "per"],
   "help": ["aiuto", "help", "?"],
   "messages": {
-    "help": "Un dato per riga: una fermata per le sue partenze, o due luoghi per un percorso, poi il giorno o l'ora, e A per gli arrivi:\nMilano\nTorino\ndomani 8:00\nIn una riga: «Milano.Torino domani 8:00», «Milano Centrale,A», «Milano Centrale,D>Torino».",
+    "help": "Un dato per riga: una fermata per le sue partenze, o due luoghi per un percorso, poi il giorno o l'ora, e A per gli arrivi:\nMilano\nTorino\ndomani 8:00\nIn una riga: «Milano.Torino domani 8:00», «Milano Centrale,A», «Milano Centrale,D>Torino».\nUn treno: /train 8414 Bordeaux, un RER con il codice missione: /train JILL Austerlitz",
     "departures": "Partenze · {stop}",
     "arrivals": "Arrivi · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: nessuno tra i prossimi a {stop}.",
     "directions": "Direzioni: {names}",
     "origins": "Provenienze: {names}",
-    "lines": "Linee: {names}"
+    "lines": "Linee: {names}",
+    "trainUsage": "Aggiungi una stazione dove ferma il treno, ad es.: /train {train} Bordeaux",
+    "trainNotFound": "Nessun treno {train} trovato a {stop}.",
+    "otherTrains": "Altri treni {train}: {trains}"
   }
 }

@@ -16,7 +16,7 @@
   "towards": ["směr", "směrem na", "do"],
   "help": ["pomoc", "nápověda", "help", "?"],
   "messages": {
-    "help": "Jeden údaj na řádek: zastávka pro její odjezdy, nebo dvě místa pro spojení, potom den nebo čas, a A pro příjezdy:\nPraha\nBrno\nzítra 8:00\nNa jednom řádku: „Praha.Brno zítra 8:00“, „Brno hlavní nádraží,A“, „Praha hlavní nádraží,D>Brno“.",
+    "help": "Jeden údaj na řádek: zastávka pro její odjezdy, nebo dvě místa pro spojení, potom den nebo čas, a A pro příjezdy:\nPraha\nBrno\nzítra 8:00\nNa jednom řádku: „Praha.Brno zítra 8:00“, „Brno hlavní nádraží,A“, „Praha hlavní nádraží,D>Brno“.\nVlak: /train 8414 Bordeaux, RER podle kódu mise: /train JILL Austerlitz",
     "departures": "Odjezdy · {stop}",
     "arrivals": "Příjezdy · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: žádný mezi nejbližšími v zastávce {stop}.",
     "directions": "Směry: {names}",
     "origins": "Odkud: {names}",
-    "lines": "Linky: {names}"
+    "lines": "Linky: {names}",
+    "trainUsage": "Přidejte stanici, kde vlak staví, např.: /train {train} Bordeaux",
+    "trainNotFound": "Vlak {train} jsem v {stop} nenašel.",
+    "otherTrains": "Další vlaky {train}: {trains}"
   }
 }

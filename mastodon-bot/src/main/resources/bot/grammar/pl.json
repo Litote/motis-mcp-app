@@ -16,7 +16,7 @@
   "towards": ["kierunek", "w kierunku", "do"],
   "help": ["pomoc", "help", "?"],
   "messages": {
-    "help": "Jedna informacja w wierszu: przystanek, aby zobaczyć odjazdy, albo dwa miejsca dla podróży, potem dzień lub godzina, i A dla przyjazdów:\nKraków\nWarszawa\njutro 8:00\nW jednym wierszu: „Kraków.Warszawa jutro 8:00”, „Kraków Główny,A”, „Kraków Główny,D>Warszawa”.",
+    "help": "Jedna informacja w wierszu: przystanek, aby zobaczyć odjazdy, albo dwa miejsca dla podróży, potem dzień lub godzina, i A dla przyjazdów:\nKraków\nWarszawa\njutro 8:00\nW jednym wierszu: „Kraków.Warszawa jutro 8:00”, „Kraków Główny,A”, „Kraków Główny,D>Warszawa”.\nPociąg: /train 8414 Bordeaux, RER po kodzie kursu: /train JILL Austerlitz",
     "departures": "Odjazdy · {stop}",
     "arrivals": "Przyjazdy · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: brak wśród najbliższych na przystanku {stop}.",
     "directions": "Kierunki: {names}",
     "origins": "Skąd: {names}",
-    "lines": "Linie: {names}"
+    "lines": "Linie: {names}",
+    "trainUsage": "Dodaj stację, na której zatrzymuje się pociąg, np.: /train {train} Bordeaux",
+    "trainNotFound": "Nie znalazłem pociągu {train} na stacji {stop}.",
+    "otherTrains": "Inne pociągi {train}: {trains}"
   }
 }

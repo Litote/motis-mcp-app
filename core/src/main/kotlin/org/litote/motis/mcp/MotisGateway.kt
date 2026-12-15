@@ -755,6 +755,7 @@ class MotisGateway(
                 arriveBy = query.arriveBy,
                 // the stop times from the time on: MOTIS reads the arrivals before it by default (ignored with a cursor)
                 direction = TimetableClient.Direction.LATER,
+                window = query.window,
                 n = query.n.toLong(),
                 mode = query.modes,
                 radius = query.radius,
@@ -1241,6 +1242,8 @@ data class StopTimesQuery(
     val language: List<String>? = null,
     val radius: Long? = null,
     val fetchStops: Boolean = true,
+    /** Seconds after [time] whose stop times are all read, beyond [n] (see the `window` of MOTIS). */
+    val window: Long? = null,
 )
 
 /**

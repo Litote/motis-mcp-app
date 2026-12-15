@@ -16,7 +16,7 @@
   "towards": ["dirección", "hacia", "con destino a"],
   "help": ["ayuda", "help", "?"],
   "messages": {
-    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo mañana 8:00», «Madrid Atocha,A», «Madrid Atocha,D>Toledo».",
+    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo mañana 8:00», «Madrid Atocha,A», «Madrid Atocha,D>Toledo».\nUn tren: /train 8414 Bordeaux, un RER por su código de misión: /train JILL Austerlitz",
     "departures": "Salidas · {stop}",
     "arrivals": "Llegadas · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: ninguno entre los próximos en {stop}.",
     "directions": "Destinos: {names}",
     "origins": "Procedencias: {names}",
-    "lines": "Líneas: {names}"
+    "lines": "Líneas: {names}",
+    "trainUsage": "Añada una estación donde para el tren, p. ej.: /train {train} Bordeaux",
+    "trainNotFound": "No encontré el tren {train} en {stop}.",
+    "otherTrains": "Otros trenes {train}: {trains}"
   }
 }

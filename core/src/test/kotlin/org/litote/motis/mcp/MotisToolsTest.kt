@@ -6,6 +6,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -893,6 +894,111 @@ class MotisToolsTest {
             assertFalse("polyline" in assertNotNull(result.structuredContent)["itinerary"]!!.jsonObject["legs"]!!.jsonArray.single().jsonObject)
             val path = assertNotNull(result.meta)["legPolylines"]!!.jsonObject["itinerary"]!!.jsonArray.single().jsonObject
             assertTrue((path["points"] as JsonPrimitive).content.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `trip_details finds a train by its number at a station, its trains around the time asked`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            // the leading zeros of a number are not significant
+            val result = client.callTool("trip_details", mapOf("train" to "06633", "stopId" to "stop", "time" to "2026-10-12T21:00:00Z"))
+
+            val trip = result.data(TripResult.serializer())
+            val tripId = "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392"
+            assertEquals(tripId, trip.tripId)
+            assertNull(trip.otherTrains)
+            assertEquals(tripId, motis.request("/api/v6/trip").url.parameters["tripId"])
+            // the trains of the whole station, from two hours before the time asked, for 8 hours
+            val stopTimes = motis.request("/api/v6/stoptimes").url.parameters
+            assertEquals("2026-10-12T19:00:00Z", stopTimes["time"])
+            assertEquals("28800", stopTimes["window"])
+            assertEquals("200", stopTimes["radius"])
+            assertTrue(stopTimes["mode"]!!.contains("HIGHSPEED_RAIL"), stopTimes["mode"])
+        }
+    }
+
+    @Test
+    fun `trip_details gives the run of a train closest to the time asked, and the other trains of its number`() {
+        val stopTimes = json.parseToJsonElement(fixture("stoptimes")).jsonObject
+        val train = stopTimes.getValue("stopTimes").jsonArray.first().jsonObject
+        fun JsonObject.with(vararg fields: Pair<String, String>) = JsonObject(this + fields.map { (k, v) -> k to JsonPrimitive(v) })
+        val place = train.getValue("place").jsonObject
+        // the same train the next day, and another train of this number (another operator and destination)
+        val tomorrow = JsonObject(train.with("tripId" to "tomorrow") + ("place" to place.with("departure" to "2026-10-13T21:16:00Z", "scheduledDeparture" to "2026-10-13T21:16:00Z")))
+        val other =
+            JsonObject(
+                train.with("tripId" to "other", "agencyName" to "Trenitalia France", "headsign" to "Milano Porta Garibaldi") +
+                    ("place" to place.with("departure" to "2026-10-12T05:40:00Z", "scheduledDeparture" to "2026-10-12T05:40:00Z")),
+            )
+        val answer = JsonObject(stopTimes + ("stopTimes" to JsonArray(listOf(tomorrow, other, train))))
+        val motis =
+            MockMotis { request ->
+                respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") answer.toString() else fixture(FIXTURES.getValue(request.url.encodedPath)))
+            }
+        withMcpClient(motis) { client ->
+            val result = client.callTool("trip_details", mapOf("train" to "6633", "stopId" to "stop", "time" to "2026-10-12T22:00:00Z"))
+
+            val trip = result.data(TripResult.serializer())
+            assertEquals("20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392", trip.tripId)
+            assertEquals(listOf("other"), trip.otherTrains?.map { it.tripId })
+            assertEquals("Milano Porta Garibaldi", trip.otherTrains?.single()?.headsign)
+            assertTrue(result.text().lines().last().startsWith("Other trains of this number at the stop: 07:40 "), result.text())
+        }
+    }
+
+    @Test
+    fun `trip_details finds a RER by its mission code, or by one of its two numbers, the run closest to the time asked`() {
+        val stopTimes = json.parseToJsonElement(fixture("stoptimes")).jsonObject
+        val train = stopTimes.getValue("stopTimes").jsonArray.first().jsonObject
+        fun JsonObject.with(vararg fields: Pair<String, JsonElement>) = JsonObject(this + fields)
+        val place = train.getValue("place").jsonObject
+        // the RER C "JILL" to Juvisy: its number changes on its way, the next run a quarter of an hour later
+        fun run(tripId: String, number: String, departure: String) =
+            train.with(
+                "tripId" to JsonPrimitive(tripId),
+                "tripShortName" to JsonPrimitive(number),
+                "displayName" to JsonPrimitive("C"),
+                "routeShortName" to JsonPrimitive("C"),
+                "headsign" to JsonPrimitive("JILL"),
+                "agencyName" to JsonPrimitive("RER"),
+                "mode" to JsonPrimitive("REGIONAL_RAIL"),
+                "tripTo" to train.getValue("tripTo").jsonObject.with("name" to JsonPrimitive("Juvisy")),
+                "place" to place.with("departure" to JsonPrimitive(departure), "scheduledDeparture" to JsonPrimitive(departure)),
+            )
+        val runs = listOf(run("first", "147238-147239", "2026-10-12T21:09:00Z"), run("next", "147240-147241", "2026-10-12T21:24:00Z"))
+        val answer = JsonObject(stopTimes + ("stopTimes" to JsonArray(runs + train)))
+        val motis =
+            MockMotis { request ->
+                respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") answer.toString() else fixture(FIXTURES.getValue(request.url.encodedPath)))
+            }
+        withMcpClient(motis) { client ->
+            suspend fun tripOf(train: String, time: String) =
+                client.callTool("trip_details", mapOf("train" to train, "stopId" to "stop", "time" to time)).data(TripResult.serializer())
+
+            assertEquals("first", tripOf("JILL", "2026-10-12T21:05:00Z").tripId)
+            assertEquals("next", tripOf("jill", "2026-10-12T21:20:00Z").tripId)
+            // the runs of the same mission: not other trains
+            assertNull(tripOf("JILL", "2026-10-12T21:20:00Z").otherTrains)
+            assertEquals("next", tripOf("147241", "2026-10-12T21:05:00Z").tripId)
+            assertEquals("first", tripOf("147238", "2026-10-12T21:05:00Z").tripId)
+        }
+    }
+
+    @Test
+    fun `trip_details reports a train not found at its station, after the whole day`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            val result = client.callTool("trip_details", mapOf("train" to "1234", "stopId" to "stop", "time" to "2026-10-12T21:00:00Z"))
+
+            assertEquals(true, result.isError)
+            assertTrue(result.text().startsWith("No train 1234 found"), result.text())
+            // two windows, their departures and arrivals
+            assertEquals(4, motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" })
+            assertTrue(motis.requests.none { it.url.encodedPath == "/api/v6/trip" })
+            // neither an id nor a number with its station
+            assertEquals(true, client.callTool("trip_details", mapOf("train" to "1234")).isError)
+            assertEquals(true, client.callTool("trip_details", emptyMap()).isError)
         }
     }
 
