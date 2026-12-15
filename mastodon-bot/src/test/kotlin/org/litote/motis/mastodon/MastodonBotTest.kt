@@ -66,7 +66,7 @@ class MastodonBotTest {
             assertEquals("fr", status.getValue("language").jsonPrimitive.content)
             assertEquals(listOf("media1"), status.getValue("media_ids").let { Json.decodeFromJsonElement<List<String>>(kotlinx.serialization.serializer(), it) })
             val text = status.getValue("status").jsonPrimitive.content
-            assertTrue(text.startsWith("@alice@other.social Départs · Gare de Lyon\nhttps://errance.example.org/v/departures?stop=Gare+de+Lyon"), text)
+            assertTrue(text.startsWith("@alice@other.social Départs · Gare de Lyon\n08:00 TGV\nhttps://errance.example.org/v/departures?stop=Gare+de+Lyon"), text)
             assertTrue(mastodon.requests.any { it.url.encodedPath == "/api/v1/notifications/1/dismiss" && it.method == HttpMethod.Post })
         }
 

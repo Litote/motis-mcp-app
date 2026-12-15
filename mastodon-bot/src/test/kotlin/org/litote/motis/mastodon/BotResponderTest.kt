@@ -30,18 +30,19 @@ class BotResponderTest {
         )
 
     @Test
-    fun `departures are answered with their image, its text alternative and the link to their page`() =
+    fun `departures are answered with their image, their next departure and the link to their embedded page`() =
         runBlocking {
             val reply =
-                responder { _, _ -> Attachment.Image(png, "Départs · Gare de Lyon\n08:00 TGV") }
+                responder { _, _ -> Attachment.Image(png, "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER") }
                     .reply(BotQuery.Departures("Gare de Lyon", time = QueryTime(1, null, LocalTime.of(8, 0))), fr)
+            val link = "https://errance.example.org/v/departures?stop=Gare+de+Lyon&time=2026-12-11T08%3A00&lang=fr&embed=1"
             assertEquals(
                 BotReply(
-                    "Départs · Gare de Lyon\nhttps://errance.example.org/v/departures?stop=Gare+de+Lyon&time=2026-12-11T08%3A00&lang=fr",
+                    "Départs · Gare de Lyon\n08:00 TGV\n$link",
                     png,
-                    "Départs · Gare de Lyon\n08:00 TGV",
+                    "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER",
                     // without the image: the result as text
-                    "Départs · Gare de Lyon\n08:00 TGV\nhttps://errance.example.org/v/departures?stop=Gare+de+Lyon&time=2026-12-11T08%3A00&lang=fr",
+                    "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER\n$link",
                 ),
                 reply,
             )
