@@ -113,6 +113,9 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
    The function reads its configurations when an instance starts: a new bot answers once the instances are replaced,
    at the next deploy or within a few minutes without requests.
 
+To show the site of the instance as verified on the profile of the bot, put its URL in a field of the profile, and the
+URL of the profile in the GitHub variable `WEB_ME_LINKS` (`rel="me"` links of the web chat, at the next deploy).
+
 To remove a bot, remove its id from `mastodon_bots` (or `MASTODON_BOTS`), delete its parameter, and revoke the application on its server.
 
 ## Monitoring
