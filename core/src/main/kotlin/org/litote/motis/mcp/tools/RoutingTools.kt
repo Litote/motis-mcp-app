@@ -25,6 +25,7 @@ import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withEndNames
 import org.litote.motis.mcp.dto.withStops
+import org.litote.motis.mcp.dto.withoutTwinTrains
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -151,7 +152,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                 pageCursor = pageCursor,
                 language = language,
             )
-        val journeys = searchJourneys(gateway, cityJourneys, from, to, query).leavingBy(window?.endInclusive)
+        val journeys = searchJourneys(gateway, cityJourneys, from, to, query).withoutTwinTrains().leavingBy(window?.endInclusive)
         // the country of the two ends, the same one, tells nothing: Lyon from Paris, Amsterdam (Pays-Bas) from Paris
         val (shownFrom, shownTo) = from.withoutCountryOf(to) to to.withoutCountryOf(from)
         val named = journeys.withEndNames(from.askedName(), to.askedName(), shownFrom.area, shownTo.area).withStops()
