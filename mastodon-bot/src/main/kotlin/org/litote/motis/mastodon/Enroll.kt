@@ -1,8 +1,11 @@
 package org.litote.motis.mastodon
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.litote.mastodon.ktor.sdk.api.client.ClientConfiguration
 import org.litote.mastodon.ktor.sdk.api.model.NotificationTypeEnum
 import org.litote.mastodon.ktor.sdk.configuration.SdkConfiguration
+import org.litote.mastodon.ktor.sdk.configuration.toClientConfiguration
 import org.litote.mastodon.ktor.sdk.push.PushSdk
 import org.litote.mastodon.ktor.sdk.read.ReadResult
 import org.litote.mastodon.ktor.sdk.push.WebPushKeys
@@ -51,8 +54,24 @@ internal suspend fun enrollCommand(
     return 0
 }
 
+/**
+ * The JSON of the subscription: lenient, Mastodon sending the id of a Web Push subscription as a JSON number, which
+ * mastodon-ktor-sdk 0.4.0 reads as a string (the subscription created, then "HTTP 500"). Until its fix is released
+ * (Litote/mastodon-ktor-sdk#133).
+ */
+internal val subscriptionJson =
+    Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+        isLenient = true
+    }
+
+/** The client of the subscription of [token] on [server], with [subscriptionJson]. */
+internal fun pushSdk(server: String, token: String): PushSdk =
+    PushSdk(ClientConfiguration(baseUrl = SdkConfiguration(server, token).toClientConfiguration().baseUrl, accessToken = token, json = subscriptionJson))
+
 /** Generates the keys of [id] and subscribes its [token] to the pushes of its mentions on [endpoint]. */
-suspend fun enroll(id: String, server: String, token: String, endpoint: String, push: PushSdk = PushSdk(SdkConfiguration(server, token))): BotConfig {
+suspend fun enroll(id: String, server: String, token: String, endpoint: String, push: PushSdk = pushSdk(server, token)): BotConfig {
     require(Regex("[a-z0-9-]{1,32}").matches(id)) { "The id of a bot is made of lowercase letters, digits and -" }
     val keys = WebPushKeys.generate()
     val subscription =
