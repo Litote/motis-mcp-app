@@ -195,7 +195,7 @@ permission in `bootstrap/` (`make bootstrap` again on an account bootstrapped be
 The Lambda role has a permissions boundary, `<name>-lambda-boundary`, created by `bootstrap/`: it is the most this role can
 do, whatever the deploy role attaches to it. A Lambda that uses a new AWS service needs that service in this boundary. The
 plans of the pull requests and of the deploys check that the inline policies of the roles are allowed by their
-boundaries as applied in AWS (`infra/scripts/check_boundaries.py`): a permission missing from `bootstrap/`, or added there
+boundaries as applied in AWS (`tools/boundaries/`): a permission missing from `bootstrap/`, or added there
 without `make bootstrap`, fails the plan rather than being denied at run time. On an
 account bootstrapped before, run `make bootstrap` before the next deploy: the deploy fails with `AccessDenied` until then.
 

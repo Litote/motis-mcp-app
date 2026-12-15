@@ -164,6 +164,17 @@ jobs:
           path: lambda/build/libs/lambda.zip
           retention-days: 7
 
+      # the check of the permissions boundaries of the plans (tools/boundaries), run with the Java of their runner
+      - name: Build the boundaries check
+        run: ./gradlew :tools:boundaries:shadowJar
+
+      - name: Upload boundaries.jar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: boundaries-jar
+          path: tools/boundaries/build/libs/boundaries.jar
+          retention-days: 7
+
   # ── Web chat build ────────────────────────────────────────────────────────
   build-web:
     name: Build web chat
@@ -232,6 +243,12 @@ jobs:
         with:
           name: lambda-zip
           path: lambda/build/libs
+
+      - name: Download boundaries.jar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: boundaries-jar
+          path: tools/boundaries/build/libs
 
       - name: Configure AWS credentials (OIDC, read-only plan role)
         uses: Litote/ci/.github/actions/aws-credentials@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
@@ -305,7 +322,7 @@ jobs:
         working-directory: infra
         run: |
           set -o pipefail
-          terraform show -json "$RUNNER_TEMP/tfplan" | python3 -I scripts/check_boundaries.py
+          terraform show -json "$RUNNER_TEMP/tfplan" | java -jar ../tools/boundaries/build/libs/boundaries.jar
 
   # ── Terraform apply: deploys the zip ──────────────────────────────────────
   terraform-apply:
@@ -331,6 +348,12 @@ jobs:
         with:
           name: lambda-zip
           path: lambda/build/libs
+
+      - name: Download boundaries.jar
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: boundaries-jar
+          path: tools/boundaries/build/libs
 
       - name: Configure AWS credentials (OIDC)
         uses: Litote/ci/.github/actions/aws-credentials@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
@@ -360,7 +383,7 @@ jobs:
         working-directory: infra
         run: |
           set -o pipefail
-          terraform show -json "$RUNNER_TEMP/tfplan" | python3 -I scripts/check_boundaries.py
+          terraform show -json "$RUNNER_TEMP/tfplan" | java -jar ../tools/boundaries/build/libs/boundaries.jar
 
       - name: Terraform apply
         working-directory: infra
