@@ -1309,6 +1309,8 @@ class MotisToolsTest {
 
             assertEquals(true, result.isError)
             assertEquals("No place found for \"Nowhere\"", result.text())
+            // to tell it in the language of the reader
+            assertEquals("""{"input":"Nowhere","argument":"from"}""", result.meta!!["notFound"].toString())
         }
     }
 

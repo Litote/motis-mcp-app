@@ -50,7 +50,12 @@ data class Lexicon(
         val departures: String,
         val arrivals: String,
         val journey: String,
+        /** A place found nowhere: `{place}` as written. */
         val notFound: String,
+        /** Another request the tools could not answer (their error, in English, is not shown). */
+        val failed: String,
+        /** A place matching several ones: `{place}` as written, `{candidates}` one per line. */
+        val ambiguous: String,
         val error: String,
         val tooMany: String,
     ) {

@@ -18,7 +18,9 @@
     "departures": "Odjezdy · {stop}",
     "arrivals": "Příjezdy · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "Nepodařilo se odpovědět: {message}",
+    "notFound": "„{place}“ jsem nenašel: zkontrolujte název.",
+    "failed": "Na tento dotaz jsem nedokázal odpovědět.",
+    "ambiguous": "„{place}“ odpovídá více místům, upřesněte které:\n{candidates}",
     "error": "Omlouvám se, teď se nepodařilo odpovědět. Zkuste to prosím později.",
     "tooMany": "Příliš mnoho požadavků: zkuste to znovu za hodinu."
   }

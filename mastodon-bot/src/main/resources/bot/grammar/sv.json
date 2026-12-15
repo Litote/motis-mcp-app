@@ -18,7 +18,9 @@
     "departures": "Avgångar · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "Jag kunde inte svara: {message}",
+    "notFound": "Jag hittade inte ”{place}”: kontrollera namnet.",
+    "failed": "Jag kunde inte svara på den här förfrågan.",
+    "ambiguous": "”{place}” matchar flera platser, ange vilken:\n{candidates}",
     "error": "Tyvärr kunde jag inte svara just nu. Försök igen senare.",
     "tooMany": "För många förfrågningar just nu: försök igen om en timme."
   }

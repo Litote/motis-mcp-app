@@ -18,7 +18,9 @@
     "departures": "Afgange · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "Jeg kunne ikke svare: {message}",
+    "notFound": "Jeg fandt ikke “{place}”: tjek navnet.",
+    "failed": "Jeg kunne ikke besvare denne forespørgsel.",
+    "ambiguous": "“{place}” passer til flere steder, angiv hvilket:\n{candidates}",
     "error": "Beklager, jeg kunne ikke svare lige nu. Prøv igen senere.",
     "tooMany": "For mange forespørgsler lige nu: prøv igen om en time."
   }

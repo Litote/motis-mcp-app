@@ -36,6 +36,7 @@ import org.litote.motis.mcp.CallStats
 import org.litote.motis.mcp.AmbiguousPlaceException
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.MotisUnavailableException
+import org.litote.motis.mcp.PlaceNotFoundException
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
@@ -432,11 +433,18 @@ fun Server.motisTool(
 
 /**
  * `_meta` of the error [this], for the pages of the views to show it in their language: the candidates of an ambiguous
- * place (`ambiguous`), or the server unavailable (`unavailable`: its name, and the seconds to wait when known).
+ * place (`ambiguous`), a place not found (`notFound`: its input and argument), or the server unavailable (`unavailable`: its name, and the seconds to wait when known).
  */
 private fun MotisToolException.errorMeta(): JsonObject? =
     when (this) {
         is AmbiguousPlaceException -> ambiguousMeta(this)
+        is PlaceNotFoundException ->
+            buildJsonObject {
+                putJsonObject(NOT_FOUND_META) {
+                    put("input", input)
+                    put("argument", argument)
+                }
+            }
         is MotisUnavailableException ->
             buildJsonObject {
                 putJsonObject(UNAVAILABLE_META) {
@@ -467,6 +475,9 @@ private fun ambiguousMeta(e: AmbiguousPlaceException): JsonObject =
 
 /** Key of the candidates of an ambiguous place in the `_meta` of an error (see [errorMeta]). */
 const val AMBIGUOUS_META = "ambiguous"
+
+/** Key of the place not found in the `_meta` of an error (see [errorMeta]). */
+const val NOT_FOUND_META = "notFound"
 
 /** Key of the server unavailable in the `_meta` of an error (see [errorMeta]). */
 const val UNAVAILABLE_META = "unavailable"

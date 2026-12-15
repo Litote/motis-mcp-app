@@ -114,6 +114,9 @@ data class PlaceCandidate(val name: String, val area: String?, val text: String,
 class AmbiguousPlaceException(message: String, val input: String, val argument: String, val candidates: List<PlaceCandidate>) :
     MotisToolException(message)
 
+/** No place found for [input], the value of [argument]. */
+class PlaceNotFoundException(val input: String, val argument: String) : MotisToolException("No place found for \"$input\"", ToolErrorKind.NOT_FOUND)
+
 /** Id of an address or point of interest of the geocoder (OpenStreetMap), e.g. `node/26692491`: no lookup in MOTIS. */
 private val GEOCODER_ID = Regex("""(node|way|relation)/\d+""")
 
@@ -534,7 +537,7 @@ class MotisGateway(
             main.singleOrNull()?.let { return resolved(it, cities.flatMap { city -> city.stations }) }
         }
         // not a name: a stop id maybe (the geocoder does not search ids)
-        val best = matches.firstOrNull() ?: return stop(input) ?: throw MotisToolException("No place found for \"$input\"", ToolErrorKind.NOT_FOUND)
+        val best = matches.firstOrNull() ?: return stop(input) ?: throw PlaceNotFoundException(input, argument)
         // a mere stop of that name (La Rochelle, a stop of Juilly) is not the intended place when the best match is a city
         val bestIsCity = best.isCityIn(matches)
         val candidates =

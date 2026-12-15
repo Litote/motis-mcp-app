@@ -18,7 +18,9 @@
     "departures": "Departures · {stop}",
     "arrivals": "Arrivals · {stop}",
     "journey": "{from} → {to}",
-    "notFound": "I could not answer: {message}",
+    "notFound": "I could not find “{place}”: check its name.",
+    "failed": "I could not answer this request.",
+    "ambiguous": "“{place}” matches several places, say which one:\n{candidates}",
     "error": "Sorry, I could not answer right now. Please try again later.",
     "tooMany": "Too many requests for now: please try again in an hour."
   }

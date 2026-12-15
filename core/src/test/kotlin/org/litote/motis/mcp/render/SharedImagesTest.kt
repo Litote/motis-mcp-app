@@ -268,7 +268,33 @@ class SharedImagesTest {
             val failure = images(nowhere).attachment("departures", parameters("stop" to "Nowhere"))
             assertTrue(failure is SharedImages.Attachment.Failure, failure.toString())
             assertEquals(HttpStatusCode.NotFound, failure.status)
+            // the place not found, to tell it in the language of the reader
+            assertEquals("Nowhere", failure.notFound)
+            assertNull(failure.ambiguous)
             assertEquals(HttpStatusCode.NotFound, (images().attachment("unknown", parameters) as SharedImages.Attachment.Failure).status)
+        }
+
+    @Test
+    fun `the failure of an ambiguous place gives its candidates, to show them in the language of the reader`() =
+        runBlocking {
+            val homonyms =
+                MockMotis {
+                    respondJson(
+                        """
+                        [
+                          {"id":"bordeaux","name":"Saint Michel","type":"STOP","lat":44.834,"lon":-0.563,"score":-21.85,"areas":[{"name":"Bordeaux","adminLevel":8,"matched":false,"default":true}],"tokens":[]},
+                          {"id":"bourges","name":"Saint Michel","type":"STOP","lat":47.105,"lon":2.424,"score":-21.5,"areas":[{"name":"Bourges","adminLevel":8,"matched":false,"default":true}],"tokens":[]}
+                        ]
+                        """.trimIndent(),
+                    )
+                }
+            val failure = images(homonyms).attachment("departures", parameters("stop" to "Saint-Michel"))
+            assertTrue(failure is SharedImages.Attachment.Failure, failure.toString())
+            val ambiguous = failure.ambiguous!!
+            assertEquals("Saint-Michel", ambiguous.input)
+            assertEquals(listOf("Saint Michel, Bordeaux", "Saint Michel, Bourges"), ambiguous.candidates.map { it.text })
+            assertEquals(listOf("Bordeaux", "Bourges"), ambiguous.candidates.map { it.area })
+            assertNull(images().attachment("unknown", parameters()).let { (it as SharedImages.Attachment.Failure).ambiguous })
         }
 
     @Test
