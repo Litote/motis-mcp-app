@@ -21,7 +21,7 @@ demain 8h
 - a line (`ligne 14`, `line 14`, `Linie S5`…) or the place where the departures go, where the arrivals come from
   (`> Gare du Nord`, `direction Gare du Nord`, `Richtung Spandau`…): only those departures of the place. A word that also
   gives a journey (`vers`, `to`, `nach`) is a destination only with a line, `A` or `D`: `Lille` then `vers Paris` is a
-  journey.
+  journey. The help says it, with a sentence of a line and a direction in each language.
 
 On one line, the short syntax is the same in every language:
 
@@ -42,9 +42,12 @@ On one line, the short syntax is the same in every language:
 - A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
   point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
 - `,A` (arrivals, or a journey arriving by its time) and `,D` (departures) come last, the same in every language. Any
-  other comma stays in the name of the place (`Paris, Gare de Lyon`).
+  other comma stays in the name of the place (`Paris, Gare de Lyon`). With `,D`, a word that also gives a journey is a
+  destination (`Montparnasse vers Gare du Nord,D`: departures); with `,A`, a journey arriving by its time (`Lille vers
+  Paris 18h,A`).
 - After `,D` or `,A` (the letter right after the comma), a line, then `>` and a place: departures of that line, through
-  that place (after the stop; before it for arrivals). The line is looked for among all the stops of the station
+  that place (after the stop; before it for arrivals). The words of the language work there too (`Montparnasse,D vers
+  Gare du Nord`, `Montparnasse,D ligne 4 direction Gare du Nord`). The line is looked for among all the stops of the station
   (within 200 m), as the station names it or as written without its mode (`14` for `M14`, `rer a` for `RER A`); the
   place as a name of a stop, or as words of it (`Saint-Lazare` for `Gare Saint-Lazare`) when nothing else matches. When
   none of the next departures (four pages of results) matches, the reply is a text listing their destinations and
@@ -74,8 +77,9 @@ each cut is tried until both places are found. Two limits of these sentences, no
 - in Finnish, Hungarian and Turkish, the origin and the destination are endings of the names (`Budapestről
   Debrecenbe`): only the short syntax and the arrows give a journey.
 
-The reply is posted with the visibility of the mention: a direct message gets a direct answer, a public post an
-unlisted one. The bot links the page of the result (`/v/…`) when `MOTIS_PUBLIC_URL` is set.
+The reply tells the first three results (the next departures or arrivals, the first itineraries) above the image, with
+the link of the embedded view; without image, the whole text alternative. It is posted with the visibility of the
+mention: a direct message gets a direct answer, a public post an unlisted one. The bot links the page of the result (`/v/…`) when `MOTIS_PUBLIC_URL` is set.
 
 The bot ignores:
 - the accounts marked as bots, so two bots never answer each other in a loop;

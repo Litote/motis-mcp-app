@@ -34,19 +34,20 @@ class BotResponderTest {
         )
 
     @Test
-    fun `departures are answered with their image, their next departure and the link to their embedded page`() =
+    fun `departures are answered with their image, their next three departures and the link to their embedded page`() =
         runBlocking {
+            val board = "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER\n08:10 RER A\n08:15 RER D"
             val reply =
-                responder { _, _ -> Attachment.Image(png, "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER") }
+                responder { _, _ -> Attachment.Image(png, board) }
                     .reply(BotQuery.Departures("Gare de Lyon", time = QueryTime(1, null, LocalTime.of(8, 0))), fr)
             val link = "https://errance.example.org/v/departures?stop=Gare+de+Lyon&time=2026-12-11T08%3A00&lang=fr&embed=1"
             assertEquals(
                 BotReply(
-                    "Départs · Gare de Lyon\n08:00 TGV\n$link",
+                    "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER\n08:10 RER A\n$link",
                     png,
-                    "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER",
+                    board,
                     // without the image: the result as text
-                    "Départs · Gare de Lyon\n08:00 TGV\n08:05 TER\n$link",
+                    "$board\n$link",
                 ),
                 reply,
             )
@@ -173,6 +174,19 @@ class BotResponderTest {
             val failure = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(BotQuery.Departures("Lyon"), fr)
             assertEquals(BotReply(fr.messages.error), failure)
             assertEquals(BotReply(fr.messages.help), responder { _, _ -> error("not called") }.reply(BotQuery.Help, fr))
+        }
+
+    @Test
+    fun `a journey is answered with its first itineraries, not the legs of the first one that follow them`() =
+        runBlocking {
+            val alt = "Lille → Paris · demain\n08:00 → 09:02 · TGV\n08:30 → 09:32 · TGV\n08:00 Lille Flandres · TGV · 09:02 Paris Nord"
+            val reply =
+                responder { _, _ -> Attachment.Image(png, alt, results = 2) }
+                    .reply(BotQuery.Journey(listOf(Route("Lille", "Paris"))), fr)
+            assertEquals(
+                "Lille → Paris\n08:00 → 09:02 · TGV\n08:30 → 09:32 · TGV\nhttps://errance.example.org/v/journey?from=Lille&to=Paris&lang=fr&embed=1",
+                reply.text,
+            )
         }
 
     @Test
