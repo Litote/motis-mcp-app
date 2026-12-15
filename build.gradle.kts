@@ -30,7 +30,7 @@ subprojects {
 
 val sonarProjectKey = "Litote_motis-mcp-app"
 // the directories of the Kotlin modules, their project paths with ':' (lambda/common is :lambda:common)
-val coveredProjects = listOf("core", "docker", "lambda", "lambda/bot", "lambda/common", "lambda/feeds", "lambda/mcp", "mastodon-bot")
+val coveredProjects = listOf("core", "docker", "lambda", "lambda/bot", "lambda/common", "lambda/feeds", "lambda/mcp", "mastodon-bot", "tools/boundaries")
 
 // Coverage of the Kotlin modules (tests of core, docker and the lambda modules), used by SonarCloud
 val jacocoAggregatedReport by tasks.registering(JacocoReport::class) {
@@ -68,15 +68,13 @@ sonar {
         // web/src/DevHost.tsx, dev.tsx: dev host of the views (dev.html), served by the Vite dev server only, not deployed
         property(
             "sonar.exclusions",
-            "**/*.test.ts,**/*.test.tsx,ui/src/test/**,**/.terraform/**,web/src/DevHost.tsx,web/src/dev.tsx,infra/scripts/test_*.py",
+            "**/*.test.ts,**/*.test.tsx,ui/src/test/**,**/.terraform/**,web/src/DevHost.tsx,web/src/dev.tsx",
         )
         // Translations: the dictionaries of each language have the same keys; jpeg.ts: the same file in ui/ and web/,
         // built apart
         property("sonar.cpd.exclusions", "**/i18n.ts,**/jpeg.ts")
         // vitest coverage (npm run coverage in ui/ and web/)
         property("sonar.javascript.lcov.reportPaths", "ui/coverage/lcov.info,web/coverage/lcov.info")
-        // coverage of the unittest tests of the scripts of infra/ (check.yml)
-        property("sonar.python.coverage.reportPaths", "infra/scripts/coverage.xml")
         // Access logs of the buckets and CloudFront distributions: a log bucket billed for a public demo, not needed
         property("sonar.issue.ignore.multicriteria", "logs")
         property("sonar.issue.ignore.multicriteria.logs.ruleKey", "terraform:S6258")
