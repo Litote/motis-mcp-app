@@ -64,7 +64,7 @@ class BotResponder(
         // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
         val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
         return when (query) {
-            BotQuery.Help -> BotReply(messages.help)
+            BotQuery.Help -> BotReply(help(lexicon))
             is BotQuery.Images -> BotReply(if (query.on) messages.imagesOn else messages.imagesOff)
             is BotQuery.Departures -> departures(query, lang, images, messages)
             is BotQuery.Journey -> journey(query, lang, images, messages).first
@@ -282,6 +282,13 @@ class BotResponder(
             append("lang", lang)
         }
 
+    /**
+     * The help of [lexicon], followed by the link of the page telling all the requests (`/v/bot`) in its language: the
+     * help says the main ones only, in the characters of a post.
+     */
+    private fun help(lexicon: Lexicon): String =
+        listOfNotNull(lexicon.messages.help, publicUrl?.let { "${it.trimEnd('/')}/v/bot?lang=${lexicon.language}" }).joinToString("\n")
+
     /** The local date-time of [time] in [zone] at [now], as the `time` of the URLs. */
     private fun localTime(time: QueryTime?, now: Instant, zone: ZoneId): String? =
         time?.resolve(LocalDateTime.ofInstant(now, zone))?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)?.take("yyyy-MM-ddTHH:mm".length)
@@ -294,7 +301,7 @@ class BotResponder(
         const val FIRST_RESULTS: Int = 3
 
         /** What Mastodon counts for a link, whatever its length. */
-        private const val LINK_LENGTH: Int = 23
+        const val LINK_LENGTH: Int = 23
 
         /** Characters of a place written in a reply. */
         private const val MAX_PLACE: Int = 100

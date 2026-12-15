@@ -48,3 +48,18 @@ describe("loadConfig", () => {
     expect(await loadConfig()).toEqual(CONFIG);
   });
 });
+
+describe("botHandle", () => {
+  it("is the address to mention of the profile of a Mastodon account", async () => {
+    const { botHandle } = await import("./config");
+    expect(botHandle("https://mastodon.social/@errance")).toBe("@errance@mastodon.social");
+    expect(botHandle(" https://piaille.fr/@a.b_c/ ")).toBe("@a.b_c@piaille.fr");
+  });
+
+  it("is null for a URL that is not a profile", async () => {
+    const { botHandle } = await import("./config");
+    expect(botHandle("http://mastodon.social/@errance")).toBeNull();
+    expect(botHandle("https://mastodon.social/about")).toBeNull();
+    expect(botHandle("https://mastodon.social/@errance/123")).toBeNull();
+  });
+});

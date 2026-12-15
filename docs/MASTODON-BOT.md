@@ -39,7 +39,7 @@ On one line, the short syntax is the same in every language:
 | `@bot /train JILL Austerlitz`                 | the stops of the next RER C JILL          |
 | `@bot Avignon TGV,T`, `@bot Avignon TGV,D,T`   | the reply without image                   |
 | `@bot /texte` (or `/text`), `@bot /image`     | the replies to the account without images from now on, or with them again |
-| `@bot help`                                   | how to ask                                |
+| `@bot help`                                   | how to ask, and the link of the page `/v/bot` |
 
 - A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
   point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
@@ -150,6 +150,13 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
    ```
    The function reads its configurations when an instance starts: a new bot answers once the instances are replaced,
    at the next deploy or within a few minutes without requests.
+
+To show the bot on the site, with the page telling how to ask it (`/v/bot`, `web/src/viewer/BotHelp.tsx`, linked from the
+home page and from the help of the bot), put the URL of its profile in the GitHub variable `MASTODON_BOT_ACCOUNTS` (a
+JSON list, e.g. `["https://mastodon.social/@errance"]`), else in `terraform.tfvars` (`mastodon_bot_accounts`): it is
+written in `config.json`, with the answers an hour of an account. When the account deletes its posts after some days
+(*Preferences → Automated post deletion* on Mastodon), put that number in `MASTODON_BOT_REPLIES_KEPT_DAYS`
+(`mastodon_bot_replies_kept_days`): the page tells it.
 
 To show the site of the instance as verified on the profile of the bot, put its URL in a field of the profile, and the
 URL of the profile in the GitHub variable `WEB_ME_LINKS` (`rel="me"` links of the web chat, at the next deploy).

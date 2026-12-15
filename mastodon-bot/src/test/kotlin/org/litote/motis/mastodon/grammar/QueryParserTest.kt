@@ -265,7 +265,6 @@ class QueryParserTest {
     fun `texte and image are the commands of the images of the account, in every language`() {
         listOf("/texte", "/text", "/Texte !").forEach { assertEquals(BotQuery.Images(on = false), parse(it, "ja"), it) }
         listOf("/image", "/images").forEach { assertEquals(BotQuery.Images(on = true), parse(it), it) }
-        Lexicon.LANGUAGES.forEach { assertTrue(",T" in Lexicon.of(it)!!.messages.help, it) }
     }
 
     @Test
@@ -298,7 +297,8 @@ class QueryParserTest {
             assertEquals(query, parse(text, language), language)
             val help = Lexicon.of(language)!!.messages.help
             assertTrue(text in help, "$language: $help")
-            assertTrue(help.length <= BotResponder.MAX_TEXT, "$language: ${help.length}")
+            // with the link of the page telling all the requests, after it
+            assertTrue(help.length + 1 + BotResponder.LINK_LENGTH <= BotResponder.MAX_TEXT, "$language: ${help.length}")
         }
     }
 

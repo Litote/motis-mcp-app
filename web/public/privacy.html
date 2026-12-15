@@ -19,12 +19,12 @@
 
       <section id="en" lang="en">
         <h1>Privacy policy</h1>
-        <p class="updated">Last updated: 7 December 2026</p>
+        <p class="updated">Last updated: 15 December 2026</p>
 
         <p>
           Errance is a free, non-commercial service that answers questions about public transport: an MCP
           server (<code>https://errance.litote.org/mcp</code>), used by AI assistants such as Claude or ChatGPT, and a
-          web chat (<code>https://errance.litote.org/</code>). It has no user accounts, no cookies, no analytics and no
+          web chat (<code>https://errance.litote.org/</code>) and a <a href="/v/bot?lang=en">Mastodon bot</a>. It has no user accounts, no cookies, no analytics and no
           advertising. This page describes what data it processes and why.
         </p>
         <p>
@@ -125,6 +125,34 @@
           </li>
         </ul>
 
+        <h2 id="bot">Data processed by the Mastodon bot</h2>
+        <p>
+          When you mention the bot on Mastodon, the Mastodon server of the bot sends it the notification of your post.
+          The bot reads its text and calls the tools of the server with what you asked (places, times, lines), as
+          described above; the replies are posted on the server of the bot, with the visibility of your post, under the
+          policy of that server. The bot errance@mastodon.social deletes its replies after <strong>a week</strong>.
+        </p>
+        <ul>
+          <li>
+            <strong>Rate limit</strong>: the bot counts the requests of each account (its Mastodon address) per hour,
+            in a database, to refuse them beyond a limit. The count is deleted after <strong>two hours</strong> at
+            most.
+          </li>
+          <li>
+            <strong>Replies without image</strong>: if you ask for them (<code>/text</code>), the bot keeps your
+            Mastodon address with this choice for <strong>one year</strong>, to remember that you want text replies only. <code>/image</code> deletes it.
+          </li>
+          <li>
+            <strong>Mentions answered</strong>: the identifier of each notification answered is kept for 7 days, so
+            that it is answered only once; it is not linked to your account in the database.
+          </li>
+          <li>
+            The text of your post is not stored. The logs keep, for <strong>14 days</strong>, the identifiers of the
+            notification and of the reply, and the error message of a request the tools could not answer (it may contain
+            the places asked), never your Mastodon address.
+          </li>
+        </ul>
+
         <h2>Maps</h2>
         <p>
           The maps displayed in the assistants and in the web chat load their tiles directly from your browser. Each
@@ -160,7 +188,8 @@
         <h2>Your rights</h2>
         <p>
           You have the rights of access, rectification, erasure, restriction, objection and portability on your data.
-          As the service keeps no identifier of its users, it usually cannot link stored data to you; write to the
+          Apart from the Mastodon address kept by the bot, the service keeps no identifier of its users: it usually
+          cannot link stored data to you; write to the
           contact address of the <a href="/terms.html#en">legal notice</a> for any request. You can also lodge a complaint with the French data protection
           authority, the <a href="https://www.cnil.fr/">CNIL</a>.
         </p>
@@ -173,12 +202,13 @@
 
       <section id="fr" lang="fr">
         <h1>Politique de confidentialité</h1>
-        <p class="updated">Dernière mise à jour : 7 décembre 2026</p>
+        <p class="updated">Dernière mise à jour : 15 décembre 2026</p>
 
         <p>
           Errance est un service gratuit et non commercial qui répond à des questions sur les transports en
           commun : un serveur MCP (<code>https://errance.litote.org/mcp</code>), utilisé par des assistants d'IA comme
-          Claude ou ChatGPT, et un chat web (<code>https://errance.litote.org/</code>). Il n'a ni compte utilisateur, ni
+          Claude ou ChatGPT, un chat web (<code>https://errance.litote.org/</code>) et un
+          <a href="/v/bot?lang=fr">bot Mastodon</a>. Il n'a ni compte utilisateur, ni
           cookie, ni mesure d'audience, ni publicité. Cette page décrit les données qu'il traite et pourquoi.
         </p>
         <p>
@@ -283,6 +313,36 @@
           </li>
         </ul>
 
+        <h2 id="bot-fr">Données traitées par le bot Mastodon</h2>
+        <p>
+          Quand vous mentionnez le bot sur Mastodon, le serveur Mastodon du bot lui envoie la notification de votre
+          message. Le bot en lit le texte et appelle les outils du serveur avec ce que vous avez demandé (lieux, heures,
+          lignes), comme décrit plus haut ; les réponses sont publiées sur le serveur du bot, avec la visibilité de
+          votre message, selon la politique de ce serveur. Le bot errance@mastodon.social supprime ses réponses au
+          bout d'<strong>une semaine</strong>.
+        </p>
+        <ul>
+          <li>
+            <strong>Limitation</strong> : le bot compte les demandes de chaque compte (son adresse Mastodon) par
+            heure, dans une base de données, pour les refuser au-delà d'une limite. Le compte est supprimé au plus tard
+            après <strong>deux heures</strong>.
+          </li>
+          <li>
+            <strong>Réponses sans image</strong> : si vous les demandez (<code>/texte</code>), le bot garde votre
+            adresse Mastodon avec ce choix pendant <strong>un an</strong>, pour se souvenir que vous voulez uniquement
+            des réponses texte. <code>/image</code> la supprime.
+          </li>
+          <li>
+            <strong>Mentions traitées</strong> : l'identifiant de chaque notification traitée est gardé 7 jours, pour
+            n'y répondre qu'une fois ; il n'est pas relié à votre compte dans la base de données.
+          </li>
+          <li>
+            Le texte de votre message n'est pas conservé. Les journaux gardent, pendant <strong>14 jours</strong>, les
+            identifiants de la notification et de la réponse, et le message d'erreur d'une demande à laquelle les outils
+            n'ont pas pu répondre (il peut contenir les lieux demandés), jamais votre adresse Mastodon.
+          </li>
+        </ul>
+
         <h2>Cartes</h2>
         <p>
           Les cartes affichées dans les assistants et dans le chat web chargent leurs tuiles directement depuis votre
@@ -320,8 +380,8 @@
         <h2>Vos droits</h2>
         <p>
           Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de
-          portabilité sur vos données. Le service ne conservant aucun identifiant de ses utilisateurs, il ne peut en
-          général pas relier à vous les données conservées ; écrivez à l'adresse de contact des
+          portabilité sur vos données. Hors l'adresse Mastodon gardée par le bot, le service ne conserve aucun
+          identifiant de ses utilisateurs : il ne peut en général pas relier à vous les données conservées ; écrivez à l'adresse de contact des
           <a href="/terms.html#fr">mentions légales</a> pour toute demande. Vous pouvez aussi adresser une réclamation à la <a href="https://www.cnil.fr/">CNIL</a>.
         </p>
 

@@ -79,7 +79,14 @@ resource "aws_s3_object" "config" {
     sandboxUrl  = "${local.sandbox_origin}/sandbox.html"
     hostOrigins = [local.app_origin]
     legalPages  = var.legal_pages
-    }, var.app_title != "" ? { title = var.app_title } : {}
+    }, var.app_title != "" ? { title = var.app_title } : {},
+    # the bots shown by the web app (web/src/viewer/BotHelp.tsx)
+    length(var.mastodon_bot_accounts) > 0 ? {
+      bot = merge(
+        { accounts = var.mastodon_bot_accounts, requestsPerHour = var.mastodon_bot_requests_per_hour },
+        var.mastodon_bot_replies_kept_days > 0 ? { repliesKeptDays = var.mastodon_bot_replies_kept_days } : {}
+      )
+    } : {}
   ))
 }
 

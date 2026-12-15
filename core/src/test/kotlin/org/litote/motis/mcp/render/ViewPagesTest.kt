@@ -66,6 +66,13 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `the page telling how to ask the Mastodon bot is served in the language of its URL`() {
+        val html = pages.page("bot", parameters("lang" to "fr"), "https://errance.litote.org").text
+        assertTrue("<title>Bot Mastodon — Errance</title>" in html, html)
+        assertEquals("https://errance.litote.org/v/bot?lang=fr", meta(html, "og:url"))
+    }
+
+    @Test
     fun `the preview of a board at a local time is the one of now, and a page without argument has no query`() {
         val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00"), "https://example.org").text
         assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-05T13%3A05%3A00Z"), meta(html, "og:image"))

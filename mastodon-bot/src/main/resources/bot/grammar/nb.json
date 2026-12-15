@@ -16,7 +16,7 @@
   "towards": ["retning", "mot", "til"],
   "help": ["hjelp", "help", "?"],
   "messages": {
-    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen i morgen 8:00», «Oslo S,A», «Oslo S,D>Bergen».\nI en setning: «Oslo S linje 5 retning Bergen» («til» alene: en reise).\nEt tog: /train 8414 Bordeaux, /train JILL Austerlitz\nUten bilde: ,T eller /text",
+    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen i morgen 8:00», «Oslo S,A», «Oslo S,D>Bergen».\nI en setning: «Oslo S linje 5 retning Bergen» («til» alene: en reise).\nEt tog: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Avganger · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
