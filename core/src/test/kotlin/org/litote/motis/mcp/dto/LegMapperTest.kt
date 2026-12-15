@@ -63,4 +63,11 @@ class LegMapperTest {
     fun `a leg without trip short name has no train number`() {
         assertNull(leg(tripShortName = null, headsign = "Dijon").toDto().trainNumber)
     }
+
+    @Test
+    fun `an internal reference of the feed as trip short name is not a train number`() {
+        assertNull(leg(tripShortName = "REF~250426~181226~Itinéraire nominal complet", headsign = "Dijon").toDto().trainNumber)
+        assertNull(leg(tripShortName = "a trip short name of more than twenty characters", headsign = "Dijon").toDto().trainNumber)
+        assertEquals("147238-147239", leg(tripShortName = "147238-147239", headsign = "Dijon").toDto().trainNumber)
+    }
 }

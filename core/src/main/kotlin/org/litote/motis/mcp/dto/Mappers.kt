@@ -326,6 +326,16 @@ private fun Place.stopName(train: Boolean): String =
  */
 private fun StopTime.endsHere(): Boolean = nextStops?.let { stops -> stops.isNotEmpty() && stops.all { it.cancelled == true } } == true
 
+/**
+ * The number of a trip shown to the riders, from its trip short name: not an internal reference of the feed, e.g.
+ * "REF~250426~181226~Itinéraire nominal complet" of the metro B of the TCL (Lyon), with a `~` or longer than
+ * [MAX_TRIP_NUMBER] characters. The numbers are short: "6607", "POIN", "147238-147239", "RB51 (15540)".
+ */
+private fun tripNumber(tripShortName: String?): String? =
+    tripShortName?.trim()?.takeIf { it.isNotEmpty() && '~' !in it && it.length <= MAX_TRIP_NUMBER }
+
+private const val MAX_TRIP_NUMBER = 20
+
 /** [realTimeSource]: source of the real time when it is not MOTIS, see [org.litote.motis.mcp.realtime.RealtimeOverlay]. */
 fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeDto {
     // the SNCF regional trains of some feeds have their number as headsign ("847459" for the train "C17")
@@ -345,7 +355,7 @@ fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeD
         track = place.track ?: place.scheduledTrack,
         agency = agencyName,
         tripId = tripId,
-        trainNumber = if (numberAsHeadsign) headsign else tripShortName.ifBlank { null },
+        trainNumber = if (numberAsHeadsign) headsign else tripNumber(tripShortName),
         stops =
             if (arriveBy) {
                 previousStops?.map {
@@ -402,7 +412,7 @@ fun Leg.toDto(): LegDto {
         routeTextColor = color(routeTextColor),
         agency = agencyName,
         tripId = tripId,
-        trainNumber = if (numberAsHeadsign) this.headsign else tripShortName?.ifBlank { null },
+        trainNumber = if (numberAsHeadsign) this.headsign else tripNumber(tripShortName),
         intermediateStops = intermediateStops?.map { it.toDto(train) },
         polyline = legGeometry.toDto(),
         // the alerts of the line or trip, and of the stops where the vehicle is boarded and left
