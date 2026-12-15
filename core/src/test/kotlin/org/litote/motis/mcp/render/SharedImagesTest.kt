@@ -49,7 +49,8 @@ class SharedImagesTest {
             val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "lang" to "fr", "at" to "2026-10-12T08:00:00Z"))
             assertEquals(HttpStatusCode.OK, answer.status, answer.text)
             assertTrue(answer.text.startsWith("Départs · "), answer.text)
-            assertEquals(SharedImages.FIXED_CACHE_SECONDS, answer.cacheSeconds)
+            // the time of the URL is now: its real time changes within minutes
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, answer.cacheSeconds)
             // the time of the board is the instant of the URL, the count the rows of a card
             val stopTimes = motis.requests.first { it.url.encodedPath == "/api/v6/stoptimes" }.url.parameters
             assertEquals("2026-10-12T08:00:00Z", stopTimes["time"])
@@ -181,6 +182,21 @@ class SharedImagesTest {
         }
 
     @Test
+    fun `a time fixed by the URL is kept an hour out of the hours of the real time, until it enters them`() =
+        runBlocking {
+            val images = images()
+            fun cacheSeconds(at: String): Int? = runBlocking { images.answer("departures", "txt", parameters("stopId" to "stop", "at" to at)).also { assertEquals(HttpStatusCode.OK, it.status, "$at: ${it.text}") }.cacheSeconds }
+            // now is 2026-10-12T08:00:00Z: an hour before it to 3 hours after it, a minute
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, cacheSeconds("2026-10-12T07:00:00Z"))
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, cacheSeconds("2026-10-12T11:00:00Z"))
+            // out of them: an hour, the past or tomorrow
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, cacheSeconds("2026-10-12T06:59:00Z"))
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, cacheSeconds("2026-10-13T08:00:00Z"))
+            // in 3 hours and a half: until it is in 3 hours, half an hour
+            assertEquals(1800, cacheSeconds("2026-10-12T11:30:00Z"))
+        }
+
+    @Test
     fun `without a time, the board of now is cached a minute, in English without a language`() =
         runBlocking {
             val answer = images().answer("departures", "txt", parameters("stopId" to "stop"))
@@ -274,7 +290,10 @@ class SharedImagesTest {
             val motis = transitous()
             val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "time" to "2026-10-12T10:00"))
             assertEquals(HttpStatusCode.OK, answer.status, answer.text)
-            assertEquals(SharedImages.FIXED_CACHE_SECONDS, answer.cacheSeconds)
+            // 10:00 in Paris is now: kept a minute, as now
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, answer.cacheSeconds)
+            // 22:00 in Paris, 12 hours after now: an hour (it would be in the hours of the real time read in UTC + 14)
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, images(motis).answer("departures", "txt", parameters("stopId" to "stop", "time" to "2026-10-12T22:00")).cacheSeconds)
             // the first request reads the time zone of the stop: Lyon Part Dieu, 10:00 in Paris in October
             val stopTimes = motis.requests.first { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["time"] != null }.url.parameters
             assertEquals("2026-10-12T08:00:00Z", stopTimes["time"])

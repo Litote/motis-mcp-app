@@ -100,20 +100,18 @@ class SharedImages(
     private val clock: () -> Instant = Instant::now,
 ) {
     /**
-     * The results of the tools by their arguments, kept as long as the answers of their URLs: the image (`png`) and the
-     * text alternative (`txt`) of a URL, two requests, describe the same result, and not two answers of MOTIS (its real
-     * time, or two Lambda instances). [FIXED_CACHE_SECONDS] for a time fixed by the URL, [NOW_CACHE_SECONDS] otherwise.
+     * The results of the tools by their arguments, kept as long as the answers of their URLs ([cacheSeconds]): the image
+     * (`png`) and the text alternative (`txt`) of a URL, two requests, describe the same result, and not two answers of
+     * MOTIS (its real time, or two Lambda instances).
      */
-    private val results: Map<Int, TtlCache<String, CallToolResult>> =
-        listOf(FIXED_CACHE_SECONDS, NOW_CACHE_SECONDS).associateWith { seconds ->
-            TtlCache<String, CallToolResult>(
-                maxSize = RESULTS_CACHE_SIZE,
-                ttl = seconds.seconds,
-                name = "imageResult",
-                keep = { it.isError != true },
-                shared = SharedTier(sharedCache, ttl = { seconds.seconds }, CallToolResult.serializer(), key = { "image-result:v1:$seconds:${sha256(it)}" }),
-            )
-        }
+    private val results: TtlCache<String, CallToolResult> =
+        TtlCache(
+            maxSize = RESULTS_CACHE_SIZE,
+            ttl = FIXED_CACHE_SECONDS.seconds,
+            name = "imageResult",
+            keep = { it.isError != true },
+            shared = SharedTier(sharedCache, ttl = { FIXED_CACHE_SECONDS.seconds }, CallToolResult.serializer(), key = { "image-result:v2:${sha256(it)}" }),
+        )
 
     /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
     val drawsImages: Boolean get() = resvg != null
@@ -440,7 +438,7 @@ class SharedImages(
                 val error = ToolErrorRecorder()
                 val arguments = shared.arguments(parameters, layout, messages, at)
                 val result =
-                    results.getValue(cacheSeconds(shared, parameters)).getOrPut("${shared.tool}:$arguments") {
+                    results.getOrPut("${shared.tool}:$arguments", ttlOf = { cacheSeconds(shared, parameters, at, it).seconds }) {
                         val first = withContext(error) { callTool(shared.tool, arguments) }
                         // a failed second call: the first result is drawn
                         first.takeIf { it.isError == true }
@@ -454,13 +452,26 @@ class SharedImages(
             } catch (e: InvalidShareRequest) {
                 return Drawn.Failed(Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS))
             }
-        return Drawn.Ready(image, cacheSeconds(shared, parameters), result)
+        return Drawn.Ready(image, cacheSeconds(shared, parameters, parameters["at"]?.let(::instant), result), result)
     }
 
-    /** How long the answer of a URL is kept: an hour when it fixes the time of the data, a minute otherwise. */
-    private fun cacheSeconds(shared: View, parameters: Parameters): Int {
-        val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
-        return if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
+    /**
+     * How long the answer of a URL, and the result of its tool, are kept: an hour when the URL fixes the time of the data
+     * ([at], or the local `time` in the time zone of the place of the [result]) out of the hours of the real time (a time to
+     * come: until it enters them), a minute otherwise: the delays, cancellations and tracks of a time close to now change
+     * within minutes.
+     */
+    private fun cacheSeconds(shared: View, parameters: Parameters, at: Instant?, result: CallToolResult): Int {
+        val fixed =
+            at ?: localTime(parameters)?.takeIf { shared.localTime }?.let { time ->
+                time.atZone(zoneOf(shared.zone(result)) ?: ZoneOffset.UTC).toInstant()
+            }
+        val now = clock()
+        if (fixed == null || fixed in now.minus(REAL_TIME_BEFORE)..now.plus(REAL_TIME_AFTER)) return NOW_CACHE_SECONDS
+        if (fixed < now) return FIXED_CACHE_SECONDS
+        // a time to come: kept until it enters the hours of the real time
+        val untilRealTime = java.time.Duration.between(now, fixed.minus(REAL_TIME_AFTER)).seconds
+        return untilRealTime.coerceIn(NOW_CACHE_SECONDS.toLong(), FIXED_CACHE_SECONDS.toLong()).toInt()
     }
 
     /**
@@ -604,13 +615,20 @@ class SharedImages(
         /** Longest text argument (a stop name). */
         private const val MAX_TEXT: Int = 200
 
-        /** Image of a fixed time (`at`): cached an hour (its real time is the one of its first rendering). */
+        /** Image of a time fixed out of the hours of the real time ([REAL_TIME_BEFORE], [REAL_TIME_AFTER]): cached an hour. */
         const val FIXED_CACHE_SECONDS: Int = 3600
 
-        /** Image of now: cached a minute, the time the Mastodon servers fetch the preview of a new post. */
+        /**
+         * Image of now, or of a time close to it: cached a minute, the time the Mastodon servers fetch the preview of a new
+         * post, its real time changing within minutes.
+         */
         const val NOW_CACHE_SECONDS: Int = 60
 
-        /** Results of the tools kept by [results], for each of their two durations. */
+        /** Hours of the real time around now: a time fixed in them is cached as now ([NOW_CACHE_SECONDS]). */
+        private val REAL_TIME_BEFORE: java.time.Duration = java.time.Duration.ofHours(1)
+        private val REAL_TIME_AFTER: java.time.Duration = java.time.Duration.ofHours(3)
+
+        /** Results of the tools kept by [results]. */
         private const val RESULTS_CACHE_SIZE: Int = 100
 
         private fun sha256(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }

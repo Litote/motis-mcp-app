@@ -35,7 +35,7 @@ The other stops (and a station without trains among its departures) have the gen
 |------------|---------|-------------|
 | `stop`     | —       | Stop name, resolved by geocoding as in the `departures` tool. |
 | `stopId`   | —       | Exact stop id, instead of `stop`. |
-| `at`       | now     | Time of the board, an ISO-8601 instant (`2026-12-05T13:05:00Z`). A URL with `at` always gives the same image. |
+| `at`       | now     | Time of the board, an ISO-8601 instant (`2026-12-05T13:05:00Z`). A URL with `at` gives the same image for an hour, a minute when `at` is close to now (see [Answers](#answers)). |
 | `arriveBy` | `false` | `true`: the arrivals instead of the departures. |
 | `layout`   | `card`  | `card`: 1200×630, the first 5 departures in big type, for a link preview. `full`: 1280 wide, all the departures asked, to attach to a post. |
 | `count`    | 10      | Departures of a `full` image (1 to 30). |
@@ -65,9 +65,14 @@ view without its background).
 
 ## Answers
 
-The answer is cached a minute (an hour with `at`, or the local `time` of a journey): every Mastodon server fetches the preview of a link by itself, within
+The answer is cached a minute: every Mastodon server fetches the preview of a link by itself, within
 seconds of the post. An invalid argument is a `400`, an unknown stop or place a `404`, with the message of the tool, cached a
 minute. A failure of MOTIS is a `502` or a `503`, not cached: the next request may work.
+
+A time fixed by the URL (`at`, or the local `time`, read in the time zone of the place) keeps the answer an hour, unless
+it is in the hours of the real time, from an hour before now to 3 hours after it: their delays, cancellations and tracks
+change within minutes, the answer is then cached a minute. A time to come is kept until it enters them (half an hour for a
+time 3 hours and a half from now).
 
 The result of the tool is kept as long as the answer, by its arguments: the image, the text alternative and the two
 themes of a URL describe the same result, and not two answers of MOTIS that its real time made differ, also when two
