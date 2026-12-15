@@ -319,6 +319,13 @@ private fun Instant?.notBefore(scheduled: Instant?, rail: Boolean): Instant? =
 private fun Place.stopName(train: Boolean): String =
     (if (train && isGenericStationName(name)) StationNames.default.stationName(name, lat, lon) else null) ?: displayName(name, stopId)
 
+/**
+ * The vehicle ends at this stop, all its next stops cancelled: the TER 895858 Belfort - Lyon Perrache ending at Lyon
+ * Part-Dieu, its stop at Perrache cancelled (December 2026). MOTIS gives the departure at Part-Dieu as boarding, not
+ * cancelled: it is shown cancelled on the departures (the vehicle does not leave), it stays on the arrivals.
+ */
+private fun StopTime.endsHere(): Boolean = nextStops?.let { stops -> stops.isNotEmpty() && stops.all { it.cancelled == true } } == true
+
 /** [realTimeSource]: source of the real time when it is not MOTIS, see [org.litote.motis.mcp.realtime.RealtimeOverlay]. */
 fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeDto {
     // the SNCF regional trains of some feeds have their number as headsign ("847459" for the train "C17")
@@ -329,7 +336,7 @@ fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeD
         scheduledTime = (if (arriveBy) place.scheduledArrival else place.scheduledDeparture)?.toString(),
         realTime = realTime,
         realTimeSource = realTimeSource,
-        cancelled = cancelled || tripCancelled,
+        cancelled = cancelled || tripCancelled || (!arriveBy && endsHere()),
         mode = mode.label(),
         line = lineName(listOf(displayName, routeShortName), routeLongName) ?: "",
         headsign = displayHeadsign(if (numberAsHeadsign) tripTo.name else headsign.ifBlank { tripTo.name }, tripTo.name, tripTo.stopId),
