@@ -599,7 +599,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
          * The `,T` of a reply without image (Latin, or the Cyrillic or Greek letter of the same look): at the end of a line,
          * before its final punctuation, or before another flag (`Châtelet,T,D`); not `Lille, Tours`.
          */
-        private val TEXT_FLAG = Regex("""\s*[,、،]\s*[tTтТτΤ]\s*(?=[,、،]|[.!?。？！]?\s*$)""", RegexOption.MULTILINE)
+        private val TEXT_FLAG = Regex("""\s*[,、،]\s*[tTтТτΤ]\s*(?=[,、،]|(?:[.!?。？！]?\s*$))""", RegexOption.MULTILINE)
 
         /** The commands of the images of the replies to an account (see [images]), folded. */
         private val TEXT_COMMANDS = setOf("/texte", "/text")
