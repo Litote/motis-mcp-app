@@ -16,7 +16,7 @@
   "towards": ["Richtung", "in Richtung", "nach", "über"],
   "help": ["hilfe", "help", "?"],
   "messages": {
-    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“, „Köln Hbf,D>Bonn“.",
+    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“, „Köln Hbf,D>Bonn“.\nEin Zug: /train 8414 Bordeaux, ein RER nach seinem Missionscode: /train JILL Austerlitz",
     "departures": "Abfahrten · {stop}",
     "arrivals": "Ankünfte · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: keine unter den nächsten in {stop}.",
     "directions": "Richtungen: {names}",
     "origins": "Von: {names}",
-    "lines": "Linien: {names}"
+    "lines": "Linien: {names}",
+    "trainUsage": "Gib einen Bahnhof an, an dem der Zug hält, z. B.: /train {train} Bordeaux",
+    "trainNotFound": "Keinen Zug {train} in {stop} gefunden.",
+    "otherTrains": "Andere Züge {train}: {trains}"
   }
 }

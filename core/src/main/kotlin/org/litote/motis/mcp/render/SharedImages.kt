@@ -50,6 +50,8 @@ import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.JourneyResult
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
 import org.litote.motis.mcp.dto.LegPolylines
+import org.litote.motis.mcp.dto.OtherTrainDto
+import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.tools.AMBIGUOUS_META
 import org.litote.motis.mcp.tools.NOT_FOUND_META
@@ -116,7 +118,25 @@ class SharedImages(
         val zone: (CallToolResult) -> String? = { null },
         /** What the result holds instead, when nothing matched the filters of the request (see [Attachment.NoMatch]). */
         val unmatched: (CallToolResult) -> UnmatchedDto? = { null },
+        /** True for a view of a text only (see [TextOnly]): no PNG image. */
+        val textOnly: Boolean = false,
+        /** The parameters of the page of the view showing the result itself, when the URL asked it otherwise (see [Attachment.Text.link]). */
+        val link: (CallToolResult) -> Parameters? = { null },
+        /** The other trains of the number of a trip asked by its number (see [Attachment.Text.otherTrains]). */
+        val otherTrains: (CallToolResult) -> List<OtherTrainDto> = { emptyList() },
     )
+
+    /**
+     * A result shown as text only (e.g. the stops of a trip): it has no image; [short], its shorter text for a place too
+     * small for it (see [Attachment.Text.short]).
+     */
+    private class TextOnly(private val text: String, val short: String? = null) : SharedImage {
+        override fun svg(): Svg = throw UnsupportedOperationException("a text only")
+
+        override fun altText(): String = text
+
+        override fun undrawableText(): String? = null
+    }
 
     /** The itineraries drawn: the count of the URL, the rows of a card at most. */
     private fun journeyRows(parameters: Parameters, layout: Layout): Int {
@@ -142,6 +162,9 @@ class SharedImages(
 
     private fun departures(result: CallToolResult): DeparturesResult =
         json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
+
+    private fun trip(result: CallToolResult): TripResult =
+        json.decodeFromJsonElement(TripResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
 
     private fun journey(result: CallToolResult): JourneyResult =
         json.decodeFromJsonElement(JourneyResult.serializer(), ToolOutput.viewData(result) ?: JsonObject(emptyMap()))
@@ -222,6 +245,34 @@ class SharedImages(
                                 parameters["via"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("via", JsonPrimitive(it.take(MAX_TEXT))) }
                                 parameters["lines"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("lines", JsonPrimitive(it.take(MAX_TEXT))) }
                                 parameters["modes"]?.trim()?.takeIf { it.isNotEmpty() }?.let { put("modes", JsonPrimitive(it.take(MAX_TEXT))) }
+                                put("language", JsonPrimitive(messages.language))
+                            },
+                        )
+                    },
+                ),
+            // the stops of a train, by its id or by its number at a station (see trip_details): its text only
+            "trip" to
+                View(
+                    "trip_details",
+                    localTime = true,
+                    textOnly = true,
+                    zone = { TripText.zone(trip(it)) },
+                    image = { d -> TripText(trip(d.result), d.messages).let { TextOnly(it.text(), it.fromAskedStop()) } },
+                    link = { result -> Parameters.build { append("tripId", trip(result).tripId) } },
+                    otherTrains = { trip(it).otherTrains.orEmpty() },
+                    arguments = { parameters, _, messages, at ->
+                        val tripId = parameters.text("tripId")
+                        val train = parameters.text("train")
+                        val stop = parameters.text("stop")
+                        val stopId = parameters.text("stopId")
+                        if (tripId == null && (train == null || (stop == null && stopId == null))) throw InvalidShareRequest("'tripId', or 'train' and 'stop', is required")
+                        JsonObject(
+                            buildMap {
+                                tripId?.let { put("tripId", JsonPrimitive(it)) }
+                                train?.let { put("train", JsonPrimitive(it)) }
+                                stop?.let { put("stop", JsonPrimitive(it)) }
+                                stopId?.let { put("stopId", JsonPrimitive(it)) }
+                                (at?.toString() ?: localTime(parameters)?.toString())?.let { put("time", JsonPrimitive(it)) }
                                 put("language", JsonPrimitive(messages.language))
                             },
                         )
@@ -310,8 +361,19 @@ class SharedImages(
         /** The PNG image [png] of the result, described by [text]. */
         class Image(val png: ByteArray, override val text: String, override val zone: ZoneId? = null) : Attachment
 
-        /** A result that cannot be drawn (no resvg, or names in letters the fonts do not have): its text alternative. */
-        class Text(override val text: String, override val zone: ZoneId? = null) : Attachment
+        /**
+         * A result that cannot be drawn (no resvg, or names in letters the fonts do not have, or a view of a text only):
+         * its text alternative; [link], the parameters of the page of the view showing this result, when the URL asked
+         * it otherwise (a train by its number: its trip); [otherTrains], the other trains of the number of a trip asked
+         * by its number; [short], a shorter text when [text] does not fit (a trip from the station where it was asked).
+         */
+        class Text(
+            override val text: String,
+            override val zone: ZoneId? = null,
+            val link: Parameters? = null,
+            val otherTrains: List<OtherTrainDto> = emptyList(),
+            val short: String? = null,
+        ) : Attachment
 
         /**
          * Nothing matched the filters of the request (the lines, the place of 'via'): the destinations (origins of
@@ -372,7 +434,7 @@ class SharedImages(
      */
     suspend fun answer(view: String, extension: String, parameters: Parameters): Answer {
         val shared = views[view]
-        if (shared == null || extension !in setOf("png", "txt")) return Answer.text(HttpStatusCode.NotFound, "Not found")
+        if (shared == null || extension !in setOf("png", "txt") || (extension == "png" && shared.textOnly)) return Answer.text(HttpStatusCode.NotFound, "Not found")
         if (extension == "png" && resvg == null) return Answer.text(HttpStatusCode.ServiceUnavailable, "Images are not available on this server")
         val drawn = draw(shared, parameters)
         if (drawn is Drawn.Failed) return drawn.answer
@@ -410,6 +472,7 @@ class SharedImages(
         val text = image.altText()
         val zone = zoneOf(shared.zone(drawn.result))
         shared.unmatched(drawn.result)?.let { return Attachment.NoMatch(it, text, zone) }
+        if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result), (image as? TextOnly)?.short)
         if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
         return rasterize(view, image)?.let { Attachment.Image(it, text, zone) } ?: Attachment.Text(text, zone)
     }

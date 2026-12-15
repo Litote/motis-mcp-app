@@ -16,7 +16,7 @@
   "towards": ["direção", "sentido", "para"],
   "help": ["ajuda", "help", "?"],
   "messages": {
-    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto amanhã 8:00», «Lisboa Oriente,A», «Lisboa Oriente,D>Porto».",
+    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto amanhã 8:00», «Lisboa Oriente,A», «Lisboa Oriente,D>Porto».\nUm comboio: /train 8414 Bordeaux, um RER pelo código de missão: /train JILL Austerlitz",
     "departures": "Partidas · {stop}",
     "arrivals": "Chegadas · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: nenhum entre os próximos em {stop}.",
     "directions": "Destinos: {names}",
     "origins": "Origens: {names}",
-    "lines": "Linhas: {names}"
+    "lines": "Linhas: {names}",
+    "trainUsage": "Acrescente uma estação onde o comboio para, p. ex.: /train {train} Bordeaux",
+    "trainNotFound": "Não encontrei o comboio {train} em {stop}.",
+    "otherTrains": "Outros comboios {train}: {trains}"
   }
 }

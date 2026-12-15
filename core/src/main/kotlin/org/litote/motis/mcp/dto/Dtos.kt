@@ -336,9 +336,23 @@ data class TripResult(
     val itinerary: ItineraryDto,
     /** Alerts of the legs, referenced by their index. */
     val alerts: List<AlertDto>? = null,
+    /** The trip asked by its train number at a stop: the other trains of this number there (see [OtherTrainDto]). */
+    val otherTrains: List<OtherTrainDto>? = null,
+    /**
+     * The trip asked by its train number at a stop: the index of this stop among the stops of its legs (their first,
+     * intermediate and last stops, in order).
+     */
+    val atStop: Int? = null,
 ) {
     fun legPolylines(): LegPolylines = LegPolylines(itinerary = itinerary.legPolylines())
 }
+
+/**
+ * A train of the same number as the trip asked by its number at a stop, but another one (another operator or
+ * destination): its trip, its scheduled [time] at the stop, its line, headsign and agency.
+ */
+@Serializable
+data class OtherTrainDto(val tripId: String, val time: String?, val line: String, val headsign: String, val agency: String)
 
 /**
  * Paths of the legs of a result, sent in its `_meta` ([LEG_POLYLINES_META]) for the views only: the views put them back

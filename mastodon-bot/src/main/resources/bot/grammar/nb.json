@@ -16,7 +16,7 @@
   "towards": ["retning", "mot", "til"],
   "help": ["hjelp", "help", "?"],
   "messages": {
-    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen i morgen 8:00», «Oslo S,A», «Oslo S,D>Bergen».",
+    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen i morgen 8:00», «Oslo S,A», «Oslo S,D>Bergen».\nEt tog: /train 8414 Bordeaux, et RER-tog med oppdragskoden: /train JILL Austerlitz",
     "departures": "Avganger · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: ingen blant de neste ved {stop}.",
     "directions": "Retninger: {names}",
     "origins": "Fra: {names}",
-    "lines": "Linjer: {names}"
+    "lines": "Linjer: {names}",
+    "trainUsage": "Legg til en stasjon der toget stopper, f.eks.: /train {train} Bordeaux",
+    "trainNotFound": "Fant ikke tog {train} på {stop}.",
+    "otherTrains": "Andre tog {train}: {trains}"
   }
 }

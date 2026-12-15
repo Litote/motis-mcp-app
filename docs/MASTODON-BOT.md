@@ -35,6 +35,8 @@ On one line, the short syntax is the same in every language:
 | `@bot Montparnasse,D 4>Gare du Nord`         | the departures of line 4 to Gare du Nord  |
 | `@bot Montparnasse,D 4`, `@bot Avignon TGV,D>Lyon` | those of a line, to a place         |
 | `@bot Avignon TGV,A>Paris`                    | the arrivals coming from Paris            |
+| `@bot /train 8414 Bordeaux`                   | the stops of the train 8414               |
+| `@bot /train JILL Austerlitz`                 | the stops of the next RER C JILL          |
 | `@bot help`                                   | how to ask                                |
 
 - A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
@@ -47,6 +49,15 @@ On one line, the short syntax is the same in every language:
   place as a name of a stop, or as words of it (`Saint-Lazare` for `Gare Saint-Lazare`) when nothing else matches. When
   none of the next departures (four pages of results) matches, the reply is a text listing their destinations and
   lines, with the link of the whole board.
+- `/train <number> <station>`, then a day or an hour if any (`/train 8414 Bordeaux demain 17h`): the stops of a train
+  by its number, or by the mission code of an Île-de-France RER or Transilien train, in capitals (`/train JILL
+  Austerlitz`: its headsign in the feed of Île-de-France Mobilités; either of the two numbers of a RER changing them on
+  its way, `147238-147239`, works too). MOTIS does not search a trip by its number: the trains of the station (within 200 m) are read, in the
+  next hours around the time asked (now by default), then the rest of the day, and filtered by their number; the station
+  is required. Several runs of the number: the one closest in time to the time asked; other trains of that number
+  (another operator or destination) are listed in a line after its stops. The reply is a text, without image, linked to
+  the page of the trip (`/v/trip?tripId=…`), the same run whenever it is opened. The `trip_details` tool takes the same
+  `train` and `stop`.
 - A time (`8h`, `8:15`, `8.30`, `8am`, `kl. 8`, `8時30分`, `20 heures`) is in the time zone of the place. A time already
   past there by more than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`)
   give the day; `now`, `maintenant`, `jetzt`… the current time, as without time.

@@ -381,13 +381,19 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
         description =
             """
             Use this when the user asks for all the stops and times of a train, bus or other vehicle of a departures or
-            plan_journey result (e.g. "where does this train stop?"). 'tripId' comes from those results.
+            plan_journey result (e.g. "where does this train stop?"). 'tripId' comes from those results. A train known by
+            its number only (e.g. "the train 8414"): give 'train' and a station where it stops in 'stop' instead; the
+            train closest in time to 'time' (default now) is given, with the other trains of this number there, if any.
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(TripResult.serializer()),
         view = views[UiView.DEPARTURES],
         schema = {
-            string("tripId", "Trip id, from departures or plan_journey.", required = true)
+            string("tripId", "Trip id, from departures or plan_journey. Else 'train' and 'stop'.")
+            string("train", "Number of a train (e.g. 8414), or mission code of a RER or Transilien train (e.g. JUJU), with 'stop', when its tripId is not known.")
+            string("stop", "With 'train': name of a station where the train stops, e.g. Bordeaux Saint-Jean.")
+            string("stopId", "With 'train': id of the station, instead of 'stop'.")
+            string("time", "With 'train': the train closest to this time at the stop (ISO-8601, local time of the stop without offset). Default: now.")
             string(
                 "realTimeTripId",
                 "The realTimeTripId of the departure, if it has one: the same train in another data source, which gives its real time.",
@@ -395,9 +401,10 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             string("language", LANGUAGE_DESCRIPTION)
         },
     ) { args ->
-        val tripId = args.requireString("tripId")
-        val realTimeTripId = args.string("realTimeTripId")?.takeIf { it != tripId }
         val language = args.stringList("language")
+        val found = if (args.string("tripId") == null) findTrain(gateway, args, language) else null
+        val tripId = found?.stopTime?.tripId ?: args.requireString("tripId")
+        val realTimeTripId = (found?.stopTime?.realTimeTripId ?: args.string("realTimeTripId"))?.takeIf { it != tripId }
         val merged =
             coroutineScope {
                 // the twin is only for its real time: the trip is shown without it if it fails (e.g. a trip of yesterday)
@@ -414,18 +421,52 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
                 val own = gateway.trip(tripId, language).toDto()
                 twin?.await()?.let { own.withRealTimeOf(it) } ?: own
             }
-        val trip = TripResult(tripId = tripId, itinerary = merged.withStops())
+        val itinerary = merged.withStops()
+        val trip =
+            TripResult(
+                tripId = tripId,
+                itinerary = itinerary,
+                otherTrains = found?.others?.takeIf { it.isNotEmpty() },
+                atStop = found?.let { itinerary.stopAt(it.stopTime.scheduledTime ?: it.stopTime.time) },
+            )
         val result = (LocalizedNames.of(language)?.trip(trip) ?: trip).withAlerts().withTrains()
-        val itinerary = result.itinerary
+        val tripItinerary = result.itinerary
         val summary =
             buildString {
-                appendLine(itinerary.describe())
-                itinerary.legs.filter { it.tripId != null }.forEach { leg ->
+                appendLine(tripItinerary.describe())
+                tripItinerary.legs.filter { it.tripId != null }.forEach { leg ->
                     val stops = listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to
                     stops.forEach { s -> appendLine(s.tripStopLine(leg.realTime)) }
                 }
                 appendAlerts(result.alerts)
+                result.otherTrains?.let { others ->
+                    val tz = tripItinerary.legs.firstOrNull()?.from?.tz
+                    appendLine("Other trains of this number at the stop: " + others.joinToString { "${hhmm(it.time, tz)} ${it.line} to ${it.headsign} (${it.agency}, tripId=\"${it.tripId}\")" })
+                }
             }.trimEnd()
         ToolOutput.of(summary, TripResult.serializer(), result, ToolOutput.legPolylinesMeta(result.legPolylines()))
     }
+}
+
+/** The train of the arguments `train` and `stop` (or `stopId`) of trip_details (see [findTrain]). */
+private suspend fun findTrain(gateway: MotisGateway, args: Args, language: List<String>?): FoundTrain {
+    val number = args.string("train") ?: throw MotisToolException("Invalid argument: 'tripId', or 'train' and 'stop', is required")
+    val stop =
+        args.string("stopId")?.let { ResolvedPlace(it, it, 0.0, 0.0, isStop = true) }
+            ?: args.string("stop")?.let { gateway.resolvePlace(it, "stop", stopArgument = "stopId", stopsOnly = true, language = language) }
+            ?: throw MotisToolException("Invalid argument: 'stop' (a station where the train stops) is required with 'train'")
+    // a time without offset is in the time zone of the stop
+    val time = args.instant("time") { stop.tz ?: gateway.stop(stop.id)?.tz }
+    return findTrain(gateway, number, stop, time, language)
+}
+
+/**
+ * The index of the stop of this trip at [time] (the scheduled time of the train at the stop where it was asked), among
+ * the stops of its legs (see [TripResult.atStop]); null when none.
+ */
+private fun ItineraryDto.stopAt(time: String?): Int? {
+    fun instant(value: String?) = value?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    val at = instant(time) ?: return null
+    val stops = legs.filter { it.tripId != null }.flatMap { leg -> listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to }
+    return stops.indexOfFirst { stop -> listOf(stop.scheduledDeparture, stop.scheduledArrival).any { instant(it) == at } }.takeIf { it >= 0 }
 }

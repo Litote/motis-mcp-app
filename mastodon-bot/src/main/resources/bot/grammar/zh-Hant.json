@@ -15,7 +15,7 @@
   "help": ["幫助", "說明", "help", "?"],
   "spaced": false,
   "messages": {
-    "help": "每行一項：一個車站查出發，兩個地點查行程，然後是日期或時間，到達加 A：\n台北\n高雄\n明天 8:00\n寫在一行：「台北。高雄 明天 8:00」、「台中,A」「台北,D>高雄」。",
+    "help": "每行一項：一個車站查出發，兩個地點查行程，然後是日期或時間，到達加 A：\n台北\n高雄\n明天 8:00\n寫在一行：「台北。高雄 明天 8:00」、「台中,A」「台北,D>高雄」。\n列車：/train 8414 Bordeaux，RER 按車次代碼：/train JILL Austerlitz",
     "departures": "出發 · {stop}",
     "arrivals": "到達 · {stop}",
     "journey": "{from} → {to}",
@@ -27,6 +27,9 @@
     "noMatch": "{filter}：{stop}接下來的班次中沒有。",
     "directions": "方向：{names}",
     "origins": "來自：{names}",
-    "lines": "路線：{names}"
+    "lines": "路線：{names}",
+    "trainUsage": "請加上列車停靠的車站，例如：/train {train} Bordeaux",
+    "trainNotFound": "在{stop}沒有找到{train}次列車。",
+    "otherTrains": "其他{train}次列車：{trains}"
   }
 }

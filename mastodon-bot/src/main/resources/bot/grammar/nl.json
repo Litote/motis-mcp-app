@@ -16,7 +16,7 @@
   "towards": ["richting", "naar", "via"],
   "help": ["hulp", "help", "?"],
   "messages": {
-    "help": "Eén gegeven per regel: een halte voor de vertrektijden, of twee plaatsen voor een reis, dan de dag of het uur, en A voor aankomsten:\nUtrecht\nAmsterdam\nmorgen 8:00\nOp één regel: „Utrecht.Amsterdam morgen 8:00”, „Utrecht Centraal,A”, „Utrecht Centraal,D>Amsterdam”.",
+    "help": "Eén gegeven per regel: een halte voor de vertrektijden, of twee plaatsen voor een reis, dan de dag of het uur, en A voor aankomsten:\nUtrecht\nAmsterdam\nmorgen 8:00\nOp één regel: „Utrecht.Amsterdam morgen 8:00”, „Utrecht Centraal,A”, „Utrecht Centraal,D>Amsterdam”.\nEen trein: /train 8414 Bordeaux, een RER met zijn missiecode: /train JILL Austerlitz",
     "departures": "Vertrektijden · {stop}",
     "arrivals": "Aankomsten · {stop}",
     "journey": "{from} → {to}",
@@ -28,6 +28,9 @@
     "noMatch": "{filter}: geen bij de volgende in {stop}.",
     "directions": "Richtingen: {names}",
     "origins": "Herkomst: {names}",
-    "lines": "Lijnen: {names}"
+    "lines": "Lijnen: {names}",
+    "trainUsage": "Voeg een station toe waar de trein stopt, bijv.: /train {train} Bordeaux",
+    "trainNotFound": "Geen trein {train} gevonden in {stop}.",
+    "otherTrains": "Andere treinen {train}: {trains}"
   }
 }
