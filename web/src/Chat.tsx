@@ -13,6 +13,7 @@ import {
 import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAgent } from "./agent";
+import { DEFAULT_TITLE } from "./config";
 import { locale, suggestions, t, useLanguage } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { ThemeButton } from "./ThemeButton";
@@ -224,7 +225,7 @@ function ExportButton({ messages, model }: Readonly<{ messages(): readonly Threa
 /** Current model settings, read by the agent at each run. */
 const settingsRef: { model: string; models: Model[] } = { model: recommendedModel([]), models: [] };
 
-export default function Chat({ apiKey }: Readonly<{ apiKey: string }>) {
+export default function Chat({ apiKey, title = DEFAULT_TITLE }: Readonly<{ apiKey: string; title?: string }>) {
   // the header and the thread (not memoized) follow the language chosen; the messages subscribe themselves
   useLanguage();
   const [models, setModels] = useState<Model[]>([]);
@@ -272,7 +273,7 @@ export default function Chat({ apiKey }: Readonly<{ apiKey: string }>) {
     <AssistantRuntimeProvider runtime={runtime}>
       <AppendMessageContext.Provider value={append}>
         <header className="header">
-          <h1>MOTIS explorer</h1>
+          <h1>{title}</h1>
           <ModelPicker models={models} model={model} onSelect={selectModel} />
           <LocationButton />
           <ExportButton messages={() => runtime.thread.getState().messages} model={model} />

@@ -8,6 +8,19 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("DEFAULT_TITLE", () => {
+  it("is the name of the instance given to the build, that of the HTML of index.html", async () => {
+    vi.stubEnv("SITE_TITLE", " Errance ");
+    expect((await import("./config")).DEFAULT_TITLE).toBe("Errance");
+  });
+
+  it("is MOTIS explorer without a name given to the build", async () => {
+    vi.stubEnv("SITE_TITLE", "");
+    expect((await import("./config")).DEFAULT_TITLE).toBe("MOTIS explorer");
+  });
 });
 
 describe("loadConfig", () => {

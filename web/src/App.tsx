@@ -198,7 +198,7 @@ export function App() {
 
   return key ? (
     <Suspense fallback={<div className="loading">{t("loading")}</div>}>
-      <Chat apiKey={key} />
+      <Chat apiKey={key} title={instance.title} />
     </Suspense>
   ) : (
     <Login error={error} instance={instance} />

@@ -122,6 +122,13 @@ describe("Chat", () => {
     expect(mocks.agentSettings[0].fallbackModels()).toEqual(["nvidia/nemotron-3-ultra-550b-a55b:free"]);
   });
 
+  it("names the instance in its header", async () => {
+    render(<Chat apiKey="sk-or-v1-key" title="Errance" />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Errance" })).toBeDefined();
+    expect(screen.queryByText("MOTIS explorer")).toBeNull();
+  });
+
   it("selects a model, all models included", async () => {
     render(<Chat apiKey="sk-or-v1-key" />);
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;

@@ -33,6 +33,9 @@ function sandboxCsp(): Plugin {
   };
 }
 
+/** Name of the instance given to the build (SITE_TITLE): in the HTML of index.html and as the default of the app. */
+const SITE_TITLE = process.env.SITE_TITLE?.trim() || "MOTIS explorer";
+
 const DESCRIPTION =
   "Ask an AI about public transport worldwide: journeys, departure boards, real time and maps, from open data (Transitous).";
 
@@ -74,7 +77,6 @@ export function sitemapXml(siteUrl: string): string {
  */
 function socialMeta(): Plugin {
   const siteUrl = process.env.SITE_URL?.trim().replace(/\/+$/, "");
-  const title = process.env.SITE_TITLE?.trim();
   return {
     name: "social-meta",
     transformIndexHtml: {
@@ -85,12 +87,11 @@ function socialMeta(): Plugin {
           `<meta ${attribute}="${key}" content="${escapeAttribute(content)}" />`;
         const tags = [meta("name", "description", DESCRIPTION)];
         if (siteUrl) {
-          const pageTitle = title || "MOTIS explorer";
           tags.push(
             `<link rel="canonical" href="${escapeAttribute(siteUrl)}/" />`,
             meta("property", "og:type", "website"),
-            meta("property", "og:site_name", pageTitle),
-            meta("property", "og:title", pageTitle),
+            meta("property", "og:site_name", SITE_TITLE),
+            meta("property", "og:title", SITE_TITLE),
             meta("property", "og:description", DESCRIPTION),
             meta("property", "og:url", `${siteUrl}/`),
             meta("property", "og:image", `${siteUrl}/social-preview.png`),
@@ -100,10 +101,10 @@ function socialMeta(): Plugin {
             meta("name", "twitter:card", "summary_large_image"),
           );
         }
-        const withTitle = title ? html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttribute(title)}</title>`) : html;
+        const withTitle = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttribute(SITE_TITLE)}</title>`);
         return withTitle
           .replace("</title>", `</title>\n    ${tags.join("\n    ")}`)
-          .replace('<div id="root"></div>', `<div id="root">\n      ${staticHome(title || "MOTIS explorer")}\n    </div>`);
+          .replace('<div id="root"></div>', `<div id="root">\n      ${staticHome(SITE_TITLE)}\n    </div>`);
       },
     },
     generateBundle() {
@@ -115,6 +116,8 @@ function socialMeta(): Plugin {
 
 export default defineConfig({
   plugins: [react(), sandboxCsp(), socialMeta()],
+  // import.meta.env.SITE_TITLE for DEFAULT_TITLE of src/config.ts: the name of the HTML until config.json is loaded
+  envPrefix: ["VITE_", "SITE_TITLE"],
   // the images of the views (share panel of viewer.html) from the local MCP server
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/img": "http://localhost:3001" } },
   // same origins as the dev server: the built public/config.json applies
