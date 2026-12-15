@@ -108,6 +108,9 @@ fun Match.areaName(): String? = areaName(listOf(COUNTRY_LEVEL) + REGION_LEVELS)
  */
 fun Match.regionalAreaName(): String? = areaName(REGION_LEVELS + COUNTRY_LEVEL)
 
+/** Region of a match (its region, else its county), null when the geocoder does not give it. */
+fun Match.regionName(): String? = REGION_LEVELS.firstNotNullOfOrNull { level -> areas.firstOrNull { it.adminLevel == level }?.name }
+
 /** Country of a match, null when the geocoder does not give it. */
 fun Match.countryName(): String? = areas.firstOrNull { it.adminLevel == COUNTRY_LEVEL }?.name
 

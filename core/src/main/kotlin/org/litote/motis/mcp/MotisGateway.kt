@@ -48,6 +48,7 @@ import org.litote.motis.mcp.dto.ShapeRepair
 import org.litote.motis.mcp.dto.StationNames
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.countryName
+import org.litote.motis.mcp.dto.regionName
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.endingAtHeadsigns
@@ -102,6 +103,9 @@ open class MotisToolException(message: String, val kind: ToolErrorKind = ToolErr
  */
 class MotisUnavailableException(message: String, val server: String, val retryAfterSeconds: Long? = null) :
     MotisToolException(message, ToolErrorKind.UNAVAILABLE)
+
+/** Distance within which a candidate of an ambiguous place takes the region of another one, without its own. */
+private const val NEARBY_REGION_KM = 30.0
 
 /**
  * A candidate of an [AmbiguousPlaceException]: [text], its name and area, to show; [place], its name at its position
@@ -563,14 +567,30 @@ class MotisGateway(
             input,
             argument,
             candidates.zip(dtos).map { (m, dto) ->
-                PlaceCandidate(
-                    dto.name,
-                    dto.area,
-                    listOfNotNull(dto.name, dto.area?.takeIf { it != dto.name }).joinToString(", "),
-                    "${m.name}@${latLon(m.lat, m.lon)}",
-                )
+                PlaceCandidate(dto.name, dto.area, candidateText(m, dto, candidates), "${m.name}@${latLon(m.lat, m.lon)}")
             },
         )
+    }
+
+    /**
+     * The text of a candidate [m] among [candidates], for a person to choose it: its name, its area, its region (that of
+     * a candidate nearby when the geocoder gives none, as for some stations), and its country when the candidates are in
+     * several countries ("Lille Europe, Hauts-de-France", "Châtelet, Paris, Île-de-France, France"), each one once and
+     * not when the name holds it.
+     */
+    private fun candidateText(m: Match, dto: PlaceMatchDto, candidates: List<Match>): String {
+        val country = m.countryName()
+        val countries = candidates.mapNotNull { it.countryName() }.toSet()
+        val region =
+            m.regionName()
+                ?: candidates.filter { it !== m && distanceKm(it.lat, it.lon, m.lat, m.lon) <= NEARBY_REGION_KM }
+                    .firstNotNullOfOrNull { it.regionName() }
+        val name = " ${normalizeName(dto.name)} "
+        val parts =
+            (dto.area?.split(", ").orEmpty().filter { it != country } + listOfNotNull(region, country?.takeIf { countries.size > 1 }))
+                .filter { it.isNotBlank() && " ${normalizeName(it)} " !in name }
+                .distinct()
+        return (listOf(dto.name) + parts).joinToString(", ")
     }
 
     /**

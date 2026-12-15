@@ -1542,13 +1542,34 @@ class MotisToolsTest {
             assertEquals("Versailles", ambiguous["input"]!!.jsonPrimitive.content)
             assertEquals("place", ambiguous["argument"]!!.jsonPrimitive.content)
             assertEquals(
-                listOf("Versailles, France", "Versailles, États-Unis"),
+                listOf("Versailles, Île-de-France, France", "Versailles, Kentucky, États-Unis"),
                 ambiguous["candidates"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content },
             )
             // at their position: their text, searched again, is not always found
             assertEquals(
                 listOf("Versailles@48.8,2.13", "Versailles@38.05,-84.73"),
                 ambiguous["candidates"]!!.jsonArray.map { it.jsonObject["place"]!!.jsonPrimitive.content },
+            )
+        }
+    }
+
+    @Test
+    fun `ambiguous stops without region are told by that of a candidate nearby`() {
+        val matches =
+            """[{"id":"a","name":"Gare","type":"STOP","lat":50.6393,"lon":3.0765,"score":-10.0,"tokens":[],"areas":[""" +
+                """{"name":"France","adminLevel":2,"matched":false,"default":false},""" +
+                """{"name":"Hauts-de-France","adminLevel":4,"matched":false,"default":false},""" +
+                """{"name":"Lille","adminLevel":8,"matched":false,"default":true}]},""" +
+                """{"id":"b","name":"Gare","type":"STOP","lat":50.4,"lon":3.2,"score":-10.0,"tokens":[],"areas":[]},""" +
+                """{"id":"c","name":"Gare","type":"STOP","lat":43.6,"lon":3.9,"score":-10.0,"tokens":[],"areas":[]}]"""
+        withMcpClient(MockMotis { respondJson(matches) }) { client ->
+            val result = client.callTool("explore_area", mapOf("place" to "Gare"))
+
+            assertEquals(true, result.isError, result.text())
+            assertEquals(
+                // the last one far from the others: without region
+                listOf("Gare, Lille, Hauts-de-France", "Gare, Hauts-de-France", "Gare"),
+                result.meta!!["ambiguous"]!!.jsonObject["candidates"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content },
             )
         }
     }
