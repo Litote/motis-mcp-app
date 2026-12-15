@@ -16,6 +16,7 @@ import org.litote.motis.mastodon.BotOptions
 import org.litote.motis.mastodon.BotResponder
 import org.litote.motis.mastodon.InMemoryBotStore
 import org.litote.motis.mastodon.MastodonBots
+import org.litote.motis.mastodon.Renderer
 import org.litote.motis.mastodon.enrolledBots
 import org.litote.motis.mcp.render.SharedImages
 import java.io.File
@@ -53,10 +54,10 @@ internal fun botConfigs(directory: File): List<BotConfig> =
         }
 
 /**
- * The Mastodon bots configured in [env] (see docs/MASTODON-BOT.md), answering with the images of [images], their state
- * in [store]: null, the bots disabled, without configuration.
+ * The Mastodon bots configured in [env] (see docs/MASTODON-BOT.md), answering with the results of [renderer] (the images
+ * of [SharedImages]), their state in [store]: null, the bots disabled, without configuration.
  */
-internal fun mastodonBots(env: Map<String, String>, images: SharedImages, publicUrl: String?, store: InMemoryBotStore): MastodonBots? {
+internal fun mastodonBots(env: Map<String, String>, renderer: Renderer, publicUrl: String?, store: InMemoryBotStore): MastodonBots? {
     val directory = botConfigDir(env)
     val configs = botConfigs(directory)
     if (configs.isEmpty()) {
@@ -64,9 +65,15 @@ internal fun mastodonBots(env: Map<String, String>, images: SharedImages, public
         return null
     }
     val options = BotOptions.of(env)
-    val bots = MastodonBots(enrolledBots(configs, BotResponder(images::attachment, publicUrl, options.zone), store, options.limits))
+    val bots = MastodonBots(enrolledBots(configs, BotResponder(renderer, publicUrl, options.zone), store, options.limits))
     logger.info { "Mastodon bots ${bots.bots.keys.joinToString()} started, pushed to ${configs.joinToString { it.endpoint }}" }
     return bots
+}
+
+/** Serves the Mastodon bots configured in [env] (see [mastodonBots]), if any, their state in memory. */
+internal fun Application.mastodonBots(env: Map<String, String>, renderer: Renderer, publicUrl: String?) {
+    val store = InMemoryBotStore()
+    mastodonBots(env, renderer, publicUrl, store)?.let { mastodonBots(it, store) }
 }
 
 /**

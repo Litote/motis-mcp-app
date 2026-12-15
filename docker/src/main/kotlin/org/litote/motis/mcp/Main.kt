@@ -21,7 +21,6 @@ import kotlinx.io.Source
 import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
-import org.litote.motis.mastodon.InMemoryBotStore
 import org.litote.motis.mastodon.enrollCommand
 import org.litote.motis.mcp.apps.loadViews
 import org.litote.motis.mcp.render.Resvg
@@ -98,21 +97,23 @@ internal fun parseArguments(args: Array<String>): CliOptions {
     return CliOptions(http = "--http" in args, port = port ?: CliOptions.DEFAULT_PORT, host = option("--host") ?: CliOptions.DEFAULT_HOST)
 }
 
-fun main(args: Array<String>) = start(args, System.getenv(), System.`in`.asSource().buffered(), System.out.asSink().buffered())
+fun main(args: Array<String>) {
+    val code = start(args, System.getenv(), System.`in`.asSource().buffered(), System.out.asSink().buffered())
+    if (code != 0) exitProcess(code)
+}
 
-/** Runs the command line [args] with the environment [env], [input]/[output] being the stdio of the MCP protocol. */
-internal fun start(args: Array<String>, env: Map<String, String>, input: Source, output: Sink) {
+/**
+ * Runs the command line [args] with the environment [env], [input]/[output] being the stdio of the MCP protocol: its exit
+ * code.
+ */
+internal fun start(args: Array<String>, env: Map<String, String>, input: Source, output: Sink): Int {
     // kotlin-logging prints a startup message on stdout, which carries the MCP protocol in stdio mode
     System.setProperty("kotlin-logging.logStartupMessage", "false")
     if ("--help" in args || "-h" in args) {
         println(USAGE.trimIndent())
-        return
+        return 0
     }
-    if (args.firstOrNull() == "enroll") {
-        val code = runBlocking { enroll(args.drop(1), env) }
-        if (code != 0) exitProcess(code)
-        return
-    }
+    if (args.firstOrNull() == "enroll") return runBlocking { enroll(args.drop(1), env) }
     val (options, config) =
         try {
             parseArguments(args) to MotisMcpConfig.fromEnv(env)
@@ -126,6 +127,7 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
         }
     }
     serve(options, config, input, output, env = env)
+    return 0
 }
 
 /** Enrols a Mastodon bot (`enroll` [args]), its configuration written in the directory of the bots of [env]. */
@@ -200,8 +202,7 @@ internal fun serve(
             }
             val images = SharedImages.of(create(null, null), Resvg.load(), config)
             sharedImages(images)
-            val botStore = InMemoryBotStore()
-            mastodonBots(env, images, config.publicUrl, botStore)?.let { mastodonBots(it, botStore) }
+            mastodonBots(env, images::attachment, config.publicUrl)
             viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl))
         }.start(wait = true)
     } else {
