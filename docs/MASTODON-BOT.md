@@ -94,8 +94,9 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
 
 1. On its Mastodon server (4.4 or later, for the standard Web Push encryption):
    - create the account and tick *This is an automated account* in its profile;
-   - in *Preferences → Development*, create an application with the scopes `read:accounts read:notifications
-     write:statuses write:media write:notifications push`, and copy its token.
+   - in *Preferences → Development*, create an application with the scopes `profile read:notifications
+     write:statuses write:media write:notifications push` and no other (`profile`: its own account only, enough to know
+     its id; the redirect URI left at `urn:ietf:wg:oauth:2.0:oob`), and copy its token.
 2. Add its id to `mastodon_bots` and deploy: in the GitHub variable `MASTODON_BOTS` for the deploys of the CI (a JSON
    list, e.g. `["errance"]`), else in `terraform.tfvars` (`mastodon_bots = ["errance"]`). Before the first bot, apply
    `infra/bootstrap/` (its roles and boundaries). The endpoint of the bot comes from the output `bot_push_url`, followed

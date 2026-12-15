@@ -18,7 +18,7 @@ import kotlin.system.exitProcess
  * [endpoint], and writes its [BotConfig] in [output] (readable by its owner only), to store as a secret.
  *
  * `./gradlew :mastodon-bot:run --args="--bot <id> --server <host> --endpoint <url>"`, with the token of the account in
- * `MASTODON_TOKEN` (scopes `read:notifications write:statuses write:media write:notifications read:accounts push`).
+ * `MASTODON_TOKEN` (scopes `read:notifications write:statuses write:media write:notifications profile push`).
  */
 fun main(args: Array<String>) {
     val code = runBlocking { enrollCommand(args.toList(), System.getenv("MASTODON_TOKEN")) }
