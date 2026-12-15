@@ -486,6 +486,9 @@ class JourneyImage(
             source?.let { yield(it) }
         }.firstOrNull { !DeparturesImage.drawable(it) }
 
+    /** The itineraries of [altText], or its line telling there are none. */
+    override fun altTextResults(): Int = maxOf(1, itineraries.size)
+
     /** Text alternative: the itineraries, one a line, then the legs of the first one in the full image. */
     override fun altText(): String =
         buildString {

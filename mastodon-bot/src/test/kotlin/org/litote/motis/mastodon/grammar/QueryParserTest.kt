@@ -1,5 +1,6 @@
 package org.litote.motis.mastodon.grammar
 
+import org.litote.motis.mastodon.BotResponder
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -237,6 +238,40 @@ class QueryParserTest {
     }
 
     @Test
+    fun `the sentences of a line and a direction of the help are departures, in every language`() {
+        val examples =
+            listOf(
+                Triple("ar", "الرباط المدينة خط 1 باتجاه فاس", BotQuery.Departures("الرباط المدينة", line = "1", via = "فاس")),
+                Triple("cs", "Praha hlavní nádraží linka 1 směr Brno", BotQuery.Departures("Praha hlavní nádraží", line = "1", via = "Brno")),
+                Triple("da", "København H linje 5 retning Odense", BotQuery.Departures("København H", line = "5", via = "Odense")),
+                Triple("de", "Köln Hbf Linie 16 Richtung Bonn", BotQuery.Departures("Köln Hbf", line = "16", via = "Bonn")),
+                Triple("el", "Αθήνα γραμμή 1 κατεύθυνση Θεσσαλονίκη", BotQuery.Departures("Αθήνα", line = "1", via = "Θεσσαλονίκη")),
+                Triple("en", "Montparnasse line 4 direction Gare du Nord", BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord")),
+                Triple("es", "Madrid Atocha línea C3 dirección Toledo", BotQuery.Departures("Madrid Atocha", line = "C3", via = "Toledo")),
+                Triple("fi", "Helsinki linja 1 suunta Tampere", BotQuery.Departures("Helsinki", line = "1", via = "Tampere")),
+                Triple("fr", "Montparnasse ligne 4 direction Gare du Nord", BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord")),
+                Triple("hu", "Budapest-Nyugati vonal 1 irány Debrecen", BotQuery.Departures("Budapest-Nyugati", line = "1", via = "Debrecen")),
+                Triple("it", "Milano Centrale linea 2 direzione Torino", BotQuery.Departures("Milano Centrale", line = "2", via = "Torino")),
+                Triple("nb", "Oslo S linje 5 retning Bergen", BotQuery.Departures("Oslo S", line = "5", via = "Bergen")),
+                Triple("nl", "Utrecht lijn 1 richting Amsterdam", BotQuery.Departures("Utrecht", line = "1", via = "Amsterdam")),
+                Triple("pl", "Kraków Główny linia 1 kierunek Warszawa", BotQuery.Departures("Kraków Główny", line = "1", via = "Warszawa")),
+                Triple("pt", "Lisboa Oriente linha 1 direção Porto", BotQuery.Departures("Lisboa Oriente", line = "1", via = "Porto")),
+                Triple("ro", "București Nord linia 1 direcția Brașov", BotQuery.Departures("București Nord", line = "1", via = "Brașov")),
+                Triple("ru", "Москва Курская линия 1 направление Тверь", BotQuery.Departures("Москва Курская", line = "1", via = "Тверь")),
+                Triple("sv", "Stockholm C linje 1 riktning Uppsala", BotQuery.Departures("Stockholm C", line = "1", via = "Uppsala")),
+                Triple("uk", "Київ-Пасажирський лінія 1 напрямок Львів", BotQuery.Departures("Київ-Пасажирський", line = "1", via = "Львів")),
+                Triple("zh", "北京南 线路 1 开往 上海", BotQuery.Departures("北京南", line = "1", via = "上海")),
+                Triple("zh-TW", "台北 線路 1 開往 高雄", BotQuery.Departures("台北", line = "1", via = "高雄")),
+            )
+        examples.forEach { (language, text, query) ->
+            assertEquals(query, parse(text, language), language)
+            val help = Lexicon.of(language)!!.messages.help
+            assertTrue(text in help, "$language: $help")
+            assertTrue(help.length <= BotResponder.MAX_TEXT, "$language: ${help.length}")
+        }
+    }
+
+    @Test
     fun `a line and a place of destination after the flag of the short syntax, in every language`() {
         assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("Châtelet,D 14>Saint-Lazare"))
         assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("Châtelet,D 14 > Saint-Lazare", "ja"))
@@ -244,6 +279,15 @@ class QueryParserTest {
         // the example of the help
         assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse("Montparnasse,D 4>Gare du Nord"))
         assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse("départs Montparnasse ligne 4 vers Gare du Nord"))
+        // the words of the language after the flag
+        assertEquals(BotQuery.Departures("Montparnasse", via = "Gare du Nord"), parse("Montparnasse,D vers Gare du Nord"))
+        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse("Montparnasse,D 4 vers Gare du Nord"))
+        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse("Montparnasse,D ligne 4 direction Gare du Nord"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, via = "Paris"), parse("Avignon TGV,A direction Paris"))
+        // a word of a journey with ",D" at the end: departures; with ",A", a journey arriving by its time
+        assertEquals(BotQuery.Departures("Montparnasse", via = "Gare du Nord"), parse("Montparnasse vers Gare du Nord,D"))
+        assertEquals(journey("Montparnasse" to "Gare du Nord"), parse("Montparnasse vers Gare du Nord"))
+        assertEquals(journey("Lille" to "Paris", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true), parse("Lille vers Paris 18h,A"))
         assertEquals(BotQuery.Departures("Avignon TGV", via = "Lyon"), parse("Avignon TGV,D>Lyon", "en"))
         assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, via = "Paris"), parse("Avignon TGV,A→Paris"))
         // the time before the flag, or after the filters

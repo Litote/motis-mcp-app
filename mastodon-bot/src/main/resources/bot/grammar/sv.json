@@ -16,7 +16,7 @@
   "towards": ["riktning", "mot", "till"],
   "help": ["hjälp", "help", "?"],
   "messages": {
-    "help": "En uppgift per rad: en hållplats för dess avgångar eller två platser för en resa, sedan dag eller tid, och A för ankomster:\nStockholm\nUppsala\ni morgon 8:00\nPå en rad: ”Stockholm.Uppsala i morgon 8:00”, ”Stockholm C,A”, ”Stockholm C,D>Uppsala”.\nEtt tåg: /train 8414 Bordeaux, ett RER-tåg med sin uppdragskod: /train JILL Austerlitz",
+    "help": "En uppgift per rad: en hållplats för dess avgångar eller två platser för en resa, sedan dag eller tid, och A för ankomster:\nStockholm\nUppsala\ni morgon 8:00\nPå en rad: ”Stockholm.Uppsala i morgon 8:00”, ”Stockholm C,A”, ”Stockholm C,D>Uppsala”.\nI en mening: ”Stockholm C linje 1 riktning Uppsala” (”till” ensamt: en resa).\nEtt tåg: /train 8414 Bordeaux, ett RER-tåg med sin uppdragskod: /train JILL Austerlitz",
     "departures": "Avgångar · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",

@@ -16,7 +16,7 @@
   "towards": ["towards", "toward", "direction", "to", "via"],
   "help": ["help", "?"],
   "messages": {
-    "help": "One item per line: a stop for its departures, or two places for a journey, then the day or the time, and A for arrivals:\nParis\nAvignon\ntomorrow 8am\nOn one line: “Paris.Avignon tomorrow 8am”, “Avignon TGV,A”, “Montparnasse,D 4>Gare du Nord” (line 4 towards Gare du Nord).\nA train: /train 8414 Bordeaux, a RER by its mission code: /train JILL Austerlitz",
+    "help": "One item per line: a stop for its departures, or two places for a journey, then the day or the time, and A for arrivals:\nParis\nAvignon\ntomorrow 8am\nOn one line: “Paris.Avignon tomorrow 8am”, “Avignon TGV,A”, “Montparnasse,D 4>Gare du Nord”.\nOr: “Montparnasse line 4 direction Gare du Nord” (“to” alone: a journey).\nA train: /train 8414 Bordeaux, a RER by its mission code: /train JILL Austerlitz",
     "departures": "Departures · {stop}",
     "arrivals": "Arrivals · {stop}",
     "journey": "{from} → {to}",

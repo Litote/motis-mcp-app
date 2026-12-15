@@ -39,7 +39,7 @@ data class BotReply(val text: String, val image: ByteArray? = null, val altText:
 
 /**
  * Answers a [BotQuery] with the image of its result, drawn by [renderer] as the images of the server (`/img`), its first
- * result as text (the next departure or arrival, the first itinerary), and a link to its page (`/v`) on [publicUrl], as
+ * results as text (the next departures or arrivals, the first itineraries), and a link to its page (`/v`) on [publicUrl], as
  * embedded (`embed=1`: the view only, for a link opened from a post).
  *
  * @param zone Time zone of a time asked before its place is known: "today", and an hour without day already past. The
@@ -189,7 +189,7 @@ class BotResponder(
             }
             is SharedImages.Attachment.Image -> {
                 val heading = title ?: attachment.text.lineSequence().first()
-                BotReply(text(heading, link, firstResult(attachment.text)), attachment.png, attachment.text, text(heading, link, attachment.text)) to null
+                BotReply(text(heading, link, firstResults(attachment.text, attachment.results)), attachment.png, attachment.text, text(heading, link, attachment.text)) to null
             }
             // the link of the result itself, when the request asked it otherwise (a train by its number: its trip)
             is SharedImages.Attachment.Text -> {
@@ -226,8 +226,11 @@ class BotResponder(
         }
     }
 
-    /** The heading and the first result of the text alternative [text] (its first row: one per departure, per itinerary). */
-    private fun firstResult(text: String): String = text.lines().take(2).joinToString("\n")
+    /**
+     * The heading and the first results of the text alternative [text] (its first rows: one per departure, per
+     * itinerary), of its [results] rows of results at most.
+     */
+    private fun firstResults(text: String, results: Int): String = text.lines().take(1 + minOf(FIRST_RESULTS, results)).joinToString("\n")
 
     /** The candidates of an ambiguous place, cut to fit in a post. */
     private fun ambiguous(ambiguity: SharedImages.Ambiguity, messages: Lexicon.Messages): String {
@@ -236,7 +239,7 @@ class BotResponder(
     }
 
     /**
-     * The title, the result as text (its first row only with an image, cut to fit in a post), the [footer] after it if
+     * The title, the result as text (its first rows only with an image, cut to fit in a post), the [footer] after it if
      * any, and the link.
      */
     private fun text(title: String, link: String?, result: String? = null, footer: String? = null): String {
@@ -281,6 +284,9 @@ class BotResponder(
     companion object {
         /** Characters of a post, less the mention of the author. */
         const val MAX_TEXT = 420
+
+        /** The results written in a post with an image: the next departures or arrivals, the first itineraries. */
+        const val FIRST_RESULTS = 3
 
         /** What Mastodon counts for a link, whatever its length. */
         private const val LINK_LENGTH = 23

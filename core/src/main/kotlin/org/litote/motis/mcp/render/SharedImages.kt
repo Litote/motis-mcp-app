@@ -358,8 +358,11 @@ class SharedImages(
         /** The time zone of the place of the result (the stop, the origin), in which the tool read a local `time`. */
         val zone: ZoneId? get() = null
 
-        /** The PNG image [png] of the result, described by [text]. */
-        class Image(val png: ByteArray, override val text: String, override val zone: ZoneId? = null) : Attachment
+        /**
+         * The PNG image [png] of the result, described by [text], whose first [results] lines after its heading are the
+         * results (see [SharedImage.altTextResults]).
+         */
+        class Image(val png: ByteArray, override val text: String, override val zone: ZoneId? = null, val results: Int = Int.MAX_VALUE) : Attachment
 
         /**
          * A result that cannot be drawn (no resvg, or names in letters the fonts do not have, or a view of a text only):
@@ -474,7 +477,7 @@ class SharedImages(
         shared.unmatched(drawn.result)?.let { return Attachment.NoMatch(it, text, zone) }
         if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result), (image as? TextOnly)?.short)
         if (resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
-        return rasterize(view, image)?.let { Attachment.Image(it, text, zone) } ?: Attachment.Text(text, zone)
+        return rasterize(view, image)?.let { Attachment.Image(it, text, zone, image.altTextResults()) } ?: Attachment.Text(text, zone)
     }
 
     /** The place not found of the error [result], as written, from its `_meta` (see [NOT_FOUND_META]). */
