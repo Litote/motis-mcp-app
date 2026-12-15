@@ -10,10 +10,10 @@ import kotlin.test.assertNull
 import kotlin.time.Instant
 
 class LegMapperTest {
-    private val start = Instant.parse("2026-11-30T10:00:00Z")
-    private val end = Instant.parse("2026-11-30T11:00:00Z")
-    private val paris = Place(name = "Paris Gare de Lyon", lat = 48.844, lon = 2.374)
-    private val dijon = Place(name = "Dijon", lat = 47.323, lon = 5.027)
+    private val start: Instant = Instant.parse("2026-11-30T10:00:00Z")
+    private val end: Instant = Instant.parse("2026-11-30T11:00:00Z")
+    private val paris: Place = Place(name = "Paris Gare de Lyon", lat = 48.844, lon = 2.374)
+    private val dijon: Place = Place(name = "Dijon", lat = 47.323, lon = 5.027)
 
     private fun leg(tripShortName: String?, headsign: String?) =
         Leg(

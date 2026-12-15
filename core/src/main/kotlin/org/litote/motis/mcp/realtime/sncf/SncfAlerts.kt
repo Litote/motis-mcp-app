@@ -2,6 +2,7 @@
 
 package org.litote.motis.mcp.realtime.sncf
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
@@ -24,7 +25,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Service alerts of the SNCF trains (TGV, Intercités, TER) from the GTFS-RT feed of the SNCF: Transitous has none for
@@ -49,7 +50,7 @@ class SncfAlerts(
     /** Scope of the background downloads of the feed. */
     backgroundScope: CoroutineScope = FEED_REFRESH_SCOPE,
 ) : SncfAlertSource() {
-    private val feed =
+    private val feed: CachedFeed<SncfAlertIndex> =
         CachedFeed("SNCF GTFS-RT alerts", ttl = 2.minutes, timeout = 3.seconds, timeSource, staleFor = 28.minutes, backgroundScope = backgroundScope) {
             SncfAlertIndex(fetch())
         }
@@ -62,7 +63,7 @@ class SncfAlerts(
         }
 
     companion object {
-        const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-service-alerts"
+        const val FEED_URL: String = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-service-alerts"
     }
 }
 
@@ -118,13 +119,13 @@ internal class SncfAlertIndex(private val byTrain: Map<String, List<GtfsAlert>>)
 }
 
 /** GTFS-RT `Cause` and `Effect` values (1 to 12, 1 to 11), in their order. */
-private val CAUSES =
+private val CAUSES: List<AlertCause> =
     listOf(
         AlertCause.UNKNOWN_CAUSE, AlertCause.OTHER_CAUSE, AlertCause.TECHNICAL_PROBLEM, AlertCause.STRIKE, AlertCause.DEMONSTRATION,
         AlertCause.ACCIDENT, AlertCause.HOLIDAY, AlertCause.WEATHER, AlertCause.MAINTENANCE, AlertCause.CONSTRUCTION,
         AlertCause.POLICE_ACTIVITY, AlertCause.MEDICAL_EMERGENCY,
     )
-private val EFFECTS =
+private val EFFECTS: List<AlertEffect> =
     listOf(
         AlertEffect.NO_SERVICE, AlertEffect.REDUCED_SERVICE, AlertEffect.SIGNIFICANT_DELAYS, AlertEffect.DETOUR,
         AlertEffect.ADDITIONAL_SERVICE, AlertEffect.MODIFIED_SERVICE, AlertEffect.OTHER_EFFECT, AlertEffect.UNKNOWN_EFFECT,

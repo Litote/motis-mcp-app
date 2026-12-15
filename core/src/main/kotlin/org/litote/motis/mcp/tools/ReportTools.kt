@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.tools
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
@@ -25,21 +26,21 @@ import org.litote.motis.mcp.reports.TooManyReportsException
 import java.util.Base64
 import java.util.UUID
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** Name of the tool of the problem reports, reserved to the views and the web chat. */
-const val REPORT_PROBLEM_TOOL = "report_problem"
+const val REPORT_PROBLEM_TOOL: String = "report_problem"
 
-internal const val MAX_DESCRIPTION_LENGTH = 4000
-internal const val MAX_CONTEXT_LENGTH = 8000
-private const val MAX_CONTACT_LENGTH = 200
-private const val MAX_SHORT_LENGTH = 100
+internal const val MAX_DESCRIPTION_LENGTH: Int = 4000
+internal const val MAX_CONTEXT_LENGTH: Int = 8000
+private const val MAX_CONTACT_LENGTH: Int = 200
+private const val MAX_SHORT_LENGTH: Int = 100
 
 /** Sources of a report: a view (its name in lowercase, e.g. `journey-planner`), or the web chat. */
-private val SOURCE = Regex("[a-z][a-z0-9_-]{0,39}")
+private val SOURCE: Regex = Regex("[a-z][a-z0-9_-]{0,39}")
 
 /** An e-mail address, loosely: a mistyped one is the user's business, the length is bounded. */
-private val CONTACT = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
+private val CONTACT: Regex = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 
 @Serializable
 data class ReportResult(val id: String)

@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class QueryParserTest {
-    private val parser = QueryParser()
+    private val parser: QueryParser = QueryParser()
 
     /** The query of [text], without the cuts of a place alone into a journey (see `a place alone of several words...`). */
     private fun parse(text: String, language: String? = "fr") =

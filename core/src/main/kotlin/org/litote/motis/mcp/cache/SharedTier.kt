@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.cache
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -13,7 +14,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Second level of an in-memory cache ([org.litote.motis.mcp.TtlCache]): its values in the shared [cache] for [ttl] (from
@@ -80,7 +81,7 @@ internal class SharedTier<K, V>(
     }
 
     private companion object {
-        val JSON = Json { ignoreUnknownKeys = true }
+        val JSON: Json = Json { ignoreUnknownKeys = true }
 
         /** Bound of a write, in the region: about 10 ms when warm. */
         val WRITE_TIMEOUT: Duration = 300.milliseconds

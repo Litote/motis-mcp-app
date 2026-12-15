@@ -31,10 +31,10 @@ data class Stroke(val color: String, val width: Double)
 
 /** Elements of an [Svg]. Coordinates in pixels, colors as CSS colors. */
 class SvgBuilder internal constructor() {
-    internal val body = StringBuilder()
+    internal val body: StringBuilder = StringBuilder()
 
     /** The texts written, whole (before an ellipsis cuts them), to check that the fonts can draw them. */
-    internal val texts = mutableListOf<String>()
+    internal val texts: MutableList<String> = mutableListOf()
 
     fun rect(x: Double, y: Double, width: Double, height: Double, fill: String, radius: Double = 0.0, stroke: Stroke? = null) {
         body.append("""<rect x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}"""")

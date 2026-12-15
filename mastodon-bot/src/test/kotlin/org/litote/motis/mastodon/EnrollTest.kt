@@ -18,7 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class EnrollTest {
-    private val config = BotConfig("errance", "example.social", "token", "private", "p256dh", "auth", "server", "https://bot.example.org/bot/push/errance")
+    private val config: BotConfig = BotConfig("errance", "example.social", "token", "private", "p256dh", "auth", "server", "https://bot.example.org/bot/push/errance")
 
     @Test
     fun `the command writes the configuration of the bot enrolled, readable by its owner only`() =

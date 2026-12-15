@@ -15,6 +15,7 @@ import org.litote.motis.client.client.RoutingClient
 import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.client.model.AlertCause
 import org.litote.motis.client.model.AlertEffect
+import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.MockMotis
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
@@ -38,13 +39,13 @@ import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
 class SncfAlertsTest {
-    private val json = Json { ignoreUnknownKeys = true }
-    private val stopTimesJson = javaClass.getResource("/realtime/stoptimes-sncf.json")!!.readText()
+    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val stopTimesJson: String = javaClass.getResource("/realtime/stoptimes-sncf.json")!!.readText()
 
     /** Departures of Lyon Part Dieu recorded from Transitous: the first one is the TER 886865. */
-    private val stopTimes = json.decodeFromString<TimetableClient.StoptimesResponseBody>(stopTimesJson).stopTimes
+    private val stopTimes: List<StopTime> = json.decodeFromString<TimetableClient.StoptimesResponseBody>(stopTimesJson).stopTimes
 
-    private var requests = 0
+    private var requests: Int = 0
 
     private fun translated(vararg texts: Pair<String, String>) = TranslatedString(texts.map { (lang, text) -> Translation(text, lang) })
 

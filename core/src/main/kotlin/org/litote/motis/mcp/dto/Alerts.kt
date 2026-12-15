@@ -10,18 +10,18 @@ import kotlin.time.Instant
  * Alerts kept for a leg or a stop time: the feeds attach every alert of a line to its trips (27 on a RER C leg, none
  * active at its time), only those active during the leg are kept.
  */
-const val MAX_ALERTS = 5
+const val MAX_ALERTS: Int = 5
 
 /** Alerts of a result (table referenced by the legs and stop times). */
-const val MAX_RESULT_ALERTS = 30
+const val MAX_RESULT_ALERTS: Int = 30
 
 /** Longest header and description of an alert. */
-private const val MAX_HEADER_CHARS = 140
-private const val MAX_DESCRIPTION_CHARS = 800
+private const val MAX_HEADER_CHARS: Int = 140
+private const val MAX_DESCRIPTION_CHARS: Int = 800
 
 /** Effects and causes telling nothing. */
-private val UNKNOWN_EFFECTS = setOf(AlertEffect.UNKNOWN_EFFECT, AlertEffect.OTHER_EFFECT, AlertEffect.UNKNOWN_)
-private val UNKNOWN_CAUSES = setOf(AlertCause.UNKNOWN_CAUSE, AlertCause.OTHER_CAUSE, AlertCause.UNKNOWN_)
+private val UNKNOWN_EFFECTS: Set<AlertEffect> = setOf(AlertEffect.UNKNOWN_EFFECT, AlertEffect.OTHER_EFFECT, AlertEffect.UNKNOWN_)
+private val UNKNOWN_CAUSES: Set<AlertCause> = setOf(AlertCause.UNKNOWN_CAUSE, AlertCause.OTHER_CAUSE, AlertCause.UNKNOWN_)
 
 /**
  * Alerts active between [from] and [to] (the times of a leg, or the time of a stop time), as DTOs without duplicates,
@@ -90,7 +90,7 @@ private fun String.withoutHeader(header: String): String? {
 
 private fun isWebLink(url: String): Boolean = url.startsWith("https://") || url.startsWith("http://")
 
-private val LINK = Regex("""<a\s[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val LINK: Regex = Regex("""<a\s[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a\s*>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
 /** A link of an HTML text: its address and its text, as plain text. */
 private data class Link(val url: String, val text: String)
@@ -101,17 +101,17 @@ private fun firstLink(html: String?): Link? =
 
 private fun firstSentence(text: String): String = text.substringBefore('\n').let { line -> SENTENCE_END.find(line)?.let { line.substring(0, it.range.first + 1) } ?: line }
 
-private val SENTENCE_END = Regex("""[.!?](\s|$)""")
+private val SENTENCE_END: Regex = Regex("""[.!?](\s|$)""")
 
 private fun String.truncated(max: Int): String = if (length <= max) this else take(max - 1).trimEnd() + "…"
 
-private val BLOCK_TAG = Regex("""<\s*(br|/p|/div|/li|/h\d)\b[^>]*>""", RegexOption.IGNORE_CASE)
-private val TAG = Regex("""<[^>]*>""")
-private val ENTITY = Regex("""&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);""")
-private val SPACES = Regex("""[ \t ]+""")
-private val BLANK_LINES = Regex("""\s*\n\s*""")
+private val BLOCK_TAG: Regex = Regex("""<\s*(br|/p|/div|/li|/h\d)\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val TAG: Regex = Regex("""<[^>]*>""")
+private val ENTITY: Regex = Regex("""&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z]+);""")
+private val SPACES: Regex = Regex("""[ \t ]+""")
+private val BLANK_LINES: Regex = Regex("""\s*\n\s*""")
 
-private val NAMED_ENTITIES =
+private val NAMED_ENTITIES: Map<String, String> =
     mapOf(
         "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ", "laquo" to "«", "raquo" to "»",
         "rsquo" to "’", "lsquo" to "‘", "rdquo" to "”", "ldquo" to "“", "hellip" to "…", "ndash" to "–", "mdash" to "—",
@@ -143,7 +143,7 @@ private fun codePoint(value: Int): String? = runCatching { String(Character.toCh
  * them (each departure of a line, each itinerary taking it).
  */
 class AlertTable {
-    private val alerts = mutableListOf<AlertDto>()
+    private val alerts: MutableList<AlertDto> = mutableListOf()
 
     /** Indexes of the [pending] alerts, null without them. */
     fun indexes(pending: List<AlertDto>): List<Int>? =

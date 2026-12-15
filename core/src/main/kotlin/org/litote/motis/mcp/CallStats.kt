@@ -26,19 +26,19 @@ internal class CallStats : AbstractCoroutineContextElement(Key) {
     companion object Key : CoroutineContext.Key<CallStats>
 
     private class Upstream {
-        val count = AtomicInteger()
-        val totalMs = AtomicLong()
-        val maxMs = AtomicLong()
+        val count: AtomicInteger = AtomicInteger()
+        val totalMs: AtomicLong = AtomicLong()
+        val maxMs: AtomicLong = AtomicLong()
     }
 
     private class Cache {
-        val hits = AtomicInteger()
-        val misses = AtomicInteger()
+        val hits: AtomicInteger = AtomicInteger()
+        val misses: AtomicInteger = AtomicInteger()
     }
 
-    private val upstream = ConcurrentHashMap<String, Upstream>()
-    private val caches = ConcurrentHashMap<String, Cache>()
-    private val paused = AtomicLong(0)
+    private val upstream: ConcurrentHashMap<String, CallStats.Upstream> = ConcurrentHashMap<String, Upstream>()
+    private val caches: ConcurrentHashMap<String, CallStats.Cache> = ConcurrentHashMap<String, Cache>()
+    private val paused: AtomicLong = AtomicLong(0)
 
     /** The longest pause of the requests not sent ([UpstreamGuard]), in seconds; null when none was paused. */
     val pausedSeconds: Long? get() = paused.get().takeIf { it > 0 }
@@ -125,4 +125,4 @@ internal fun HttpClient.measured(endpoint: (HttpRequestBuilder) -> String): Http
 internal fun motisEndpoint(request: HttpRequestBuilder): String =
     request.url.encodedPath.trim('/').replace(MOTIS_API_PREFIX, "").ifEmpty { "motis" }
 
-private val MOTIS_API_PREFIX = Regex("""^(.*/)?api/[^/]+/""")
+private val MOTIS_API_PREFIX: Regex = Regex("""^(.*/)?api/[^/]+/""")

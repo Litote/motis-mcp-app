@@ -226,14 +226,14 @@ class DynamoDbSncfTrainStore(
     }
 
     companion object {
-        private const val K = "k"
-        private const val EXPIRES_AT = "expiresAt"
-        private const val META = "meta"
-        private const val GENERATION = "gen"
-        private const val LOCK = "Lock"
-        private const val EXPIRY = "Exp"
-        private const val FEED_TIME = "At"
-        private const val STATE = "s"
+        private const val K: String = "k"
+        private const val EXPIRES_AT: String = "expiresAt"
+        private const val META: String = "meta"
+        private const val GENERATION: String = "gen"
+        private const val LOCK: String = "Lock"
+        private const val EXPIRY: String = "Exp"
+        private const val FEED_TIME: String = "At"
+        private const val STATE: String = "s"
 
         private fun stateKey(attribute: String): String = "state#$attribute"
 
@@ -244,7 +244,7 @@ class DynamoDbSncfTrainStore(
         private val UNPROCESSED_DELAY: Duration = 50.milliseconds
 
         /** Keys of a `BatchGetItem` at most. */
-        private const val BATCH_GET = 100
+        private const val BATCH_GET: Int = 100
 
         /** [bytes] deflated, as written in the table. */
         fun deflate(bytes: ByteArray): ByteArray {

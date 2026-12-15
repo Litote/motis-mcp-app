@@ -1,5 +1,6 @@
 package org.litote.motis.mastodon
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -15,7 +16,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** The image and its text alternative of a result (see [SharedImages.attachment]). */
 fun interface Renderer {
@@ -287,18 +288,18 @@ class BotResponder(
 
     companion object {
         /** Characters of a post, less the mention of the author. */
-        const val MAX_TEXT = 420
+        const val MAX_TEXT: Int = 420
 
         /** The results written in a post with an image: the next departures or arrivals, the first itineraries. */
-        const val FIRST_RESULTS = 3
+        const val FIRST_RESULTS: Int = 3
 
         /** What Mastodon counts for a link, whatever its length. */
-        private const val LINK_LENGTH = 23
+        private const val LINK_LENGTH: Int = 23
 
         /** Characters of a place written in a reply. */
-        private const val MAX_PLACE = 100
+        private const val MAX_PLACE: Int = 100
 
         /** Parameters of the filters of departures, left out of the link of the whole board. */
-        private val FILTERS = setOf("lines", "via", "station")
+        private val FILTERS: Set<String> = setOf("lines", "via", "station")
     }
 }

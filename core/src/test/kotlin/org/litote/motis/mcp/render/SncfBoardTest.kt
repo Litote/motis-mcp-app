@@ -44,7 +44,7 @@ private fun train(
 )
 
 /** Departures of Paris Gare de Lyon, as the server gives them (their trains, the board of the station). */
-private val GARE_DE_LYON =
+private val GARE_DE_LYON: DeparturesResult =
     DeparturesResult(
         stop = PlaceDto(name = "Paris Gare de Lyon", lat = 48.844, lon = 2.374, tz = "Europe/Paris", country = "FR"),
         arriveBy = false,

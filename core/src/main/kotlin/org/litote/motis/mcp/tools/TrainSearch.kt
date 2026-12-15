@@ -107,16 +107,16 @@ private fun trainKeys(st: StopTimeDto): Set<String> =
     }
 
 /** A mission code asked, folded (see [trainKey]). */
-private val MISSION_CODE = Regex("[a-z]{4}")
+private val MISSION_CODE: Regex = Regex("[a-z]{4}")
 
 /** The mission code of a RER or Transilien train as its headsign: four capital letters. */
-private val MISSION_HEADSIGN = Regex("[A-Z]{4}")
+private val MISSION_HEADSIGN: Regex = Regex("[A-Z]{4}")
 
 /**
  * Windows of the stop times read, from the time asked: two hours before it to six after it (the train running, or the
  * next one), then the rest of the day after it.
  */
-private val TRAIN_WINDOWS = listOf((-2).hours to 8.hours, 6.hours to 18.hours)
+private val TRAIN_WINDOWS: List<Pair<Duration, Duration>> = listOf((-2).hours to 8.hours, 6.hours to 18.hours)
 
 /** Other trains of the same number listed at most. */
-private const val MAX_OTHER_TRAINS = 3
+private const val MAX_OTHER_TRAINS: Int = 3

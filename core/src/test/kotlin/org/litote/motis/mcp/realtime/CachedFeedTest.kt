@@ -25,9 +25,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
 class CachedFeedTest {
-    private val time = TestTimeSource()
-    private val loads = AtomicInteger()
-    private val refreshes = CoroutineScope(SupervisorJob())
+    private val time: TestTimeSource = TestTimeSource()
+    private val loads: AtomicInteger = AtomicInteger()
+    private val refreshes: CoroutineScope = CoroutineScope(SupervisorJob())
 
     @AfterTest
     fun cancelRefreshes() = refreshes.cancel()

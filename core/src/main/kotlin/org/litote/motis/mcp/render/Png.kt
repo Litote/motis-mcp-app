@@ -12,7 +12,7 @@ import java.util.zip.DeflaterOutputStream
  * None, Sub and Up (sum of the absolute values of the bytes, the heuristic of the PNG specification).
  */
 object Png {
-    private val SIGNATURE = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
+    private val SIGNATURE: ByteArray = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
 
     fun encode(width: Int, height: Int, premultipliedRgba: ByteArray): ByteArray {
         require(premultipliedRgba.size == width * height * 4) { "expected ${width * height * 4} bytes, got ${premultipliedRgba.size}" }

@@ -12,15 +12,15 @@ import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.system.exitProcess
 
-private const val PORT = 8090
+private const val PORT: Int = 8090
 
-private const val S3_PORT = 8091
+private const val S3_PORT: Int = 8091
 
 /**
  * Feeds of the SNCF served at `/sncf/<path>`: recorded ones, the trip updates feed as the alerts one (no alert), dated
  * now (see [dated]) so that the refresh does not reject them as stale.
  */
-private val SNCF_FEEDS =
+private val SNCF_FEEDS: Map<String, String> =
     mapOf(
         "sncf-gtfs-rt-trip-updates" to "sncf-trip-updates.pb",
         "sncf-siri-lite-estimated-timetable" to "sncf-siri-et.xml",
@@ -28,11 +28,11 @@ private val SNCF_FEEDS =
     )
 
 /** The requests to the mock of S3, e.g. `PUT /reports/reports/2026/12/08/<id>.json`, listed by `GET /requests`. */
-private val s3Requests = Collections.synchronizedList(mutableListOf<String>())
+private val s3Requests: MutableList<String> = Collections.synchronizedList(mutableListOf<String>())
 
 private class S3Object(val bytes: ByteArray, val lastModified: ZonedDateTime)
 
-private val s3Objects = ConcurrentHashMap<String, S3Object>()
+private val s3Objects: ConcurrentHashMap<String, S3Object> = ConcurrentHashMap()
 
 /** Resource answering a request of the journeys from Paris to Nantes, or of the departures of a stop, null for any other request. */
 private fun fixture(path: String, query: Map<String, String>): String? =

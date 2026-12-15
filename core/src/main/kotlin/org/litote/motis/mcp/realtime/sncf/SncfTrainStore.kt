@@ -2,6 +2,7 @@
 
 package org.litote.motis.mcp.realtime.sncf
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -28,13 +29,13 @@ import kotlin.time.Instant
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Marker of the logs of the trains of a feed not published (the table failing, or the state of the trains): counted by
  * an alarm (infra/feeds.tf), the time of the feed no longer written then.
  */
-const val SNCF_TRAINS_NOT_PUBLISHED = "SNCF trains not published"
+const val SNCF_TRAINS_NOT_PUBLISHED: String = "SNCF trains not published"
 
 /** The first 8 bytes of the SHA-256 of [bytes]. */
 internal fun hashOf(bytes: ByteArray): Long = ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(bytes)).long
@@ -114,11 +115,11 @@ interface SncfTrainStore {
 
 /** Trains in memory: tests. */
 class InMemorySncfTrainStore : SncfTrainStore {
-    val attributes = ConcurrentHashMap<SncfTrainAttribute, ByteArray>()
-    val expiries = ConcurrentHashMap<SncfTrainAttribute, Instant>()
-    val feedTimes = ConcurrentHashMap<String, Instant>()
-    val writing = ConcurrentHashMap<String, Instant>()
-    val states = ConcurrentHashMap<String, ByteArray>()
+    val attributes: ConcurrentHashMap<SncfTrainAttribute, ByteArray> = ConcurrentHashMap()
+    val expiries: ConcurrentHashMap<SncfTrainAttribute, Instant> = ConcurrentHashMap()
+    val feedTimes: ConcurrentHashMap<String, Instant> = ConcurrentHashMap()
+    val writing: ConcurrentHashMap<String, Instant> = ConcurrentHashMap()
+    val states: ConcurrentHashMap<String, ByteArray> = ConcurrentHashMap()
 
     @Volatile
     var generation: String? = null
@@ -181,22 +182,22 @@ internal object SncfTrainItems {
      * Trip updates of a train: a [FeedMessage] of its entities only, read as the whole feed is, but without header: its
      * time is the one of the feed in `meta` (`tuAt`), not its own (the same bytes from a feed to the next one).
      */
-    const val TRIP_UPDATES = "tu"
+    const val TRIP_UPDATES: String = "tu"
 
     /** Tracks of a train: a [TrackIndex] of its journeys only, without time. */
-    const val TRACKS = "tr"
+    const val TRACKS: String = "tr"
 
     /**
      * Alerts of a train: their ids ([AlertIds]), each one an item `alert#<id>` of its own. Written apart, an id may name
      * an item missing for a while (an alert written late, or removed already): a read skips it.
      */
-    const val ALERT_IDS = "al"
+    const val ALERT_IDS: String = "al"
 
     /** An alert: a [GtfsAlert], in the item `alert#<id>`. */
-    const val ALERT = "a"
+    const val ALERT: String = "a"
 
     /** Item `meta`: the time of each feed, in `<attribute>At`, e.g. `tuAt`. */
-    const val META = "meta"
+    const val META: String = "meta"
 
     fun trainKey(number: String): String = "train#$number"
 
@@ -448,11 +449,11 @@ class SncfTrainPublisher(
      * consumed, and those [charged] to the capacity of the feed (the failed ones at the units by write so far).
      */
     private class Writes {
-        val done = mutableSetOf<SncfTrainAttribute>()
-        val unknown = mutableSetOf<SncfTrainAttribute>()
-        var units = 0.0
-        var charged = 0.0
-        var count = 0
+        val done: MutableSet<SncfTrainAttribute> = mutableSetOf()
+        val unknown: MutableSet<SncfTrainAttribute> = mutableSetOf()
+        var units: Double = 0.0
+        var charged: Double = 0.0
+        var count: Int = 0
         var error: String? = null
 
         fun written(attribute: SncfTrainAttribute): Boolean = attribute in done && attribute !in unknown
@@ -610,7 +611,7 @@ class SncfTrainPublisher(
          */
         val STATE_READ: Duration = 3.seconds
 
-        private val BY_KEY = compareBy<SncfTrainAttribute>({ it.key }, { it.attribute })
+        private val BY_KEY: Comparator<SncfTrainAttribute> = compareBy<SncfTrainAttribute>({ it.key }, { it.attribute })
 
         private fun isAlert(attribute: SncfTrainAttribute): Boolean = attribute.attribute == SncfTrainItems.ALERT
 

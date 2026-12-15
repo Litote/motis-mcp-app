@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.lambda
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -8,10 +9,10 @@ import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
 
-private val logger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.FeedRefreshLambda") }
+private val logger: KLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.FeedRefreshLambda") }
 
 /** Handler of the function refreshing the feeds (the `handler` of the Lambda, given in `_HANDLER`). */
-const val REFRESH_HANDLER = "refresh"
+const val REFRESH_HANDLER: String = "refresh"
 
 /** Event of EventBridge Scheduler: the [feed] to refresh, an [SncfFeed.id]. */
 @Serializable

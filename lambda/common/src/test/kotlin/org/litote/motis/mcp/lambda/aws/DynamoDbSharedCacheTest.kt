@@ -31,7 +31,7 @@ class DynamoDbSharedCacheTest {
 
     private val clock =
         object : Clock {
-            var now = Instant.fromEpochSeconds(1_800_000_000)
+            var now: Instant = Instant.fromEpochSeconds(1_800_000_000)
 
             override fun now(): Instant = now
         }
@@ -129,6 +129,6 @@ class DynamoDbSharedCacheTest {
         }
 
     private companion object {
-        const val TABLE = "response-cache-test"
+        const val TABLE: String = "response-cache-test"
     }
 }

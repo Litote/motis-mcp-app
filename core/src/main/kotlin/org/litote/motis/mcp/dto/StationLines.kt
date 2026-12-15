@@ -7,7 +7,7 @@ import kotlin.time.Instant
 /** Line name of a stop time, without the number of the train: "TGV INOUI 6633" is the line "TGV INOUI". */
 fun StopTimeDto.lineName(): String = TRAIN_NUMBER.replace(line.trim(), "")
 
-private val TRAIN_NUMBER = Regex("""\s+\d+$""")
+private val TRAIN_NUMBER: Regex = Regex("""\s+\d+$""")
 
 /** Distinct lines of the stop times of [results], in the order of their first stop time. */
 fun stationLines(results: List<DeparturesResult>): List<StationLineDto> =
@@ -16,7 +16,7 @@ fun stationLines(results: List<DeparturesResult>): List<StationLineDto> =
         .distinctBy { Triple(it.mode, it.lineName(), it.agency) }
         .map { StationLineDto(it.mode, it.lineName(), it.agency, it.routeColor, it.routeTextColor) }
 
-private val TRAIN_MODES = setOf("RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
+private val TRAIN_MODES: Set<String> = setOf("RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
 
 /**
  * The same train in two feeds of the station is kept once, also when a feed has no train number: the Trenitalia trains of
@@ -135,14 +135,14 @@ internal fun lineKey(name: String): String {
 }
 
 /** Words before the name of a line (normalized): its mode, or "line" in a few languages. */
-private val LINE_WORDS =
+private val LINE_WORDS: Set<String> =
     setOf(
         "ligne", "line", "linie", "linea", "lijn", "linha", "linia", "linka", "linje", "linja", "metro", "metropolitain", "tram", "tramway", "bus",
         "rer", "train", "m", "t", "u", "s", "b",
     )
 
 /** A mode letter glued to the number of a line: "M14", "T3a", "U2", "S1". */
-private val LINE_PREFIX = Regex("""(?:m|t|u|s|b|rer)(\d.*)""")
+private val LINE_PREFIX: Regex = Regex("""(?:m|t|u|s|b|rer)(\d.*)""")
 
 /**
  * Stop times of the trips through the station [name]: after the stop for a departure (its destination or a stop on the

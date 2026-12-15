@@ -39,7 +39,7 @@ class McpLambdaTest {
             }
         }
 
-    private val lambda = newLambda()
+    private val lambda: McpLambda = newLambda()
 
     private fun event(method: String, body: String? = null, path: String = "/mcp"): String =
         lambdaJson.encodeToString(

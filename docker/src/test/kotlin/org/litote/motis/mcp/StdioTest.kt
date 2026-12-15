@@ -14,8 +14,8 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.time.Duration.Companion.seconds
 
-private const val MOTIS_BASE_URL = "https://motis.test/"
-private const val INITIALIZE =
+private const val MOTIS_BASE_URL: String = "https://motis.test/"
+private const val INITIALIZE: String =
     """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}
 """
 

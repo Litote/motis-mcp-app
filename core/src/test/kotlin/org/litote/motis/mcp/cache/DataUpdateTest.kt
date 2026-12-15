@@ -7,7 +7,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class DataUpdateTest {
-    private val transitous = DataUpdate.TRANSITOUS
+    private val transitous: DataUpdate = DataUpdate.TRANSITOUS
 
     @Test
     fun `the next switch is today when not passed yet, else tomorrow`() {

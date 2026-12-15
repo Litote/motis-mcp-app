@@ -24,18 +24,18 @@ data class TrainDto(
 )
 
 /** Modes of the trains (RAIL also includes the metros for MOTIS, not here: the labels of the DTOs). */
-internal val RAIL_MODE_LABELS =
+internal val RAIL_MODE_LABELS: Set<String> =
     setOf("RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
 
 /** Lines of Île-de-France with a pictogram (ui/src/shared/sncf/line-<line>.svg). */
-internal val IDF_LINE_PICTOGRAMS =
+internal val IDF_LINE_PICTOGRAMS: Set<String> =
     setOf(
         "A", "B", "C", "D", "E", "H", "J", "K", "L", "N", "P", "R", "U", "V",
         "T1", "T2", "T3a", "T3b", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11",
     )
 
 /** Agencies of the RER, Transilien and tram lines of Île-de-France: other networks have lines named "A" or "T1". */
-private val IDF_AGENCIES = Regex("""\b(RER|Transilien|SNCF|RATP)\b""", RegexOption.IGNORE_CASE)
+private val IDF_AGENCIES: Regex = Regex("""\b(RER|Transilien|SNCF|RATP)\b""", RegexOption.IGNORE_CASE)
 
 /**
  * Logos of the brands, by the start of the line name ("TGV INOUI 6633") or the agency; [lineAgency]: agency required with
@@ -43,7 +43,7 @@ private val IDF_AGENCIES = Regex("""\b(RER|Transilien|SNCF|RATP)\b""", RegexOpti
  */
 private class Brand(val logo: String, val line: Regex? = null, val lineAgency: Regex? = null, val agency: Regex? = null)
 
-private val BRANDS =
+private val BRANDS: List<Brand> =
     listOf(
         Brand("inoui", line = Regex("""^TGV\s*INOUI\b""", RegexOption.IGNORE_CASE)),
         Brand("ouigo", line = Regex("^OUIGO", RegexOption.IGNORE_CASE)),
@@ -55,12 +55,12 @@ private val BRANDS =
     )
 
 /** Line code of the SNCF regional trains of some feeds ("C17", "K14": lines of TER Hauts-de-France), shown as TER. */
-private val TER_LINE_CODE = Regex("^[A-Z]{1,2}\\d{1,3}$")
-private val REGIONAL_MODES = setOf("REGIONAL_FAST_RAIL", "REGIONAL_RAIL")
-private val LINE_AND_NUMBER = Regex("""^(.*\S)\s+(\d+)$""")
-private val MISSION_CODE = Regex("""^\p{L}{4}$""")
-private val TER_AGENCY = Regex("""^TER\b""", RegexOption.IGNORE_CASE)
-private val SNCF_AGENCY = Regex("""^SNCF\b""", RegexOption.IGNORE_CASE)
+private val TER_LINE_CODE: Regex = Regex("^[A-Z]{1,2}\\d{1,3}$")
+private val REGIONAL_MODES: Set<String> = setOf("REGIONAL_FAST_RAIL", "REGIONAL_RAIL")
+private val LINE_AND_NUMBER: Regex = Regex("""^(.*\S)\s+(\d+)$""")
+private val MISSION_CODE: Regex = Regex("""^\p{L}{4}$""")
+private val TER_AGENCY: Regex = Regex("""^TER\b""", RegexOption.IGNORE_CASE)
+private val SNCF_AGENCY: Regex = Regex("""^SNCF\b""", RegexOption.IGNORE_CASE)
 
 /**
  * A TER train: a line code of the SNCF ([TER_LINE_CODE]), or any regional train of a TER agency ("TER BreizhGo"), whose
@@ -117,7 +117,7 @@ fun trainOf(mode: String, line: String?, agency: String?, trainNumber: String?, 
 }
 
 /** Boards of the railway stations of some countries, like the ones at their stations (ui/src/boards). */
-private val COUNTRY_BOARDS =
+private val COUNTRY_BOARDS: List<Triple<String, String, String>> =
     listOf(
         Triple("sncf", "FR", "Europe/Paris"),
         Triple("db", "DE", "Europe/Berlin"),

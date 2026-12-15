@@ -7,20 +7,20 @@ import org.litote.motis.client.model.RouteInfo
 import org.litote.motis.client.model.StopTime
 
 /** Scripts of the letters of a name written in Latin letters ("Gérone", "Brux.-Midi/Brus.-Zuid"). */
-private val LATIN_SCRIPTS = setOf(Character.UnicodeScript.LATIN, Character.UnicodeScript.COMMON, Character.UnicodeScript.INHERITED)
+private val LATIN_SCRIPTS: Set<Character.UnicodeScript> = setOf(Character.UnicodeScript.LATIN, Character.UnicodeScript.COMMON, Character.UnicodeScript.INHERITED)
 
 /** Whether [this] has a letter in another script than the Latin one: "新大阪", "Αθήνα". */
 fun String.hasNonLatinLetters(): Boolean =
     codePoints().anyMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) !in LATIN_SCRIPTS }
 
 /** Languages written in another script than the Latin one (ISO 639-1): their users read the names of the feed. */
-private val NON_LATIN_LANGUAGES =
+private val NON_LATIN_LANGUAGES: Set<String> =
     setOf(
         "ja", "zh", "ko", "ru", "uk", "be", "bg", "sr", "mk", "kk", "el", "ar", "fa", "ur", "he", "yi", "th", "hi", "mr", "ne",
         "bn", "ta", "te", "ka", "hy", "km", "lo", "my", "am", "si",
     )
 
-private const val FALLBACK_LANGUAGE = "en"
+private const val FALLBACK_LANGUAGE: String = "en"
 
 /**
  * The languages to ask MOTIS again when its names are in another script than the Latin one (新大阪 of the Japanese feed,

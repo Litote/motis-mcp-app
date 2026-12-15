@@ -2,6 +2,7 @@
 
 package org.litote.motis.mcp.realtime.sncf
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
@@ -20,7 +21,7 @@ import kotlin.time.Instant
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** The real time of the trains read by a [SncfTrainReader], each part null when its feed is too old or not read. */
 internal class SncfTrainRealtime(val tripUpdates: TrainIndex?, val tracks: TrackIndex?, val alerts: SncfAlertIndex?)
@@ -55,7 +56,7 @@ class SncfTrainReader(
     /** The trains read and the times of the feeds. */
     private class Read(val trains: Map<String, Train>, val feedTimes: Map<String, Instant>)
 
-    private val trains = ConcurrentHashMap<String, Cached<Train>>()
+    private val trains: ConcurrentHashMap<String, SncfTrainReader.Cached<SncfTrainReader.Train>> = ConcurrentHashMap<String, Cached<Train>>()
 
     @Volatile
     private var feedTimes: Cached<Map<String, Instant>>? = null
@@ -179,7 +180,7 @@ class SncfTrainReader(
         val BACK_OFF: Duration = 30.seconds
 
         /** The trains read are forgotten after this many [CACHE_TTL]. */
-        private const val EVICTION = 3
+        private const val EVICTION: Int = 3
     }
 }
 

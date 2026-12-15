@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.io.encoding.Base64
 
 /** Longest client name or protocol version in a line: they are given by the client. */
-private const val CLIENT_FIELD_LENGTH = 40
+private const val CLIENT_FIELD_LENGTH: Int = 40
 
 /**
  * Line of a request for the logger `org.litote.motis.mcp.requests`, without its arguments nor any identifier of the

@@ -23,7 +23,7 @@ import java.time.temporal.ChronoUnit
 import org.litote.motis.mcp.MotisGateway
 
 /** Path of the views without an assistant: `/v/<view>?<arguments of its tool>`. */
-const val VIEWS_PATH = "/v"
+const val VIEWS_PATH: String = "/v"
 
 /**
  * Pages of the views without an assistant (`/v/departures?stop=Lyon%20Part-Dieu`): the page loads the viewer of the web
@@ -45,7 +45,7 @@ class ViewPages(
     private val publicOrigin: String? = null,
     private val clock: () -> Instant = Instant::now,
 ) {
-    private val description = DESCRIPTION + (source?.let { " ($it)" } ?: "") + "."
+    private val description: String = DESCRIPTION + (source?.let { " ($it)" } ?: "") + "."
 
     /** A view: its tool (for the web viewer), its title, what it shows (from the arguments) and its image, if any. */
     private class PageView(
@@ -177,13 +177,13 @@ class ViewPages(
 
     companion object {
         /** A minute: the time of the preview changes every 5 minutes. */
-        const val PAGE_CACHE_SECONDS = 60
+        const val PAGE_CACHE_SECONDS: Int = 60
 
-        private const val MAX_SUBJECT = 120
+        private const val MAX_SUBJECT: Int = 120
 
-        private const val DESCRIPTION = "Public transport worldwide: journeys, departure boards, real time and maps, from open data"
+        private const val DESCRIPTION: String = "Public transport worldwide: journeys, departure boards, real time and maps, from open data"
 
-        private const val DEFAULT_IMAGE_ALT = "A journey from Paris to Frankfurt: the connections, the map and the itinerary"
+        private const val DEFAULT_IMAGE_ALT: String = "A journey from Paris to Frankfurt: the connections, the map and the itinerary"
 
         private fun escape(text: String): String =
             text.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
@@ -228,9 +228,9 @@ private suspend fun respondPage(call: ApplicationCall, pages: ViewPages, head: B
         // the headers of the GET, without its body
         call.respond(
             object : OutgoingContent.NoContent() {
-                override val status = answer.status
-                override val contentType = answer.contentType
-                override val contentLength = answer.body.size.toLong()
+                override val status: HttpStatusCode = answer.status
+                override val contentType: ContentType = answer.contentType
+                override val contentLength: Long = answer.body.size.toLong()
             },
         )
     } else {

@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
 
 class PolylineCodecTest {
     // example of the Google encoded polyline algorithm documentation
-    private val encoded = "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
-    private val points = listOf(38.5 to -120.2, 40.7 to -120.95, 43.252 to -126.453)
+    private val encoded: String = "_p~iF~ps|U_ulLnnqC_mqNvxq`@"
+    private val points: List<Pair<Double, Double>> = listOf(38.5 to -120.2, 40.7 to -120.95, 43.252 to -126.453)
 
     private fun assertClose(expected: List<Pair<Double, Double>>, actual: List<Pair<Double, Double>>) {
         assertEquals(expected.size, actual.size)

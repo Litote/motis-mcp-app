@@ -17,17 +17,17 @@ import kotlin.time.Instant
 
 class FeedRefreshLambdaTest {
     /** An empty GTFS-RT feed: its header only (version "2.0", timestamp 1800000000). */
-    private val emptyFeed = byteArrayOf(0x0a, 0x0b, 0x0a, 0x03, 0x32, 0x2e, 0x30, 0x18, 0x80.toByte(), 0xa4.toByte(), 0xa7.toByte(), 0xda.toByte(), 0x06)
+    private val emptyFeed: ByteArray = byteArrayOf(0x0a, 0x0b, 0x0a, 0x03, 0x32, 0x2e, 0x30, 0x18, 0x80.toByte(), 0xa4.toByte(), 0xa7.toByte(), 0xda.toByte(), 0x06)
 
     /** A minute after the time of [emptyFeed]. */
-    private val clock =
+    private val clock: Clock =
         object : Clock {
             override fun now(): Instant = Instant.fromEpochSeconds(1_800_000_060)
         }
 
-    private val trains = InMemorySncfTrainStore()
+    private val trains: InMemorySncfTrainStore = InMemorySncfTrainStore()
 
-    private val lambda =
+    private val lambda: FeedRefreshLambda =
         FeedRefreshLambda(
             SncfFeedRefresher(
                 HttpClient(

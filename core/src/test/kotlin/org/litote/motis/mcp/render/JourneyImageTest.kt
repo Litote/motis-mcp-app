@@ -29,11 +29,11 @@ import kotlin.test.assertTrue
 
 private val AT: Instant = Instant.parse("2026-12-05T07:00:00Z")
 
-private val PARIS_EST = PlaceDto(name = "Paris Est", lat = 48.8768, lon = 2.3592, tz = "Europe/Paris", track = "3")
-private val STRASBOURG = PlaceDto(name = "Strasbourg", lat = 48.5850, lon = 7.7342, tz = "Europe/Paris", track = "1")
-private val KARLSRUHE = PlaceDto(name = "Karlsruhe Hbf", lat = 49.0094, lon = 8.4044, tz = "Europe/Berlin", track = "4")
-private val FRANKFURT = PlaceDto(name = "Frankfurt (Main) Hauptbahnhof", lat = 50.1071, lon = 8.6638, tz = "Europe/Berlin", track = "19")
-private val HOME = PlaceDto(name = "10 rue de Metz", lat = 48.8722, lon = 2.3550, tz = "Europe/Paris")
+private val PARIS_EST: PlaceDto = PlaceDto(name = "Paris Est", lat = 48.8768, lon = 2.3592, tz = "Europe/Paris", track = "3")
+private val STRASBOURG: PlaceDto = PlaceDto(name = "Strasbourg", lat = 48.5850, lon = 7.7342, tz = "Europe/Paris", track = "1")
+private val KARLSRUHE: PlaceDto = PlaceDto(name = "Karlsruhe Hbf", lat = 49.0094, lon = 8.4044, tz = "Europe/Berlin", track = "4")
+private val FRANKFURT: PlaceDto = PlaceDto(name = "Frankfurt (Main) Hauptbahnhof", lat = 50.1071, lon = 8.6638, tz = "Europe/Berlin", track = "19")
+private val HOME: PlaceDto = PlaceDto(name = "10 rue de Metz", lat = 48.8722, lon = 2.3550, tz = "Europe/Paris")
 
 private fun leg(
     mode: String,
@@ -63,7 +63,7 @@ private fun itinerary(vararg legs: LegDto) =
     )
 
 /** Itineraries from Paris to Frankfurt, as the server gives them (their trains), with the paths of their legs. */
-private val PARIS_FRANKFURT =
+private val PARIS_FRANKFURT: JourneyResult =
     JourneyResult(
         from = HOME.copy(area = "Paris"),
         to = FRANKFURT,
@@ -91,7 +91,7 @@ private val PARIS_FRANKFURT =
 
 private fun path(vararg points: Pair<Double, Double>) = Polyline(PolylineCodec.encode(points.toList(), 6), 6)
 
-private val PATHS =
+private val PATHS: LegPolylines =
     LegPolylines(
         itineraries =
             listOf(

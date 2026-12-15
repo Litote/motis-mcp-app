@@ -19,16 +19,16 @@ import org.litote.motis.mcp.MapTiles
 import java.security.MessageDigest
 
 /** MIME type of MCP Apps HTML views (ext-apps specification). */
-const val MCP_APP_MIME_TYPE = "text/html;profile=mcp-app"
+const val MCP_APP_MIME_TYPE: String = "text/html;profile=mcp-app"
 
 /** Legacy flat `_meta` key for the view URI, still read by some hosts. */
-private const val LEGACY_RESOURCE_URI_META_KEY = "ui/resourceUri"
+private const val LEGACY_RESOURCE_URI_META_KEY: String = "ui/resourceUri"
 
 /** Prefix of the URIs of the views. */
-private const val VIEW_URI_PREFIX = "ui://motis/"
+private const val VIEW_URI_PREFIX: String = "ui://motis/"
 
 /** Length of the version of a view in its URI: the start of the SHA-256 of its HTML, in hexadecimal. */
-private const val VIEW_VERSION_LENGTH = 12
+private const val VIEW_VERSION_LENGTH: Int = 12
 
 /** Who can call a tool: the model, the view, or both (default). */
 enum class ToolVisibility(val value: String) { MODEL("model"), APP("app") }

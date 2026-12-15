@@ -8,8 +8,8 @@ import kotlin.time.Instant
  * cursor tells how to merge the next pages: the format of MOTIS is only known here.
  */
 internal object StopTimesCursor {
-    private const val EARLIER = "EARLIER"
-    private const val LATER = "LATER"
+    private const val EARLIER: String = "EARLIER"
+    private const val LATER: String = "LATER"
 
     /** Cursor of the stop times until [time]. */
     fun earlier(time: Instant): String = "$EARLIER|${time.epochSeconds}"

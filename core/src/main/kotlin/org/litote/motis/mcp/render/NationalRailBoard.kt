@@ -2,8 +2,8 @@ package org.litote.motis.mcp.render
 
 import org.litote.motis.mcp.dto.StopTimeDto
 
-private const val AMBER = "#ffaa00"
-private const val DIM = "#b87a00"
+private const val AMBER: String = "#ffaa00"
+private const val DIM: String = "#b87a00"
 
 /**
  * Board of a British railway station, like the dot-matrix boards of the National Rail stations

@@ -33,7 +33,7 @@ object PolylineCodec {
     }
 
     /** Precision of [decodeMicroDegrees]. */
-    const val MICRO_DEGREES_PRECISION = 6
+    const val MICRO_DEGREES_PRECISION: Int = 6
 
     /** Calls [action] with the integer coordinates of each point of [points]. */
     private inline fun forEachPoint(points: String, action: (lat: Long, lon: Long) -> Unit) {
@@ -49,7 +49,7 @@ object PolylineCodec {
 
     /** Reads the signed values of an encoded polyline. */
     private class Reader(private val points: String) {
-        private var index = 0
+        private var index: Int = 0
 
         fun hasNext() = index < points.length
 
@@ -91,7 +91,7 @@ object PolylineCodec {
     }
 
     /** Tolerance of the paths shown on a map: below a pixel up to zoom 15, the closest zoom of the views on a path. */
-    const val MAP_TOLERANCE_METERS = 3.0
+    const val MAP_TOLERANCE_METERS: Double = 3.0
 
     /**
      * Douglas–Peucker simplification of [coordinates] (lat, lon): keeps the ends, and the points farther than
@@ -127,7 +127,7 @@ object PolylineCodec {
         return coordinates.filterIndexed { i, _ -> keep[i] }
     }
 
-    private const val EARTH_RADIUS_METERS = 6_371_000.0
+    private const val EARTH_RADIUS_METERS: Double = 6_371_000.0
 
     /** Distance from (px, py) to the segment (ax, ay)-(bx, by). */
     private fun segmentDistance(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {

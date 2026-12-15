@@ -6,16 +6,16 @@ package org.litote.motis.mastodon
  * hashtags (their word is kept: `#Lyon` → `Lyon`).
  */
 object StatusText {
-    private val BREAKS = Regex("""<br\s*/?>|</p>\s*<p[^>]*>""", RegexOption.IGNORE_CASE)
-    private val TAGS = Regex("""<[^>]*>""")
-    private val ENTITIES = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
-    private val MENTIONS = Regex("""(?<![\p{L}\p{N}_])@[\p{L}\p{N}_.-]+(?:@[\p{L}\p{N}.-]+)?""")
-    private val LINKS = Regex("""https?://\S+""")
-    private val HASHTAGS = Regex("""(?<![\p{L}\p{N}_&])#(?=[\p{L}\p{N}_])""")
-    private val SPACES = Regex("""\s+""")
-    private val NEW_LINES = Regex("""\r?\n""")
+    private val BREAKS: Regex = Regex("""<br\s*/?>|</p>\s*<p[^>]*>""", RegexOption.IGNORE_CASE)
+    private val TAGS: Regex = Regex("""<[^>]*>""")
+    private val ENTITIES: Regex = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
+    private val MENTIONS: Regex = Regex("""(?<![\p{L}\p{N}_])@[\p{L}\p{N}_.-]+(?:@[\p{L}\p{N}.-]+)?""")
+    private val LINKS: Regex = Regex("""https?://\S+""")
+    private val HASHTAGS: Regex = Regex("""(?<![\p{L}\p{N}_&])#(?=[\p{L}\p{N}_])""")
+    private val SPACES: Regex = Regex("""\s+""")
+    private val NEW_LINES: Regex = Regex("""\r?\n""")
 
-    private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
+    private val NAMED: Map<String, String> = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
 
     fun of(html: String): String {
         // the new lines of the source are spaces in HTML: only its breaks are lines

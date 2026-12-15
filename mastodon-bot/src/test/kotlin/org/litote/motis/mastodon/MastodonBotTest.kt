@@ -25,9 +25,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class MastodonBotTest {
-    private val png = byteArrayOf(1, 2, 3)
-    private val rendered = mutableListOf<String>()
-    private val fr = Lexicon.of("fr")!!
+    private val png: ByteArray = byteArrayOf(1, 2, 3)
+    private val rendered: MutableList<String> = mutableListOf()
+    private val fr: Lexicon = Lexicon.of("fr")!!
 
     private fun bot(
         mastodon: MockMastodon,

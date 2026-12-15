@@ -4,7 +4,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** Distance (m) of the stops of the same station in the other feeds: "Gare de Lyon" (IDFM) and "Paris Gare de Lyon Hall 1 - 2" (SNCF). */
-const val STATION_RADIUS = 200L
+const val STATION_RADIUS: Long = 200L
 
 /**
  * Departures (or arrivals) of a stop merged with the trains of the stops of the same station in the other feeds ([nearby]),

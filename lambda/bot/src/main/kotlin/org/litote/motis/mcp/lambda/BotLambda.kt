@@ -3,6 +3,7 @@ package org.litote.motis.mcp.lambda
 import aws.sdk.kotlin.services.ssm.SsmClient
 import aws.sdk.kotlin.services.ssm.getParameter
 import aws.smithy.kotlin.runtime.net.url.Url
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
@@ -24,13 +25,13 @@ import org.litote.motis.mcp.render.SharedImages
 import java.time.ZoneId
 import java.util.Base64
 
-private val logger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.BotLambda") }
+private val logger: KLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.BotLambda") }
 
 /** Handler of the function of the Mastodon bots (the `handler` of the Lambda, given in `_HANDLER`). */
-const val BOT_HANDLER = "bot"
+const val BOT_HANDLER: String = "bot"
 
 /** Path of the pushes of a bot: `/bot/push/<id>`, its endpoint. */
-internal const val BOT_PUSH_PATH = "/bot/push/"
+internal const val BOT_PUSH_PATH: String = "/bot/push/"
 
 /** Event of EventBridge Scheduler: the sweep of the mentions of every bot that no push brought. */
 @Serializable

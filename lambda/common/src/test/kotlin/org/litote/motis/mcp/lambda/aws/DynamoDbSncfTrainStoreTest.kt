@@ -165,6 +165,6 @@ class DynamoDbSncfTrainStoreTest {
         }
 
     private companion object {
-        const val TABLE = "sncf-trains-test"
+        const val TABLE: String = "sncf-trains-test"
     }
 }

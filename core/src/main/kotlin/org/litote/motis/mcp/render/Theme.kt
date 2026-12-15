@@ -1,7 +1,7 @@
 package org.litote.motis.mcp.render
 
 /** The secondary text of the light theme, and the badge of a line without color in both themes. */
-private const val GRAY = "#5c6370"
+private const val GRAY: String = "#5c6370"
 
 /**
  * Theme of the generic images ([DeparturesImage], [JourneyImage]), chosen by the `theme` of their URL: the colors of the
@@ -87,7 +87,7 @@ internal class Palette(
 
     private companion object {
         /** Luminance (0..255) below which a color does not stand out of the dark background. */
-        const val DARK_LUMINANCE = 70.0
-        const val PATH_LIGHTENING = 0.45
+        const val DARK_LUMINANCE: Double = 70.0
+        const val PATH_LIGHTENING: Double = 0.45
     }
 }

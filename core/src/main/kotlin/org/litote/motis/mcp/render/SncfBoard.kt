@@ -1,13 +1,14 @@
 package org.litote.motis.mcp.render
 
+import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.RAIL_MODE_LABELS
 import org.litote.motis.mcp.dto.StopTimeDto
 import java.util.concurrent.ConcurrentHashMap
 
 /** Logos of the brands and pictograms of the Île-de-France lines (ui/src/shared/sncf, copied in render/sncf). */
 internal object SncfPictograms {
-    private val NAME = Regex("[A-Za-z0-9]{1,20}")
-    private val cache = ConcurrentHashMap<String, String>()
+    private val NAME: Regex = Regex("[A-Za-z0-9]{1,20}")
+    private val cache: ConcurrentHashMap<String, String> = ConcurrentHashMap()
 
     private fun load(file: String): String? =
         cache[file] ?: SncfPictograms::class.java.getResourceAsStream("/render/sncf/$file.svg")
@@ -25,17 +26,17 @@ internal object SncfPictograms {
 private class SncfColors(val bright: String, val dark: String, val via: String, val mark: String)
 
 // mark: the translucent color of the title in the view, on the bright color
-private val DEPARTURES = SncfColors(bright = "#2b67b0", dark = "#103a78", via = "#c3cdf2", mark = "#6b9ad3")
-private val ARRIVALS = SncfColors(bright = "#24842b", dark = "#0d5f13", via = "#c9ecc4", mark = "#679f6c")
+private val DEPARTURES: SncfColors = SncfColors(bright = "#2b67b0", dark = "#103a78", via = "#c3cdf2", mark = "#6b9ad3")
+private val ARRIVALS: SncfColors = SncfColors(bright = "#24842b", dark = "#0d5f13", via = "#c9ecc4", mark = "#679f6c")
 
-private const val WHITE = "#ffffff"
-private const val YELLOW = "#fde68a"
-private const val DELAY = "#ffa24d"
-private const val CANCELLED_ROW = "#b93535"
-private const val CANCELLED_TRACK = "#ffc9c9"
+private const val WHITE: String = "#ffffff"
+private const val YELLOW: String = "#fde68a"
+private const val DELAY: String = "#ffa24d"
+private const val CANCELLED_ROW: String = "#b93535"
+private const val CANCELLED_TRACK: String = "#ffc9c9"
 
 /** The mark of a theoretical time, as in the view (ui/src/boards/sncf.ts). */
-private const val THEORETICAL = "#cdd5e0"
+private const val THEORETICAL: String = "#cdd5e0"
 
 /**
  * Sizes of a [Layout] of the SNCF board: those of the view in units of its text ([unit], the 1rem of the view), so that
@@ -50,29 +51,29 @@ private class SncfMetrics(
     val footerHeight: Double,
     val footer: Double,
 ) {
-    val padding = unit * 0.6
-    val verticalPadding = unit * 0.45
-    val gap = unit * 0.6
-    val originWidth = unit * 2.5
-    val pictogram = unit * 1.25
-    val repereWidth = unit * 4.0
-    val mainHeight = unit * 1.6
-    val time = unit * 1.15
-    val second = unit * 0.9
-    val secondHeight = second * 1.3
-    val track = unit * 1.8
-    val watermark = unit * 3.2
-    val rowHeight = verticalPadding * 2 + mainHeight + secondHeight
+    val padding: Double = unit * 0.6
+    val verticalPadding: Double = unit * 0.45
+    val gap: Double = unit * 0.6
+    val originWidth: Double = unit * 2.5
+    val pictogram: Double = unit * 1.25
+    val repereWidth: Double = unit * 4.0
+    val mainHeight: Double = unit * 1.6
+    val time: Double = unit * 1.15
+    val second: Double = unit * 0.9
+    val secondHeight: Double = second * 1.3
+    val track: Double = unit * 1.8
+    val watermark: Double = unit * 3.2
+    val rowHeight: Double = verticalPadding * 2 + mainHeight + secondHeight
 
     /**
      * Column of the title written down the right side, from its baseline: the view, narrower, lets the tracks cover it,
      * not the image, whose rows end before the legs of its letters ([Font.descent], the "p" of "Départs").
      */
-    val watermarkColumn = unit * 0.3 + watermark * 0.8
+    val watermarkColumn: Double = unit * 0.3 + watermark * 0.8
 }
 
-private val CARD = SncfMetrics(width = 1200, unit = 26.0, headerHeight = 104.0, title = 38.0, subtitle = 22.0, footerHeight = 48.0, footer = 20.0)
-private val FULL = SncfMetrics(width = 1280, unit = 20.0, headerHeight = 120.0, title = 36.0, subtitle = 22.0, footerHeight = 56.0, footer = 20.0)
+private val CARD: SncfMetrics = SncfMetrics(width = 1200, unit = 26.0, headerHeight = 104.0, title = 38.0, subtitle = 22.0, footerHeight = 48.0, footer = 20.0)
+private val FULL: SncfMetrics = SncfMetrics(width = 1280, unit = 20.0, headerHeight = 120.0, title = 36.0, subtitle = 22.0, footerHeight = 56.0, footer = 20.0)
 
 /**
  * Board of a French railway station in an image, like the boards of the SNCF stations (ui/src/boards/sncf.ts): the
@@ -81,10 +82,10 @@ private val FULL = SncfMetrics(width = 1280, unit = 20.0, headerHeight = 120.0, 
  * in a box, the title written down the right side.
  */
 internal class SncfBoard(private val image: DeparturesImage) {
-    private val result = image.result
-    private val colors = if (result.arriveBy) ARRIVALS else DEPARTURES
-    private val m = if (image.layout == Layout.CARD) CARD else FULL
-    private val tz = result.stop.tz
+    private val result: DeparturesResult = image.result
+    private val colors: SncfColors = if (result.arriveBy) ARRIVALS else DEPARTURES
+    private val m: SncfMetrics = if (image.layout == Layout.CARD) CARD else FULL
+    private val tz: String? = result.stop.tz
 
     fun svg(): Svg {
         val rows = image.rows
@@ -257,10 +258,10 @@ internal class SncfBoard(private val image: DeparturesImage) {
 
     companion object {
         /** Space above the title written down the side of the board, in units of [SncfMetrics.unit]. */
-        private const val WATERMARK_OFFSET = 0.25
+        private const val WATERMARK_OFFSET: Double = 0.25
 
         /** Height of a link preview (`og:image`), 1200×630. */
-        private const val CARD_HEIGHT = 630
+        private const val CARD_HEIGHT: Int = 630
 
         /** The departures on the board: the trains, and the trams of Île-de-France (their pictogram), as in the view. */
         fun onBoard(st: StopTimeDto): Boolean = st.mode in RAIL_MODE_LABELS || st.train?.pictogram != null

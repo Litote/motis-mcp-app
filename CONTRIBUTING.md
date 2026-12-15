@@ -42,6 +42,11 @@ compose.yaml          MCP server and web chat on localhost
 
 Follow the [official Kotlin conventions](https://kotlinlang.org/docs/coding-conventions.html).
 
+Every property (top-level, of a class or of an object) is declared with its type, e.g.
+`private val results: Map<Int, TtlCache<String, CallToolResult>> = …`, the initializer then without the type arguments
+it would repeat (`TtlCache(…)`, `mutableListOf()`). Local variables keep the inferred type. The only exception is an
+anonymous object (`object : Clock { var now … }`) whose own members are used: it has no type to declare.
+
 ## Translations
 
 The texts of the views and of the web chat are in `ui/src/shared/locales/` and `web/src/locales/`: one flat JSON

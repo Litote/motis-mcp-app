@@ -27,8 +27,8 @@ interface BotStore {
 
 /** A [BotStore] in memory: tests, and a single process (the server in Docker). Expiry is not enforced. */
 class InMemoryBotStore : BotStore {
-    private val claims = ConcurrentHashMap.newKeySet<String>()
-    private val counts = ConcurrentHashMap<String, Long>()
+    private val claims: ConcurrentHashMap.KeySetView<String, Boolean> = ConcurrentHashMap.newKeySet<String>()
+    private val counts: ConcurrentHashMap<String, Long> = ConcurrentHashMap()
 
     override suspend fun claim(key: String, ttl: Duration): Boolean = claims.add(key)
 

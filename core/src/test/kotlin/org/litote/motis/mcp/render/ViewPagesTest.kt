@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ViewPagesTest {
-    private val pages = ViewPages("Errance") { Instant.parse("2026-12-05T13:07:42Z") }
+    private val pages: ViewPages = ViewPages("Errance") { Instant.parse("2026-12-05T13:07:42Z") }
 
     private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { (name, value) -> name to listOf(value) })
 

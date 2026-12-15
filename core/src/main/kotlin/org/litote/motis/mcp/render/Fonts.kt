@@ -8,16 +8,16 @@ import java.nio.ByteBuffer
  * measured, never wider.
  */
 class Font(val data: ByteArray) {
-    private val buffer = ByteBuffer.wrap(data)
+    private val buffer: ByteBuffer = ByteBuffer.wrap(data)
     private val tables: Map<String, Int> =
         (0 until buffer.getShort(4).toUnsignedInt()).associate { index ->
             val record = 12 + 16 * index
             String(data, record, 4, Charsets.US_ASCII) to buffer.getInt(record + 8)
         }
 
-    private val unitsPerEm = buffer.getShort(table("head") + 18).toUnsignedInt()
-    private val metricsCount = buffer.getShort(table("hhea") + 34).toUnsignedInt()
-    private val advances = IntArray(metricsCount) { buffer.getShort(table("hmtx") + 4 * it).toUnsignedInt() }
+    private val unitsPerEm: Int = buffer.getShort(table("head") + 18).toUnsignedInt()
+    private val metricsCount: Int = buffer.getShort(table("hhea") + 34).toUnsignedInt()
+    private val advances: IntArray = IntArray(metricsCount) { buffer.getShort(table("hmtx") + 4 * it).toUnsignedInt() }
     private val glyphs: Map<Int, Int> = readCmap()
 
     private fun table(tag: String): Int = tables[tag] ?: error("no $tag table in the font")
@@ -104,7 +104,7 @@ class Font(val data: ByteArray) {
 
 /** The fonts of the images: Noto Sans (SIL Open Font License, see render/fonts/OFL.txt), the only family of the SVGs. */
 object Fonts {
-    const val FAMILY = "Noto Sans"
+    const val FAMILY: String = "Noto Sans"
 
     val regular: Font by lazy { Font(resource("NotoSans-Regular.ttf")) }
     val bold: Font by lazy { Font(resource("NotoSans-Bold.ttf")) }

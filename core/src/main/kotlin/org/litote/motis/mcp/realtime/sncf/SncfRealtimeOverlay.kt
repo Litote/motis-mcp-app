@@ -2,6 +2,7 @@
 
 package org.litote.motis.mcp.realtime.sncf
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Real time of the SNCF trains (TGV, Intercités, TER) from the open data of the SNCF, for their stop times without real
@@ -61,11 +62,11 @@ class SncfRealtimeOverlay(
 ) : RealtimeOverlay {
     override val source: String = "SNCF GTFS-RT"
 
-    private val tripUpdates =
+    private val tripUpdates: CachedFeed<TrainIndex> =
         CachedFeed("SNCF GTFS-RT", ttl = 1.minutes, timeout = 3.seconds, timeSource, staleFor = 2.minutes, backgroundScope = backgroundScope) {
             TrainIndex(fetch())
         }
-    private val tracks =
+    private val tracks: CachedFeed<TrackIndex> =
         CachedFeed("SNCF SIRI Lite", ttl = 3.minutes, timeout = 6.seconds, timeSource, staleFor = 7.minutes, backgroundScope = backgroundScope) {
             readSncfTracks(httpClient, tracksUrl, userAgent, ioDispatcher = ioDispatcher)
         }
@@ -94,8 +95,8 @@ class SncfRealtimeOverlay(
         }
 
     companion object {
-        const val FEED_URL = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-trip-updates"
-        const val TRACKS_URL = SNCF_FEED_BASE_URL + "sncf-siri-lite-estimated-timetable"
+        const val FEED_URL: String = SNCF_FEED_BASE_URL + "sncf-gtfs-rt-trip-updates"
+        const val TRACKS_URL: String = SNCF_FEED_BASE_URL + "sncf-siri-lite-estimated-timetable"
     }
 }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import org.litote.motis.client.client.TimetableClient
+import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.realtime.EntitySelector
 import org.litote.motis.mcp.realtime.FeedEntity
 import org.litote.motis.mcp.realtime.FeedMessage
@@ -28,13 +29,13 @@ import kotlin.time.TestTimeSource
 class SncfTrainReaderTest {
     private fun resource(path: String): ByteArray = SncfTrainReaderTest::class.java.getResource(path)!!.readBytes()
 
-    private val json = Json { ignoreUnknownKeys = true }
-    private val recordedFeed = decodeGtfsRt(resource("/realtime/sncf-trip-updates.pb"))
-    private val tracks = TrackIndex.parse(resource("/realtime/sncf-siri-et.xml").inputStream())
+    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val recordedFeed: FeedMessage = decodeGtfsRt(resource("/realtime/sncf-trip-updates.pb"))
+    private val tracks: TrackIndex = TrackIndex.parse(resource("/realtime/sncf-siri-et.xml").inputStream())
 
     /** Departures of Lyon Part Dieu recorded from Transitous: the first one is the TER 886865. */
-    private val stopTimes = json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf.json").decodeToString()).stopTimes
-    private val tracksStopTimes =
+    private val stopTimes: List<StopTime> = json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf.json").decodeToString()).stopTimes
+    private val tracksStopTimes: List<StopTime> =
         json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()).stopTimes
 
     private val clock =
@@ -44,10 +45,10 @@ class SncfTrainReaderTest {
             override fun now(): Instant = now
         }
 
-    private val trains = InMemorySncfTrainStore()
-    private val publisher = SncfTrainPublisher(trains, clock)
-    private val time = TestTimeSource()
-    private val reader = SncfTrainReader(trains, clock, time)
+    private val trains: InMemorySncfTrainStore = InMemorySncfTrainStore()
+    private val publisher: SncfTrainPublisher = SncfTrainPublisher(trains, clock)
+    private val time: TestTimeSource = TestTimeSource()
+    private val reader: SncfTrainReader = SncfTrainReader(trains, clock, time)
 
     private fun alert(text: String, vararg numbers: String) =
         GtfsAlert(

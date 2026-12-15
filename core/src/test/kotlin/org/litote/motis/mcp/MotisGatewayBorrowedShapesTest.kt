@@ -10,11 +10,11 @@ import kotlin.test.assertTrue
 class MotisGatewayBorrowedShapesTest {
     // journey of Transitous (November 2026): its TER BreizhGo from Paris Montparnasse to Versailles Chantiers is drawn
     // straight, the shape of its feed having a point per stop
-    private val plan = javaClass.getResource("/motis/plan-ter-straight.json")!!.readText()
+    private val plan: String = javaClass.getResource("/motis/plan-ter-straight.json")!!.readText()
 
     // shape of the line N, serving the same stations
-    private val routes = javaClass.getResource("/motis/routes-line-n.json")!!.readText()
-    private val query = PlanQuery(from = "48.8412,2.3209", to = "48.7955,2.1352")
+    private val routes: String = javaClass.getResource("/motis/routes-line-n.json")!!.readText()
+    private val query: PlanQuery = PlanQuery(from = "48.8412,2.3209", to = "48.7955,2.1352")
 
     private fun motis(
         routesStatus: HttpStatusCode = HttpStatusCode.OK,

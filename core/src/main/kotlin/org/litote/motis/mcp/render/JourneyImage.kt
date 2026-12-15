@@ -33,13 +33,13 @@ private class JourneyMetrics(
     val maxRows: Int,
 )
 
-private val CARD_JOURNEY =
+private val CARD_JOURNEY: JourneyMetrics =
     JourneyMetrics(
         width = 1200, padding = 48.0, title = 46.0, subtitle = 28.0, headerHeight = 160.0, rowHeight = 99.0, time = 36.0, info = 26.0,
         badge = 36.0, footer = 24.0, footerHeight = 72.0, maxRows = 4,
     )
 
-private val FULL_JOURNEY =
+private val FULL_JOURNEY: JourneyMetrics =
     JourneyMetrics(
         width = 1280, padding = 40.0, title = 38.0, subtitle = 24.0, headerHeight = 130.0, rowHeight = 84.0, time = 30.0, info = 22.0,
         badge = 30.0, footer = 20.0, footerHeight = 60.0, maxRows = 10,
@@ -47,21 +47,21 @@ private val FULL_JOURNEY =
 
 /** Sizes of the detail of an itinerary (the full image): its stops and legs, and their paths. */
 private object Detail {
-    const val GAP = 32.0
-    const val MAP_WIDTH = 440.0
-    const val MIN_HEIGHT = 360.0
-    const val STOP_HEIGHT = 44.0
-    const val LEG_HEIGHT = 64.0
-    const val WALK_HEIGHT = 36.0
-    const val TIME = 22.0
-    const val NAME = 22.0
-    const val INFO = 18.0
-    const val BADGE = 28.0
-    const val TIME_COLUMN = 92.0
+    const val GAP: Double = 32.0
+    const val MAP_WIDTH: Double = 440.0
+    const val MIN_HEIGHT: Double = 360.0
+    const val STOP_HEIGHT: Double = 44.0
+    const val LEG_HEIGHT: Double = 64.0
+    const val WALK_HEIGHT: Double = 36.0
+    const val TIME: Double = 22.0
+    const val NAME: Double = 22.0
+    const val INFO: Double = 18.0
+    const val BADGE: Double = 28.0
+    const val TIME_COLUMN: Double = 92.0
 
     /** The mark of another day ("J+1"), under the time of a stop. */
-    const val SHIFT = 14.0
-    const val LINE = 6.0
+    const val SHIFT: Double = 14.0
+    const val LINE: Double = 6.0
 }
 
 /**
@@ -96,8 +96,8 @@ sealed interface ChosenItinerary {
     }
 
     companion object {
-        private val MODE = Regex("[A-Z_]+")
-        private val RANK = Regex("[1-9][0-9]{0,2}")
+        private val MODE: Regex = Regex("[A-Z_]+")
+        private val RANK: Regex = Regex("[1-9][0-9]{0,2}")
 
         /** The itinerary named by [value], the `itinerary` of a link; null when it names none (a link edited by hand). */
         fun parse(value: String): ChosenItinerary? {
@@ -134,12 +134,12 @@ class JourneyImage(
     /** The colors of the image: the light or dark theme of the views. */
     theme: Theme = Theme.LIGHT,
 ) : SharedImage {
-    private val colors = theme.palette
-    private val m = if (layout == Layout.CARD) CARD_JOURNEY else FULL_JOURNEY
+    private val colors: Palette = theme.palette
+    private val m: JourneyMetrics = if (layout == Layout.CARD) CARD_JOURNEY else FULL_JOURNEY
 
     /** The itineraries by public transport, then the direct ones (walk, bike…), with their paths. */
-    private val transit = result.itineraries.mapIndexed { i, it -> it to polylines?.itineraries?.getOrNull(i) }
-    private val direct = result.direct.mapIndexed { i, it -> it to polylines?.direct?.getOrNull(i) }
+    private val transit: List<Pair<ItineraryDto, List<Polyline>?>> = result.itineraries.mapIndexed { i, it -> it to polylines?.itineraries?.getOrNull(i) }
+    private val direct: List<Pair<ItineraryDto, List<Polyline>?>> = result.direct.mapIndexed { i, it -> it to polylines?.direct?.getOrNull(i) }
 
     /** The itinerary chosen in the view, if in the result. */
     private val chosen: Pair<ItineraryDto, List<Polyline>?>? =
@@ -160,8 +160,8 @@ class JourneyImage(
         }
 
     /** Time zones of the origin and of the destination: of the legs for an address or a position, which have none. */
-    private val tz = originTimeZone(result)
-    private val toTz = destinationTimeZone(result)
+    private val tz: String? = originTimeZone(result)
+    private val toTz: String? = destinationTimeZone(result)
     private val zone: ZoneId = zone(tz)
 
     /** The day asked at the origin: the times of the other days are marked (+1d), as in the view. */
@@ -188,7 +188,7 @@ class JourneyImage(
             return shown.format(DateTimeFormatter.ofLocalizedPattern("MMMEd").withLocale(Locale.forLanguageTag(messages.language)))
         }
 
-    private val none get() = messages.t("itinerary.none")
+    private val none: String get() = messages.t("itinerary.none")
 
     /** The detail of the itinerary chosen in the view, else of the first one, in the full image only. */
     private val detail: Pair<ItineraryDto, List<Polyline>?>? = (chosen ?: itineraries.firstOrNull())?.takeIf { layout == Layout.FULL }
@@ -517,9 +517,9 @@ class JourneyImage(
         }
 
     companion object {
-        private const val DASH = " – "
+        private const val DASH: String = " – "
 
-        private val WORD_SEPARATOR = Regex("""[\s\-_/]+""")
+        private val WORD_SEPARATOR: Regex = Regex("""[\s\-_/]+""")
 
         /**
          * Time zone of the origin of [result]: for an address or a position (MOTIS gives a time zone to the stops only),
@@ -533,8 +533,8 @@ class JourneyImage(
             result.to.tz ?: (result.itineraries + result.direct).firstNotNullOfOrNull { itinerary -> itinerary.legs.asReversed().firstNotNullOfOrNull { it.to.tz ?: it.from.tz } }
 
         /** Size of the names of the stations on the map, and the space between two of them. */
-        private const val MAP_LABEL = 15.0
-        private const val MAP_LABEL_SPACING = 120.0
-        private const val ARROW = " → "
+        private const val MAP_LABEL: Double = 15.0
+        private const val MAP_LABEL_SPACING: Double = 120.0
+        private const val ARROW: String = " → "
     }
 }

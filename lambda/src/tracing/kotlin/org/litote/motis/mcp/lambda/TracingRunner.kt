@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 // place of the traced calls: stops, routes and rentals around it
-private const val PLACE = "Lyon Part-Dieu"
+private const val PLACE: String = "Lyon Part-Dieu"
 
 /**
  * Replays MCP requests through the Lambda handler, calling every tool against the MOTIS server, so that the

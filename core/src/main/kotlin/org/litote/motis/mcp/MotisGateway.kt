@@ -1,5 +1,6 @@
 package org.litote.motis.mcp
 
+import io.github.oshai.kotlinlogging.KLogger
 import kotlin.time.Clock
 import org.litote.motis.mcp.cache.DataUpdate
 import kotlinx.coroutines.launch
@@ -76,7 +77,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** What a [MotisToolException] is about: the HTTP status of the callers in the process (the images). */
 enum class ToolErrorKind {
@@ -118,7 +119,7 @@ class AmbiguousPlaceException(message: String, val input: String, val argument: 
 class PlaceNotFoundException(val input: String, val argument: String) : MotisToolException("No place found for \"$input\"", ToolErrorKind.NOT_FOUND)
 
 /** Id of an address or point of interest of the geocoder (OpenStreetMap), e.g. `node/26692491`: no lookup in MOTIS. */
-private val GEOCODER_ID = Regex("""(node|way|relation)/\d+""")
+private val GEOCODER_ID: Regex = Regex("""(node|way|relation)/\d+""")
 
 /** [stopId] has a known feed prefix but MOTIS does not know the stop (an id made up or out of date). */
 class UnknownStopException(val stopId: String) :
@@ -128,16 +129,16 @@ class UnknownStopException(val stopId: String) :
     )
 
 /** Radius of the area around a stop searched for the shapes of its lines, in km. */
-private const val NEARBY_SHAPES_RADIUS_KM = 0.3
+private const val NEARBY_SHAPES_RADIUS_KM: Double = 0.3
 
 /**
  * Points of the shapes kept by [MotisGateway] (8 bytes each, see [LineShape]): 64 MB, 15 to 30 large stations on rails
  * (300,000 to 600,000 points each), about 10% of the heap of a Lambda of 1024 MB (lambda/build.gradle.kts).
  */
-private const val NEARBY_SHAPES_MAX_POINTS = 8_000_000L
+private const val NEARBY_SHAPES_MAX_POINTS: Long = 8_000_000L
 
 /** Length of a degree of latitude, in km. */
-internal const val KM_PER_DEGREE = 111.32
+internal const val KM_PER_DEGREE: Double = 111.32
 
 /** Geographic bounding box. MOTIS expects `min` = south-west corner and `max` = north-east corner. */
 data class BoundingBox(val minLat: Double, val minLon: Double, val maxLat: Double, val maxLon: Double) {
@@ -224,21 +225,21 @@ class MotisGateway(
     dataUpdate: DataUpdate? = null,
     clock: Clock = Clock.System,
 ) {
-    private val client = Client(configuration)
-    private val geocodeClient = GeocodeClient(configuration)
-    private val mapClient = MapClient(configuration)
-    private val timetableClient = TimetableClient(configuration)
-    private val routingClient = RoutingClient(configuration)
+    private val client: Client = Client(configuration)
+    private val geocodeClient: GeocodeClient = GeocodeClient(configuration)
+    private val mapClient: MapClient = MapClient(configuration)
+    private val timetableClient: TimetableClient = TimetableClient(configuration)
+    private val routingClient: RoutingClient = RoutingClient(configuration)
 
     /**
      * The routing requests (`plan`, `one-to-all`) sent at once by the process: Transitous accepts 3 connections at once
      * to them by address and User-Agent, then answers 429 (nginx `limit_conn`), and 20 a minute by address (bursts of
      * 20). One left for another process on the same address.
      */
-    private val routingPermits = Semaphore(ROUTING_AT_ONCE)
+    private val routingPermits: Semaphore = Semaphore(ROUTING_AT_ONCE)
 
     /** The name of the MOTIS server in the messages: Transitous for its API, run by volunteers. */
-    private val serverName = if (MotisMcpConfig.isTransitous(configuration.baseUrl)) "Transitous" else "MOTIS"
+    private val serverName: String = if (MotisMcpConfig.isTransitous(configuration.baseUrl)) "Transitous" else "MOTIS"
 
     private data class GeocodeKey(
         val text: String,
@@ -255,7 +256,7 @@ class MotisGateway(
      * user), with a number (a house number, before or after the street) or finding an address (that of a user), nor one
      * finding nothing (a stop added since).
      */
-    private val geocodeCache =
+    private val geocodeCache: TtlCache<MotisGateway.GeocodeKey, List<Match>> =
         TtlCache<GeocodeKey, List<Match>>(
             maxSize = 1000,
             ttl = 1.hours,
@@ -278,11 +279,11 @@ class MotisGateway(
                     share = { matches -> matches.isNotEmpty() && matches.none { it.type == LocationType.ADDRESS } },
                 ),
         )
-    private val healthCache = TtlCache<Unit, HealthResponse>(maxSize = 1, ttl = 1.minutes, timeSource, name = "health")
-    private val initialCache = TtlCache<Unit, MapClient.InitialResponseBody>(maxSize = 1, ttl = 1.hours, timeSource, name = "initial")
+    private val healthCache: TtlCache<Unit, HealthResponse> = TtlCache(maxSize = 1, ttl = 1.minutes, timeSource, name = "health")
+    private val initialCache: TtlCache<Unit, MapClient.InitialResponseBody> = TtlCache(maxSize = 1, ttl = 1.hours, timeSource, name = "initial")
 
     // parts of shapes repaired already logged, by line and stops
-    private val shapeRepairsLogged = TtlCache<Triple<String?, String, String>, Unit>(maxSize = 1000, ttl = 24.hours, timeSource)
+    private val shapeRepairsLogged: TtlCache<Triple<String?, String, String>, Unit> = TtlCache(maxSize = 1000, ttl = 24.hours, timeSource)
 
     /**
      * Starts opening the connection of the [sharedCache] in the background, without waiting for it: called when a server
@@ -299,7 +300,7 @@ class MotisGateway(
      * [NEARBY_SHAPES_MAX_POINTS] points in total. Kept 6 hours: the shapes change only when MOTIS reloads its timetable,
      * and a miss downloads megabytes from MOTIS. Not cached when empty (a transient MOTIS failure).
      */
-    private val nearbyShapesCache =
+    private val nearbyShapesCache: TtlCache<MotisGateway.NearbyShapesKey, List<LineShape>> =
         TtlCache<NearbyShapesKey, List<LineShape>>(
             maxSize = 100,
             ttl = 6.hours,
@@ -311,21 +312,21 @@ class MotisGateway(
         )
 
     // route indexes are those of the timetable loaded by MOTIS: kept a short time, as they change when it is reloaded
-    private val routeDetailsCache =
+    private val routeDetailsCache: TtlCache<Pair<Long, List<String>?>, MapClient.RouteDetailsResponseBody> =
         TtlCache<Pair<Long, List<String>?>, MapClient.RouteDetailsResponseBody>(maxSize = 200, ttl = 5.minutes, timeSource, name = "routeDetails")
 
     /**
      * Lines of the railway stations by stop id and language, found by the departures tool from the next departures
      * (several MOTIS calls). Not cached when empty: a quiet period or a transient MOTIS answer would hide the tabs.
      */
-    internal val stationLines =
+    internal val stationLines: TtlCache<Pair<String, List<String>?>, List<StationLineDto>> =
         TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines", keep = { it.isNotEmpty() })
 
     /**
      * Countries of the railway stations by coordinates (the same station in two feeds); not cached when unknown (a
      * transient MOTIS failure).
      */
-    private val countryCache =
+    private val countryCache: TtlCache<Pair<Double, Double>, String> =
         TtlCache<Pair<Double, Double>, String>(
             maxSize = 1000,
             ttl = 24.hours,
@@ -876,7 +877,7 @@ class MotisGateway(
      * its page ask the same within seconds, and a journey between two cities asks 4 of them; MOTIS (Transitous) limits
      * the rate of its `plan` requests. A minute of real time at most, as the pages and images in front of CloudFront.
      */
-    private val planCache =
+    private val planCache: TtlCache<PlanQuery, RoutingClient.PlanResponseBody> =
         TtlCache<PlanQuery, RoutingClient.PlanResponseBody>(maxSize = PLAN_CACHE_SIZE, ttl = 1.minutes, timeSource, name = "plan")
 
     suspend fun plan(query: PlanQuery): RoutingClient.PlanResponseBody =
@@ -1025,43 +1026,43 @@ class MotisGateway(
 
     companion object {
         /** Routing requests sent to MOTIS at once by the process (see [routingPermits]). */
-        private const val ROUTING_AT_ONCE = 2
+        private const val ROUTING_AT_ONCE: Int = 2
 
         /** Journeys kept by the cache of [plan]: up to a few hundred KB each with their shapes. */
-        private const val PLAN_CACHE_SIZE = 50
+        private const val PLAN_CACHE_SIZE: Int = 50
 
-        const val DEFAULT_STOP_TIMES = 20
+        const val DEFAULT_STOP_TIMES: Int = 20
 
         /** Walk to the first stop and from the last stop of a journey, in minutes. */
-        const val DEFAULT_MAX_WALK_MINUTES = 25
+        const val DEFAULT_MAX_WALK_MINUTES: Int = 25
 
         /** Departures searched after the time of a journey, in seconds (the default of MOTIS), widened to get enough. */
-        const val DEFAULT_SEARCH_WINDOW_SECONDS = 900L
+        const val DEFAULT_SEARCH_WINDOW_SECONDS: Long = 900L
 
         /** Longest departure window of a journey ('until'): a whole day. */
-        const val MAX_SEARCH_WINDOW_HOURS = 24
+        const val MAX_SEARCH_WINDOW_HOURS: Int = 24
 
         /** Itineraries at most of a journey over a departure window: all the trains of a busy line in a day. */
-        const val MAX_WINDOW_ITINERARIES = 40
+        const val MAX_WINDOW_ITINERARIES: Int = 40
 
         /** Geocoding matches compared to detect an ambiguous place. */
-        private const val RESOLUTION_CANDIDATES = 5
+        private const val RESOLUTION_CANDIDATES: Int = 5
 
         /**
          * Score difference under which two matches are equally likely. MOTIS scores are negative, the best (lowest)
          * first: calibrated on Transitous, where clear matches lead by more than 1 (Avignon, Orléans by 1.2 to 1.4) and
          * homonyms by less than 0.8 (Brest, Belarus before Brest, France by 0.75 in French).
          */
-        private const val AMBIGUOUS_SCORE_GAP = 1.0
+        private const val AMBIGUOUS_SCORE_GAP: Double = 1.0
 
         /** Stops searched near a city for its railway stations: those named after it, among the other stops of that name. */
-        private const val CITY_STOP_CANDIDATES = 30
+        private const val CITY_STOP_CANDIDATES: Int = 30
 
         /**
          * Rank of the railway modes of a station, the main ones first: high speed before the other long distance
          * trains, Marseille-Saint-Charles before Marseille-Blancarde, where a few Intercités stop.
          */
-        private val RAIL_RANKS =
+        private val RAIL_RANKS: Map<Mode, Int> =
             mapOf(
                 Mode.HIGHSPEED_RAIL to 0,
                 Mode.LONG_DISTANCE to 1,
@@ -1079,25 +1080,25 @@ class MotisGateway(
          * and of the SNCB are 430 m apart. Two stations that close keep their names apart: Paris Nord and Paris-Est
          * (520 m), Lille Flandres and Lille Europe (500 m).
          */
-        private const val SAME_STATION_KM = 1.0
+        private const val SAME_STATION_KM: Double = 1.0
 
         /** Abbreviations of the names of the stations, normalized, by their word. */
-        private val STATION_ABBREVIATIONS = mapOf("st" to "saint", "ste" to "sainte", "hbf" to "hauptbahnhof", "bf" to "bahnhof")
+        private val STATION_ABBREVIATIONS: Map<String, String> = mapOf("st" to "saint", "ste" to "sainte", "hbf" to "hauptbahnhof", "bf" to "bahnhof")
 
         /**
          * A stop id given as a stop name: a feed and its id, without space ("fr-horaires-sncf_FR::LMU:…", "be-sncb_S8814001"),
          * never the name of a city.
          */
-        private val STOP_ID = Regex("""[^\s]*[_:][^\s]*""")
+        private val STOP_ID: Regex = Regex("""[^\s]*[_:][^\s]*""")
 
         /** A country or a feed after the name of a station: "Lille Flandres (FR)" of the SNCB. */
-        private val TRAILING_PARENTHESIS = Regex("""\s*\([^)]*\)\s*$""")
+        private val TRAILING_PARENTHESIS: Regex = Regex("""\s*\([^)]*\)\s*$""")
 
         /** The halls after the name of a station, normalized: "Paris Gare de Lyon Hall 1 - 2" is Paris Gare de Lyon. */
-        private val STATION_HALL = Regex("""( hall( \d+)*)+$""")
+        private val STATION_HALL: Regex = Regex("""( hall( \d+)*)+$""")
 
         /** "Gare de" before the name of a station, normalized: "Gare du Nord" is Paris Nord. */
-        private val STATION_PREFIX = Regex("^gare (de |du |des |d )?")
+        private val STATION_PREFIX: Regex = Regex("^gare (de |du |des |d )?")
 
         /**
          * Name of [station], of the city [city] (normalized), compared to the others: first the name of the station
@@ -1131,7 +1132,7 @@ class MotisGateway(
         /**
          * Stops of these modes on the map, for the stations of a city: those of the trains.
          */
-        private val CITY_STATION_MODES =
+        private val CITY_STATION_MODES: List<Mode> =
             listOf(Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
 
         /**
@@ -1146,7 +1147,7 @@ class MotisGateway(
             }
 
         /** Distance beyond which two matches are different places (closer: entrances or platforms of one place). */
-        private const val DISTINCT_PLACES_KM = 10.0
+        private const val DISTINCT_PLACES_KM: Double = 10.0
 
         private fun Match.isRivalOf(best: Match): Boolean =
             abs(score - best.score) < AMBIGUOUS_SCORE_GAP && distanceKm(lat, lon, best.lat, best.lon) > DISTINCT_PLACES_KM
@@ -1173,8 +1174,8 @@ class MotisGateway(
          * the intended place (e.g. Versailles, Kentucky for a journey from Paris): [NEAR_FACTOR] times the distance of
          * the closest candidate, at least [NEAR_MIN_KM].
          */
-        private const val NEAR_FACTOR = 5.0
-        private const val NEAR_MIN_KM = 50.0
+        private const val NEAR_FACTOR: Double = 5.0
+        private const val NEAR_MIN_KM: Double = 50.0
 
         /** The candidates not much farther from [near] than the closest one, all of them without [near]. */
         private fun List<Match>.closeTo(near: String?): List<Match> {
@@ -1188,11 +1189,11 @@ class MotisGateway(
          * Geocoding categories of the cities, towns and villages (Transitous: `place_6`, `place_capital_8`, `town`,
          * `village`), not of the points of interest (e.g. `museum_16`, `place_of_worship_16`) nor the hamlets.
          */
-        private val CITY_CATEGORY = Regex("""place_(capital_)?\d+|city|town|village""")
+        private val CITY_CATEGORY: Regex = Regex("""place_(capital_)?\d+|city|town|village""")
 
-        private val COORDINATES = Regex("""^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$""")
+        private val COORDINATES: Regex = Regex("""^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$""")
 
-        private val NAMED_COORDINATES = Regex("""^(.*\S)\s*@(.+)$""")
+        private val NAMED_COORDINATES: Regex = Regex("""^(.*\S)\s*@(.+)$""")
 
         /** The name and the coordinates of a `name@lat,lon` place, null for other text. */
         fun parseNamedCoordinates(input: String): Pair<String, Pair<Double, Double>>? =

@@ -29,10 +29,10 @@ class MockMastodon(
     private val json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true },
     private val override: (suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData?)? = null,
 ) {
-    val requests = mutableListOf<HttpRequestData>()
+    val requests: MutableList<HttpRequestData> = mutableListOf()
 
     /** The JSON bodies of the statuses posted. */
-    val posted = mutableListOf<String>()
+    val posted: MutableList<String> = mutableListOf()
 
     val config: ClientConfiguration by lazy {
         val client =
@@ -87,7 +87,7 @@ class MockMastodon(
              "locked": false, "note": "", "statuses_count": 0, "uri": "https://example.social/users/$acct"}
             """.trimIndent()
 
-        val BOT_CREDENTIALS =
+        val BOT_CREDENTIALS: String =
             account("bot", "errance", bot = true).trimEnd().removeSuffix("}") +
                 """, "role": {"id": "-99", "name": "", "color": "", "permissions": "0", "highlighted": false},
                 "source": {"fields": [], "follow_requests_count": 0, "note": "", "privacy": "public", "sensitive": false}}"""

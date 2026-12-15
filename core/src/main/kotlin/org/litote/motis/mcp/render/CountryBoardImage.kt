@@ -33,23 +33,23 @@ internal abstract class CountryBoardImage(
     rowUnits: Double,
     bandUnits: Double = 0.0,
 ) {
-    private val card = image.layout == Layout.CARD
-    protected val width = if (card) CARD_WIDTH else FULL_WIDTH
-    private val headerHeight = if (card) 104.0 else 120.0
-    private val footerHeight = if (card) 48.0 else 56.0
-    private val titleSize = if (card) 38.0 else 36.0
+    private val card: Boolean = image.layout == Layout.CARD
+    protected val width: Int = if (card) CARD_WIDTH else FULL_WIDTH
+    private val headerHeight: Double = if (card) 104.0 else 120.0
+    private val footerHeight: Double = if (card) 48.0 else 56.0
+    private val titleSize: Double = if (card) 38.0 else 36.0
 
     /** The 1rem of the view, in pixels: on a card, as big as its rows fit its height. */
     protected val u: Double =
         if (card) minOf(MAX_CARD_UNIT, (CARD_HEIGHT - headerHeight - footerHeight) / (CARD_MAX_ROWS * rowUnits + bandUnits)) else FULL_UNIT
-    protected val rowHeight = rowUnits * u
-    private val bandHeight = bandUnits * u
+    protected val rowHeight: Double = rowUnits * u
+    private val bandHeight: Double = bandUnits * u
 
     /** Space at the left and at the right of the rows. */
-    protected val side = u * 0.6
-    protected val right get() = width - side
-    protected val arriveBy = image.result.arriveBy
-    private val tz = image.result.stop.tz
+    protected val side: Double = u * 0.6
+    protected val right: Double get() = width - side
+    protected val arriveBy: Boolean = image.result.arriveBy
+    private val tz: String? = image.result.stop.tz
 
     fun svg(): Svg {
         val rows = image.rows
@@ -194,19 +194,19 @@ internal abstract class CountryBoardImage(
         rect(x, baseline - style.size * 0.3, width, maxOf(1.0, style.size * 0.07), style.fill)
 
     companion object {
-        private const val CARD_WIDTH = 1200
-        private const val FULL_WIDTH = 1280
+        private const val CARD_WIDTH: Int = 1200
+        private const val FULL_WIDTH: Int = 1280
 
         /** Height of a link preview (`og:image`), 1200×630. */
-        private const val CARD_HEIGHT = 630
+        private const val CARD_HEIGHT: Int = 630
 
         /** The 1rem of the view in the image of the whole board, and at most on a card. */
-        private const val FULL_UNIT = 20.0
-        private const val MAX_CARD_UNIT = 28.0
+        private const val FULL_UNIT: Double = 20.0
+        private const val MAX_CARD_UNIT: Double = 28.0
 
-        private const val PADDING = 24.0
-        private const val SUBTITLE = 22.0
-        private const val FOOTER = 20.0
+        private const val PADDING: Double = 24.0
+        private const val SUBTITLE: Double = 22.0
+        private const val FOOTER: Double = 20.0
 
         /** The boards drawn, by their names given by the server (DeparturesResult.board), but the SNCF one ([SncfBoard]). */
         private val BOARDS: Map<String, (DeparturesImage) -> CountryBoardImage> =

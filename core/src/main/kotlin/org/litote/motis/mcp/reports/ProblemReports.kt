@@ -1,15 +1,16 @@
 package org.litote.motis.mcp.reports
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** Marker of the log line of each report, counted by the CloudWatch metric filter of its alarm (infra/alerts.tf). */
-const val PROBLEM_REPORT_MARKER = "PROBLEM_REPORT"
+const val PROBLEM_REPORT_MARKER: String = "PROBLEM_REPORT"
 
 /**
  * A problem reported by a user from a view or the web chat. [context] is what the view or the chat showed (tool,
@@ -35,7 +36,7 @@ data class ProblemReport(
 class Screenshot(val bytes: ByteArray, val contentType: String, val extension: String) {
     companion object {
         /** Largest image kept: the views and the chat send about 300 kB at most. */
-        const val MAX_BYTES = 500_000
+        const val MAX_BYTES: Int = 500_000
 
         /** The image of [bytes], or null when they are not a JPEG, PNG or WebP. */
         fun of(bytes: ByteArray): Screenshot? {
@@ -51,7 +52,7 @@ class Screenshot(val bytes: ByteArray, val contentType: String, val extension: S
     }
 }
 
-internal val reportJson =
+internal val reportJson: Json =
     Json {
         encodeDefaults = true
         explicitNulls = false
@@ -68,7 +69,7 @@ fun ProblemReport.toJson(): String = reportJson.encodeToString(ProblemReport.ser
 
 /** The reports in the logs, one JSON line each: a server without storage (self-hosting). Their images are not kept. */
 object LogReportSink : ReportSink {
-    private val compact = Json(reportJson) { prettyPrint = false }
+    private val compact: Json = Json(reportJson) { prettyPrint = false }
 
     override suspend fun store(report: ProblemReport, screenshot: Screenshot?) {
         val kept = report.copy(screenshot = screenshot?.let { "not kept (${it.contentType}, ${it.bytes.size} bytes)" })
@@ -89,8 +90,8 @@ class ProblemReports(
     private val maxPerHour: Int = DEFAULT_MAX_PER_HOUR,
     private val clock: Clock = Clock.System,
 ) {
-    private var hour = -1L
-    private var count = 0
+    private var hour: Long = -1L
+    private var count: Int = 0
 
     @Synchronized
     private fun admit(now: Instant): Boolean {
@@ -119,6 +120,6 @@ class ProblemReports(
     }
 
     companion object {
-        const val DEFAULT_MAX_PER_HOUR = 30
+        const val DEFAULT_MAX_PER_HOUR: Int = 30
     }
 }

@@ -20,10 +20,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class BotResponderTest {
-    private val fr = Lexicon.of("fr")!!
-    private val png = byteArrayOf(1, 2, 3)
-    private val asked = mutableListOf<Pair<String, Parameters>>()
-    private val images = mutableListOf<Boolean>()
+    private val fr: Lexicon = Lexicon.of("fr")!!
+    private val png: ByteArray = byteArrayOf(1, 2, 3)
+    private val asked: MutableList<Pair<String, Parameters>> = mutableListOf()
+    private val images: MutableList<Boolean> = mutableListOf()
 
     private fun responder(answer: (String, Parameters) -> Attachment) =
         BotResponder(

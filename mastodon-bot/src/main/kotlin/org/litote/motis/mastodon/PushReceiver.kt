@@ -1,12 +1,13 @@
 package org.litote.motis.mastodon
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import org.litote.mastodon.ktor.sdk.push.VapidVerifier
 import org.litote.mastodon.ktor.sdk.push.WebPushDecryptor
 import org.litote.mastodon.ktor.sdk.push.WebPushException
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Receives the Web Push requests sent by the Mastodon server of a bot to its endpoint: checks that its server signed
@@ -16,7 +17,7 @@ class PushReceiver(
     private val config: BotConfig,
     private val bot: MastodonBot,
 ) {
-    private val verifier = VapidVerifier(config.serverKey)
+    private val verifier: VapidVerifier = VapidVerifier(config.serverKey)
     private var decryptor: WebPushDecryptor? = null
 
     private suspend fun decryptor(): WebPushDecryptor = decryptor ?: WebPushDecryptor(config.keys()).also { decryptor = it }

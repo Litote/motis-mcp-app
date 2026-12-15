@@ -2,16 +2,16 @@ package org.litote.motis.mcp.render
 
 import org.litote.motis.mcp.dto.StopTimeDto
 
-private const val GREEN = "#2f8f3a"
-private const val CREAM = "#f7f5df"
-private const val DARK = "#262626"
-private const val INK = "#111111"
-private const val WHITE = "#ffffff"
-private const val ORANGE = "#e2700c"
-private const val RED = "#d6001c"
+private const val GREEN: String = "#2f8f3a"
+private const val CREAM: String = "#f7f5df"
+private const val DARK: String = "#262626"
+private const val INK: String = "#111111"
+private const val WHITE: String = "#ffffff"
+private const val ORANGE: String = "#e2700c"
+private const val RED: String = "#d6001c"
 
 /** Operators written with their color, over the product of the train. */
-private val OPERATORS = mapOf("renfe" to "#8a1a77", "ouigo" to "#e6007e", "iryo" to "#c8102e")
+private val OPERATORS: Map<String, String> = mapOf("renfe" to "#8a1a77", "ouigo" to "#e6007e", "iryo" to "#c8102e")
 
 /**
  * Board of a Spanish railway station, like the boards of the Adif stations (ui/src/boards/adif.ts): the bilingual title
@@ -25,14 +25,14 @@ internal class AdifBoard(image: DeparturesImage) :
         rowUnits = 2.4,
         bandUnits = TITLE + LABELS,
     ) {
-    private val gap get() = u * 0.5
-    private val time get() = u * 3.4
-    private val remarksLeft get() = width - u * 0.5 - u * 6
-    private val platformCenter get() = remarksLeft - gap - u * 1.5
-    private val numberCenter get() = platformCenter - u * 1.5 - gap - u * 1.7
-    private val trainCenter get() = numberCenter - u * 1.7 - gap - u * 2.2
-    private val destinationLeft get() = time + gap
-    private val destinationRight get() = trainCenter - u * 2.2 - gap
+    private val gap: Double get() = u * 0.5
+    private val time: Double get() = u * 3.4
+    private val remarksLeft: Double get() = width - u * 0.5 - u * 6
+    private val platformCenter: Double get() = remarksLeft - gap - u * 1.5
+    private val numberCenter: Double get() = platformCenter - u * 1.5 - gap - u * 1.7
+    private val trainCenter: Double get() = numberCenter - u * 1.7 - gap - u * 2.2
+    private val destinationLeft: Double get() = time + gap
+    private val destinationRight: Double get() = trainCenter - u * 2.2 - gap
 
     /** Bilingual title and column labels, in Spanish and English as on the boards of the stations. */
     override fun SvgBuilder.band(top: Double, height: Double) {
@@ -111,7 +111,7 @@ internal class AdifBoard(image: DeparturesImage) :
 
     private companion object {
         /** Heights of the title and of the column labels, in units. */
-        const val TITLE = 1.9
-        const val LABELS = 2.0
+        const val TITLE: Double = 1.9
+        const val LABELS: Double = 2.0
     }
 }

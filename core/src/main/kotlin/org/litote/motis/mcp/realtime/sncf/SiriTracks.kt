@@ -137,9 +137,9 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
 
         /** The state of a [parse]: the journey and the call being read. */
         private class SiriParser {
-            private val journeys = mutableListOf<Pair<String, Journey>>()
+            private val journeys: MutableList<Pair<String, TrackIndex.Journey>> = mutableListOf<Pair<String, Journey>>()
             private var number: String? = null
-            private var calls = mutableListOf<Call>()
+            private var calls: MutableList<TrackIndex.Call> = mutableListOf<Call>()
             private var call: Call? = null
             private var time: Instant? = null
 

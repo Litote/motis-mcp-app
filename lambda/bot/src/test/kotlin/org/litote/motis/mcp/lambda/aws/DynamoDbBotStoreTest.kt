@@ -98,6 +98,6 @@ class DynamoDbBotStoreTest {
         }
 
     private companion object {
-        const val TABLE = "bot-state-test"
+        const val TABLE: String = "bot-state-test"
     }
 }

@@ -1,6 +1,8 @@
 package org.litote.motis.mcp.tools
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
+import java.time.format.DateTimeFormatter
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -44,21 +46,21 @@ import org.litote.motis.mcp.dto.LegPolylines
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Duration of each tool call and of its calls to the data sources, without its arguments nor its result (no personal
  * data): logged in normal operation, unlike the tool calls of [logger], to measure the latency and the caches.
  */
-private val timingLogger = KotlinLogging.logger("org.litote.motis.mcp.timing")
+private val timingLogger: KLogger = KotlinLogging.logger("org.litote.motis.mcp.timing")
 
 /**
  * The calls to each data source of a tool call ([CallStats.endpointLines]), one line by endpoint: logged in normal
  * operation like [timingLogger], for the counts and durations by endpoint of the dashboard.
  */
-private val upstreamLogger = KotlinLogging.logger("org.litote.motis.mcp.upstream")
+private val upstreamLogger: KLogger = KotlinLogging.logger("org.litote.motis.mcp.upstream")
 
-internal val dtoJson =
+internal val dtoJson: Json =
     Json {
         encodeDefaults = true
         explicitNulls = false
@@ -68,7 +70,7 @@ internal val dtoJson =
  * MOTIS modes that are not transit: street and on-demand modes, debug routes, the misspelled alias of `AERIAL_LIFT`.
  * The other modes are transit: those added by MOTIS are accepted without a change here.
  */
-private val NON_TRANSIT_MODES =
+private val NON_TRANSIT_MODES: Set<Mode> =
     setOf(
         Mode.WALK, Mode.BIKE, Mode.RENTAL, Mode.CAR, Mode.CAR_PARKING, Mode.CAR_DROPOFF, Mode.ODM, Mode.RIDE_SHARING,
         Mode.FLEX, Mode.DEBUG_BUS_ROUTE, Mode.DEBUG_RAILWAY_ROUTE, Mode.DEBUG_FERRY_ROUTE, Mode.AREAL_LIFT, Mode.UNKNOWN_,
@@ -80,7 +82,7 @@ private val TRANSIT_MODE_VALUES: List<Mode> = Mode.entries - NON_TRANSIT_MODES
 val TRANSIT_MODES: List<String> = TRANSIT_MODE_VALUES.map { it.serialName() }
 
 /** Modes of the trains: MOTIS `RAIL` also includes the metros (`SUBWAY`). */
-internal val TRAIN_MODES =
+internal val TRAIN_MODES: List<Mode> =
     listOf(Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
 
 /**
@@ -90,16 +92,16 @@ internal val TRAIN_MODES =
 class ToolOutput(val text: String, val structured: JsonObject? = null, val meta: JsonObject? = null) {
     companion object {
         /** Key of the fields of a result for the views only in its `_meta`: the views put them back in the result. */
-        const val VIEW_META = "view"
+        const val VIEW_META: String = "view"
 
         /** Key of the [VIEW_KEYS] of a result in its `_meta` (see [split]): the views put them back in the result. */
-        const val VIEW_PATCH_META = "viewPatch"
+        const val VIEW_PATCH_META: String = "viewPatch"
 
         /**
          * Fields of the results for the views only, at any depth: the trains of the departures and legs (brand, logo,
          * pictogram, from the line, the agency and the number the model has) and the board of a station.
          */
-        val VIEW_KEYS = setOf("train", "board")
+        val VIEW_KEYS: Set<String> = setOf("train", "board")
 
         /**
          * Output of [value]. [viewFields]: top-level fields of the result for the views only (bulky lists the model does
@@ -184,7 +186,7 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
             }
 
         /** An ISO instant in UTC, as MOTIS and the DTOs write them. */
-        private val UTC_INSTANT = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z""")
+        private val UTC_INSTANT: Regex = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z""")
 
         /** [structured] with the [patch] of [split] put back. */
         fun merge(structured: JsonElement, patch: JsonElement?): JsonElement =
@@ -212,11 +214,11 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
 
 /** JSON schema of the tool arguments. */
 class SchemaBuilder {
-    private val properties = mutableMapOf<String, JsonObject>()
-    private val required = mutableListOf<String>()
+    private val properties: MutableMap<String, JsonObject> = mutableMapOf()
+    private val required: MutableList<String> = mutableListOf()
 
     /** Bounds of the integer arguments: the SDK does not validate the arguments against the schema, [Args] does. */
-    val bounds = mutableMapOf<String, LongRange>()
+    val bounds: MutableMap<String, LongRange> = mutableMapOf()
 
     private fun property(name: String, type: String, description: String, required: Boolean, extra: JsonObjectBuilder.() -> Unit = {}) {
         properties[name] =
@@ -359,7 +361,7 @@ class ToolLabels(val title: String, val invoking: String, val invoked: String) {
         }
 
     private companion object {
-        const val MAX_STATUS_LENGTH = 64
+        const val MAX_STATUS_LENGTH: Int = 64
     }
 }
 
@@ -474,19 +476,19 @@ private fun ambiguousMeta(e: AmbiguousPlaceException): JsonObject =
         }
 
 /** Key of the candidates of an ambiguous place in the `_meta` of an error (see [errorMeta]). */
-const val AMBIGUOUS_META = "ambiguous"
+const val AMBIGUOUS_META: String = "ambiguous"
 
 /** Key of the place not found in the `_meta` of an error (see [errorMeta]). */
-const val NOT_FOUND_META = "notFound"
+const val NOT_FOUND_META: String = "notFound"
 
 /** Key of the server unavailable in the `_meta` of an error (see [errorMeta]). */
-const val UNAVAILABLE_META = "unavailable"
+const val UNAVAILABLE_META: String = "unavailable"
 
 /** Longest argument value, or first line of a result, in the logs. */
-private const val LOGGED_LENGTH = 100
+private const val LOGGED_LENGTH: Int = 100
 
 /** Coordinates in a text (`lat,lon`), rounded in the logs. */
-private val COORDINATES_IN_TEXT = Regex("""(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)""")
+private val COORDINATES_IN_TEXT: Regex = Regex("""(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)""")
 
 /**
  * The arguments of a tool call for the logs: the coordinates rounded to 2 decimals (about 1 km, the position of the user
@@ -508,7 +510,7 @@ internal fun roundCoordinates(text: String): String =
         "%.2f,%.2f".format(java.util.Locale.ROOT, lat.toDouble(), lon.toDouble())
     }
 
-private val TIME_FORMAT = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+private val TIME_FORMAT: DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
 
 /** `HH:mm` of an ISO instant, in the [tz] time zone of the place (UTC when unknown). */
 fun hhmm(iso: String?, tz: String?): String =

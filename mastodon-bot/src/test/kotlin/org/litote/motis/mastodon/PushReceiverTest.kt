@@ -26,8 +26,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PushReceiverTest {
-    private val server = PushSender()
-    private val endpoint = "https://bot.example.org/bot/push/test"
+    private val server: PushSender = PushSender()
+    private val endpoint: String = "https://bot.example.org/bot/push/test"
 
     private fun mastodon() =
         MockMastodon(mutableMapOf("109876" to MockMastodon.mention("109876", "Lille → Paris"))) { request ->

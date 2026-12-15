@@ -20,32 +20,32 @@ import org.litote.motis.mcp.StopTimes
 import kotlin.time.Instant
 
 /** Maximum number of stops sent to the views: the most important ones are kept. */
-const val MAX_STOPS = 400
+const val MAX_STOPS: Int = 400
 
 /** Maximum number of route polylines sent to the views, and their maximum total size. */
-const val MAX_POLYLINES = 1000
-const val MAX_POLYLINE_CHARS = 400_000
+const val MAX_POLYLINES: Int = 1000
+const val MAX_POLYLINE_CHARS: Int = 400_000
 
 /** Maximum number of (grouped) routes sent to the views. */
-const val MAX_ROUTES = 300
+const val MAX_ROUTES: Int = 300
 
 /** Maximum number of reachable places sent to the views (closest first). */
-const val MAX_REACHABLE = 3000
+const val MAX_REACHABLE: Int = 3000
 
 /** Maximum number of rental stations and vehicles sent to the views (closest to the center of the area first). */
-const val MAX_POINTS = 1000
+const val MAX_POINTS: Int = 1000
 
 /**
  * A rental "station" with more vehicles than this is an area-wide virtual station (e.g. a free-floating operator
  * reporting all its vehicles of a city in a single station located at one point), not a place to pick a vehicle: the
  * largest docking stations have about a hundred docks.
  */
-const val AREA_STATION_MIN_VEHICLES = 200
+const val AREA_STATION_MIN_VEHICLES: Int = 200
 
 fun BoundingBox.toDto(): Bbox = Bbox(minLat, minLon, maxLat, maxLon)
 
 /** GTFS colors are hexadecimal without `#`. */
-private val HEX_COLOR = Regex("^#?[0-9A-Fa-f]{6}$")
+private val HEX_COLOR: Regex = Regex("^#?[0-9A-Fa-f]{6}$")
 
 /** `#rrggbb` color of the feeds, null when missing or invalid (inserted in the style of the views). */
 fun color(value: String?): String? =
@@ -88,10 +88,10 @@ fun Match.toDto(): PlaceMatchDto =
     )
 
 /** Admin level of the country of a place. */
-private const val COUNTRY_LEVEL = 2.0
+private const val COUNTRY_LEVEL: Double = 2.0
 
 /** Admin levels of the region of a place: its region, else its county. */
-private val REGION_LEVELS = listOf(4.0, 6.0)
+private val REGION_LEVELS: List<Double> = listOf(4.0, 6.0)
 
 /**
  * Area of a match: its areas matched or by default, but the match itself. A city is its own default area ("Amsterdam"),
@@ -125,7 +125,7 @@ private fun Match.ownOrLevelArea(levels: List<Double>): String? {
 }
 
 /** Display order of the modes: trains first, then urban transit. */
-private val MODE_ORDER =
+private val MODE_ORDER: List<String> =
     listOf(
         "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "RAIL", "SUBURBAN",
         "SUBWAY", "METRO", "TRAM", "BUS", "COACH", "FERRY", "FUNICULAR", "AERIAL_LIFT", "CABLE_CAR",
@@ -134,7 +134,7 @@ private val MODE_ORDER =
 private fun modeRank(mode: String): Int = MODE_ORDER.indexOf(mode).let { if (it < 0) MODE_ORDER.size else it }
 
 /** Short name made of two UN/LOCODE station codes, e.g. "BEBMI -> FRQBM" (Eurostar): unreadable, unlike its long name. */
-private val STATION_CODES_NAME = Regex("""^[A-Z]{5}\s*(->|→|-|/)\s*[A-Z]{5}$""")
+private val STATION_CODES_NAME: Regex = Regex("""^[A-Z]{5}\s*(->|→|-|/)\s*[A-Z]{5}$""")
 
 /**
  * Displayed name of a line: the first of [names] neither blank nor made of station codes, else [longName], else the
@@ -152,7 +152,7 @@ private fun RouteInfo.names(): List<String> =
     transitRoutes.map { routeName(it.shortName, it.longName) }.filter { it.isNotBlank() }.distinct()
 
 /** Trains for MOTIS `RAIL`, which also includes the metros. */
-private val RAIL_MODES =
+private val RAIL_MODES: Set<Mode> =
     setOf(
         Mode.RAIL, Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL,
         Mode.SUBURBAN, Mode.SUBWAY, Mode.METRO,
@@ -305,7 +305,7 @@ fun MapClient.RouteDetailsResponseBody.toAreaResult(title: String): AreaResult {
 }
 
 /** Trains, without the metros. */
-internal val TRAINS =
+internal val TRAINS: Set<Mode> =
     setOf(Mode.RAIL, Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL, Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN)
 
 /**
@@ -334,7 +334,7 @@ private fun StopTime.endsHere(): Boolean = nextStops?.let { stops -> stops.isNot
 private fun tripNumber(tripShortName: String?): String? =
     tripShortName?.trim()?.takeIf { it.isNotEmpty() && '~' !in it && it.length <= MAX_TRIP_NUMBER }
 
-private const val MAX_TRIP_NUMBER = 20
+private const val MAX_TRIP_NUMBER: Int = 20
 
 /** [realTimeSource]: source of the real time when it is not MOTIS, see [org.litote.motis.mcp.realtime.RealtimeOverlay]. */
 fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeDto {
@@ -491,7 +491,7 @@ fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
 }
 
 /** Distance within which two places of the same name and category are one (the ticket machines of a station). */
-private const val SAME_PLACE_KM = 0.1
+private const val SAME_PLACE_KM: Double = 0.1
 
 /**
  * The matches without the places (not the stops) repeating a better one: same name, type and category, within
@@ -519,11 +519,11 @@ private fun decimal(value: Double): String =
  * Station names that are internal ids or notes of the provider, not names: the parking spots of Dott ("id_47388") and
  * of Lime ("updated", "Audit Feb 26", "August 1.9k missing pins", "feb' 4 routific 2", "name 12"...) in Paris.
  */
-private val RAW_STATION_NAMES =
+private val RAW_STATION_NAMES: List<Regex> =
     listOf("^id_", "^updated$", "^(new |add )?name \\d+$", "^pp[ _]", "^like scooters").map { Regex(it, RegexOption.IGNORE_CASE) }
 
 /** Words of the internal notes of Lime used as station names, anywhere in the name. */
-private val RAW_STATION_NAME_WORDS =
+private val RAW_STATION_NAME_WORDS: List<String> =
     listOf("audit", "routific", "automated report", "missing pins", "merged lat", "settings update", "emilia", "suggested adds")
 
 /** The station name [name] is an internal id or note of the provider (see [RAW_STATION_NAMES]). */
@@ -531,7 +531,7 @@ internal fun isRawStationName(name: String): Boolean =
     RAW_STATION_NAMES.any { it.containsMatchIn(name) } || RAW_STATION_NAME_WORDS.any { name.contains(it, ignoreCase = true) }
 
 /** Tag of the internal category of a parking spot before its address, in the names of Lime: "*MAIRIE* - 4 RUE BALARD". */
-private val STATION_NAME_TAG = Regex("^\\*[^*]+\\*\\s*-\\s*")
+private val STATION_NAME_TAG: Regex = Regex("^\\*[^*]+\\*\\s*-\\s*")
 
 /**
  * With [dropEmptyProviders], the providers without station nor vehicle in the area are dropped: MOTIS returns some

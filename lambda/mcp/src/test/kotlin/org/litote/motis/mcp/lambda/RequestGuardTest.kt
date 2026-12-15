@@ -14,8 +14,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RequestGuardTest {
-    private var now = 1_000_000_040_000L // 20 s after the start of a minute
-    private val logs = mutableListOf<String>()
+    private var now: Long = 1_000_000_040_000L // 20 s after the start of a minute
+    private val logs: MutableList<String> = mutableListOf()
 
     private fun guard(secret: String? = "s3cret", limit: Int = 2) = RequestGuard(secret, limit, { now }, { logs += it })
 

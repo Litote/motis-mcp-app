@@ -66,6 +66,6 @@ class DynamoDbCityStationsStoreTest {
         }
 
     private companion object {
-        const val TABLE = "city-stations-test"
+        const val TABLE: String = "city-stations-test"
     }
 }

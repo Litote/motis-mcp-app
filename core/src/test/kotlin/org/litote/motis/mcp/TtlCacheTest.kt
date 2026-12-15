@@ -21,15 +21,15 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TestTimeSource
 
 class TtlCacheTest {
-    private val time = TestTimeSource()
-    private var loads = 0
+    private val time: TestTimeSource = TestTimeSource()
+    private var loads: Int = 0
 
     private suspend fun TtlCache<String, String>.get(key: String): String = getOrPut(key) { "$key${++loads}" }
 
-    private val shared = InMemorySharedCache()
+    private val shared: InMemorySharedCache = InMemorySharedCache()
 
     /** Lifetime of the values written to [shared]. */
-    private var sharedTtl = 7.days
+    private var sharedTtl: Duration = 7.days
 
     /** A cache of an instance, its second level in [shared]: keys starting with `private` not shared, values with `x` not written. */
     private fun sharedCache(cache: SharedCache = shared) =

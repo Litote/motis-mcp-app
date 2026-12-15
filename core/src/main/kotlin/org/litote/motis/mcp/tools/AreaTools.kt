@@ -1,6 +1,7 @@
 package org.litote.motis.mcp.tools
 
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import kotlinx.serialization.json.JsonObject
 import org.litote.motis.mcp.BoundingBox
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisToolException
@@ -24,8 +25,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlin.math.roundToInt
 
-private const val DEFAULT_RADIUS_KM = 1.5
-private const val MAX_RADIUS_KM = 50.0
+private const val DEFAULT_RADIUS_KM: Double = 1.5
+private const val MAX_RADIUS_KM: Double = 50.0
 
 /** Area given either by a place and a radius, or by explicit bounds. */
 internal suspend fun Args.area(gateway: MotisGateway): Pair<String, BoundingBox> {
@@ -171,13 +172,13 @@ fun Server.addAreaTools(gateway: MotisGateway, views: AppViews) {
 }
 
 /** The stops reached, with their coordinates, are for the map: the summary tells them to the model. */
-private val REACHABILITY_VIEW_FIELDS = setOf("places")
+private val REACHABILITY_VIEW_FIELDS: Set<String> = setOf("places")
 
 /** The shapes of the routes and the coordinates of the stops of an area are for the map only. */
-private val AREA_VIEW_FIELDS = setOf("polylines", "stops")
+private val AREA_VIEW_FIELDS: Set<String> = setOf("polylines", "stops")
 
 /** The model keeps the names, ids and modes of the stops of an area (stopId for departures): see [output]. */
-private val AREA_MODEL_FIELDS =
+private val AREA_MODEL_FIELDS: Map<String, JsonObject> =
     mapOf(
         "stops" to
             buildJsonObject {

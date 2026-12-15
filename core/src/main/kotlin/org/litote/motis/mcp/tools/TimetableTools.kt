@@ -38,7 +38,7 @@ import org.litote.motis.mcp.dto.withNearbyTrains
 import org.litote.motis.mcp.dto.withRealTimeOf
 import kotlin.time.Instant
 
-private val RAIL_LABELS = TRAIN_MODES.map { it.label() } + Mode.RAIL.label()
+private val RAIL_LABELS: List<String> = TRAIN_MODES.map { it.label() } + Mode.RAIL.label()
 
 internal fun DeparturesResult.summary(via: String? = null): String =
     buildString {
@@ -118,7 +118,7 @@ internal fun PlaceDto.tripStopLine(realTime: Boolean): String {
  * Families of the lines of a station, each probed with its next stop times (MOTIS has no list of the lines of a stop): the
  * long-distance trains, the other trains, metros, trams, buses.
  */
-private val STATION_FAMILIES =
+private val STATION_FAMILIES: List<List<Mode>> =
     listOf(
         listOf(Mode.HIGHSPEED_RAIL, Mode.LONG_DISTANCE, Mode.NIGHT_RAIL),
         listOf(Mode.REGIONAL_FAST_RAIL, Mode.REGIONAL_RAIL, Mode.SUBURBAN),
@@ -128,26 +128,26 @@ private val STATION_FAMILIES =
     )
 
 /** Stop times probed per family: enough to find the lines of a big station, without the next stops of the trips. */
-private const val STATION_PROBE = 40
+private const val STATION_PROBE: Int = 40
 
 /** Pages of MOTIS read to find [n] stop times of the requested lines, or through the requested station. */
-private const val LINE_PAGES = 4
+private const val LINE_PAGES: Int = 4
 
 /** Destinations and lines listed when none matches the request (see [DeparturesResult.unmatched]). */
-private const val UNMATCHED_NAMES = 15
+private const val UNMATCHED_NAMES: Int = 15
 
 /** Departures (or arrivals) asked by the arguments of the departures tool. */
 private class DeparturesRequest(private val gateway: MotisGateway, private val args: Args) {
-    private val language = args.stringList("language")
-    private val arriveBy = args.boolean("arriveBy") ?: false
-    private val n = args.int("count") ?: MotisGateway.DEFAULT_STOP_TIMES
-    private val modes = args.modes("modes")
-    private val station = args.boolean("station") ?: false
-    private val lines = args.stringList("lines")?.toSet()
-    private val via = args.string("via")?.takeIf { it.isNotBlank() }
-    private val names = LocalizedNames.of(language)
-    private val pageCursor = args.string("pageCursor")
-    private val earlier = pageCursor?.let(StopTimesCursor::isEarlier) == true
+    private val language: List<String>? = args.stringList("language")
+    private val arriveBy: Boolean = args.boolean("arriveBy") ?: false
+    private val n: Int = args.int("count") ?: MotisGateway.DEFAULT_STOP_TIMES
+    private val modes: List<Mode>? = args.modes("modes")
+    private val station: Boolean = args.boolean("station") ?: false
+    private val lines: Set<String>? = args.stringList("lines")?.toSet()
+    private val via: String? = args.string("via")?.takeIf { it.isNotBlank() }
+    private val names: LocalizedNames? = LocalizedNames.of(language)
+    private val pageCursor: String? = args.string("pageCursor")
+    private val earlier: Boolean = pageCursor?.let(StopTimesCursor::isEarlier) == true
 
     suspend fun departures(): DeparturesResult {
         val stopId = args.string("stopId")

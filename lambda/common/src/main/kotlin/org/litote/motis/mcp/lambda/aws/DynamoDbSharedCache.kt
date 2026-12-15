@@ -5,6 +5,7 @@ import aws.sdk.kotlin.services.dynamodb.getItem
 import aws.sdk.kotlin.services.dynamodb.model.AttributeValue
 import aws.sdk.kotlin.services.dynamodb.putItem
 import aws.smithy.kotlin.runtime.net.url.Url
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
@@ -22,7 +23,7 @@ import org.litote.motis.mcp.cache.SHARED_CACHE_SCOPE
 import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.cache.SharedValue
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /**
  * Shared cache in the DynamoDB table [table] (partition key `k`, string; TTL attribute `expiresAt`): items
@@ -47,10 +48,10 @@ class DynamoDbSharedCache(
     private val scope: CoroutineScope = SHARED_CACHE_SCOPE,
     private val maxInFlight: Int = MAX_IN_FLIGHT,
 ) : SharedCache {
-    private val inFlight = AtomicInteger()
+    private val inFlight: AtomicInteger = AtomicInteger()
 
     /** Whether a failure was already logged as a warning: the next ones in debug. */
-    private val failureLogged = AtomicBoolean()
+    private val failureLogged: AtomicBoolean = AtomicBoolean()
 
     /** The result of [request], run in [scope] and waited for at most [bound], null beyond it or when too many run. */
     private suspend fun <R> bounded(bound: Duration, request: suspend () -> R): R? {
@@ -142,9 +143,9 @@ class DynamoDbSharedCache(
             .joinToString("") { "%02x".format(it) }
 
     companion object {
-        private const val K = "k"
-        private const val V = "v"
-        private const val EXPIRES_AT = "expiresAt"
+        private const val K: String = "k"
+        private const val V: String = "v"
+        private const val EXPIRES_AT: String = "expiresAt"
 
         /** Bound of a read, in the region: about 10 ms when warm, beyond it the data source is called instead. */
         val READ_TIMEOUT: Duration = 150.milliseconds

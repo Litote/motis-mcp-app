@@ -7,23 +7,23 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class MainLineStationsTest {
-    private val paris = Coordinates(48.853, 2.348)
-    private val nantesCenter = Coordinates(47.218, -1.554)
+    private val paris: Coordinates = Coordinates(48.853, 2.348)
+    private val nantesCenter: Coordinates = Coordinates(47.218, -1.554)
 
     private fun place(name: String, lat: Double, lon: Double, stopId: String? = null) = PlaceDto(name, lat, lon, stopId)
 
     private fun leg(mode: String, from: PlaceDto, to: PlaceDto, start: String, end: String, tripId: String? = null) =
         LegDto(mode, from, to, start, end, start, end, 60, realTime = false, tripId = tripId, polyline = Polyline(""))
 
-    private val center = place("START", paris.lat, paris.lon)
-    private val cite = place("Cité", 48.855, 2.347, "m4-cite")
-    private val saintMichel = place("Saint-Michel", 48.853, 2.344, "m4-stmichel")
-    private val metroMontparnasse = place("Gare Montparnasse", 48.843, 2.322, "m4-montparnasse")
-    private val montparnasse = place("Paris Montparnasse", 48.841, 2.320, "montparnasse")
-    private val leMans = place("Le Mans", 47.995, 0.192, "le-mans")
-    private val nantes = place("Nantes", 47.217, -1.542, "nantes")
-    private val busStop = place("Sophie Trébuchet", 47.219, -1.550, "bus-1")
-    private val end = place("END", nantesCenter.lat, nantesCenter.lon)
+    private val center: PlaceDto = place("START", paris.lat, paris.lon)
+    private val cite: PlaceDto = place("Cité", 48.855, 2.347, "m4-cite")
+    private val saintMichel: PlaceDto = place("Saint-Michel", 48.853, 2.344, "m4-stmichel")
+    private val metroMontparnasse: PlaceDto = place("Gare Montparnasse", 48.843, 2.322, "m4-montparnasse")
+    private val montparnasse: PlaceDto = place("Paris Montparnasse", 48.841, 2.320, "montparnasse")
+    private val leMans: PlaceDto = place("Le Mans", 47.995, 0.192, "le-mans")
+    private val nantes: PlaceDto = place("Nantes", 47.217, -1.542, "nantes")
+    private val busStop: PlaceDto = place("Sophie Trébuchet", 47.219, -1.550, "bus-1")
+    private val end: PlaceDto = place("END", nantesCenter.lat, nantesCenter.lon)
 
     /** Center of Paris, metro, TGV, bus, center of Nantes. */
     private fun throughMontparnasse(metroFrom: PlaceDto, start: String) =
@@ -43,7 +43,7 @@ class MainLineStationsTest {
         )
 
     /** TGV to Le Mans, then a regional train to Nantes. */
-    private val throughLeMans =
+    private val throughLeMans: ItineraryDto =
         ItineraryDto(
             "2026-11-04T08:40:00Z",
             "2026-11-04T11:10:00Z",
@@ -58,7 +58,7 @@ class MainLineStationsTest {
             ),
         )
 
-    private val local =
+    private val local: ItineraryDto =
         ItineraryDto(
             "2026-11-04T07:00:00Z",
             "2026-11-04T07:30:00Z",

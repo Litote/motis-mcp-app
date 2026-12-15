@@ -51,11 +51,11 @@ class DynamoDbCityStationsStore(
     private fun Map<String, AttributeValue>.stopIds(name: String): List<String> = get(name)?.asL()?.map { it.asS() }.orEmpty()
 
     companion object {
-        private const val PAIR = "pair"
-        private const val FROM = "from"
-        private const val TO = "to"
-        private const val DISCOVERED_AT = "discoveredAt"
-        private const val EXPIRES_AT = "expiresAt"
+        private const val PAIR: String = "pair"
+        private const val FROM: String = "from"
+        private const val TO: String = "to"
+        private const val DISCOVERED_AT: String = "discoveredAt"
+        private const val EXPIRES_AT: String = "expiresAt"
 
         /**
          * Client of the AWS [region], with the default credentials (environment variables on Lambda, else profile).

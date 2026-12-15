@@ -73,10 +73,10 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
      */
     private class LineItems {
         var arrival: Boolean? = null
-        var kindLines = 0
-        val whens = mutableListOf<String>()
-        val entries = mutableListOf<Pair<String, String?>>()
-        var filters = Filters()
+        var kindLines: Int = 0
+        val whens: MutableList<String> = mutableListOf()
+        val entries: MutableList<Pair<String, String?>> = mutableListOf()
+        var filters: QueryParser.Filters = Filters()
     }
 
     /** Reads a [line] of a request on several lines into these items. */
@@ -590,54 +590,54 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
     companion object {
         /** Ways of cutting a text into an origin and a destination, tried in turn. */
-        const val MAX_ROUTES = 3
+        const val MAX_ROUTES: Int = 3
 
         /** The flag of the short syntax at the end of the folded text: `,A` (arrivals) or `,D` (departures). */
-        private val FLAG = Regex("""[,、،]\s*([adаα])\s*[.!?。？！]?$""")
+        private val FLAG: Regex = Regex("""[,、،]\s*([adаα])\s*[.!?。？！]?$""")
 
         /**
          * The `,T` of a reply without image (Latin, or the Cyrillic or Greek letter of the same look): at the end of a line,
          * before its final punctuation, or before another flag (`Châtelet,T,D`); not `Lille, Tours`.
          */
-        private val TEXT_FLAG = Regex("""\s*[,、،]\s*[tTтТτΤ]\s*(?=[,、،]|(?:[.!?。？！]?\s*$))""", RegexOption.MULTILINE)
+        private val TEXT_FLAG: Regex = Regex("""\s*[,、،]\s*[tTтТτΤ]\s*(?=[,、،]|(?:[.!?。？！]?\s*$))""", RegexOption.MULTILINE)
 
         /** The commands of the images of the replies to an account (see [images]), folded. */
-        private val TEXT_COMMANDS = setOf("/texte", "/text")
-        private val IMAGE_COMMANDS = setOf("/image", "/images")
+        private val TEXT_COMMANDS: Set<String> = setOf("/texte", "/text")
+        private val IMAGE_COMMANDS: Set<String> = setOf("/image", "/images")
 
         /** "A" or "D" after a day or an hour on its own line: "demain 18h A", "18h,A". */
-        private val TRAILING_FLAG = Regex("""(?:^|[\s,、،])([adаα])$""")
+        private val TRAILING_FLAG: Regex = Regex("""(?:^|[\s,、،])([adаα])$""")
 
         /**
          * The flag of the short syntax followed by filters, at the end of the folded text: `,D 4>Gare du Nord`, `,D 4`,
          * `,A>Paris`; the letter right after the comma (`Lille, à Paris` is a journey).
          */
-        private val FILTER_FLAG = Regex("""[,、،]([adаα])(?=[\s>→])\s*(?<line>[^>→]*?)\s*(?:[>→]\s*(?<via>.*?))?\s*[.!?。？！]?$""")
+        private val FILTER_FLAG: Regex = Regex("""[,、،]([adаα])(?=[\s>→])\s*(?<line>[^>→]*?)\s*(?:[>→]\s*(?<via>.*?))?\s*[.!?。？！]?$""")
 
         /** An arrow at the start of a line of a request on several lines: the place where the departures go. */
-        private val ARROW_START = Regex("""^\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
+        private val ARROW_START: Regex = Regex("""^\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
 
-        private val SPACES = Regex("""\s+""")
+        private val SPACES: Regex = Regex("""\s+""")
 
         /** The command of the stops of a train by its number (see [train]), folded. */
-        private val TRAIN_COMMANDS = setOf("/train")
+        private val TRAIN_COMMANDS: Set<String> = setOf("/train")
 
         /** The mission code of a RER or Transilien train, as written: four capital letters (`JUJU`). */
-        private val MISSION_CODE = Regex("""\p{Lu}{4}""")
+        private val MISSION_CODE: Regex = Regex("""\p{Lu}{4}""")
 
         /** The A of ",A": Latin, or the Cyrillic or Greek letter of the same look, typed without changing keyboard. */
-        private val ARRIVAL_FLAG = setOf("a", "а", "α")
+        private val ARRIVAL_FLAG: Set<String> = setOf("a", "а", "α")
 
         /** The points between the two places of a journey: the one of the Latin keyboards, those of Chinese and Japanese. */
-        private val POINTS = setOf('.', '。', '．')
+        private val POINTS: Set<Char> = setOf('.', '。', '．')
 
         /** Abbreviations ending with a point in the names of places (folded): not a cut of a journey first. */
-        private val ABBREVIATIONS = listOf("st", "ste", "sta", "sto", "mt", "ft", "dr", "hl", "kl")
+        private val ABBREVIATIONS: List<String> = listOf("st", "ste", "sta", "sto", "mt", "ft", "dr", "hl", "kl")
 
-        private val ARROW = Regex("""\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
-        private val ISO_DATE = Regex("""(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)""")
+        private val ARROW: Regex = Regex("""\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
+        private val ISO_DATE: Regex = Regex("""(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)""")
         /** Punctuation around a query or a place: question marks, quotes, commas. */
-        private val PUNCTUATION = Regex("""(?:^[\s,;:!?.«»"“”'…\-–—，、。？！；：「」『』（）؟،؛]+)|(?:[\s,;:!?.«»"“”…\-–—，、。？！；：「」『』（）؟،؛]+$)""")
+        private val PUNCTUATION: Regex = Regex("""(?:^[\s,;:!?.«»"“”'…\-–—，、。？！；：「」『』（）؟،؛]+)|(?:[\s,;:!?.«»"“”…\-–—，、。？！；：「」『』（）؟،؛]+$)""")
 
         internal fun trimPunctuation(text: String): String = text.replace(PUNCTUATION, "")
 
@@ -663,6 +663,6 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             return if (decomposed.length == 1 || marks) base.lowercaseChar() else lower
         }
 
-        private val KANA = setOf(Character.UnicodeBlock.HIRAGANA, Character.UnicodeBlock.KATAKANA)
+        private val KANA: Set<Character.UnicodeBlock> = setOf(Character.UnicodeBlock.HIRAGANA, Character.UnicodeBlock.KATAKANA)
     }
 }

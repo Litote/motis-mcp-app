@@ -1,5 +1,6 @@
 package org.litote.motis.mcp.render
 
+import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
@@ -15,10 +16,10 @@ import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandle
 import java.nio.file.Path
 
-private val logger = KotlinLogging.logger {}
+private val logger: KLogger = KotlinLogging.logger {}
 
 /** Path of the resvg library (`libresvg.so`); by default it is searched by name (`LD_LIBRARY_PATH`, e.g. the `lib/` of a Lambda). */
-const val RESVG_LIBRARY_ENV = "MOTIS_RESVG_LIBRARY"
+const val RESVG_LIBRARY_ENV: String = "MOTIS_RESVG_LIBRARY"
 
 /** The rendering of an SVG failed (an SVG resvg cannot parse: a bug of the layout). */
 class RenderException(message: String) : RuntimeException(message)
@@ -33,18 +34,18 @@ class RenderException(message: String) : RuntimeException(message)
  * Created once per process; the options are only read by the renderings, which can run concurrently.
  */
 class Resvg private constructor(private val lookup: SymbolLookup) {
-    private val linker = Linker.nativeLinker()
+    private val linker: Linker = Linker.nativeLinker()
 
     private fun function(name: String, descriptor: FunctionDescriptor): MethodHandle =
         linker.downcallHandle(lookup.find(name).orElseThrow { IllegalStateException("$name not found in the resvg library") }, descriptor)
 
-    private val optionsCreate = function("resvg_options_create", FunctionDescriptor.of(ADDRESS))
-    private val loadFontData = function("resvg_options_load_font_data", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_LONG))
-    private val setFontFamily = function("resvg_options_set_font_family", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
-    private val setSansSerifFamily = function("resvg_options_set_sans_serif_family", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
-    private val parseTree = function("resvg_parse_tree_from_data", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS))
-    private val treeDestroy = function("resvg_tree_destroy", FunctionDescriptor.ofVoid(ADDRESS))
-    private val render = function("resvg_render", FunctionDescriptor.ofVoid(ADDRESS, TRANSFORM, JAVA_INT, JAVA_INT, ADDRESS))
+    private val optionsCreate: MethodHandle = function("resvg_options_create", FunctionDescriptor.of(ADDRESS))
+    private val loadFontData: MethodHandle = function("resvg_options_load_font_data", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_LONG))
+    private val setFontFamily: MethodHandle = function("resvg_options_set_font_family", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
+    private val setSansSerifFamily: MethodHandle = function("resvg_options_set_sans_serif_family", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
+    private val parseTree: MethodHandle = function("resvg_parse_tree_from_data", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS))
+    private val treeDestroy: MethodHandle = function("resvg_tree_destroy", FunctionDescriptor.ofVoid(ADDRESS))
+    private val render: MethodHandle = function("resvg_render", FunctionDescriptor.ofVoid(ADDRESS, TRANSFORM, JAVA_INT, JAVA_INT, ADDRESS))
 
     // never freed: the options (and their fonts) live as long as the process
     private val options: MemorySegment =
@@ -86,7 +87,7 @@ class Resvg private constructor(private val lookup: SymbolLookup) {
     companion object {
         /** `resvg_transform`: the matrix a, b, c, d, e, f of six floats, passed by value. */
         private val TRANSFORM: MemoryLayout = MemoryLayout.structLayout(*Array(6) { JAVA_FLOAT })
-        private val IDENTITY = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f)
+        private val IDENTITY: FloatArray = floatArrayOf(1f, 0f, 0f, 1f, 0f, 0f)
 
         /**
          * The resvg library of [path] (else `libresvg.so` searched by name), or null when it cannot be loaded: the
