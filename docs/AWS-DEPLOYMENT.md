@@ -93,6 +93,7 @@ GitHub configuration:
 | variable (optional)          | `RATE_LIMIT_PER_MINUTE`                         | tool calls a minute of a client, default 100, `0`: no limit, see [Abuse protection](#abuse-protection) |
 | variable (optional)          | `WEB_ME_LINKS`                                  | profiles of the instance linked with `rel="me"` from the web chat (verified link of a Mastodon profile), e.g. `https://mastodon.social/@errance` |
 | variable (optional)          | `MASTODON_BOTS`                                 | JSON list of the ids of the Mastodon bots, e.g. `["errance"]`, default none, see [MASTODON-BOT.md](MASTODON-BOT.md#adding-a-bot) |
+| variable (optional)          | `MASTODON_BOT_REQUESTS_PER_HOUR`                | answers of a Mastodon bot to an account in an hour, default 30, see [MASTODON-BOT.md](MASTODON-BOT.md#asking) |
 | environment                  | `production`                                    | deployment branch policy: `main` only                |
 
 The endpoint uses the **stateless** Streamable HTTP mode: successive requests of a client may reach different Lambda

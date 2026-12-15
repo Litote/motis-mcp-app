@@ -281,6 +281,8 @@ jobs:
           TF_VAR_rate_limit_per_minute: ${{ vars.RATE_LIMIT_PER_MINUTE || 100 }}
           # JSON list of the ids of the Mastodon bots, e.g. ["errance"], each enrolled (docs/MASTODON-BOT.md); empty: no bot
           TF_VAR_mastodon_bots: ${{ vars.MASTODON_BOTS || '[]' }}
+          # answers of a Mastodon bot to an account in an hour (docs/MASTODON-BOT.md)
+          TF_VAR_mastodon_bot_requests_per_hour: ${{ vars.MASTODON_BOT_REQUESTS_PER_HOUR || 30 }}
         # read-only role: no state lock. The plan is shown in the summary of the run, to review the infra changes
         # there rather than in the logs (the sensitive values are redacted by Terraform)
         run: |

@@ -276,7 +276,7 @@ class MastodonBot(
 
     companion object {
         /** Answers to an account in an hour, by default. */
-        const val REQUESTS_PER_HOUR = 5
+        const val REQUESTS_PER_HOUR = 30
 
         /** Images in [IMAGE_WINDOW], by default: under the 30 media uploads in 30 minutes of a Mastodon server. */
         const val IMAGES_PER_WINDOW = 25

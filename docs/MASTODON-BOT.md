@@ -72,7 +72,8 @@ The bot ignores:
 - the notifications that are not mentions.
 
 Two limits, set in `terraform.tfvars`:
-- **By account**: `mastodon_bot_requests_per_hour` answers an hour (5 by default). The next request gets a notice, and
+- **By account**: `mastodon_bot_requests_per_hour` answers an hour (30 by default, GitHub variable
+  `MASTODON_BOT_REQUESTS_PER_HOUR` for the deploys of the CI). The next request gets a notice, and
   the ones after it are ignored until the next hour. Nobody can call the tools, and Transitous behind them, in a loop
   through the bot.
 - **By bot**: `mastodon_bot_images_per_30_minutes` images in 30 minutes (25 by default), all replies together. Beyond
