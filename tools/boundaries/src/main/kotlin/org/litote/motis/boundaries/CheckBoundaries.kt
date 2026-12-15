@@ -155,31 +155,34 @@ private class Plan(plan: JsonObject) {
     }
 }
 
-/** Checks the inline policy of [change], of [role] with a boundary, against it. */
-private fun checkPolicy(change: JsonObject, role: JsonObject, readBoundary: (String) -> JsonElement, report: Report) {
-    val boundaryArn = role.after.string("permissions_boundary")!!
-    var policy = change.after.string("policy")
-    if (policy == null) {
-        // not known until apply: as applied, if it was
-        policy = change.change["before"].asObject().string("policy")
-        if (policy == null) {
-            report.skipped += "${change.address}: policy not known until apply"
-            return
-        }
+/** The inline policy of [change] to check: as applied when not known until apply, null (reported) when it was not. */
+private fun policyToCheck(change: JsonObject, report: Report): String? {
+    change.after.string("policy")?.let { return it }
+    // not known until apply: as applied, if it was
+    val applied = change.change["before"].asObject().string("policy")
+    if (applied == null) {
+        report.skipped += "${change.address}: policy not known until apply"
+    } else {
         report.asApplied += "${change.address}: policy not known until apply, checked as applied"
     }
+    return applied
+}
+
+/** Checks the inline policy of [change], of [role] with a boundary, against it. */
+private fun checkPolicy(change: JsonObject, role: JsonObject, readBoundary: (String) -> JsonElement, report: Report) {
+    val policy = policyToCheck(change, report) ?: return
+    val boundaryArn = role.after.string("permissions_boundary")!!
     val boundary = statements(readBoundary(boundaryArn))
     for (s in statements(JsonPrimitive(policy))) {
         if (s.unsupported.isNotEmpty()) {
             report.skipped += "${change.address}: a statement with ${s.unsupported} not checked"
-        } else if (s.effect == "Allow") {
-            for (action in s.actions) {
-                for (resource in s.resources) {
-                    report.checked++
-                    if (!allowed(boundary, action, resource)) {
-                        report.errors += "${change.address} (${role.address}): $action on $resource not allowed by $boundaryArn"
-                    }
-                }
+            continue
+        }
+        if (s.effect != "Allow") continue
+        for ((action, resource) in s.actions.flatMap { a -> s.resources.map { a to it } }) {
+            report.checked++
+            if (!allowed(boundary, action, resource)) {
+                report.errors += "${change.address} (${role.address}): $action on $resource not allowed by $boundaryArn"
             }
         }
     }
