@@ -310,7 +310,6 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             words.indexOfFirst { word -> word.any(Char::isDigit) || MISSION_CODE.matches(trimPunctuation(word)) }.takeIf { it > 0 } ?: return BotQuery.Help
         val number = trimPunctuation(words[numberIndex])
         val rest = trimPunctuation((words.subList(1, numberIndex) + words.drop(numberIndex + 1)).joinToString(" ").trim())
-        if (number.isEmpty()) return BotQuery.Help
         if (rest.isEmpty()) return BotQuery.Train(number, null)
         val timed = lexicons.map { extractTime(Phrase(it.spaced, rest), it) }.let { all -> all.firstOrNull { it.time != null } ?: all.first() }
         val stop = trimPunctuation(timed.rest.text.replace(SPACES, " ").trim())

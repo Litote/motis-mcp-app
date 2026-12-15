@@ -86,7 +86,7 @@ class BotResponder(
                 messages.format(messages.otherTrains, "train" to query.number, "trains" to others.joinToString(", ") { "${hhmm(it.time, zone)} ${it.headsign}" })
             }
         }
-        return replyOrFailure("trip", parameters, query.time, lang, title = null, messages, notFound = notFound, footer = others).first
+        return replyOrFailure("trip", parameters, query.time, lang, messages, Texts(title = null, notFound = notFound, footer = others)).first
     }
 
     /** The departures (arrivals) of [query], of its line and through its place if any. */
@@ -105,7 +105,7 @@ class BotResponder(
         // "4 → Gare du Nord", "← Paris" for the arrivals coming from there
         val filter = listOfNotNull(query.line, query.via?.let { if (query.arrivals) "← $it" else "→ $it" }).joinToString(" ").ifEmpty { null }
         val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop) + (filter?.let { " · $it" } ?: "")
-        val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, title, messages) { noMatch(it.unmatched, query, filter, messages) }
+        val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, messages, Texts(title, noMatch = { noMatch(it.unmatched, query, filter, messages) }))
         // not a stop, or an ambiguous one: perhaps two places of a journey ("paris nantes"), the reply when found
         val placeFailure = failure == HttpStatusCode.NotFound || failure == HttpStatusCode.BadRequest
         if (!placeFailure || query.journeys.isEmpty()) return reply
@@ -134,7 +134,7 @@ class BotResponder(
                     if (query.arriveBy) append("arriveBy", "true")
                 }
             val title = messages.format(messages.journey, "from" to route.from, "to" to route.to)
-            val result = replyOrFailure("journey", parameters, query.time, lang, title, messages)
+            val result = replyOrFailure("journey", parameters, query.time, lang, messages, Texts(title))
             // a place not found: perhaps the cut of the text is wrong, the next one is tried
             if (result.second != HttpStatusCode.NotFound) return result
             last = result
@@ -142,18 +142,28 @@ class BotResponder(
         return last ?: (BotReply(messages.help) to null)
     }
 
+    /**
+     * The texts of a reply besides its result: its [title] (null: the first line of the result), the message of what was
+     * asked not found at the place found ([notFound]), a [footer] after a text result, and the reply when nothing matched
+     * the filters of the request ([noMatch]).
+     */
+    private class Texts(
+        val title: String?,
+        val notFound: String? = null,
+        val footer: (SharedImages.Attachment.Text) -> String? = { null },
+        val noMatch: (SharedImages.Attachment.NoMatch) -> String = { it.text },
+    )
+
     /** The reply, and the status of its failure, if any. */
     private suspend fun replyOrFailure(
         view: String,
         query: Parameters,
         time: QueryTime?,
         lang: String,
-        title: String?,
         messages: Lexicon.Messages,
-        notFound: String? = null,
-        footer: (SharedImages.Attachment.Text) -> String? = { null },
-        noMatch: (SharedImages.Attachment.NoMatch) -> String = { it.text },
+        texts: Texts,
     ): Pair<BotReply, HttpStatusCode?> {
+        val title = texts.title
         val now = clock()
         val asked = localTime(time, now, zone)
         var parameters = withTime(query, asked)
@@ -175,7 +185,7 @@ class BotResponder(
             is SharedImages.Attachment.NoMatch -> {
                 val unfiltered = link(Parameters.build { parameters.forEach { name, values -> if (name !in FILTERS) appendAll(name, values) } })
                 val budget = MAX_TEXT - (unfiltered?.let { LINK_LENGTH + 1 } ?: 0)
-                BotReply(listOfNotNull(cut(noMatch(attachment), budget), unfiltered).joinToString("\n")) to null
+                BotReply(listOfNotNull(cut(texts.noMatch(attachment), budget), unfiltered).joinToString("\n")) to null
             }
             is SharedImages.Attachment.Image -> {
                 val heading = title ?: attachment.text.lineSequence().first()
@@ -185,13 +195,13 @@ class BotResponder(
             is SharedImages.Attachment.Text -> {
                 val heading = title ?: attachment.text.lineSequence().first()
                 val textLink = attachment.link?.let(::link) ?: link
-                val footerText = footer(attachment)
+                val footerText = texts.footer(attachment)
                 // too long for a post: its shorter text if any (a trip from the station where it was asked)
                 val result = attachment.short?.takeUnless { fits(heading, textLink, attachment.text, footerText) } ?: attachment.text
                 BotReply(text(heading, textLink, result, footerText)) to null
             }
             is SharedImages.Attachment.Failure ->
-                failure(attachment, messages, notFound) to attachment.status
+                failure(attachment, messages, texts.notFound) to attachment.status
         }
     }
 

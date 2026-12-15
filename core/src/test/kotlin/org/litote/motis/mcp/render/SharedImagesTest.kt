@@ -292,6 +292,15 @@ class SharedImagesTest {
             assertEquals(attachment.text, images().answer("trip", "txt", parameters).text)
             assertEquals(HttpStatusCode.NotFound, images().answer("trip", "png", parameters).status)
             assertEquals(HttpStatusCode.BadRequest, (images().attachment("trip", parameters("train" to "6633")) as SharedImages.Attachment.Failure).status)
+            // by the name of the station at an instant, the same train
+            val byName = images().attachment("trip", parameters("train" to "6633", "stop" to "Lyon Part-Dieu", "at" to "2026-10-12T21:00:00Z", "lang" to "fr"))
+            assertEquals(attachment.text, byName.text)
+            // by its trip: the whole trip only, without other trains
+            val byTrip = images().attachment("trip", parameters("tripId" to attachment.link!!["tripId"]!!, "lang" to "fr"))
+            assertTrue(byTrip is SharedImages.Attachment.Text, byTrip.text)
+            assertEquals(attachment.text, byTrip.text)
+            assertNull(byTrip.short)
+            assertEquals(emptyList(), byTrip.otherTrains)
         }
 
     @Test
