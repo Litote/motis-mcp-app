@@ -138,7 +138,7 @@ describe("itinerary view", () => {
     $("#earlier").click();
     await flush();
 
-    expect($("#status").textContent).toBe("MOTIS error: no route");
+    expect($("#status").textContent).toBe("The request failed (MOTIS error: no route)");
     expect($("#title").textContent).toBe("Start → Destination");
   });
 
@@ -348,7 +348,7 @@ describe("itinerary view", () => {
       app.answer(new Error("MOTIS error: no route"));
       $<HTMLFormElement>("#options").requestSubmit();
       await flush();
-      expect($("#status").textContent).toBe("MOTIS error: no route");
+      expect($("#status").textContent).toBe("The request failed (MOTIS error: no route)");
       expect(app.updateModelContext).not.toHaveBeenCalled();
     });
   });
@@ -511,7 +511,7 @@ describe("itinerary view", () => {
       return document.querySelector(".leaflet-popup-content")?.textContent ?? "";
     };
 
-    expect(await popup()).toBe("Part-Dieu Jules FavreOther departures to Hôtel de Ville L. PradelMOTIS error: timeout");
+    expect(await popup()).toBe("Part-Dieu Jules FavreOther departures to Hôtel de Ville L. PradelThe request failed (MOTIS error: timeout)");
     // loaded again after a failure
     expect(await popup()).toMatch(/^Part-Dieu Jules FavreOther departures to Hôtel de Ville L. Pradel23:166633Lyon Perrache/);
     expect(app.callServerTool).toHaveBeenCalledTimes(2);

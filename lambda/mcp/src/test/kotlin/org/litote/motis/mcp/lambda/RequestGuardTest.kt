@@ -93,6 +93,7 @@ class RequestGuardTest {
             assertTrue(result.getValue("isError").jsonPrimitive.boolean)
             val text = result.getValue("content").jsonArray[0].jsonObject.getValue("text").jsonPrimitive.content
             assertEquals("Rate limit of the server reached (2 tool calls a minute): retry in 40 seconds", text)
+            assertEquals(40, result.getValue("_meta").jsonObject.getValue("rateLimited").jsonObject.getValue("retryAfterSeconds").jsonPrimitive.int)
         }
         assertEquals(1, logs.size)
         assertTrue(logs[0].matches(Regex("$RATE_LIMITED_MARKER: client [0-9a-f]{12} above 2 tool calls a minute")), logs[0])

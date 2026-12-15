@@ -203,11 +203,11 @@ async function autoRefresh(): Promise<void> {
   autoRefreshing = true;
   try {
     const [data, other, trip] = await Promise.all([
-      callTool<DeparturesResult>(app, "departures", args, { quiet: true }),
+      callTool<DeparturesResult>(app, "departures", args, { background: true }),
       withOpposite
-        ? callTool<DeparturesResult>(app, "departures", { ...args, arriveBy: !board.arriveBy, via: undefined }, { quiet: true })
+        ? callTool<DeparturesResult>(app, "departures", { ...args, arriveBy: !board.arriveBy, via: undefined }, { background: true })
         : undefined,
-      tripId ? callTool<TripResult>(app, "trip_details", panelTripArgs, { quiet: true }) : undefined,
+      tripId ? callTool<TripResult>(app, "trip_details", panelTripArgs, { background: true }) : undefined,
     ]);
     // another board, page, direction or trip asked meanwhile: what the user asked is shown
     if (current !== board || lastReload !== reloads || lastOpposite !== opposites || panelTripId !== tripId) return;
@@ -220,7 +220,7 @@ async function autoRefresh(): Promise<void> {
     if (trip) panelTrip = trip;
     keepingScroll(() => show(data, false, false, false));
   } catch {
-    // reported in the status bar; the boards shown are kept, loaded again at the next check
+    // a warning in the status bar, not an error; the boards shown are kept, loaded again at the next check
     boardLoadedAt = Date.now();
   } finally {
     autoRefreshing = false;

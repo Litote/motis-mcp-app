@@ -694,7 +694,7 @@ describe("departures view", () => {
     app.answer(new Error("MOTIS error: unknown stop"));
     $("button[data-action=departures]").click();
     await flush();
-    expect($("#status").textContent).toBe("MOTIS error: unknown stop");
+    expect($("#status").textContent).toBe("The request failed (MOTIS error: unknown stop)");
     expect($("#status").dataset.kind).toBe("error");
   });
 
@@ -910,7 +910,7 @@ describe("departures view", () => {
     app.answer(new Error("MOTIS error: unknown stop"));
     $("#refresh").click();
     await flush();
-    expect($("#status").textContent).toBe("MOTIS error: unknown stop");
+    expect($("#status").textContent).toBe("The request failed (MOTIS error: unknown stop)");
     expect($("#refresh").hasAttribute("aria-busy")).toBe(false);
   });
 
@@ -958,8 +958,39 @@ describe("departures view", () => {
       app.answer(new Error("MOTIS error: timeout"));
       vi.advanceTimersByTime(60_000);
       await flush();
-      expect($("#status").textContent).toBe("MOTIS error: timeout");
+      expect($("#status").textContent).toBe("Data not refreshed: MOTIS error: timeout");
+      expect($("#status").dataset.kind).toBe("warning");
       expect(rows()[0]).toContain("+3");
+    });
+
+    it("warns that the board is not refreshed when the servers are unavailable, in the language of the view", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      app.callServerTool.mockResolvedValueOnce({
+        content: [{ type: "text", text: "Transitous servers overloaded, they asked to slow down: retry in 30 s" }],
+        isError: true,
+        _meta: { unavailable: { server: "Transitous", retryAfterSeconds: 30 } },
+      });
+      vi.advanceTimersByTime(60_000);
+      await flush();
+      expect($("#status").textContent).toBe("Data not refreshed: Transitous servers overloaded, retry in 30 s");
+    });
+
+    it("warns that the board is not refreshed when the network is lost, and no longer once refreshed", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "S1" }, board());
+      app.callServerTool.mockRejectedValueOnce(new Error("fetch error: Failed to fetch"));
+      vi.advanceTimersByTime(60_000);
+      await flush();
+      expect($("#status").textContent).toBe("Data not refreshed: no network");
+      expect($("#status").dataset.kind).toBe("warning");
+      expect(rows()[0]).toContain("+3");
+
+      app.answer(later());
+      vi.advanceTimersByTime(60_000);
+      await flush();
+      expect($("#status").hidden).toBe(true);
+      expect(rows()[0]).toContain("+5");
     });
 
     it("does not load again a board at a time asked, a later page or a view not seen", async () => {
@@ -1196,11 +1227,47 @@ describe("departures view", () => {
     expect($("#back").hidden).toBe(true);
   });
 
+  it("reports the failures of the calls of the view in its language", async () => {
+    const app = await loadView("departures");
+    await app.toolResult({ stopId: "S1" }, board());
+
+    app.callServerTool.mockRejectedValueOnce(new Error("fetch error: Failed to fetch"));
+    $("#refresh").click();
+    await flush();
+    expect($("#status").textContent).toBe("Server unreachable: check the network connection");
+    expect($("#status").dataset.kind).toBe("error");
+
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    app.callServerTool.mockRejectedValueOnce(new Error("fetch error: Failed to fetch"));
+    $("#refresh").click();
+    await flush();
+    expect($("#status").textContent).toBe("No network: the request did not go through");
+    online.mockRestore();
+
+    app.callServerTool.mockResolvedValueOnce({
+      content: [{ type: "text", text: "Transitous servers unreachable or invalid response: retry in a moment" }],
+      isError: true,
+      _meta: { unavailable: { server: "Transitous" } },
+    });
+    $("#refresh").click();
+    await flush();
+    expect($("#status").textContent).toBe("Transitous servers unavailable, retry in a moment");
+
+    app.callServerTool.mockResolvedValueOnce({
+      content: [{ type: "text", text: "Rate limit of the server reached (60 tool calls a minute): retry in 40 seconds" }],
+      isError: true,
+      _meta: { rateLimited: { retryAfterSeconds: 40 } },
+    });
+    $("#refresh").click();
+    await flush();
+    expect($("#status").textContent).toBe("Too many requests, retry in 40 s");
+  });
+
   it("reports the tool errors and cancellations of the host", async () => {
     const app = await loadView("departures");
 
     app.ontoolresult?.({ content: [{ type: "text", text: "MOTIS error: unknown stop" }], isError: true });
-    expect($("#status").textContent).toBe("MOTIS error: unknown stop");
+    expect($("#status").textContent).toBe("The request failed (MOTIS error: unknown stop)");
     app.ontoolresult?.({ content: [{ type: "text", text: "plain text" }] });
     expect($("#status").textContent).toBe("plain text");
     app.ontoolcancelled?.();
@@ -1373,7 +1440,7 @@ describe("departures view", () => {
       (columns()[0].querySelector("tr[data-index='0']") as HTMLElement).click();
       await flush();
       expect(document.querySelector(".trip-panel")).toBeNull();
-      expect($("#status").textContent).toBe("MOTIS error: unknown trip");
+      expect($("#status").textContent).toBe("The request failed (MOTIS error: unknown trip)");
 
       app.answer(trip);
       (columns()[0].querySelector("tr[data-index='0']") as HTMLElement).click();

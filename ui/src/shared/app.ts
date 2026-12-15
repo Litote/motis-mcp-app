@@ -115,7 +115,7 @@ export function showRefresh(visible: boolean): void {
 
 const statusEl = () => document.getElementById("status");
 
-export function setStatus(text: string, kind: "info" | "error" | "loading" = "info"): void {
+export function setStatus(text: string, kind: "info" | "warning" | "error" | "loading" = "info"): void {
   const el = statusEl();
   if (!el) return;
   el.textContent = text;
@@ -327,7 +327,8 @@ export function startView(name: string, handlers: ViewHandlers): App {
   app.ontoolresult = (result) => {
     const r = result as ToolResultLike;
     if (r.isError) {
-      setStatus(textOf(r) || t("error"), "error");
+      const detail = textOf(r) || t("error");
+      setStatus(failureReason(r._meta) ?? t("requestFailed", { error: detail }), "error");
     } else if (r.structuredContent && typeof r.structuredContent.kind === "string") {
       setStatus("");
       // before the rendering: a view may hide it for what it shows
@@ -409,29 +410,68 @@ export function startView(name: string, handlers: ViewHandlers): App {
   return app;
 }
 
-/** Options of a server tool call: [quiet], no loading status (the view shows the loading where the result goes). */
+/**
+ * Options of a server tool call: [quiet], no loading status (the view shows the loading where the result goes);
+ * [background], a refresh the user did not ask: no loading status either, and a failure shown as a warning that the
+ * data shown is not up to date, not as an error.
+ */
 export interface CallOptions {
   quiet?: boolean;
+  background?: boolean;
 }
 
 /**
  * Calls a server tool from the view and returns its structured content, and its text for the model.
- * A tool error is thrown as an Error with the message of the tool, also shown in the status bar.
+ * A failure is thrown as an Error with a message in the language of the view (see [failure]), also shown in the status
+ * bar: an error, or a warning that the data shown is not refreshed for a [CallOptions.background] call.
  */
 export async function callToolResult<T>(app: App, name: string, args: Args, options: CallOptions = {}): Promise<{ data: T; text: string }> {
-  if (!options.quiet) setStatus(t("loading"), "loading");
+  if (!options.quiet && !options.background) setStatus(t("loading"), "loading");
   lastCall = { tool: name, args };
+  let result: ToolResultLike;
   try {
-    const result = (await app.callServerTool({ name, arguments: args })) as ToolResultLike;
-    if (result.isError) throw new Error(textOf(result) || t("toolFailed", { name }));
-    if (!result.structuredContent) throw new Error(t("noData", { name }));
-    setStatus("");
-    return { data: structuredData(result) as T, text: textOf(result) };
+    result = (await app.callServerTool({ name, arguments: args })) as ToolResultLike;
   } catch (e) {
-    setStatus(e instanceof Error ? e.message : String(e), "error");
-    throw e;
+    // the host could not reach the server ("fetch failed"): the network lost, most often
+    const detail = e instanceof Error ? e.message : String(e);
+    throw failed(t(offline() ? "noNetwork" : "unreachable"), t("notRefreshedOffline"), detail, options);
   }
+  if (result.isError || !result.structuredContent) {
+    const detail = result.isError ? textOf(result) || t("toolFailed", { name }) : t("noData", { name });
+    const reason = result.isError ? failureReason(result._meta) : undefined;
+    throw failed(reason ?? t("requestFailed", { error: detail }), t("notRefreshed", { error: reason ?? detail }), detail, options);
+  }
+  setStatus("");
+  return { data: structuredData(result) as T, text: textOf(result) };
 }
+
+/**
+ * The failure of a call, shown in the status bar: [message] as an error, or [warning] for a background call. Its
+ * [detail], as given by the host or the server, is kept as the cause, for the reports.
+ */
+function failed(message: string, warning: string, detail: string, options: CallOptions): Error {
+  if (options.background) setStatus(warning, "warning");
+  else setStatus(message, "error");
+  return new Error(options.background ? warning : message, { cause: detail });
+}
+
+/**
+ * Reason of a tool error that the server describes in its `_meta` (see core/.../ToolSupport.kt errorMeta, and
+ * lambda/.../RequestGuard.kt), in the language of the view; undefined for the others, given as the server wrote them.
+ */
+function failureReason(meta: Record<string, unknown> | undefined): string | undefined {
+  const unavailable = meta?.unavailable as { server?: string; retryAfterSeconds?: number } | undefined;
+  if (unavailable?.server) {
+    const { server, retryAfterSeconds: seconds } = unavailable;
+    return seconds ? t("unavailableRetry", { server, seconds }) : t("unavailable", { server });
+  }
+  const rateLimited = meta?.rateLimited as { retryAfterSeconds?: number } | undefined;
+  if (rateLimited?.retryAfterSeconds) return t("rateLimited", { seconds: rateLimited.retryAfterSeconds });
+  return undefined;
+}
+
+/** The browser knows it has no network (false when it does not know). */
+const offline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** Calls a server tool from the view and returns its structured content (see [callToolResult]). */
 export async function callTool<T>(app: App, name: string, args: Args, options: CallOptions = {}): Promise<T> {

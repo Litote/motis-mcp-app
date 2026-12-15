@@ -116,6 +116,10 @@
   background: color-mix(in srgb, var(--color-text-danger) 10%, var(--color-background-primary));
 }
 
+:root[data-display-mode="fullscreen"] #status[data-kind="warning"]:not([hidden]) {
+  background: color-mix(in srgb, var(--color-text-warning) 10%, var(--color-background-primary));
+}
+
 /* panels of the fullscreen layouts, shown in fullscreen only */
 :root:not([data-display-mode="fullscreen"]) .fullscreen-only {
   display: none;
@@ -589,7 +593,15 @@ input[type="checkbox"] {
   border: 1px solid color-mix(in srgb, var(--color-text-danger) 25%, transparent);
 }
 
-#status[data-kind="error"]::before {
+/* data shown no longer up to date (a refresh failed): a warning, not an error */
+#status[data-kind="warning"] {
+  color: var(--color-text-warning);
+  background: color-mix(in srgb, var(--color-text-warning) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-text-warning) 25%, transparent);
+}
+
+#status[data-kind="error"]::before,
+#status[data-kind="warning"]::before {
   content: "!";
   flex: none;
   display: grid;

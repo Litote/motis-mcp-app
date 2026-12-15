@@ -57,7 +57,7 @@ describe("explorer view", () => {
     $("#chips [data-route='940073']").click();
     await flush();
 
-    expect($("#status").textContent).toBe("MOTIS error: unknown route");
+    expect($("#status").textContent).toBe("The request failed (MOTIS error: unknown route)");
     expect($("#title").textContent).toBe("45.7605,4.8597 (0.5 km)");
   });
 
@@ -137,7 +137,7 @@ describe("explorer view", () => {
     expect(await popup()).toMatch(/^LYON-PART-DIEU23:166633Lyon Perrache/);
     expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stopId: "it-trenitalia_870072319", stop: "LYON-PART-DIEU", count: 8 } });
     expect(await popup()).toBe("LYON-PART-DIEUNo departure soon");
-    expect(await popup()).toBe("LYON-PART-DIEUMOTIS error: timeout");
+    expect(await popup()).toBe("LYON-PART-DIEUThe request failed (MOTIS error: timeout)");
   });
 
   it("lists the stops of a route beside the fullscreen map, and shows a stop clicked", async () => {

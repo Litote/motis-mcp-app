@@ -197,6 +197,8 @@ internal class RequestGuard(
                         }
                     }
                     put("isError", true)
+                    // for the views to show it in their language (see ui/.../app.ts failureReason)
+                    retryAfter?.let { seconds -> putJsonObject("_meta") { putJsonObject("rateLimited") { put("retryAfterSeconds", seconds) } } }
                 }
             }
         return FunctionUrlResponse(
