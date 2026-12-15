@@ -60,38 +60,54 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         return if (lines.size > 1) multiline(lines, lexicon) else line(lines.firstOrNull().orEmpty(), lexicon)
     }
 
-    /** A request on several lines (see [QueryParser]). */
-    private fun multiline(lines: List<String>, lexicon: Lexicon): Parsed {
+    /**
+     * The items of a request on several lines, read one line after the other: the A or D of a line alone ([arrival]), the
+     * days and hours ([whens]), the filters of their own lines, and the places, each with the destination of a line with a
+     * word that also gives a journey ("vers"), null otherwise ([entries]); [kindLines], the lines of a kind or a filter.
+     */
+    private class LineItems {
         var arrival: Boolean? = null
         var kindLines = 0
         val whens = mutableListOf<String>()
-        // the places, and the lines of a destination with a word that also gives a journey ("vers"), null otherwise
         val entries = mutableListOf<Pair<String, String?>>()
         var filters = Filters()
-        for (line in lines) {
-            val phrase = Phrase(lexicon.spaced, line)
-            val kind = kindOfLine(phrase, lexicon)
-            if (kind != null) {
-                arrival = kind
-                kindLines++
-                continue
-            }
-            val filter = filterLine(phrase, lexicon)
-            if (filter != null) {
-                kindLines++
-                if (filter.ambiguous) entries += line to filter.via else filters = filters.and(filter.filters)
-                continue
-            }
-            // a day or an hour alone, "A" or "D" after it if any: "demain 18h A"
-            val flag = TRAILING_FLAG.find(phrase.folded)
-            val time = flag?.let { Phrase(lexicon.spaced, trimPunctuation(line.substring(0, it.range.first))) } ?: phrase
-            if (time.text.isNotEmpty() && trimPunctuation(extractTime(time, lexicon).rest.text).isEmpty()) {
-                whens += time.text
-                flag?.let { arrival = it.groupValues[1] in ARRIVAL_FLAG }
-            } else {
-                entries += line to null
-            }
+    }
+
+    /** Reads a [line] of a request on several lines into these items. */
+    private fun LineItems.read(line: String, lexicon: Lexicon) {
+        val phrase = Phrase(lexicon.spaced, line)
+        val kind = kindOfLine(phrase, lexicon)
+        if (kind != null) {
+            arrival = kind
+            kindLines++
+            return
         }
+        val filter = filterLine(phrase, lexicon)
+        if (filter != null) {
+            kindLines++
+            if (filter.ambiguous) entries += line to filter.via else filters = filters.and(filter.filters)
+            return
+        }
+        // a day or an hour alone, "A" or "D" after it if any: "demain 18h A"
+        val flag = TRAILING_FLAG.find(phrase.folded)
+        val time = flag?.let { Phrase(lexicon.spaced, trimPunctuation(line.substring(0, it.range.first))) } ?: phrase
+        if (time.text.isEmpty() || trimPunctuation(extractTime(time, lexicon).rest.text).isNotEmpty()) {
+            entries += line to null
+            return
+        }
+        whens += time.text
+        flag?.let { arrival = it.groupValues[1] in ARRIVAL_FLAG }
+    }
+
+    /** A request on several lines (see [QueryParser]). */
+    private fun multiline(lines: List<String>, lexicon: Lexicon): Parsed {
+        val items = LineItems()
+        lines.forEach { items.read(it, lexicon) }
+        val arrival = items.arrival
+        var filters = items.filters
+        val entries = items.entries
+        val whens = items.whens
+        val kindLines = items.kindLines
         // a destination with a word of a journey: a filter of departures asked explicitly, else a place
         val explicit = arrival != null || filters.line != null || filters.via != null
         val places = entries.map { (line, via) -> if (via != null && explicit) null else line }.filterNotNull()
@@ -104,27 +120,39 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             0 -> Parsed(BotQuery.Help, understood, understoodLines)
             // a place, perhaps on one line with its own syntax ("Paris.Avignon")
             1 -> {
-                // the ",A" or ",D" of its own line replaced by the A or D of a line alone
-                // a line with its own filters ("Montparnasse,D 4"): its own "D" kept
-                val filtered = FILTER_FLAG.find(Phrase(lexicon.spaced, places.single()).folded) != null
-                val place = arrival?.takeUnless { filtered }?.let { placeLine(places.single(), lexicon).let { line -> places.single().take(line.flagStart) } } ?: places.single()
-                val flagText = arrival?.takeUnless { filtered }?.let { if (it) ",A" else ",D" }.orEmpty()
-                val parsed = line(listOf(trimPunctuation(place), whenText).filter(String::isNotEmpty).joinToString(" ") + flagText, lexicon)
-                val query = (parsed.query as? BotQuery.Departures)?.let { filters.timed(lexicon).applyTo(it) } ?: parsed.query
-                Parsed(query, parsed.structured || understood, understoodLines)
+                val parsed = onePlace(places.single(), whenText, arrival, filters, lexicon)
+                Parsed(parsed.query, parsed.structured || understood, understoodLines)
             }
-            else -> {
-                val first = placeLine(places.first(), lexicon)
-                val last = placeLine(places.last(), lexicon)
-                val asked = extractTime(Phrase(lexicon.spaced, whenText), lexicon)
-                val from = stripLeading(Phrase(lexicon.spaced, first.rest.text), lexicon.from)
-                val to = stripLeading(Phrase(lexicon.spaced, last.rest.text), lexicon.to)
-                val arriveBy = asked.arriveBy || first.arriveBy || last.arriveBy || (arrival ?: first.arrival ?: last.arrival) == true
-                val journey = BotQuery.Journey(listOf(Route(from, to)), asked.time ?: last.time ?: first.time, arriveBy)
-                // more than two places: perhaps a day in another language, read as a place
-                Parsed(withoutEndings(journey, lexicon), structured = places.size == 2 || understood, understoodLines)
-            }
+            // more than two places: perhaps a day in another language, read as a place
+            else -> Parsed(journeyOf(places, whenText, arrival, lexicon), structured = places.size == 2 || understood, understoodLines)
         }
+    }
+
+    /**
+     * The query of the single [place] of a request on several lines, at the time of [whenText], with the A or D of a line
+     * alone ([arrival]) and the [filters] of the lines of their own.
+     */
+    private fun onePlace(place: String, whenText: String, arrival: Boolean?, filters: Filters, lexicon: Lexicon): Parsed {
+        // the ",A" or ",D" of its own line replaced by the A or D of a line alone; a line with its own filters
+        // ("Montparnasse,D 4"): its own "D" kept
+        val filtered = FILTER_FLAG.find(Phrase(lexicon.spaced, place).folded) != null
+        val kind = arrival?.takeUnless { filtered }
+        val name = kind?.let { place.take(placeLine(place, lexicon).flagStart) } ?: place
+        val flagText = kind?.let { if (it) ",A" else ",D" }.orEmpty()
+        val parsed = line(listOf(trimPunctuation(name), whenText).filter(String::isNotEmpty).joinToString(" ") + flagText, lexicon)
+        val query = (parsed.query as? BotQuery.Departures)?.let { filters.timed(lexicon).applyTo(it) } ?: parsed.query
+        return Parsed(query, parsed.structured)
+    }
+
+    /** The journey between the first and the last of [places], at the time of [whenText]. */
+    private fun journeyOf(places: List<String>, whenText: String, arrival: Boolean?, lexicon: Lexicon): BotQuery {
+        val first = placeLine(places.first(), lexicon)
+        val last = placeLine(places.last(), lexicon)
+        val asked = extractTime(Phrase(lexicon.spaced, whenText), lexicon)
+        val from = stripLeading(Phrase(lexicon.spaced, first.rest.text), lexicon.from)
+        val to = stripLeading(Phrase(lexicon.spaced, last.rest.text), lexicon.to)
+        val arriveBy = asked.arriveBy || first.arriveBy || last.arriveBy || (arrival ?: first.arrival ?: last.arrival) == true
+        return withoutEndings(BotQuery.Journey(listOf(Route(from, to)), asked.time ?: last.time ?: first.time, arriveBy), lexicon)
     }
 
     /** A line of a place: its own time and "A" or "D" if any ("Avignon demain", "Avignon,A"). */
@@ -213,9 +241,8 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val markers =
             words.flatMap { (word, isLine) -> fold(word).let { folded -> rest.occurrences(folded).filter { it > 0 }.map { Triple(it, folded.length, isLine) } } }
                 .sortedWith(compareBy({ it.first }, { -it.second }))
-                .fold(mutableListOf<Triple<Int, Int, Boolean>>()) { kept, marker ->
-                    if (kept.none { marker.first < it.first + it.second }) kept += marker
-                    kept
+                .fold(emptyList<Triple<Int, Int, Boolean>>()) { kept, marker ->
+                    if (kept.none { marker.first < it.first + it.second }) kept + marker else kept
                 }
         if (markers.isEmpty()) return null
         val stop = trimPunctuation(rest.text.substring(0, markers.first().first).trim())

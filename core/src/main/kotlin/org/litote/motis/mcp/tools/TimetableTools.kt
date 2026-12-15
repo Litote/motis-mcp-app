@@ -46,10 +46,7 @@ internal fun DeparturesResult.summary(via: String? = null): String =
         val through = via?.let { if (arriveBy) " from $it" else " via $it" } ?: ""
         appendLine("$what at ${stop.name} (stopId=\"${stop.stopId}\")$through:")
         if (stopTimes.isEmpty()) appendLine(if (unmatched == null) "none in the requested period." else "none of the requested lines or through the requested place among the next ones.")
-        unmatched?.let {
-            if (it.directions.isNotEmpty()) appendLine("${if (arriveBy) "Origins" else "Destinations"} of the next ones: ${it.directions.joinToString()}")
-            if (it.lines.isNotEmpty()) appendLine("Their lines: ${it.lines.joinToString()}")
-        }
+        unmatched?.let { appendUnmatched(it, arriveBy) }
         stopTimes.forEach { appendLine(stopTimeLine(it)) }
         appendAlerts(alerts)
         stationLines?.let { lines ->
@@ -57,6 +54,12 @@ internal fun DeparturesResult.summary(via: String? = null): String =
             lines.groupBy { it.mode }.forEach { (mode, l) -> appendLine("- $mode: ${l.joinToString { line -> line.line + (line.agency.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") }}") }
         }
     }.trimEnd()
+
+/** The destinations (origins) and lines read when none matched the request (see [DeparturesResult.unmatched]). */
+private fun StringBuilder.appendUnmatched(unmatched: UnmatchedDto, arriveBy: Boolean) {
+    if (unmatched.directions.isNotEmpty()) appendLine("${if (arriveBy) "Origins" else "Destinations"} of the next ones: ${unmatched.directions.joinToString()}")
+    if (unmatched.lines.isNotEmpty()) appendLine("Their lines: ${unmatched.lines.joinToString()}")
+}
 
 /** Line of a departure (an arrival) [st] of this board in its summary. */
 private fun DeparturesResult.stopTimeLine(st: StopTimeDto): String {
