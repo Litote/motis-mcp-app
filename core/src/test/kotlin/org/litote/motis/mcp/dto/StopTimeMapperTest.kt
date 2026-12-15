@@ -36,6 +36,13 @@ class StopTimeMapperTest {
     }
 
     @Test
+    fun `an internal reference of the feed as trip short name is not a train number`() {
+        val dto = stopTime.copy(tripShortName = "REF~250426~181226~Itinéraire nominal complet").toDto(arriveBy = false)
+
+        assertNull(dto.trainNumber)
+    }
+
+    @Test
     fun `destinations and next stops in capitals get the mixed case`() {
         val dto =
             stopTime
