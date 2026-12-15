@@ -53,3 +53,47 @@ fun ItineraryDto.withRealTimeOf(twin: ItineraryDto): ItineraryDto {
 private fun LegDto.stops(): List<PlaceDto> = listOf(from) + intermediateStops.orEmpty() + to
 
 private fun String?.shifted(delay: Duration): String? = this?.let { (Instant.parse(it) + delay).toString() }
+
+/** Distance between the stops of the two feeds of a station (e.g. Lyon-St-Exupéry TGV: 467 m), see [withoutTwinTrains]. */
+private const val TWIN_STATION_KM: Double = 1.0
+
+/**
+ * The journeys without the itineraries that take a train split between two feeds: the same train as another itinerary,
+ * from the first train it takes to the last one, with a made-up transfer. The Trenitalia trains in France are in the
+ * Italian feed (the whole trip) and in the French one (with the real time): MOTIS rides the French one to Lyon-St-Exupéry,
+ * walks to the stop of the Italian one and boards the same train there, found by leaving 2 minutes later for a stop
+ * closer to the origin. An itinerary is left out when another one leaves at the same scheduled time from a stop nearby and
+ * arrives at the same scheduled time at a stop nearby with fewer transfers; that one takes its real time (see
+ * [withRealTimeOf]).
+ */
+fun JourneyResult.withoutTwinTrains(): JourneyResult {
+    // the index of the itinerary taking the same train with fewer transfers, by index of the split one
+    val twinOf =
+        itineraries.indices
+            .mapNotNull { split ->
+                itineraries.indices
+                    .firstOrNull { itineraries[it].transfers < itineraries[split].transfers && itineraries[it].sameRideAs(itineraries[split]) }
+                    ?.let { split to it }
+            }.toMap()
+    if (twinOf.isEmpty()) return this
+    return copy(
+        itineraries =
+            itineraries.indices
+                .filter { it !in twinOf }
+                .map { kept -> twinOf.filterValues { it == kept }.keys.fold(itineraries[kept]) { merged, split -> merged.withRealTimeOf(itineraries[split]) } },
+    )
+}
+
+/** True when this itinerary boards its first train and leaves its last one as [other] does: same scheduled times, stops nearby. */
+private fun ItineraryDto.sameRideAs(other: ItineraryDto): Boolean {
+    val first = legs.firstOrNull { it.tripId != null } ?: return false
+    val last = legs.last { it.tripId != null }
+    val otherFirst = other.legs.firstOrNull { it.tripId != null } ?: return false
+    val otherLast = other.legs.last { it.tripId != null }
+    return first.scheduledStartTime == otherFirst.scheduledStartTime &&
+        last.scheduledEndTime == otherLast.scheduledEndTime &&
+        first.from.isNear(otherFirst.from) &&
+        last.to.isNear(otherLast.to)
+}
+
+private fun PlaceDto.isNear(other: PlaceDto): Boolean = distanceKm(lat, lon, other.lat, other.lon) <= TWIN_STATION_KM

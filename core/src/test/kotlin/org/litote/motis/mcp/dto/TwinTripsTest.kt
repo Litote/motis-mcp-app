@@ -74,4 +74,51 @@ class TwinTripsTest {
         assertSame(own, own.withRealTimeOf(twin))
         assertSame(noRealTime, noRealTime.withRealTimeOf(noRealTime.copy()))
     }
+
+    /** A leg of [tripId] from [from] to [to] (name to lat), scheduled at [departure] / [arrival], shifted by [delay] minutes. */
+    private fun leg(tripId: String, from: Pair<String, Double>, departure: String, to: Pair<String, Double>, arrival: String, delay: Long? = null): LegDto {
+        val start = stop(from.first, null, departure, delay).copy(lat = from.second)
+        val end = stop(to.first, arrival, null, delay).copy(lat = to.second)
+        return LegDto(
+            mode = "HIGHSPEED_RAIL", from = start, to = end, startTime = start.departure!!, endTime = end.arrival!!,
+            scheduledStartTime = start.scheduledDeparture!!, scheduledEndTime = end.scheduledArrival!!,
+            durationSeconds = 0, realTime = delay != null, tripId = tripId, intermediateStops = emptyList(), polyline = Polyline(""),
+        )
+    }
+
+    private fun itinerary(vararg legs: LegDto): ItineraryDto = ItineraryDto(legs.first().startTime, legs.last().endTime, 0, legs.size - 1L, legs.toList())
+
+    private fun journey(vararg itineraries: ItineraryDto): JourneyResult =
+        JourneyResult(from = PlaceDto("Paris", 48.84, 2.37), to = PlaceDto("Avignon", 43.92, 4.79), itineraries = itineraries.toList(), direct = emptyList())
+
+    // Paris Gare de Lyon (48.844), Lyon-St-Exupéry TGV (45.721), Avignon TGV (43.922): the stops of the two feeds are a few hundred meters apart
+    private val paris: Pair<String, Double> = "Paris Gare de Lyon" to 48.8436
+    private val parisFr: Pair<String, Double> = "Paris-Gare-de-Lyon" to 48.8447
+    private val saintExupery: Pair<String, Double> = "Lyon-Saint Exupery TGV" to 45.7208
+    private val saintExuperyFr: Pair<String, Double> = "Lyon-St-Exupéry-TGV" to 45.7210
+    private val avignon: Pair<String, Double> = "Avignon TGV" to 43.9217
+
+    @Test
+    fun `leaves out the itinerary riding the same train in two feeds, the other one taking its real time`() {
+        val italian = itinerary(leg("it", paris, "05:08", avignon, "07:54"))
+        val split = itinerary(leg("fr", parisFr, "05:08", saintExuperyFr, "06:59", delay = 4), leg("it", saintExupery, "07:02", avignon, "07:54"))
+        val other = itinerary(leg("ouigo", parisFr, "05:04", avignon, "07:46"))
+
+        val result = journey(other, italian, split).withoutTwinTrains()
+
+        assertEquals(listOf("ouigo", "it"), result.itineraries.map { it.legs.single().tripId })
+        val kept = result.itineraries[1].legs.single()
+        assertEquals(at("05:12"), kept.startTime)
+        assertEquals(true, kept.realTime)
+    }
+
+    @Test
+    fun `keeps the itineraries arriving at another time, or from a stop far away`() {
+        val direct = itinerary(leg("a", paris, "05:08", avignon, "07:54"))
+        val laterArrival = itinerary(leg("b", paris, "05:08", saintExupery, "06:59"), leg("c", saintExupery, "07:30", avignon, "08:20"))
+        val elsewhere = itinerary(leg("d", "Massy TGV" to 48.7258, "05:08", saintExupery, "06:59"), leg("e", saintExupery, "07:02", avignon, "07:54"))
+        val journey = journey(direct, laterArrival, elsewhere)
+
+        assertSame(journey, journey.withoutTwinTrains())
+    }
 }
