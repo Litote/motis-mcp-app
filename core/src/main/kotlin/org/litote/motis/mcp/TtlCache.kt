@@ -74,7 +74,11 @@ internal class TtlCache<K : Any, V : Any>(
     /** Loads in progress, guarded by [entries]. */
     private val loads: MutableMap<K, CompletableDeferred<V>> = mutableMapOf()
 
-    suspend fun getOrPut(key: K, load: suspend () -> V): V {
+    /**
+     * The value of [key], else loaded by [load] and kept: [ttlOf] the value, when given, keeps it less than [ttl], e.g. a
+     * result whose freshness depends on what it holds (the time zone of its place).
+     */
+    suspend fun getOrPut(key: K, ttlOf: ((V) -> Duration)? = null, load: suspend () -> V): V {
         val cached: V?
         val pending: CompletableDeferred<V>?
         val loader: Boolean
@@ -101,22 +105,24 @@ internal class TtlCache<K : Any, V : Any>(
             } catch (e: CancellationException) {
                 // the loader was cancelled, not this caller: it loads the value itself
                 currentCoroutineContext().ensureActive()
-                getOrPut(key, load)
+                getOrPut(key, ttlOf, load)
             }
         }
-        return loadFor(key, pending, load)
+        return loadFor(key, pending, ttlOf, load)
     }
 
     /** Loads the value of [key] for the calls waiting for [pending]: from the [shared] tier, else by [load]. */
-    private suspend fun loadFor(key: K, pending: CompletableDeferred<V>, load: suspend () -> V): V {
+    private suspend fun loadFor(key: K, pending: CompletableDeferred<V>, ttlOf: ((V) -> Duration)?, load: suspend () -> V): V {
         val fromShared: SharedTier.Shared<V>?
         val value: V
+        val valueTtl: Duration?
         try {
             fromShared = readShared(key)
             value = fromShared?.value ?: load()
+            valueTtl = ttlOf?.invoke(value)
             synchronized(entries) {
                 // a value of the shared tier kept in memory no longer than there (e.g. until the next data import)
-                if (keep(value)) put(key, value, fromShared?.ttl ?: shared?.ttl() ?: ttl)
+                if (keep(value)) put(key, value, minOf(fromShared?.ttl ?: shared?.ttl() ?: ttl, valueTtl ?: ttl))
                 loads.remove(key)
             }
             pending.complete(value)
@@ -126,7 +132,7 @@ internal class TtlCache<K : Any, V : Any>(
             throw e
         }
         // after the calls waiting for it got the value, by this call (not in the background: see SharedTier)
-        if (fromShared == null && keep(value)) shared?.write(key, value)
+        if (fromShared == null && keep(value)) shared?.write(key, value, valueTtl)
         return value
     }
 }

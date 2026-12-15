@@ -84,7 +84,8 @@ fun createMcpLambda(): McpLambda {
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.warmUp()
     val views = loadViews(config.tiles, config.publicUrl)
-    val images = SharedImages.of(createMotisMcpServer(gateway, config, views, stores), Resvg.load(), config)
+    // the image and the text alternative of a URL, two requests perhaps served by two instances: the same result
+    val images = SharedImages.of(createMotisMcpServer(gateway, config, views, stores), Resvg.load(), config, stores.sharedCache)
     return McpLambda(RequestGuard.fromEnv(System.getenv()), images, ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl)) {
         createMotisMcpServer(gateway, config, views, stores, viewDomain(config), host = mcpHost())
     }

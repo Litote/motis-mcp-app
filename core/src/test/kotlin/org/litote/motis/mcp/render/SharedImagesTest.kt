@@ -17,6 +17,9 @@ import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.TEST_APP_VIEWS
 import org.litote.motis.mcp.ServerStores
+import org.litote.motis.mcp.cache.InMemorySharedCache
+import org.litote.motis.mcp.cache.NoSharedCache
+import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.fixture
 import org.litote.motis.mcp.respondJson
@@ -31,10 +34,10 @@ import kotlin.test.assertTrue
 class SharedImagesTest {
     private val now: Instant = Instant.parse("2026-10-12T08:00:00Z")
 
-    private fun images(motis: MockMotis = transitous(), resvg: Resvg? = null): SharedImages {
+    private fun images(motis: MockMotis = transitous(), resvg: Resvg? = null, sharedCache: SharedCache? = null): SharedImages {
         val config = MotisMcpConfig(contact = "https://example.org/tests")
         val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEWS, ServerStores())
-        return SharedImages(server, resvg, "Errance", "Transitous") { now }
+        return SharedImages(server, resvg, "Errance", "Transitous", sharedCache = sharedCache ?: NoSharedCache) { now }
     }
 
     private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { (name, value) -> name to listOf(value) })
@@ -46,7 +49,8 @@ class SharedImagesTest {
             val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "lang" to "fr", "at" to "2026-10-12T08:00:00Z"))
             assertEquals(HttpStatusCode.OK, answer.status, answer.text)
             assertTrue(answer.text.startsWith("Départs · "), answer.text)
-            assertEquals(SharedImages.FIXED_CACHE_SECONDS, answer.cacheSeconds)
+            // the time of the URL is now: its real time changes within minutes
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, answer.cacheSeconds)
             // the time of the board is the instant of the URL, the count the rows of a card
             val stopTimes = motis.requests.first { it.url.encodedPath == "/api/v6/stoptimes" }.url.parameters
             assertEquals("2026-10-12T08:00:00Z", stopTimes["time"])
@@ -155,6 +159,44 @@ class SharedImagesTest {
     }
 
     @Test
+    fun `the image and the text alternative of a URL describe the same result of the tool, also on another instance`() =
+        runBlocking {
+            val motis = transitous()
+            val stoptimes = { motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" } }
+            val shared = InMemorySharedCache()
+            val url = parameters("stopId" to "stop", "lang" to "fr", "at" to "2026-10-12T08:00:00Z")
+            val first = images(motis, sharedCache = shared)
+            val text = first.answer("departures", "txt", url)
+            assertEquals(HttpStatusCode.OK, text.status, text.text)
+            val calls = stoptimes()
+            // the attachment (the image and its text) of the same URL, then the text in the dark theme: no new call
+            assertEquals(text.text, (first.attachment("departures", url) as SharedImages.Attachment.Text).text)
+            assertEquals(text.text, first.answer("departures", "txt", parameters("stopId" to "stop", "lang" to "fr", "at" to "2026-10-12T08:00:00Z", "theme" to "dark")).text)
+            assertEquals(calls, stoptimes())
+            // another instance (Lambda) reads the result of the first one in the shared cache
+            assertEquals(text.text, images(motis, sharedCache = shared).answer("departures", "txt", url).text)
+            assertEquals(calls, stoptimes())
+            // another URL calls the tool again
+            images(motis, sharedCache = shared).answer("departures", "txt", parameters("stopId" to "stop", "lang" to "en", "at" to "2026-10-12T08:00:00Z"))
+            assertTrue(stoptimes() > calls)
+        }
+
+    @Test
+    fun `a time fixed by the URL is kept an hour out of the hours of the real time, until it enters them`() =
+        runBlocking {
+            val images = images()
+            fun cacheSeconds(at: String): Int? = runBlocking { images.answer("departures", "txt", parameters("stopId" to "stop", "at" to at)).also { assertEquals(HttpStatusCode.OK, it.status, "$at: ${it.text}") }.cacheSeconds }
+            // now is 2026-10-12T08:00:00Z: an hour before it to 3 hours after it, a minute
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, cacheSeconds("2026-10-12T07:00:00Z"))
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, cacheSeconds("2026-10-12T11:00:00Z"))
+            // out of them: an hour, the past or tomorrow
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, cacheSeconds("2026-10-12T06:59:00Z"))
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, cacheSeconds("2026-10-13T08:00:00Z"))
+            // in 3 hours and a half: until it is in 3 hours, half an hour
+            assertEquals(1800, cacheSeconds("2026-10-12T11:30:00Z"))
+        }
+
+    @Test
     fun `without a time, the board of now is cached a minute, in English without a language`() =
         runBlocking {
             val answer = images().answer("departures", "txt", parameters("stopId" to "stop"))
@@ -248,7 +290,10 @@ class SharedImagesTest {
             val motis = transitous()
             val answer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "time" to "2026-10-12T10:00"))
             assertEquals(HttpStatusCode.OK, answer.status, answer.text)
-            assertEquals(SharedImages.FIXED_CACHE_SECONDS, answer.cacheSeconds)
+            // 10:00 in Paris is now: kept a minute, as now
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, answer.cacheSeconds)
+            // 22:00 in Paris, 12 hours after now: an hour (it would be in the hours of the real time read in UTC + 14)
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, images(motis).answer("departures", "txt", parameters("stopId" to "stop", "time" to "2026-10-12T22:00")).cacheSeconds)
             // the first request reads the time zone of the stop: Lyon Part Dieu, 10:00 in Paris in October
             val stopTimes = motis.requests.first { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["time"] != null }.url.parameters
             assertEquals("2026-10-12T08:00:00Z", stopTimes["time"])

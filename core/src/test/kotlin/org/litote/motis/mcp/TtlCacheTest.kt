@@ -18,6 +18,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
 class TtlCacheTest {
@@ -266,5 +267,26 @@ class TtlCacheTest {
             first.cancel()
 
             assertEquals("a1", second.await())
+        }
+
+    @Test
+    fun `a value is kept the time given for it, shorter than the one of the cache, also in the shared cache`() =
+        runBlocking {
+            val cache = sharedCache()
+            // a value of a minute (not shared): loaded again after it, not before
+            assertEquals("private1", cache.getOrPut("private", ttlOf = { 1.minutes }) { "private${++loads}" })
+            time += 59.seconds
+            assertEquals("private1", cache.getOrPut("private", ttlOf = { 1.minutes }) { "private${++loads}" })
+            time += 2.seconds
+            assertEquals("private2", cache.getOrPut("private", ttlOf = { 1.minutes }) { "private${++loads}" })
+            // written to the shared cache for its time, or for the one of the shared cache when longer
+            cache.getOrPut("a", ttlOf = { 1.minutes }) { "a" }
+            cache.getOrPut("b", ttlOf = { 30.days }) { "b" }
+            assertEquals(1.minutes, shared.ttls["test:a"])
+            assertEquals(sharedTtl, shared.ttls["test:b"])
+            // a time longer than the one of the cache: the one of the cache in memory
+            assertEquals("private3", cache.getOrPut("private-long", ttlOf = { 1.days }) { "private${++loads}" })
+            time += 5.minutes
+            assertEquals("private4", cache.getOrPut("private-long", ttlOf = { 1.days }) { "private${++loads}" })
         }
 }

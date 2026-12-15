@@ -59,8 +59,11 @@ internal class SharedTier<K, V>(
         }
     }
 
-    /** Writes [value] of [key], when shared: a failure, or no answer within [writeTimeout], is ignored. */
-    suspend fun write(key: K, value: V) {
+    /**
+     * Writes [value] of [key] for [valueTtl] when given, else [ttl], when shared: a failure, or no answer within
+     * [writeTimeout], is ignored.
+     */
+    suspend fun write(key: K, value: V, valueTtl: Duration? = null) {
         if (cache === NoSharedCache) return
         val sharedKey = key(key) ?: return
         if (!share(value)) return
@@ -70,7 +73,7 @@ internal class SharedTier<K, V>(
                     GZIPOutputStream(out).use { it.write(JSON.encodeToString(serializer, value).encodeToByteArray()) }
                 }.toByteArray()
             val start = TimeSource.Monotonic.markNow()
-            withTimeoutOrNull(writeTimeout) { cache.put(sharedKey, bytes, ttl()) }
+            withTimeoutOrNull(writeTimeout) { cache.put(sharedKey, bytes, valueTtl?.let { minOf(it, ttl()) } ?: ttl()) }
             recordUpstream("shared-write", start.elapsedNow())
         } catch (e: CancellationException) {
             throw e
