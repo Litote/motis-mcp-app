@@ -17,6 +17,9 @@ import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.TEST_APP_VIEWS
 import org.litote.motis.mcp.ServerStores
+import org.litote.motis.mcp.cache.InMemorySharedCache
+import org.litote.motis.mcp.cache.NoSharedCache
+import org.litote.motis.mcp.cache.SharedCache
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.fixture
 import org.litote.motis.mcp.respondJson
@@ -31,10 +34,10 @@ import kotlin.test.assertTrue
 class SharedImagesTest {
     private val now: Instant = Instant.parse("2026-10-12T08:00:00Z")
 
-    private fun images(motis: MockMotis = transitous(), resvg: Resvg? = null): SharedImages {
+    private fun images(motis: MockMotis = transitous(), resvg: Resvg? = null, sharedCache: SharedCache? = null): SharedImages {
         val config = MotisMcpConfig(contact = "https://example.org/tests")
         val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEWS, ServerStores())
-        return SharedImages(server, resvg, "Errance", "Transitous") { now }
+        return SharedImages(server, resvg, "Errance", "Transitous", sharedCache = sharedCache ?: NoSharedCache) { now }
     }
 
     private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { (name, value) -> name to listOf(value) })
@@ -153,6 +156,29 @@ class SharedImagesTest {
             }
         return JsonObject(fixture + ("stopTimes" to JsonArray(stopTimes))).toString()
     }
+
+    @Test
+    fun `the image and the text alternative of a URL describe the same result of the tool, also on another instance`() =
+        runBlocking {
+            val motis = transitous()
+            val stoptimes = { motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" } }
+            val shared = InMemorySharedCache()
+            val url = parameters("stopId" to "stop", "lang" to "fr", "at" to "2026-10-12T08:00:00Z")
+            val first = images(motis, sharedCache = shared)
+            val text = first.answer("departures", "txt", url)
+            assertEquals(HttpStatusCode.OK, text.status, text.text)
+            val calls = stoptimes()
+            // the attachment (the image and its text) of the same URL, then the text in the dark theme: no new call
+            assertEquals(text.text, (first.attachment("departures", url) as SharedImages.Attachment.Text).text)
+            assertEquals(text.text, first.answer("departures", "txt", parameters("stopId" to "stop", "lang" to "fr", "at" to "2026-10-12T08:00:00Z", "theme" to "dark")).text)
+            assertEquals(calls, stoptimes())
+            // another instance (Lambda) reads the result of the first one in the shared cache
+            assertEquals(text.text, images(motis, sharedCache = shared).answer("departures", "txt", url).text)
+            assertEquals(calls, stoptimes())
+            // another URL calls the tool again
+            images(motis, sharedCache = shared).answer("departures", "txt", parameters("stopId" to "stop", "lang" to "en", "at" to "2026-10-12T08:00:00Z"))
+            assertTrue(stoptimes() > calls)
+        }
 
     @Test
     fun `without a time, the board of now is cached a minute, in English without a language`() =

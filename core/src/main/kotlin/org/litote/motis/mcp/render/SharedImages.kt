@@ -46,6 +46,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.PlaceCandidate
+import org.litote.motis.mcp.TtlCache
+import org.litote.motis.mcp.cache.NoSharedCache
+import org.litote.motis.mcp.cache.SharedCache
+import org.litote.motis.mcp.cache.SharedTier
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.JourneyResult
@@ -64,6 +68,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
+import java.security.MessageDigest
+import kotlin.time.Duration.Companion.seconds
 
 private val logger: KLogger = KotlinLogging.logger {}
 
@@ -89,8 +95,26 @@ class SharedImages(
     val source: String?,
     /** Where the images are rasterized (CPU-bound): not on the threads of the HTTP engine. */
     private val renderDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Where the results of the tools are shared by the processes (the Lambda instances), see [results]. */
+    sharedCache: SharedCache = NoSharedCache,
     private val clock: () -> Instant = Instant::now,
 ) {
+    /**
+     * The results of the tools by their arguments, kept as long as the answers of their URLs: the image (`png`) and the
+     * text alternative (`txt`) of a URL, two requests, describe the same result, and not two answers of MOTIS (its real
+     * time, or two Lambda instances). [FIXED_CACHE_SECONDS] for a time fixed by the URL, [NOW_CACHE_SECONDS] otherwise.
+     */
+    private val results =
+        listOf(FIXED_CACHE_SECONDS, NOW_CACHE_SECONDS).associateWith { seconds ->
+            TtlCache<String, CallToolResult>(
+                maxSize = RESULTS_CACHE_SIZE,
+                ttl = seconds.seconds,
+                name = "imageResult",
+                keep = { it.isError != true },
+                shared = SharedTier(sharedCache, ttl = { seconds.seconds }, CallToolResult.serializer(), key = { "image-result:v1:$seconds:${sha256(it)}" }),
+            )
+        }
+
     /** True when the PNG images can be drawn (the native library of resvg is loaded); the text alternatives always can. */
     val drawsImages: Boolean get() = resvg != null
 
@@ -415,12 +439,14 @@ class SharedImages(
                 val messages = Messages.of(parameters["lang"])
                 val error = ToolErrorRecorder()
                 val arguments = shared.arguments(parameters, layout, messages, at)
-                val first = withContext(error) { callTool(shared.tool, arguments) }
-                // a failed second call: the first result is drawn
                 val result =
-                    first.takeIf { it.isError == true }
-                        ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
-                        ?: first
+                    results.getValue(cacheSeconds(shared, parameters)).getOrPut("${shared.tool}:$arguments") {
+                        val first = withContext(error) { callTool(shared.tool, arguments) }
+                        // a failed second call: the first result is drawn
+                        first.takeIf { it.isError == true }
+                            ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
+                            ?: first
+                    }
                 if (result.isError == true) {
                     return Drawn.Failed(toolError((result.content.firstOrNull() as? TextContent)?.text ?: "error", error), ambiguity(result), notFoundPlace(result))
                 }
@@ -428,8 +454,13 @@ class SharedImages(
             } catch (e: InvalidShareRequest) {
                 return Drawn.Failed(Answer.text(HttpStatusCode.BadRequest, e.message ?: "invalid request", ERROR_CACHE_SECONDS))
             }
+        return Drawn.Ready(image, cacheSeconds(shared, parameters), result)
+    }
+
+    /** How long the answer of a URL is kept: an hour when it fixes the time of the data, a minute otherwise. */
+    private fun cacheSeconds(shared: View, parameters: Parameters): Int {
         val fixed = parameters["at"] != null || (shared.localTime && parameters.text("time") != null)
-        return Drawn.Ready(image, if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS, result)
+        return if (fixed) FIXED_CACHE_SECONDS else NOW_CACHE_SECONDS
     }
 
     /**
@@ -579,6 +610,11 @@ class SharedImages(
         /** Image of now: cached a minute, the time the Mastodon servers fetch the preview of a new post. */
         const val NOW_CACHE_SECONDS: Int = 60
 
+        /** Results of the tools kept by [results], for each of their two durations. */
+        private const val RESULTS_CACHE_SIZE: Int = 100
+
+        private fun sha256(text: String): String = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
         private const val ERROR_CACHE_SECONDS: Int = 60
 
         /** The image of the site, served with the web app: the preview of a result the images cannot draw. */
@@ -587,12 +623,13 @@ class SharedImages(
         private val json: Json = Json { ignoreUnknownKeys = true }
 
         /** Footer of the images of [config]: the name of the instance, and the source of the data. */
-        fun of(tools: Server, resvg: Resvg?, config: MotisMcpConfig): SharedImages =
+        fun of(tools: Server, resvg: Resvg?, config: MotisMcpConfig, sharedCache: SharedCache = NoSharedCache): SharedImages =
             SharedImages(
                 tools,
                 resvg,
                 site = config.identity.title,
                 source = sourceOf(config.baseUrl),
+                sharedCache = sharedCache,
             )
 
         /** The source of the data of the images: Transitous, else the host of the MOTIS server at [baseUrl]. */

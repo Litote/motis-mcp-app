@@ -69,6 +69,10 @@ The answer is cached a minute (an hour with `at`, or the local `time` of a journ
 seconds of the post. An invalid argument is a `400`, an unknown stop or place a `404`, with the message of the tool, cached a
 minute. A failure of MOTIS is a `502` or a `503`, not cached: the next request may work.
 
+The result of the tool is kept as long as the answer, by its arguments: the image, the text alternative and the two
+themes of a URL describe the same result, and not two answers of MOTIS that its real time made differ, also when two
+Lambda instances answer them (the shared cache of the Lambda).
+
 The embedded fonts have the Latin, Greek and Cyrillic letters only: a board or journey with a name in other letters (Chinese,
 Japanese, Arabic…) has no image, a `422`, rather than blank names; as a link preview (asked with `layout=card`, as the pages `/v` do), a redirection
 (`302`) to the image of the site. Its text alternative works.
