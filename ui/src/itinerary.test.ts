@@ -618,6 +618,22 @@ describe("itinerary view", () => {
     expect(app.openLink).toHaveBeenCalledWith({ url });
   });
 
+  it("makes the web addresses of the description of an alert links, without the link of the alert again", async () => {
+    const app = await loadView("itinerary");
+    const data = journey();
+    const url = "https://www.sncf-voyageurs.com/medias-publics/2024-01/chute-darbres_2.jpg";
+    const description = `Consultez l'infographie en cliquant sur le lien ci-dessous :\n${url}\nPlus d'informations sur le site <TER>.`;
+    data.alerts = [{ header: "Trafic interrompu.", description, url }];
+    data.itineraries[0].legs[1].alerts = [0];
+    await app.toolResult({}, data);
+
+    const links = [...document.querySelectorAll<HTMLAnchorElement>("#legs .alert a")];
+    expect(links.map((a) => a.textContent)).toEqual([url]);
+    expect($("#legs .alert-description").textContent).toBe(description);
+    links[0].click();
+    expect(app.openLink).toHaveBeenCalledWith({ url });
+  });
+
   it("selects the itinerary of its link, without giving it to the tool", async () => {
     FakeApp.nextOnPage = true;
     const app = await loadView("itinerary", "https://errance.example.org");

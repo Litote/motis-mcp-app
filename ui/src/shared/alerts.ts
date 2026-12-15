@@ -31,6 +31,23 @@ export function alertLine(alerts: AlertDto[]): string {
 /** End of the impact of an alert: its day and time. */
 const until = (end: string, tz?: string): string => t("alerts.until", { date: `${day(end, tz)} ${time(end, tz)}` });
 
+/** Web addresses written in the text of an alert ("en cliquant sur le lien ci-dessous :\nhttps://..." of the SNCF). */
+const WEB_ADDRESS = /https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'»]/g;
+
+/** A link opened by the host, to [url], showing [text]. */
+const linkTo = (url: string, text: string): string => `<a href="${esc(url)}" data-link target="_blank" rel="noopener noreferrer">${esc(text)}</a>`;
+
+/** The [text] of an alert, its web addresses as links. */
+function withLinks(text: string): string {
+  let html = "";
+  let last = 0;
+  for (const match of text.matchAll(WEB_ADDRESS)) {
+    html += esc(text.slice(last, match.index)) + linkTo(match[0], match[0]);
+    last = match.index + match[0].length;
+  }
+  return html + esc(text.slice(last));
+}
+
 /**
  * An alert: its header, after its [subject] if any (the trains it is about), and its details (description, end, link)
  * when unfolded, from the start when [open].
@@ -38,12 +55,11 @@ const until = (end: string, tz?: string): string => t("alerts.until", { date: `$
 function alertItem(alert: AlertDto, tz: string | undefined, open: boolean, subject?: string): string {
   const about = subject ? `<span class="alert-subject">${esc(subject)}</span> — ` : "";
   const header = `${warning}<span>${about}${esc(alert.header)}</span>`;
-  const link = alert.url
-    ? `<p><a href="${esc(alert.url)}" data-link target="_blank" rel="noopener noreferrer">${esc(alert.linkText ?? t("alerts.more"))}</a></p>`
-    : "";
+  // not again under the description giving it already
+  const link = alert.url && !alert.description?.includes(alert.url) ? `<p>${linkTo(alert.url, alert.linkText ?? t("alerts.more"))}</p>` : "";
   // a link ending the description ("veuillez cliquer sur :") right under it
   const details = [
-    alert.description ? `<p class="alert-description">${esc(alert.description)}</p>` : "",
+    alert.description ? `<p class="alert-description">${withLinks(alert.description)}</p>` : "",
     alert.linkText ? link : "",
     alert.end ? `<p class="muted">${esc(until(alert.end, tz))}</p>` : "",
     alert.linkText ? "" : link,
