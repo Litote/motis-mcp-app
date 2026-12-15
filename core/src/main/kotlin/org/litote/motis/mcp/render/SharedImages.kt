@@ -104,7 +104,7 @@ class SharedImages(
      * text alternative (`txt`) of a URL, two requests, describe the same result, and not two answers of MOTIS (its real
      * time, or two Lambda instances). [FIXED_CACHE_SECONDS] for a time fixed by the URL, [NOW_CACHE_SECONDS] otherwise.
      */
-    private val results =
+    private val results: Map<Int, TtlCache<String, CallToolResult>> =
         listOf(FIXED_CACHE_SECONDS, NOW_CACHE_SECONDS).associateWith { seconds ->
             TtlCache<String, CallToolResult>(
                 maxSize = RESULTS_CACHE_SIZE,
