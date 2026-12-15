@@ -33,8 +33,9 @@ data class BotReply(val text: String, val image: ByteArray? = null, val altText:
 }
 
 /**
- * Answers a [BotQuery] with the image of its result, drawn by [renderer] as the images of the server (`/img`), and a
- * link to its page (`/v`) on [publicUrl].
+ * Answers a [BotQuery] with the image of its result, drawn by [renderer] as the images of the server (`/img`), its first
+ * result as text (the next departure or arrival, the first itinerary), and a link to its page (`/v`) on [publicUrl], as
+ * embedded (`embed=1`: the view only, for a link opened from a post).
  *
  * @param zone Time zone of a time asked before its place is known: "today", and an hour without day already past. The
  * tools read the time in the time zone of the place: when it gives another date-time there, the result is asked again
@@ -110,9 +111,9 @@ class BotResponder(
                 attachment = renderer.attachment(view, imageParameters(parameters, lang))
             }
         }
-        val link = publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang) }.formUrlEncode() }
+        val link = publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
         return when (attachment) {
-            is SharedImages.Attachment.Image -> BotReply(text(title, link), attachment.png, attachment.text, text(title, link, attachment.text)) to false
+            is SharedImages.Attachment.Image -> BotReply(text(title, link, firstResult(attachment.text)), attachment.png, attachment.text, text(title, link, attachment.text)) to false
             is SharedImages.Attachment.Text -> BotReply(text(title, link, attachment.text)) to false
             is SharedImages.Attachment.Failure ->
                 when (attachment.status) {
@@ -123,7 +124,10 @@ class BotResponder(
         }
     }
 
-    /** The title, the result as text when there is no image (cut to fit in a post), and the link. */
+    /** The heading and the first result of the text alternative [text] (its first row: one per departure, per itinerary). */
+    private fun firstResult(text: String): String = text.lines().take(2).joinToString("\n")
+
+    /** The title, the result as text (its first row only with an image, cut to fit in a post), and the link. */
     private fun text(title: String, link: String?, result: String? = null): String {
         val budget = MAX_TEXT - title.length - (link?.let { LINK_LENGTH + 2 } ?: 0) - 2
         val body = result?.lines()?.drop(1)?.joinToString("\n")?.let { cut(it, budget) }?.takeIf { it.isNotBlank() }
