@@ -27,6 +27,8 @@ class StatusTextTest {
     @Test
     fun `an e-mail address is not a mention, an unknown entity is kept`() {
         assertEquals("a b &foo; c", StatusText.of("<p>a b &foo; c</p>"))
+        // the hour of an arrival (Paris.Avignon <18h), escaped in the HTML of the status
+        assertEquals("Paris.Avignon <18h", StatusText.of("<p>@bot Paris.Avignon &lt;18h</p>"))
         assertEquals("Saint-Michel-sur-Orge 8h", StatusText.of("<p>@bot Saint-Michel-sur-Orge 8h</p>"))
     }
 }

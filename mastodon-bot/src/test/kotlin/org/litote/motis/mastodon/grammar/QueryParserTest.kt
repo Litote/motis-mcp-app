@@ -67,6 +67,14 @@ class QueryParserTest {
         assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, time = QueryTime(1, null, LocalTime.of(18, 0))), parse("Avignon TGV demain 18h,A"))
         // a journey arriving by its time
         assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true), parse("Paris.Avignon 18h,A"))
+        // < before the hour: a journey arriving by that time, with or without a space, in every language
+        val arrivingBy = journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true)
+        assertEquals(arrivingBy, parse("Paris.Avignon <18h"))
+        assertEquals(arrivingBy, parse("Paris.Avignon < 18h", "ja"))
+        assertEquals(arrivingBy, parse("Paris\nAvignon\n<18h"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(1, null, LocalTime.of(8, 0)), arriveBy = true), parse("Paris.Avignon demain <8h"))
+        assertEquals(journey("Lille" to "Paris", time = QueryTime(time = LocalTime.of(9, 30)), arriveBy = true), parse("from Lille to Paris <9:30", "en"))
+        assertEquals(journey("Lille" to "Paris", time = QueryTime(time = LocalTime.of(9, 30)), arriveBy = true), parse("de Lille à Paris <9h30"))
         assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(8, 30))), parse("Paris.Avignon 8.30", "nl"))
     }
 

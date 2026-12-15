@@ -540,10 +540,11 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
     /**
      * Where the words before an hour start ("arrivée avant", "départ à", "à"), and whether they ask an arrival; [end]
-     * when there are none.
+     * when there are none. `<` before an hour (`<18h`, `< 18h`) asks an arrival by that time in every language.
      */
     private fun precedingWords(phrase: Phrase, end: Int, lexicon: Lexicon): Pair<Int, Boolean> {
         val before = phrase.folded.substring(0, end).trimEnd()
+        if (before.endsWith(ARRIVE_BY)) return before.length - 1 to true
         val words = lexicon.arriveBy.map { it to true } + lexicon.departAt.map { it to false } + lexicon.at.map { it to false }
         for ((word, arrival) in words.sortedByDescending { it.first.length }) {
             val folded = fold(word)
@@ -627,6 +628,10 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
         /** The A of ",A": Latin, or the Cyrillic or Greek letter of the same look, typed without changing keyboard. */
         private val ARRIVAL_FLAG: Set<String> = setOf("a", "а", "α")
+
+        /** Before an hour, an arrival by that time (`Paris.Avignon <18h`), the same in every language. */
+        private const val ARRIVE_BY = '<'
+
 
         /** The points between the two places of a journey: the one of the Latin keyboards, those of Chinese and Japanese. */
         private val POINTS: Set<Char> = setOf('.', '。', '．')
