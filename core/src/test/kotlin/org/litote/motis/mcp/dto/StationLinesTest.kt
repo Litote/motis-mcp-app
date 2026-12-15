@@ -236,4 +236,38 @@ class StationLinesTest {
         assertEquals(1, board.via("Girona", names).stopTimes.size)
         assertEquals(0, board.via("Gérone").stopTimes.size)
     }
+
+    @Test
+    fun `loosely, a place matches as words of a name, for every mode`() {
+        val bus = through("Bercy", "Gare Saint-Lazare", "Maisons-Alfort").copy(mode = "BUS", line = "24")
+
+        assertEquals(0, page(bus).via("Saint-Lazare").stopTimes.size)
+        assertEquals(1, page(bus).via("Saint-Lazare", loose = true).stopTimes.size)
+        assertEquals(0, page(bus).via("Lazar", loose = true).stopTimes.size)
+    }
+
+    @Test
+    fun `the lines of a station as a person writes them`() {
+        val known = listOf("M14", "RER A", "T3a", "TGV INOUI", "1", "S1")
+
+        assertEquals(setOf("RER A"), matchingLines(known, setOf("RER A")))
+        assertEquals(setOf("RER A"), matchingLines(known, setOf("rer a")))
+        assertEquals(setOf("RER A"), matchingLines(known, setOf("RERA")))
+        assertEquals(setOf("M14"), matchingLines(known, setOf("14")))
+        assertEquals(setOf("M14"), matchingLines(known, setOf("ligne 14")))
+        assertEquals(setOf("M14"), matchingLines(known, setOf("Métro 14")))
+        assertEquals(setOf("T3a"), matchingLines(known, setOf("t3A")))
+        // a line named exactly so first
+        assertEquals(setOf("1"), matchingLines(known, setOf("1")))
+        assertEquals(emptySet(), matchingLines(known, setOf("42")))
+    }
+
+    @Test
+    fun `loosely, a stop time of a line written without its mode`() {
+        val board = page(st("m", "17:30", "SUBWAY", "M14"), st("a", "17:31", "REGIONAL_RAIL", "A"))
+
+        assertEquals(emptyList(), board.onLines(setOf("14")).stopTimes.map { it.tripId })
+        assertEquals(listOf("m"), board.onLines(setOf("14"), loose = true).stopTimes.map { it.tripId })
+        assertEquals(listOf("a"), board.onLines(setOf("RER A"), loose = true).stopTimes.map { it.tripId })
+    }
 }

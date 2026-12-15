@@ -12,9 +12,11 @@
   "today": ["vandaag", "vanavond", "vanochtend", "vanmiddag"],
   "tomorrow": ["morgen", "morgenochtend", "morgenavond"],
   "dayAfterTomorrow": ["overmorgen"],
+  "line": ["lijn"],
+  "towards": ["richting", "naar", "via"],
   "help": ["hulp", "help", "?"],
   "messages": {
-    "help": "Eén gegeven per regel: een halte voor de vertrektijden, of twee plaatsen voor een reis, dan de dag of het uur, en A voor aankomsten:\nUtrecht\nAmsterdam\nmorgen 8:00\nOp één regel: „Utrecht.Amsterdam morgen 8:00”, „Utrecht Centraal,A”.",
+    "help": "Eén gegeven per regel: een halte voor de vertrektijden, of twee plaatsen voor een reis, dan de dag of het uur, en A voor aankomsten:\nUtrecht\nAmsterdam\nmorgen 8:00\nOp één regel: „Utrecht.Amsterdam morgen 8:00”, „Utrecht Centraal,A”, „Utrecht Centraal,D>Amsterdam”.",
     "departures": "Vertrektijden · {stop}",
     "arrivals": "Aankomsten · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "Ik kon deze vraag niet beantwoorden.",
     "ambiguous": "‘{place}’ komt overeen met meerdere plaatsen, geef aan welke:\n{candidates}",
     "error": "Sorry, ik kon nu niet antwoorden. Probeer het later opnieuw.",
-    "tooMany": "Te veel verzoeken: probeer het over een uur opnieuw."
+    "tooMany": "Te veel verzoeken: probeer het over een uur opnieuw.",
+    "noMatch": "{filter}: geen bij de volgende in {stop}.",
+    "directions": "Richtingen: {names}",
+    "origins": "Herkomst: {names}",
+    "lines": "Lijnen: {names}"
   }
 }

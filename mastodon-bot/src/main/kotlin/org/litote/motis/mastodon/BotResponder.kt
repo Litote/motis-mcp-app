@@ -7,6 +7,7 @@ import io.ktor.http.formUrlEncode
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
+import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
 import java.time.Instant
 import java.time.LocalDateTime
@@ -60,25 +61,41 @@ class BotResponder(
         val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
         return when (query) {
             BotQuery.Help -> BotReply(messages.help)
-            is BotQuery.Departures -> {
-                val parameters =
-                    Parameters.build {
-                        append("stop", query.stop)
-                        if (query.arrivals) append("arriveBy", "true")
-                    }
-                val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop)
-                val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, title, messages)
-                // not a stop, or an ambiguous one: perhaps two places of a journey ("paris nantes"), the reply when found
-                val placeFailure = failure == HttpStatusCode.NotFound || failure == HttpStatusCode.BadRequest
-                if (placeFailure && query.journeys.isNotEmpty()) {
-                    journey(BotQuery.Journey(query.journeys, query.time, query.arrivals), lang, messages).takeIf { it.second == null }?.first ?: reply
-                } else {
-                    reply
-                }
-            }
+            is BotQuery.Departures -> departures(query, lang, messages)
             is BotQuery.Journey -> journey(query, lang, messages).first
         }
     }
+
+    /** The departures (arrivals) of [query], of its line and through its place if any. */
+    private suspend fun departures(query: BotQuery.Departures, lang: String, messages: Lexicon.Messages): BotReply {
+        val parameters =
+            Parameters.build {
+                append("stop", query.stop)
+                if (query.arrivals) append("arriveBy", "true")
+                // the lines of the whole station (its stops within 200 m): the metro is not always at the stop found
+                query.line?.let {
+                    append("station", "true")
+                    append("lines", it)
+                }
+                query.via?.let { append("via", it) }
+            }
+        // "4 → Gare du Nord", "← Paris" for the arrivals coming from there
+        val filter = listOfNotNull(query.line, query.via?.let { if (query.arrivals) "← $it" else "→ $it" }).joinToString(" ").ifEmpty { null }
+        val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop) + (filter?.let { " · $it" } ?: "")
+        val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, title, messages) { noMatch(it.unmatched, query, filter, messages) }
+        // not a stop, or an ambiguous one: perhaps two places of a journey ("paris nantes"), the reply when found
+        val placeFailure = failure == HttpStatusCode.NotFound || failure == HttpStatusCode.BadRequest
+        if (!placeFailure || query.journeys.isEmpty()) return reply
+        return journey(BotQuery.Journey(query.journeys, query.time, query.arrivals), lang, messages).takeIf { it.second == null }?.first ?: reply
+    }
+
+    /** Nothing of the line or through the place of [query] ([filter]): the destinations (origins) and lines read instead. */
+    private fun noMatch(names: UnmatchedDto, query: BotQuery.Departures, filter: String?, messages: Lexicon.Messages): String =
+        listOfNotNull(
+            messages.format(messages.noMatch, "filter" to (filter ?: ""), "stop" to query.stop),
+            names.directions.takeIf { it.isNotEmpty() }?.let { messages.format(if (query.arrivals) messages.origins else messages.directions, "names" to it.joinToString(", ")) },
+            names.lines.takeIf { it.isNotEmpty() }?.let { messages.format(messages.lines, "names" to it.joinToString(", ")) },
+        ).joinToString("\n")
 
     /**
      * The journeys of the first route of [query] whose places are found, else the reply of the last one; and the status
@@ -110,6 +127,7 @@ class BotResponder(
         lang: String,
         title: String,
         messages: Lexicon.Messages,
+        noMatch: (SharedImages.Attachment.NoMatch) -> String = { it.text },
     ): Pair<BotReply, HttpStatusCode?> {
         val now = clock()
         val asked = localTime(time, now, zone)
@@ -124,8 +142,16 @@ class BotResponder(
                 attachment = renderer.attachment(view, imageParameters(parameters, lang))
             }
         }
-        val link = publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
+        fun link(parameters: Parameters) =
+            publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
+        val link = link(parameters)
         return when (attachment) {
+            // nothing of the line or through the place asked: what there is instead, and the link of the whole board
+            is SharedImages.Attachment.NoMatch -> {
+                val unfiltered = link(Parameters.build { parameters.forEach { name, values -> if (name !in FILTERS) appendAll(name, values) } })
+                val budget = MAX_TEXT - (unfiltered?.let { LINK_LENGTH + 1 } ?: 0)
+                BotReply(listOfNotNull(cut(noMatch(attachment), budget), unfiltered).joinToString("\n")) to null
+            }
             is SharedImages.Attachment.Image -> BotReply(text(title, link, firstResult(attachment.text)), attachment.png, attachment.text, text(title, link, attachment.text)) to null
             is SharedImages.Attachment.Text -> BotReply(text(title, link, attachment.text)) to null
             is SharedImages.Attachment.Failure ->
@@ -197,5 +223,8 @@ class BotResponder(
 
         /** Characters of a place written in a reply. */
         private const val MAX_PLACE = 100
+
+        /** Parameters of the filters of departures, left out of the link of the whole board. */
+        private val FILTERS = setOf("lines", "via", "station")
     }
 }

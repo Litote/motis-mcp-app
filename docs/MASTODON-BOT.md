@@ -17,7 +17,11 @@ demain 8h
 - a place alone on its line: one for its departures, two (the first and the last) for a journey;
 - a day or an hour alone (`demain`, `18h`, `maintenant`), with `A` after it for the arrivals, or a journey arriving by
   that time (`demain 18h A`);
-- `A` or `D` alone (arrivals, departures), or the word of departures or arrivals of the language.
+- `A` or `D` alone (arrivals, departures), or the word of departures or arrivals of the language;
+- a line (`ligne 14`, `line 14`, `Linie S5`…) or the place where the departures go, where the arrivals come from
+  (`> Gare du Nord`, `direction Gare du Nord`, `Richtung Spandau`…): only those departures of the place. A word that also
+  gives a journey (`vers`, `to`, `nach`) is a destination only with a line, `A` or `D`: `Lille` then `vers Paris` is a
+  journey.
 
 On one line, the short syntax is the same in every language:
 
@@ -28,12 +32,21 @@ On one line, the short syntax is the same in every language:
 | `@bot Paris Gare de Lyon.Avignon`             | the next journeys                         |
 | `@bot Paris Gare de Lyon.Avignon demain 8h`   | the journeys leaving from that time       |
 | `@bot Paris.Avignon 18h,A`                    | the journeys arriving before that time    |
+| `@bot Montparnasse,D 4>Gare du Nord`         | the departures of line 4 to Gare du Nord  |
+| `@bot Montparnasse,D 4`, `@bot Avignon TGV,D>Lyon` | those of a line, to a place         |
+| `@bot Avignon TGV,A>Paris`                    | the arrivals coming from Paris            |
 | `@bot help`                                   | how to ask                                |
 
 - A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
   point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
 - `,A` (arrivals, or a journey arriving by its time) and `,D` (departures) come last, the same in every language. Any
   other comma stays in the name of the place (`Paris, Gare de Lyon`).
+- After `,D` or `,A` (the letter right after the comma), a line, then `>` and a place: departures of that line, through
+  that place (after the stop; before it for arrivals). The line is looked for among all the stops of the station
+  (within 200 m), as the station names it or as written without its mode (`14` for `M14`, `rer a` for `RER A`); the
+  place as a name of a stop, or as words of it (`Saint-Lazare` for `Gare Saint-Lazare`) when nothing else matches. When
+  none of the next departures (four pages of results) matches, the reply is a text listing their destinations and
+  lines, with the link of the whole board.
 - A time (`8h`, `8:15`, `8.30`, `8am`, `kl. 8`, `8時30分`, `20 heures`) is in the time zone of the place. A time already
   past there by more than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`)
   give the day; `now`, `maintenant`, `jetzt`… the current time, as without time.
@@ -42,7 +55,7 @@ The bot speaks the languages of motis-mcp-app: English, French, German, Spanish,
 Danish, Swedish, Norwegian, Finnish, Hungarian, Romanian, Turkish, Greek, Russian, Ukrainian, Arabic, Japanese, Korean
 and Chinese (simplified, and traditional for `zh-TW`, `zh-HK`). It answers in the language of the post, else in English.
 Their sentences are understood too (the language of the post, else each of them is tried): `departures Paris Gare de
-Lyon`, `de Lille à Paris demain 8h`, `from Lille to Paris arrive by 9:30`, `从北京到上海明天8点`, `東京から大阪まで`, and
+Lyon`, `départs Montparnasse ligne 4 vers Gare du Nord`, `de Lille à Paris demain 8h`, `from Lille to Paris arrive by 9:30`, `从北京到上海明天8点`, `東京から大阪まで`, and
 the arrows `→`, `->`, `=>`, `>` between two places. When a sentence can be cut in several ways (`Aix à Port à Binson`),
 each cut is tried until both places are found. Two limits of these sentences, not of the short syntax:
 - the languages that decline the names of places (`z Krakowa do Warszawy`, `из Москвы в Тверь`) give them to the search

@@ -9,9 +9,11 @@
   "today": ["ma", "ma este", "ma reggel", "ma délután"],
   "tomorrow": ["holnap", "holnap reggel", "holnap este"],
   "dayAfterTomorrow": ["holnapután"],
+  "line": ["vonal", "járat"],
+  "towards": ["irány"],
   "help": ["segítség", "súgó", "help", "?"],
   "messages": {
-    "help": "Soronként egy adat: egy megálló az indulásaihoz, vagy két hely egy utazáshoz, aztán a nap vagy az időpont, és A az érkezésekhez:\nBudapest\nDebrecen\nholnap 8:00\nEgy sorban: „Budapest.Debrecen holnap 8:00”, „Szeged,A”.",
+    "help": "Soronként egy adat: egy megálló az indulásaihoz, vagy két hely egy utazáshoz, aztán a nap vagy az időpont, és A az érkezésekhez:\nBudapest\nDebrecen\nholnap 8:00\nEgy sorban: „Budapest.Debrecen holnap 8:00”, „Szeged,A”, „Budapest-Nyugati,D>Debrecen”.",
     "departures": "Indulások · {stop}",
     "arrivals": "Érkezések · {stop}",
     "journey": "{from} → {to}",
@@ -19,6 +21,10 @@
     "failed": "Erre a kérésre nem tudtam válaszolni.",
     "ambiguous": "„{place}” több helyre is illik, pontosítsa, melyikre:\n{candidates}",
     "error": "Sajnálom, most nem tudtam válaszolni. Próbáld újra később.",
-    "tooMany": "Túl sok kérés: próbáld újra egy óra múlva."
+    "tooMany": "Túl sok kérés: próbáld újra egy óra múlva.",
+    "noMatch": "{filter}: nincs a következők között itt: {stop}.",
+    "directions": "Irányok: {names}",
+    "origins": "Honnan: {names}",
+    "lines": "Vonalak: {names}"
   }
 }

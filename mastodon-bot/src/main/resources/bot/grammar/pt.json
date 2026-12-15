@@ -12,9 +12,11 @@
   "today": ["hoje", "hoje à noite", "esta manhã", "esta tarde", "esta noite"],
   "tomorrow": ["amanhã", "amanhã de manhã", "amanhã à tarde", "amanhã à noite"],
   "dayAfterTomorrow": ["depois de amanhã"],
+  "line": ["linha", "a linha"],
+  "towards": ["direção", "sentido", "para"],
   "help": ["ajuda", "help", "?"],
   "messages": {
-    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto amanhã 8:00», «Lisboa Oriente,A».",
+    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto amanhã 8:00», «Lisboa Oriente,A», «Lisboa Oriente,D>Porto».",
     "departures": "Partidas · {stop}",
     "arrivals": "Chegadas · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "Não consegui responder a este pedido.",
     "ambiguous": "«{place}» corresponde a vários lugares, indique qual:\n{candidates}",
     "error": "Desculpe, não consegui responder agora. Tente novamente mais tarde.",
-    "tooMany": "Pedidos demais por agora: tente novamente daqui a uma hora."
+    "tooMany": "Pedidos demais por agora: tente novamente daqui a uma hora.",
+    "noMatch": "{filter}: nenhum entre os próximos em {stop}.",
+    "directions": "Destinos: {names}",
+    "origins": "Origens: {names}",
+    "lines": "Linhas: {names}"
   }
 }

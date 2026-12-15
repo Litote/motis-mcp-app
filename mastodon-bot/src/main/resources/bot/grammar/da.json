@@ -12,9 +12,11 @@
   "today": ["i dag", "i aften", "i morges", "i eftermiddag"],
   "tomorrow": ["i morgen", "i morgen tidlig", "i morgen aften"],
   "dayAfterTomorrow": ["i overmorgen", "overmorgen"],
+  "line": ["linje"],
+  "towards": ["retning", "mod", "til"],
   "help": ["hjælp", "help", "?"],
   "messages": {
-    "help": "Én oplysning pr. linje: et stoppested for dets afgange eller to steder for en rejse, derefter dag eller klokkeslæt, og A for ankomster:\nKøbenhavn\nOdense\ni morgen 8:00\nPå én linje: „København.Odense i morgen 8:00“, „København H,A“.",
+    "help": "Én oplysning pr. linje: et stoppested for dets afgange eller to steder for en rejse, derefter dag eller klokkeslæt, og A for ankomster:\nKøbenhavn\nOdense\ni morgen 8:00\nPå én linje: „København.Odense i morgen 8:00“, „København H,A“, „København H,D>Odense“.",
     "departures": "Afgange · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "Jeg kunne ikke besvare denne forespørgsel.",
     "ambiguous": "“{place}” passer til flere steder, angiv hvilket:\n{candidates}",
     "error": "Beklager, jeg kunne ikke svare lige nu. Prøv igen senere.",
-    "tooMany": "For mange forespørgsler lige nu: prøv igen om en time."
+    "tooMany": "For mange forespørgsler lige nu: prøv igen om en time.",
+    "noMatch": "{filter}: ingen blandt de næste ved {stop}.",
+    "directions": "Retninger: {names}",
+    "origins": "Fra: {names}",
+    "lines": "Linjer: {names}"
   }
 }

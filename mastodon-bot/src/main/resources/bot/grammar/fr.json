@@ -12,9 +12,11 @@
   "today": ["aujourd'hui", "ce soir", "ce matin", "cet après-midi", "ce midi"],
   "tomorrow": ["demain", "demain matin", "demain soir", "demain midi"],
   "dayAfterTomorrow": ["après-demain"],
+  "line": ["ligne", "la ligne"],
+  "towards": ["vers", "direction", "en direction de", "pour", "via"],
   "help": ["aide", "help", "?"],
   "messages": {
-    "help": "Un élément par ligne : un arrêt pour ses départs, ou deux lieux pour un trajet, puis le jour ou l'heure, et A pour les arrivées :\nParis\nAvignon\ndemain 8h\nSur une ligne : « Paris.Avignon demain 8h », « Avignon TGV,A ».",
+    "help": "Un élément par ligne : un arrêt pour ses départs, ou deux lieux pour un trajet, puis le jour ou l'heure, et A pour les arrivées :\nParis\nAvignon\ndemain 8h\nSur une ligne : « Paris.Avignon demain 8h », « Avignon TGV,A », « Montparnasse,D 4>Gare du Nord » (ligne 4 vers Gare du Nord).",
     "departures": "Départs · {stop}",
     "arrivals": "Arrivées · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "Je n'ai pas pu répondre à cette demande.",
     "ambiguous": "« {place} » désigne plusieurs lieux, précisez lequel :\n{candidates}",
     "error": "Désolé, je n'ai pas pu répondre pour l'instant. Réessayez plus tard.",
-    "tooMany": "Trop de demandes pour l'instant : réessayez dans une heure."
+    "tooMany": "Trop de demandes pour l'instant : réessayez dans une heure.",
+    "noMatch": "{filter} : aucun parmi les prochains passages à {stop}.",
+    "directions": "Directions : {names}",
+    "origins": "Provenances : {names}",
+    "lines": "Lignes : {names}"
   }
 }

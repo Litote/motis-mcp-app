@@ -12,9 +12,11 @@
   "today": ["azi", "astăzi", "diseară", "în seara asta", "în dimineața asta"],
   "tomorrow": ["mâine", "mâine dimineață", "mâine seară"],
   "dayAfterTomorrow": ["poimâine"],
+  "line": ["linia", "linie"],
+  "towards": ["direcția", "spre", "către"],
   "help": ["ajutor", "help", "?"],
   "messages": {
-    "help": "O informație pe rând: o stație pentru plecările ei sau două locuri pentru o călătorie, apoi ziua sau ora, și A pentru sosiri:\nBucurești\nBrașov\nmâine 8:00\nPe un rând: „București.Brașov mâine 8:00”, „București Nord,A”.",
+    "help": "O informație pe rând: o stație pentru plecările ei sau două locuri pentru o călătorie, apoi ziua sau ora, și A pentru sosiri:\nBucurești\nBrașov\nmâine 8:00\nPe un rând: „București.Brașov mâine 8:00”, „București Nord,A”, „București Nord,D>Brașov”.",
     "departures": "Plecări · {stop}",
     "arrivals": "Sosiri · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "Nu am putut răspunde la această cerere.",
     "ambiguous": "„{place}” corespunde mai multor locuri, precizați care:\n{candidates}",
     "error": "Ne pare rău, nu am putut răspunde acum. Încearcă din nou mai târziu.",
-    "tooMany": "Prea multe cereri: încearcă din nou peste o oră."
+    "tooMany": "Prea multe cereri: încearcă din nou peste o oră.",
+    "noMatch": "{filter}: niciunul printre următoarele la {stop}.",
+    "directions": "Direcții: {names}",
+    "origins": "Proveniențe: {names}",
+    "lines": "Linii: {names}"
   }
 }

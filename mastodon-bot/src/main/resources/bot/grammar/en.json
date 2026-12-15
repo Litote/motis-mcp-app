@@ -12,9 +12,11 @@
   "today": ["today", "tonight", "this morning", "this afternoon", "this evening"],
   "tomorrow": ["tomorrow", "tomorrow morning", "tomorrow evening"],
   "dayAfterTomorrow": ["day after tomorrow", "the day after tomorrow"],
+  "line": ["line"],
+  "towards": ["towards", "toward", "direction", "to", "via"],
   "help": ["help", "?"],
   "messages": {
-    "help": "One item per line: a stop for its departures, or two places for a journey, then the day or the time, and A for arrivals:\nParis\nAvignon\ntomorrow 8am\nOn one line: “Paris.Avignon tomorrow 8am”, “Avignon TGV,A”.",
+    "help": "One item per line: a stop for its departures, or two places for a journey, then the day or the time, and A for arrivals:\nParis\nAvignon\ntomorrow 8am\nOn one line: “Paris.Avignon tomorrow 8am”, “Avignon TGV,A”, “Montparnasse,D 4>Gare du Nord” (line 4 towards Gare du Nord).",
     "departures": "Departures · {stop}",
     "arrivals": "Arrivals · {stop}",
     "journey": "{from} → {to}",
@@ -22,6 +24,10 @@
     "failed": "I could not answer this request.",
     "ambiguous": "“{place}” matches several places, say which one:\n{candidates}",
     "error": "Sorry, I could not answer right now. Please try again later.",
-    "tooMany": "Too many requests for now: please try again in an hour."
+    "tooMany": "Too many requests for now: please try again in an hour.",
+    "noMatch": "{filter}: none among the next ones at {stop}.",
+    "directions": "Directions: {names}",
+    "origins": "Coming from: {names}",
+    "lines": "Lines: {names}"
   }
 }

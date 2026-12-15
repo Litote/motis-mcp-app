@@ -22,6 +22,9 @@ import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.dto.StopTimesCursor
 import org.litote.motis.mcp.dto.TripResult
+import org.litote.motis.mcp.dto.UnmatchedDto
+import org.litote.motis.mcp.dto.lineName
+import org.litote.motis.mcp.dto.matchingLines
 import org.litote.motis.mcp.dto.distinctTrains
 import org.litote.motis.mcp.dto.followedBy
 import org.litote.motis.mcp.dto.label
@@ -42,7 +45,8 @@ internal fun DeparturesResult.summary(via: String? = null): String =
         val what = if (arriveBy) "Arrivals" else "Departures"
         val through = via?.let { if (arriveBy) " from $it" else " via $it" } ?: ""
         appendLine("$what at ${stop.name} (stopId=\"${stop.stopId}\")$through:")
-        if (stopTimes.isEmpty()) appendLine("none in the requested period.")
+        if (stopTimes.isEmpty()) appendLine(if (unmatched == null) "none in the requested period." else "none of the requested lines or through the requested place among the next ones.")
+        unmatched?.let { appendUnmatched(it, arriveBy) }
         stopTimes.forEach { appendLine(stopTimeLine(it)) }
         appendAlerts(alerts)
         stationLines?.let { lines ->
@@ -50,6 +54,12 @@ internal fun DeparturesResult.summary(via: String? = null): String =
             lines.groupBy { it.mode }.forEach { (mode, l) -> appendLine("- $mode: ${l.joinToString { line -> line.line + (line.agency.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") }}") }
         }
     }.trimEnd()
+
+/** The destinations (origins) and lines read when none matched the request (see [DeparturesResult.unmatched]). */
+private fun StringBuilder.appendUnmatched(unmatched: UnmatchedDto, arriveBy: Boolean) {
+    if (unmatched.directions.isNotEmpty()) appendLine("${if (arriveBy) "Origins" else "Destinations"} of the next ones: ${unmatched.directions.joinToString()}")
+    if (unmatched.lines.isNotEmpty()) appendLine("Their lines: ${unmatched.lines.joinToString()}")
+}
 
 /** Line of a departure (an arrival) [st] of this board in its summary. */
 private fun DeparturesResult.stopTimeLine(st: StopTimeDto): String {
@@ -123,6 +133,9 @@ private const val STATION_PROBE = 40
 /** Pages of MOTIS read to find [n] stop times of the requested lines, or through the requested station. */
 private const val LINE_PAGES = 4
 
+/** Destinations and lines listed when none matches the request (see [DeparturesResult.unmatched]). */
+private const val UNMATCHED_NAMES = 15
+
 /** Departures (or arrivals) asked by the arguments of the departures tool. */
 private class DeparturesRequest(private val gateway: MotisGateway, private val args: Args) {
     private val language = args.stringList("language")
@@ -191,43 +204,72 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
          * requested station.
          */
         suspend fun stationStopTimes(id: String): DeparturesResult {
+            // the lines as named by the station ("14" written for "M14"), else as asked; given with their modes by a tab of
+            // the view, as named by the station: without the probes of its lines
+            val lines =
+                if (modes != null) lines else lines?.let { wanted -> matchingLines(Board(null).currentStationLines(id).map { it.line }, wanted).ifEmpty { wanted } }
             // lines asked without modes (by the model): the pages of their modes only, not filled with buses
             val modes = modes ?: lines?.let { modesOf(id, it) }
             val page = stopTimes(id, modes, STATION_RADIUS).distinctTrains()
             // the whole board of the station (asked by the model): its lines, for the tabs
             val first = if (lines == null && modes == null) page.withStationLines(id) else page
             if (lines == null && via == null) return first
-            return first.until({ it.onRequestedLines().throughVia() }) { cursor -> stopTimes(id, modes, STATION_RADIUS, cursor) }
+            return first.until({ page, loose -> page.onRequestedLines(lines, loose).throughVia(loose) }, { it.onRequestedLines(lines, loose = true) }) { cursor ->
+                stopTimes(id, modes, STATION_RADIUS, cursor)
+            }
         }
 
         /** The stop with the trains around it (see [withNearbyTrains]): pages read until n stop times through the requested station. */
         suspend fun stopStopTimes(id: String): DeparturesResult {
             val first = withNearbyTrains(id)
             if (via == null) return first
-            return first.until({ it.throughVia() }) { cursor -> withNearbyTrains(id, cursor, withLines = false) }
+            return first.until({ page, loose -> page.throughVia(loose) }) { cursor -> withNearbyTrains(id, cursor, withLines = false) }
         }
 
-        private fun DeparturesResult.onRequestedLines() = lines?.let(::onLines) ?: this
+        private fun DeparturesResult.onRequestedLines(lines: Set<String>?, loose: Boolean) = lines?.let { onLines(it, loose) } ?: this
 
-        private fun DeparturesResult.throughVia() = via?.let { via(it, names) } ?: this
+        private fun DeparturesResult.throughVia(loose: Boolean) = via?.let { via(it, names, loose) } ?: this
 
         /**
          * The stop times of this page [kept], followed by the ones of the [next] pages (read from their cursor in the
-         * paging direction) until n stop times, [LINE_PAGES] pages at most.
+         * paging direction) until n stop times, [LINE_PAGES] pages at most. When none is kept, those kept by the loose
+         * matching of the names (the second argument of [kept]: see [via], [onLines]), else none with the
+         * destinations and lines of the pages read, for the user to correct the request ([DeparturesResult.unmatched]).
          */
         private suspend fun DeparturesResult.until(
-            kept: (DeparturesResult) -> DeparturesResult,
+            kept: (DeparturesResult, Boolean) -> DeparturesResult,
+            onLines: (DeparturesResult) -> DeparturesResult = { it },
             next: suspend (cursor: String) -> DeparturesResult,
         ): DeparturesResult {
-            var page = this
-            var result = kept(page)
-            repeat(LINE_PAGES - 1) {
-                val cursor = (if (earlier) page.previousPageCursor else page.nextPageCursor) ?: return result
-                if (result.stopTimes.size >= n) return result
-                page = next(cursor)
-                result = result.followedBy(kept(page), earlier)
+            val pages = mutableListOf(this)
+            var result = kept(this, false)
+            for (i in 1 until LINE_PAGES) {
+                val page = pages.last()
+                val cursor = (if (earlier) page.previousPageCursor else page.nextPageCursor) ?: break
+                if (result.stopTimes.size >= n) break
+                pages += next(cursor)
+                result = result.followedBy(kept(pages.last(), false), earlier)
             }
-            return result
+            if (result.stopTimes.isNotEmpty()) return result
+            val loose = pages.drop(1).fold(kept(pages.first(), true)) { all, page -> all.followedBy(kept(page, true), earlier) }
+            if (loose.stopTimes.isNotEmpty()) return loose
+            // the destinations of the requested lines, when they run (the place misspelled), else of all
+            val all = pages.flatMap { it.stopTimes }
+            val ofLines = pages.flatMap { onLines(it).stopTimes }.ifEmpty { all }
+            return result.copy(unmatched = unmatched(all, ofLines))
+        }
+
+        /**
+         * The destinations (origins of arrivals) of [directed] and the lines of [stopTimes], [UNMATCHED_NAMES] of each at
+         * most, without the stop itself (the end of a loop).
+         */
+        private fun DeparturesResult.unmatched(stopTimes: List<StopTimeDto>, directed: List<StopTimeDto>): UnmatchedDto? {
+            if (stopTimes.isEmpty()) return null
+            val directions = directed.mapNotNull { st -> if (arriveBy) st.stops?.firstOrNull()?.name else st.headsign }
+            return UnmatchedDto(
+                directions.filter { it.isNotBlank() && it != stop.name }.distinct().take(UNMATCHED_NAMES),
+                stopTimes.map { it.lineName() }.filter { it.isNotBlank() }.distinct().take(UNMATCHED_NAMES),
+            )
         }
 
         /**
@@ -319,7 +361,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             integer("count", "Number of departures (default 20).", minimum = 1, maximum = 100)
             stringArray("modes", "Only these transit modes, when the user asks for them.", TRANSIT_MODES)
             boolean("station", "true: departures of all the stops of the station (within 200 m), not only of this stop.")
-            stringArray("lines", "Only these lines of the station (names listed in the station lines), with 'station' true.")
+            stringArray("lines", "Only these lines of the station (names listed in the station lines, else as written: '14' for 'M14'), with 'station' true.")
             string("via", "Only the trips stopping at this station after the stop (before it with arriveBy): its name, e.g. a city or a stop of a departure.")
             string("pageCursor", "Cursor returned by a previous call, to get the next or previous page.")
             string("language", LANGUAGE_DESCRIPTION)

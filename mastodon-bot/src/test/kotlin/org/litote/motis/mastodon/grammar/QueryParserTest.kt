@@ -235,4 +235,57 @@ class QueryParserTest {
         assertEquals(LocalDateTime.of(2026, 12, 10, 8, 0), QueryTime(0, LocalDate.of(2026, 12, 10), LocalTime.of(8, 0)).resolve(now))
         assertEquals(LocalDateTime.of(2026, 12, 11, 22, 0), QueryTime(dayOffset = 1).resolve(now))
     }
+
+    @Test
+    fun `a line and a place of destination after the flag of the short syntax, in every language`() {
+        assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("Châtelet,D 14>Saint-Lazare"))
+        assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("Châtelet,D 14 > Saint-Lazare", "ja"))
+        assertEquals(BotQuery.Departures("Châtelet", line = "RER A"), parse("Châtelet,D RER A"))
+        // the example of the help
+        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse("Montparnasse,D 4>Gare du Nord"))
+        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse("départs Montparnasse ligne 4 vers Gare du Nord"))
+        assertEquals(BotQuery.Departures("Avignon TGV", via = "Lyon"), parse("Avignon TGV,D>Lyon", "en"))
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, via = "Paris"), parse("Avignon TGV,A→Paris"))
+        // the time before the flag, or after the filters
+        val tomorrow8 = QueryTime(1, null, LocalTime.of(8, 0))
+        assertEquals(BotQuery.Departures("Châtelet", time = tomorrow8, line = "14"), parse("Châtelet demain 8h,D 14"))
+        assertEquals(BotQuery.Departures("Châtelet", time = tomorrow8, line = "14", via = "Saint-Lazare"), parse("Châtelet,D 14>Saint-Lazare demain 8h"))
+        // the comma of a sentence, not a flag
+        assertEquals(journey("Lille" to "Paris"), parse("de Lille, à Paris"))
+        // a journey with an arrow, without flag
+        assertEquals(journey("Paris" to "Lyon"), parse("Paris>Lyon"))
+        assertEquals(BotQuery.Departures("Paris, Gare de Lyon"), parse("Paris, Gare de Lyon"))
+    }
+
+    @Test
+    fun `a line and a place of destination on their own lines`() {
+        assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("Châtelet\nligne 14\nvers Saint-Lazare"))
+        assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("ligne 14\nChâtelet\n> Saint-Lazare"))
+        assertEquals(
+            BotQuery.Departures("Châtelet", time = QueryTime(1, null, LocalTime.of(8, 0)), via = "Saint-Lazare"),
+            parse("Châtelet\ndirection Saint-Lazare\ndemain 8h"),
+        )
+        assertEquals(BotQuery.Departures("Hauptbahnhof", line = "S5", via = "Spandau"), parse("Hauptbahnhof\nLinie S5\nRichtung Spandau", "de"))
+        assertEquals(BotQuery.Departures("Lyon", arrivals = true, via = "Paris"), parse("Lyon\nA\nvers Paris"))
+        // "vers" also gives a journey: one without a line, A or D
+        assertEquals(journey("Lille" to "Paris"), parse("Lille\nvers Paris"))
+        assertEquals(BotQuery.Departures("Lille", via = "Paris"), parse("Lille\nD\nvers Paris"))
+        assertEquals(BotQuery.Departures("Châtelet", line = "14"), parse("Châtelet,D 14\nmaintenant"))
+    }
+
+    @Test
+    fun `a line and a place of destination in a sentence`() {
+        assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("départs Châtelet ligne 14 vers Saint-Lazare"))
+        assertEquals(BotQuery.Departures("Châtelet", line = "14", via = "Saint-Lazare"), parse("Châtelet ligne 14 vers Saint-Lazare"))
+        assertEquals(BotQuery.Departures("Châtelet", via = "Saint-Lazare"), parse("Châtelet direction Saint-Lazare"))
+        assertEquals(BotQuery.Departures("King's Cross", line = "Northern", via = "Camden Town"), parse("departures King's Cross line Northern to Camden Town", "en"))
+        assertEquals(
+            BotQuery.Departures("Berlin Hbf", time = QueryTime(time = LocalTime.of(18, 0)), via = "Hamburg"),
+            parse("Abfahrten Berlin Hbf nach Hamburg um 18 Uhr", "de"),
+        )
+        // "vers 8h": an hour, not a destination
+        assertEquals(BotQuery.Departures("Châtelet", time = QueryTime(time = LocalTime.of(8, 0))), parse("départs Châtelet vers 8h"))
+        // without a word of departures nor a line, "vers" gives a journey
+        assertEquals(journey("Lille" to "Paris"), parse("Lille vers Paris"))
+    }
 }
