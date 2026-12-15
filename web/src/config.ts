@@ -15,7 +15,11 @@ export interface AppConfig {
   legalPages?: boolean;
 }
 
-export const DEFAULT_TITLE = "MOTIS explorer";
+/**
+ * Name of the instance until config.json is loaded, or if it cannot be: the one of the build (SITE_TITLE, as in the HTML
+ * of index.html), else MOTIS explorer. Never another name shown for an instant before the one of config.json.
+ */
+export const DEFAULT_TITLE: string = (import.meta.env.SITE_TITLE as string | undefined)?.trim() || "MOTIS explorer";
 
 let config: Promise<AppConfig> | undefined;
 

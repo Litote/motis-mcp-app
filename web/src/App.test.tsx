@@ -13,7 +13,13 @@ vi.mock("./config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./config")>()),
   loadConfig: mocks.loadConfig,
 }));
-vi.mock("./Chat", () => ({ default: ({ apiKey }: { apiKey: string }) => <p>chat with {apiKey}</p> }));
+vi.mock("./Chat", () => ({
+  default: ({ apiKey, title }: { apiKey: string; title: string }) => (
+    <p>
+      chat with {apiKey} in {title}
+    </p>
+  ),
+}));
 
 const { App } = await import("./App");
 const { chooseLanguage } = await import("./i18n");
@@ -59,7 +65,7 @@ describe("App", () => {
     });
     render(<App />);
 
-    expect(await screen.findByText(`chat with ${KEY}`)).toBeDefined();
+    expect(await screen.findByText(`chat with ${KEY} in MOTIS explorer`)).toBeDefined();
   });
 
   it("names the instance and links its legal pages from its configuration", async () => {
@@ -161,6 +167,15 @@ describe("App", () => {
     sessionStorage.setItem("openrouter-key", KEY);
     render(<App />);
 
-    expect(await screen.findByText(`chat with ${KEY}`)).toBeDefined();
+    expect(await screen.findByText(`chat with ${KEY} in MOTIS explorer`)).toBeDefined();
+  });
+
+  it("names the instance of its configuration in the chat", async () => {
+    mocks.completeLogin.mockResolvedValue(false);
+    mocks.loadConfig.mockResolvedValue({ title: "Errance" });
+    sessionStorage.setItem("openrouter-key", KEY);
+    render(<App />);
+
+    expect(await screen.findByText(`chat with ${KEY} in Errance`)).toBeDefined();
   });
 });
