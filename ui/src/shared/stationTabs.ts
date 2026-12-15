@@ -1,4 +1,5 @@
-// Tabs of the board of a railway station: trains (long-distance and regional), each Île-de-France train line, metros,
+// Tabs of the board of a railway station (the images draw the first one: core/render/StationTabs.kt, kept the same):
+// trains (long-distance and regional), each Île-de-France train line, metros,
 // trams and buses, from the lines of the station given by the server.
 import { t } from "./i18n";
 import { linePictogram } from "./sncf";

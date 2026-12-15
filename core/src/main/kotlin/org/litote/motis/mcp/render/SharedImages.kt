@@ -172,14 +172,25 @@ class SharedImages(
                             theme = d.theme,
                         )
                     },
-                    // the board of the country of a railway station draws only its trains: too few among the buses of the
-                    // first result (e.g. a RER stop served by many buses), its trains only are asked, unless the URL chooses
-                    // its modes or lines
+                    // unless the URL chooses its modes or lines: the first tab of a railway station, as the view opens on
+                    // it (its trains, not its RER drawn among them); else, when the board of the country of the station
+                    // draws only its trains, too few among the buses of the first result (e.g. a RER stop served by many
+                    // buses), its trains only are asked
                     retry = { result, parameters, layout, arguments ->
                         val departures = departures(result)
                         val board = departures.board?.takeIf(CountryBoardImage::draws)
+                        val tab = StationTabs.first(departures.stationLines.orEmpty())
                         when {
-                            board == null || "modes" in arguments || "lines" in arguments -> null
+                            "modes" in arguments || "lines" in arguments -> null
+                            tab != null ->
+                                JsonObject(
+                                    arguments + buildMap {
+                                        put("station", JsonPrimitive(true))
+                                        put("modes", JsonArray(tab.modes.map(::JsonPrimitive)))
+                                        tab.lines?.let { put("lines", JsonArray(it.map(::JsonPrimitive))) }
+                                    },
+                                )
+                            board == null -> null
                             departures.stopTimes.count { DeparturesImage.onBoard(board, it) } >= departuresRows(parameters, layout) -> null
                             else -> {
                                 val modes = if (board == "sncf") TRAIN_MODES + "TRAM" else TRAIN_MODES
