@@ -121,6 +121,23 @@ class SncfBoardTest {
     }
 
     @Test
+    fun `the tracks end before the legs of the letters of the title down the side`() {
+        for (layout in listOf(Layout.FULL, Layout.CARD)) {
+            val svg = DeparturesImage(GARE_DE_LYON, layout, Messages.of("fr"), AT, null, null).svg().content
+            val title = Regex("""translate\(([\d.]+) [\d.]+\) rotate\(90\)" font-size="([\d.]+)"""").find(svg)!!.groupValues
+            // the baseline of the title, its letters going below it on its left ("p")
+            val legs = title[1].toDouble() - Fonts.bold.descent(title[2].toDouble())
+            val tracks =
+                Regex("""<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]* stroke="[^"]+" stroke-width="([\d.]+)"""").findAll(svg).toList()
+            assertTrue(tracks.isNotEmpty(), "tracks of $layout")
+            tracks.forEach { track ->
+                val (x, width, stroke) = track.groupValues.drop(1).map(String::toDouble)
+                assertTrue(x + width + stroke / 2 <= legs, "track ending at ${x + width + stroke / 2}, title from $legs ($layout)")
+            }
+        }
+    }
+
+    @Test
     fun `resvg draws the pictograms of the SNCF board`() {
         val resvg = resvg
         assumeTrue(resvg != null, "libresvg.so not built (./gradlew :core:buildResvg)")

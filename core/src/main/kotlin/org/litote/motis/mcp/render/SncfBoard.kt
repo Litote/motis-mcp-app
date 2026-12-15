@@ -64,7 +64,10 @@ private class SncfMetrics(
     val watermark = unit * 3.2
     val rowHeight = verticalPadding * 2 + mainHeight + secondHeight
 
-    /** Column of the title written down the right side: the view, narrower, lets the tracks cover it, not the image. */
+    /**
+     * Column of the title written down the right side, from its baseline: the view, narrower, lets the tracks cover it,
+     * not the image, whose rows end before the legs of its letters ([Font.descent], the "p" of "Départs").
+     */
     val watermarkColumn = unit * 0.3 + watermark * 0.8
 }
 
@@ -108,7 +111,9 @@ internal class SncfBoard(private val image: DeparturesImage) {
             if (rows.isEmpty()) {
                 text(m.padding, m.headerHeight + m.rowHeight / 2 + m.time * 0.36, image.none, TextStyle(m.time, colors.via))
             }
-            rows.forEachIndexed { index, st -> row(top(index), st) }
+            // the rows end before the legs of the letters of the title, left of its baseline
+            val end = m.width - m.watermarkColumn - Fonts.bold.descent(markSize) - m.gap
+            rows.forEachIndexed { index, st -> row(top(index), end, st) }
             footer(height.toDouble())
         }
     }
@@ -130,7 +135,7 @@ internal class SncfBoard(private val image: DeparturesImage) {
         image.source?.let { text(m.width - m.padding * 2, baseline, it, TextStyle(m.footer, colors.via), anchor = Anchor.END) }
     }
 
-    private fun SvgBuilder.row(top: Double, st: StopTimeDto) {
+    private fun SvgBuilder.row(top: Double, rowEnd: Double, st: StopTimeDto) {
         val mainTop = top + m.verticalPadding
         val center = mainTop + m.mainHeight / 2
         var x = m.padding
@@ -140,7 +145,7 @@ internal class SncfBoard(private val image: DeparturesImage) {
         x += m.repereWidth + m.gap
 
         // the track at the right, in a box
-        var end = m.width - m.watermarkColumn - m.gap
+        var end = rowEnd
         st.track?.takeIf { it.isNotBlank() }?.let { track ->
             val color = if (st.cancelled) CANCELLED_TRACK else WHITE
             val shown = fit(track, Fonts.bold, m.time, m.track * 1.6)
