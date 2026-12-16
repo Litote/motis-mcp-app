@@ -8,8 +8,7 @@ import org.litote.motis.mcp.PlanQuery
 import org.litote.motis.mcp.ResolvedPlace
 import org.litote.motis.mcp.TransferMargin
 import org.litote.motis.mcp.WalkingSpeed
-import org.litote.motis.mcp.apps.AppViews
-import org.litote.motis.mcp.apps.UiView
+import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.cities.StationPairsCursor
 import org.litote.motis.mcp.dto.withTrains
@@ -31,7 +30,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, views: AppViews) {
+fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, view: AppView) {
     motisTool(
         name = "plan_journey",
         labels = ToolLabels("Plan a journey", "🧭 Planning journeys…", "🧭 Journeys found"),
@@ -50,7 +49,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(JourneyResult.serializer()),
-        view = views[UiView.ITINERARY],
+        view = view,
         schema = {
             // required, though 'position' alone is still accepted: with a constrained decoding of the tool calls, a small
             // model can no longer leave the origin out

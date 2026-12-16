@@ -12,7 +12,7 @@ import org.litote.motis.mcp.MCP_ROUTE
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
-import org.litote.motis.mcp.apps.loadViews
+import org.litote.motis.mcp.apps.loadAppView
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
@@ -83,10 +83,10 @@ fun createMcpLambda(): McpLambda {
     val gateway = motisGateway(config, stores)
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.warmUp()
-    val views = loadViews(config.tiles, config.publicUrl)
+    val view = loadAppView(config.tiles, config.publicUrl)
     // the image and the text alternative of a URL, two requests perhaps served by two instances: the same result
-    val images = SharedImages.of(createMotisMcpServer(gateway, config, views, stores), Resvg.load(), config, stores.sharedCache)
+    val images = SharedImages.of(createMotisMcpServer(gateway, config, view, stores), Resvg.load(), config, stores.sharedCache)
     return McpLambda(RequestGuard.fromEnv(System.getenv()), images, ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl)) {
-        createMotisMcpServer(gateway, config, views, stores, viewDomain(config), host = mcpHost())
+        createMotisMcpServer(gateway, config, view, stores, viewDomain(config), host = mcpHost())
     }
 }

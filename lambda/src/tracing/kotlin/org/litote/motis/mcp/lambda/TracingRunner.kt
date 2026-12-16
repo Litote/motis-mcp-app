@@ -8,7 +8,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import org.litote.motis.mcp.apps.UiView
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -82,9 +81,9 @@ fun main() {
     request("tools/list")
     request("resources/list")
     request("resources/templates/list")
-    // the URIs without version and of another version: read through the resource templates
-    UiView.entries.forEach { view ->
-        listOf(view.legacyUri, view.uri("0123456789ab")).forEach { uri -> request("resources/read", buildJsonObject { put("uri", uri) }) }
+    // the URIs without version, of another version and of the former views: read through the resource templates
+    listOf("ui://motis/app.html", "ui://motis/0123456789ab/app.html", "ui://motis/explorer.html", "ui://motis/0123456789ab/departures.html").forEach { uri ->
+        request("resources/read", buildJsonObject { put("uri", uri) })
     }
 
     callTool("server_info")

@@ -5,7 +5,7 @@ import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.types.Icon
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
-import org.litote.motis.mcp.apps.AppViews
+import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.apps.addAppResources
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.tools.addAreaTools
@@ -52,10 +52,10 @@ private fun instructions(serverInfo: Boolean): String =
     ).joinToString("\n")
 
 /**
- * Creates the MCP server: tools calling MOTIS, and the MCP App views as `ui://` resources.
+ * Creates the MCP server: tools calling MOTIS, and the MCP App view as a `ui://` resource.
  *
  * @param config the MOTIS server ([MotisMcpConfig.baseUrl]), the tiles of the maps and the identity of the instance
- * @param views HTML of the views ([org.litote.motis.mcp.apps.loadViews]), loaded once and shared by every server instance
+ * @param view HTML of the view ([org.litote.motis.mcp.apps.loadAppView]), loaded once and shared by every server instance
  * @param stores the stations of the journeys between cities (see [CityJourneys]) and the problems reported, shared by
  *   every server instance (see [ServerStores])
  * @param viewDomain dedicated origin of the views (`_meta.ui.domain`), null: the default of the host
@@ -66,7 +66,7 @@ private fun instructions(serverInfo: Boolean): String =
 fun createMotisMcpServer(
     gateway: MotisGateway,
     config: MotisMcpConfig,
-    views: AppViews,
+    view: AppView,
     stores: ServerStores,
     viewDomain: String? = null,
     rediscoverStations: () -> Boolean = CityJourneys.ONE_IN_100,
@@ -91,12 +91,12 @@ fun createMotisMcpServer(
             ),
         instructions = instructions(serverInfo = host == null),
     ).apply {
-        addAppResources(config.tiles, viewDomain, views)
+        addAppResources(config.tiles, viewDomain, view)
         addPlaceTools(gateway, config.baseUrl, serverInfo = host == null)
-        addAreaTools(gateway, views)
-        addTimetableTools(gateway, views)
-        addRoutingTools(gateway, CityJourneys(gateway, stores.cityStations, rediscover = rediscoverStations), views)
-        addRentalTools(gateway, views)
+        addAreaTools(gateway, view)
+        addTimetableTools(gateway, view)
+        addRoutingTools(gateway, CityJourneys(gateway, stores.cityStations, rediscover = rediscoverStations), view)
+        addRentalTools(gateway, view)
         addSourceTools(gateway, config)
         addReportTools(stores.problemReports, config.baseUrl)
     }

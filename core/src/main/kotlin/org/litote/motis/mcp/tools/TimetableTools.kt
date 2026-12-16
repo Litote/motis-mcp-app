@@ -10,8 +10,7 @@ import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.ResolvedPlace
 import org.litote.motis.mcp.StopTimesQuery
 import org.litote.motis.mcp.UnknownStopException
-import org.litote.motis.mcp.apps.AppViews
-import org.litote.motis.mcp.apps.UiView
+import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.withTrains
 import org.litote.motis.mcp.dto.LocalizedNames
 import org.litote.motis.mcp.dto.DeparturesResult
@@ -332,7 +331,7 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
     }
 }
 
-fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
+fun Server.addTimetableTools(gateway: MotisGateway, view: AppView) {
     motisTool(
         name = "departures",
         labels = ToolLabels("Next departures", "🚉 Getting the departures…", "🚉 Departures ready"),
@@ -350,7 +349,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(DeparturesResult.serializer()),
-        view = views[UiView.DEPARTURES],
+        view = view,
         schema = {
             string("stopId", "Exact stop id, when known (e.g. from a previous result): used rather than 'stop'.")
             // required, though 'stopId' alone is still accepted: with a constrained decoding of the tool calls, a small
@@ -387,7 +386,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, views: AppViews) {
             $ALERTS_DESCRIPTION
             """.trimIndent(),
         output = OutputSchema(TripResult.serializer()),
-        view = views[UiView.DEPARTURES],
+        view = view,
         schema = {
             string("tripId", "Trip id, from departures or plan_journey. Else 'train' and 'stop'.")
             string("train", "Number of a train (e.g. 8414), or mission code of a RER or Transilien train (e.g. JUJU), with 'stop', when its tripId is not known.")

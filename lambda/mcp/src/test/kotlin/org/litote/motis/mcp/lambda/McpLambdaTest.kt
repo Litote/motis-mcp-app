@@ -8,8 +8,7 @@ import org.litote.motis.mcp.McpHost
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.claudeViewDomain
 import org.litote.motis.mcp.MotisMcpConfig
-import org.litote.motis.mcp.apps.AppViews
-import org.litote.motis.mcp.apps.UiView
+import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.ServerStores
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.mcpHost
@@ -31,7 +30,7 @@ class McpLambdaTest {
                 createMotisMcpServer(
                     MotisGateway(config.clientConfiguration()),
                     config,
-                    AppViews(UiView.entries.associateWith { "<html><head></head><body>${it.name}</body></html>" }),
+                    AppView("<html><head></head><body>VIEW</body></html>"),
                     ServerStores(),
                     viewDomain(config),
                     host = mcpHost(),
@@ -74,7 +73,7 @@ class McpLambdaTest {
             createMotisMcpServer(
                 MotisGateway(config.clientConfiguration()),
                 config,
-                AppViews(UiView.entries.associateWith { "<html></html>" }),
+                AppView("<html></html>"),
                 ServerStores(),
             )
         val lambda = McpLambda(null, SharedImages(server, null, "Errance", "Transitous")) { server }
@@ -136,8 +135,8 @@ class McpLambdaTest {
 
     @Test
     fun `view resources are served`() {
-        val contents = rpc("resources/read", """{"uri":"${UiView.DEPARTURES.legacyUri}"}""").getValue("contents").jsonArray
-        assertTrue(contents.single().jsonObject.getValue("text").jsonPrimitive.content.contains("DEPARTURES"))
+        val contents = rpc("resources/read", """{"uri":"ui://motis/departures.html"}""").getValue("contents").jsonArray
+        assertTrue(contents.single().jsonObject.getValue("text").jsonPrimitive.content.contains("VIEW"))
     }
 
     private fun viewDomain(path: String): String? =
