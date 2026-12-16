@@ -86,8 +86,9 @@ describe("App", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "On Mastodon" })).toBeDefined();
-    // the address isolated, for the languages written from right to left
-    expect(screen.getByText("Mention \u2068@errance@mastodon.social\u2069 with", { exact: false })).toBeDefined();
+    expect(screen.getByRole("link", { name: "@errance@mastodon.social" }).getAttribute("href")).toBe("https://mastodon.social/@errance");
+    // isolated by <bdi>, not by invisible characters (FSI…PDI), which would be copied with the address
+    expect(document.body.textContent).not.toMatch(/[\u2068\u2069]/);
     expect(screen.getByRole("link", { name: "How to ask it" }).getAttribute("href")).toBe("/v/bot?lang=en");
   });
 

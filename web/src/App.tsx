@@ -14,8 +14,8 @@ const Chat = lazy(() => import("./Chat"));
 interface Instance {
   title: string;
   legalPages: boolean;
-  /** The address to mention of the Mastodon bot of the instance, if any. */
-  bot?: string;
+  /** The Mastodon bot of the instance, if any: its address to mention and its profile. */
+  bot?: { handle: string; profile: string };
 }
 
 /** Name of the instance and its legal pages (config.json): the defaults until loaded, or if it cannot be. */
@@ -27,7 +27,9 @@ function useInstance(): Instance {
         setInstance({
           title: config.title?.trim() || DEFAULT_TITLE,
           legalPages: config.legalPages === true,
-          bot: config.bot?.accounts.map(botHandle).find((handle) => handle !== null) ?? undefined,
+          bot: config.bot?.accounts
+            .map((profile) => ({ handle: botHandle(profile), profile }))
+            .find((bot): bot is { handle: string; profile: string } => bot.handle !== null),
         }),
       () => {},
     );
@@ -54,6 +56,23 @@ const viewLink = (view: string, args: Record<string, unknown> = {}) =>
 /** Context of a problem report from the home page: the page, the language and the browser. */
 const homeReportContext = (): string =>
   [`page: ${window.location.origin}${window.location.pathname} (home)`, `language: ${locale()}`, `browser: ${navigator.userAgent}`].join("\n");
+
+/**
+ * The sentence telling to mention the bot, its address linking its profile. Isolated by <bdi> rather than by the
+ * characters FSI…PDI, which would be copied with it: in a text written from right to left, its @ stays at its start.
+ */
+function MastodonIntro({ handle, profile }: Readonly<{ handle: string; profile: string }>) {
+  const [before, after = ""] = t("home.mastodon.intro").split("{account}");
+  return (
+    <>
+      {before}
+      <bdi>
+        <a href={profile}>{handle}</a>
+      </bdi>
+      {after}
+    </>
+  );
+}
 
 function Login({ error, instance }: Readonly<{ error: string | null; instance: Instance }>) {
   const [pasted, setPasted] = useState("");
@@ -103,80 +122,85 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
         })}
       </ul>
 
-      <h2>{t("home.views.title")}</h2>
-      <p>{t("home.views.intro")}</p>
-      <details className="home-more">
-        <summary>{t("home.views.more")}</summary>
-        <ul className="home-views">
-          {HOME_VIEWS.map(({ view, title, description }) => {
-            const example = homeExamples(language())[view];
-            return (
-              <li key={view}>
-                <a className="home-view-title" href={viewLink(view)}>
-                  {t(title)}
-                </a>
-                <span>{t(description)}</span>
-                {example && (
-                  <span className="home-view-example">
-                    {t("home.views.example")} <a href={viewLink(view, example.args)}>{example.label}</a>
-                  </span>
-                )}
+      {/* side by side on a wide screen, one under the other on a phone */}
+      <div className="home-sections">
+        <section>
+          <h2>{t("home.views.title")}</h2>
+          <p>{t("home.views.intro")}</p>
+          <details className="home-more">
+            <summary>{t("home.views.more")}</summary>
+            <ul className="home-views">
+              {HOME_VIEWS.map(({ view, title, description }) => {
+                const example = homeExamples(language())[view];
+                return (
+                  <li key={view}>
+                    <a className="home-view-title" href={viewLink(view)}>
+                      {t(title)}
+                    </a>
+                    <span>{t(description)}</span>
+                    {example && (
+                      <span className="home-view-example">
+                        {t("home.views.example")} <a href={viewLink(view, example.args)}>{example.label}</a>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        </section>
+        <section>
+          <h2>{t("home.assistant.title")}</h2>
+          <p>{t("home.assistant.intro")}</p>
+          {/* open with a login error, which is shown in it */}
+          <details className="home-more" open={message !== null || undefined}>
+            <summary>{t("home.assistant.more")}</summary>
+            <p>{t("home.assistant.forExample")}</p>
+            <ul className="home-examples">
+              <li>{t("home.example.departures")}</li>
+              <li>{t("home.example.journey")}</li>
+              <li>{t("home.example.reachable")}</li>
+            </ul>
+            {/* the screenshot shows the English interface */}
+            {language() === "en" && (
+              <img className="home-screenshot" src="/home-journey.png" alt={t("home.screenshotAlt")} width={669} height={864} />
+            )}
+            <ol className="home-steps">
+              <li>
+                {t("home.step1.before")}
+                <a href="https://openrouter.ai/">OpenRouter</a>
+                {t("home.step1.after", { button: t("login.button") })}
               </li>
-            );
-          })}
-        </ul>
-      </details>
-
-      <h2>{t("home.assistant.title")}</h2>
-      <p>{t("home.assistant.intro")}</p>
-      {/* open with a login error, which is shown in it */}
-      <details className="home-more" open={message !== null || undefined}>
-        <summary>{t("home.assistant.more")}</summary>
-        <p>{t("home.assistant.forExample")}</p>
-        <ul className="home-examples">
-          <li>{t("home.example.departures")}</li>
-          <li>{t("home.example.journey")}</li>
-          <li>{t("home.example.reachable")}</li>
-        </ul>
-        {/* the screenshot shows the English interface */}
-        {language() === "en" && (
-          <img className="home-screenshot" src="/home-journey.png" alt={t("home.screenshotAlt")} width={669} height={864} />
+              <li>{t("home.step2")}</li>
+              <li>{t("home.step3")}</li>
+            </ol>
+            <p>{t("home.privacy")}</p>
+            {message && <p className="login-error">{message}</p>}
+            <button type="button" className="primary" onClick={() => void startLogin()}>
+              {t("login.button")}
+            </button>
+            <form onSubmit={submit} className="login-key">
+              <input
+                type="password"
+                placeholder={t("login.keyPlaceholder")}
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+                autoComplete="off"
+              />
+              <button type="submit">{t("login.useKey")}</button>
+            </form>
+          </details>
+        </section>
+        {instance.bot && (
+          <section>
+            <h2>{t("home.mastodon.title")}</h2>
+            <p>
+              <MastodonIntro {...instance.bot} />{" "}
+              <a href={`/v/bot?lang=${language()}`}>{t("home.mastodon.more")}</a>
+            </p>
+          </section>
         )}
-        <ol className="home-steps">
-          <li>
-            {t("home.step1.before")}
-            <a href="https://openrouter.ai/">OpenRouter</a>
-            {t("home.step1.after", { button: t("login.button") })}
-          </li>
-          <li>{t("home.step2")}</li>
-          <li>{t("home.step3")}</li>
-        </ol>
-        <p>{t("home.privacy")}</p>
-        {message && <p className="login-error">{message}</p>}
-        <button type="button" className="primary" onClick={() => void startLogin()}>
-          {t("login.button")}
-        </button>
-        <form onSubmit={submit} className="login-key">
-          <input
-            type="password"
-            placeholder={t("login.keyPlaceholder")}
-            value={pasted}
-            onChange={(e) => setPasted(e.target.value)}
-            autoComplete="off"
-          />
-          <button type="submit">{t("login.useKey")}</button>
-        </form>
-      </details>
-      {instance.bot && (
-        <>
-          <h2>{t("home.mastodon.title")}</h2>
-          <p>
-            {/* the address isolated (FSI…PDI): in a text written from right to left, its @ stays at its start */}
-            {t("home.mastodon.intro", { account: `\u2068${instance.bot}\u2069` })}{" "}
-            <a href={`/v/bot?lang=${language()}`}>{t("home.mastodon.more")}</a>
-          </p>
-        </>
-      )}
+      </div>
       <p className="home-attribution">
         {t("home.attribution.before")}
         <a href="https://transitous.org/sources/">{t("home.attribution.sources")}</a>
