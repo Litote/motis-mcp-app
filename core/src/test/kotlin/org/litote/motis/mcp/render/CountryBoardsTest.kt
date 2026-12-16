@@ -181,7 +181,9 @@ class CountryBoardsTest {
         assertTrue(ns.contains("""fill="#ffc917"""") && ns.contains(">5b</text>") && ns.contains(">+3</text>"), ns)
         assertTrue(ns.contains(">Intercity</text>") && ns.contains(">NS</text>"), ns)
         val nr = svg(LONDON)
-        assertTrue(nr.contains("""fill="#ffaa00""""), nr)
+        assertEquals("#ffffff", paper(nr), "navy on white")
+        assertTrue(nr.contains("""fill="#0a7a35" font-weight="700" text-anchor="end" xml:space="preserve">On time</text>"""), "on time in green")
+        assertTrue(nr.contains("""fill="#c8102e" font-weight="700" text-anchor="end" xml:space="preserve">Cancelled</text>"""), "cancelled in red")
         assertTrue(nr.contains(">On time</text>") && nr.contains(">13:18</text>") && nr.contains(">Cancelled</text>"), nr)
         assertTrue(nr.contains(">Peterborough, York, Newcastle</text>") && nr.contains(">London North Eastern Railway</text>"), nr)
     }

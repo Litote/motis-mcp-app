@@ -27,7 +27,7 @@ the order of their scheduled times):
 - Italy (RFI): the column labels on yellow, the rows pale yellow and grey, the brand of the train (Frecciarossa, Italo);
 - Spain (Adif): "Salidas DEPARTURES", the bilingual column labels in green, the operator over the product ("renfe" over
   "AVE");
-- the United Kingdom (National Rail): amber on black, "On time", the expected time or "Cancelled".
+- the United Kingdom (National Rail): navy on white, "On time" in green, the expected time or "Cancelled" in red.
 
 The other stops (and a station without trains among its departures) have the generic board of the views.
 
