@@ -58,10 +58,20 @@ internal fun StopTimeDto.instant(): Instant = Instant.parse(time ?: scheduledTim
 
 /**
  * The same train in two feeds has two trip ids, but the same scheduled time and number: the trip_short_name, or the headsign
- * of the SNCF regional trains ("847447" for the train "C17").
+ * of the SNCF regional trains ("847447" for the train "C17"). A number is compared without the category written before it
+ * by some feeds: the ICE 225 Amsterdam - Munich is "ICE 225" in the German feed and "225" in the Dutch one.
  */
 internal fun StopTimeDto.key(): String {
-    val number = trainNumber ?: headsign.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+    val number = trainNumber?.let(::bareTrainNumber) ?: headsign.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
     // a trip without number at each of its stops of the station: the next ones kept or not by firstOfConsecutiveStops
     return "$scheduledTime ${number ?: tripId}"
 }
+
+/**
+ * The digits of a train number after its category, "225" for "ICE 225" and "15540" for "RB51 (15540)"; the number as is
+ * otherwise, a code without space kept whole ("ZUMO83", a mission of the RER).
+ */
+internal fun bareTrainNumber(number: String): String =
+    CATEGORY_AND_NUMBER.matchEntire(number.trim())?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } } ?: number
+
+private val CATEGORY_AND_NUMBER: Regex = Regex("""\p{L}[\p{L}\d]*\s+(?:(\d+)|\((\d+)\))""")

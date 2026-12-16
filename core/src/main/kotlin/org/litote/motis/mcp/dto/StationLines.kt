@@ -30,7 +30,7 @@ fun DeparturesResult.distinctTrains(): DeparturesResult = copy(stopTimes = stopT
  * trip through several stops of the station in a row at the first one only (see [firstOfConsecutiveStops]).
  */
 internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
-    val unique = groupBy { it.key() }.values.map { same -> same.first().withRealTimeOf(same) }
+    val unique = groupBy { it.key() }.values.map { same -> same.maxWith(MOST_COMPLETE).withRealTimeOf(same) }
     fun StopTimeDto.slot() = Triple(scheduledTime, agency.lowercase(), lineName())
     val unnumbered = unique.filter { it.mode in TRAIN_MODES && it.trainNumber == null }.groupBy { it.slot() }
     val numbered = unique.filter { it.mode in TRAIN_MODES && it.trainNumber != null }.map { it.slot() }.toSet()
@@ -45,6 +45,13 @@ internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
         }
     return kept.sortedBy { it.instant() }.firstOfConsecutiveStops()
 }
+
+/**
+ * Order of the twins of a train, the most complete last: the one with the most stops, then with its track; of equal twins,
+ * the first one is kept. The German feed ends the ICE 225 Amsterdam - Munich at Arnhem, without track, the Dutch one runs it
+ * to Munich.
+ */
+private val MOST_COMPLETE: Comparator<StopTimeDto> = compareBy({ it.stops?.size ?: 0 }, { it.track != null })
 
 /**
  * A trip through several stops of the station in a row, as a bus at the stops around a square (the 91 at Gare Montparnasse
