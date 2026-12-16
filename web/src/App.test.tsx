@@ -115,6 +115,13 @@ describe("App", () => {
     expect(screen.getByRole("img").getAttribute("src")).toBe("/home-journey.png");
   });
 
+  it("has a main landmark, for the screen readers", () => {
+    mocks.completeLogin.mockResolvedValue(false);
+    render(<App />);
+
+    expect(screen.getByRole("main").textContent).toContain("Transitous");
+  });
+
   it("opens the views first, without an account: an example each, then their forms", () => {
     mocks.completeLogin.mockResolvedValue(false);
     render(<App />);

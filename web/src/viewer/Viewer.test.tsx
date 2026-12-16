@@ -94,6 +94,9 @@ describe("Viewer", () => {
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon", arriveBy: true, language: "en" }, expect.any(AbortSignal));
     expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
     expect(document.title).toBe("Departures · Lyon — Errance");
+    // the form and the view in the main landmark, the header out of it
+    expect(screen.getByRole("main").textContent).toContain("view of departures");
+    expect(screen.getByRole("main").contains(screen.getByRole("navigation"))).toBe(false);
     // the text of the image (another call of the tool) only once the panel is opened
     expect(fetch).not.toHaveBeenCalled();
 
@@ -377,6 +380,7 @@ describe("Viewer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hide the form" }));
     expect(window.location.search).toBe("?stop=Lyon&form=0");
     expect(screen.getByText(/without its form/)).toBeDefined();
+    expect(screen.getByRole("main").textContent).toContain("without its form");
     expect(screen.queryByLabelText("Stop or station")).toBeNull();
     expect(screen.queryByText("Share")).toBeNull();
     expect(screen.queryByRole("navigation")).toBeNull();
@@ -642,6 +646,7 @@ describe("Viewer", () => {
     expect(await screen.findByText(/view of departures .* embedded/)).toBeDefined();
     expect(screen.queryByText("Show")).toBeNull();
     expect(screen.getByRole("link", { name: "View on Errance ↗" }).getAttribute("href")).toBe("/v/departures?stop=Lyon&lang=en");
+    expect(screen.getByRole("main").textContent).toContain("embedded");
   });
 
   it("shows a loader while it connects to the server and calls the tool, not the hint of its form", async () => {
