@@ -101,6 +101,31 @@ class StationLinesTest {
     }
 
     @Test
+    fun `keeps once a train numbered with its category in one feed, the twin with the most stops and its track`() {
+        // the ICE 225 of Amsterdam Centraal: to Arnhem without track in the German feed, to Munich in the Dutch one
+        fun stops(vararg names: String) = names.map { StopCallDto(it, at("08:00")) }
+        val result =
+            page(
+                st("delfi", "07:31", "HIGHSPEED_RAIL", "ICE 225", "Nederlandse Spoorwegen", number = "ICE 225")
+                    .copy(stops = stops("Utrecht Centraal", "Arnhem Centraal")),
+                st("openov", "07:31", "HIGHSPEED_RAIL", "ICE 225", "NS International", number = "225")
+                    .copy(track = "5", stops = stops("Utrecht Centraal", "Arnhem Centraal", "Duisburg Hbf", "Munich Hbf")),
+                st("ic", "07:31", "REGIONAL_RAIL", "IC19", "NS", number = "1927"),
+            )
+
+        assertEquals(listOf("openov", "ic"), result.distinctTrains().stopTimes.map { it.tripId })
+    }
+
+    @Test
+    fun `compares the train numbers without their category`() {
+        assertEquals("225", bareTrainNumber("ICE 225"))
+        assertEquals("15540", bareTrainNumber("RB51 (15540)"))
+        assertEquals("ZUMO83", bareTrainNumber("ZUMO83"))
+        assertEquals("6607", bareTrainNumber("6607"))
+        assertEquals("147238-147239", bareTrainNumber("147238-147239"))
+    }
+
+    @Test
     fun `keeps a train of two numbered feeds with the real time of either`() {
         val result =
             page(
