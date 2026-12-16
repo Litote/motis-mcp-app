@@ -21,7 +21,7 @@
 
       <section>
         <h1>Errance for Claude</h1>
-        <p class="updated">Last updated: 30 November 2026</p>
+        <p class="updated">Last updated: 17 December 2026</p>
 
         <p>
           Errance is a connector that lets Claude answer your questions about public transport: journeys, timetables,
@@ -32,11 +32,16 @@
 
         <h2>In short</h2>
         <ul>
-          <li>Read-only: Errance only looks up public transport information. It never books, buys nor changes anything.</li>
+          <li>
+            Errance looks up public transport information: it never books, buys nor changes anything at a transport
+            operator. One tool sends data: <code>report_problem</code>, behind the “Report a problem” button of the views,
+            stores the problem report you write and choose to send on the Errance server. Claude cannot call it.
+          </li>
           <li>No account, no sign-in, no cookies, no advertising. Free, open source (AGPL-3.0).</li>
           <li>
-            Errance receives only the parameters of the tool calls (places, times, transport modes), never your
-            conversation nor your Claude account. See the <a href="/apps/privacy.html#en">privacy policy</a>.
+            Errance receives only the parameters of the tool calls (places, times, transport modes) and the problem
+            reports you send, never your conversation nor your Claude account. See the
+            <a href="/apps/privacy.html#en">privacy policy</a>.
           </li>
         </ul>
 
