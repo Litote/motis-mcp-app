@@ -27,10 +27,10 @@ describe("itinerary view", () => {
     expect($("#title").textContent).toBe("Start → Destination");
     expect($("#subtitle").textContent).toBe("Mon 12 Oct");
     expect(items("#itineraries li")).toEqual([
-      "23:10 → 23:32 22 min · 0 transfers C23",
-      "23:14 → 23:38 24 min · 0 transfers TB11",
-      "23:18 → 23:40 22 min · 0 transfers C13",
-      "23:10 → 23:32 22 min · 0 transfers · direct Walk",
+      "23:10 → 23:32 22 min · direct C23",
+      "23:14 → 23:38 24 min · direct TB11",
+      "23:18 → 23:40 22 min · direct C13",
+      "23:10 → 23:32 22 min · direct Walk",
     ]);
     expect($("#itineraries li.selected").dataset.index).toBe("0");
     const legs = items("#legs > li");
