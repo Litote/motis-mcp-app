@@ -105,7 +105,7 @@ resource "aws_cloudwatch_log_metric_filter" "tool_duration" {
 }
 
 resource "aws_cloudwatch_dashboard" "lambda" {
-  depends_on = [aws_cloudwatch_log_metric_filter.cold_start, aws_cloudwatch_log_metric_filter.tool_duration, aws_cloudwatch_log_metric_filter.upstream_requests, aws_cloudwatch_log_metric_filter.abuse]
+  depends_on = [aws_cloudwatch_log_metric_filter.cold_start, aws_cloudwatch_log_metric_filter.tool_duration, aws_cloudwatch_log_metric_filter.upstream_requests, aws_cloudwatch_log_metric_filter.marker, aws_cloudwatch_log_metric_filter.upstream_paused]
 
   dashboard_name = var.name
   dashboard_body = jsonencode({

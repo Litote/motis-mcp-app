@@ -326,10 +326,10 @@ the [kill switch](#budget-and-kill-switch), the Lambda checks each request befor
   optional request failed (e.g. a reverse geocoding) does not fail the next tool calls.
 
 Each rejection is logged with a marker (`ORIGIN_REJECTED` once a minute per instance, `RATE_LIMITED` once per client and
-per minute, with a pseudonym of the client: no IP address), counted by a metric filter (`infra/alerts.tf`). The alarms
-`<name>-origin-rejected` and `<name>-rate-limited` go off at the first one in 5 minutes and notify the SNS topic
-`<name>-alerts`, like those of MOTIS: `<name>-upstream-paused` (MOTIS asked to slow down, `UPSTREAM_PAUSED` once per
-pause and per instance), `<name>-upstream-error` (5 requests to MOTIS failed in 5 minutes: 429, 502, 503, 504 or no response,
+per minute, with a pseudonym of the client: no IP address), counted by a metric filter (`infra/alerts.tf`). A single alarm,
+`<name>-abuse`, counts them with the pauses of MOTIS (MOTIS asked to slow down, `UPSTREAM_PAUSED` once per pause and per
+instance): it goes off at the first one in 5 minutes and notifies the SNS topic `<name>-alerts`, its e-mail not telling
+which marker (see the logs). Like the other alarms of MOTIS: `<name>-upstream-error` (5 requests to MOTIS failed in 5 minutes: 429, 502, 503, 504 or no response,
 `UPSTREAM_ERROR`) and `<name>-upstream-requests` (more than `upstream_requests_alarm_per_minute` requests a minute to
 MOTIS on average over 5 minutes, default 300, metric `UpstreamRequests`: the endpoints of MOTIS in the lines of the
 logger `org.litote.motis.mcp.upstream`), with an e-mail to `budget_alert_email` (to confirm from the e-mail sent by AWS after the first deploy).
@@ -339,7 +339,7 @@ The dashboard `<name>` (`infra/dashboard.tf`, URL in the output `dashboard_url`)
 (min/average/max), the duration of the tool calls (p50/p95/max, metric `ToolDuration`, see [Log level](#log-level)), the calls and duration by tool and by data source, the requests by MCP method and the connections by client software (Logs Insights tables), the cold starts (count and init duration: a metric filter on the `Init Duration` of the `REPORT` lines of the
 logs, the metric `InitDuration`), the errors (handler errors, 5xx of the function URL, throttles) and the requests to
 MOTIS (sent, failed, pauses). The free tier of CloudWatch has 3 dashboards, 10 custom metrics and 10 alarms a month:
-9 metrics and 11 alarms here, the alarm beyond it about 0.10 USD a month.
+9 metrics and 10 alarms here (with the Mastodon bot), the markers of an abuse sharing one alarm to stay within it.
 
 The metric filters, the alarms, their topic and the dashboard need permissions of the deploy and plan roles created by `bootstrap/`: on
 an account bootstrapped before, run `make bootstrap` before the next deploy.
