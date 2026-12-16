@@ -29,7 +29,7 @@ describe("page of the tools", () => {
     app.ontoolresult?.({ content: [{ type: "text", text: "MOTIS error: down" }], isError: true });
 
     expect($("#status").textContent).toBe("The request failed (MOTIS error: down)");
-    expect($("#title").textContent).toBe("");
+    expect($("#title").textContent).toBe("MOTIS");
   });
 
   it("chooses the view of each tool, else of the kind of its result", () => {

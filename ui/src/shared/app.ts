@@ -123,6 +123,11 @@ export function setStatus(text: string, kind: "info" | "warning" | "error" | "lo
   el.hidden = text === "";
 }
 
+/** Status of a failed tool result: the reason given by the server, else its text. */
+function failureText(result: ToolResultLike): string {
+  return failureReason(result._meta) ?? t("requestFailed", { error: textOf(result) || t("error") });
+}
+
 function textOf(result: ToolResultLike): string {
   return (result.content ?? [])
     .filter((c) => c.type === "text")
@@ -130,11 +135,9 @@ function textOf(result: ToolResultLike): string {
     .join("\n");
 }
 
-function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
-  if (ctx.theme) {
-    applyDocumentTheme(ctx.theme);
-    handlers.themeChanged?.(ctx.theme);
-  }
+/** Theme, styles, language and margins of the host, also applied by the page before its view is loaded. */
+function applyPageContext(ctx: McpUiHostContext): void {
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
   if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
   if (ctx.locale) {
@@ -145,6 +148,11 @@ function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
     const { top, right, bottom, left } = ctx.safeAreaInsets;
     document.body.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
   }
+}
+
+function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
+  applyPageContext(ctx);
+  if (ctx.theme) handlers.themeChanged?.(ctx.theme);
   const fullscreen = document.getElementById("fullscreen");
   if (fullscreen && ctx.availableDisplayModes) {
     fullscreen.hidden = !ctx.availableDisplayModes.includes("fullscreen");
@@ -323,21 +331,6 @@ export function viewOf(tool: string | undefined, kind: unknown): ViewName | unde
  */
 let pendingApp: { app: App; input?: Record<string, unknown>; result?: Record<string, unknown> } | undefined;
 
-/** Theme, styles, language and margins of the host, until the view applies the whole context. */
-function applyPageContext(ctx: McpUiHostContext): void {
-  if (ctx.theme) applyDocumentTheme(ctx.theme);
-  if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
-  if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
-  if (ctx.locale) {
-    setLocale(ctx.locale);
-    if (statusEl()?.dataset.kind === "loading") setStatus(t("loading"), "loading");
-  }
-  if (ctx.safeAreaInsets) {
-    const { top, right, bottom, left } = ctx.safeAreaInsets;
-    document.body.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
-  }
-}
-
 /**
  * Starts the single page of the tools: one HTML resource for all of them, the hosts limiting the size of the views of an
  * app. Connects to the host, then loads the view of the tool shown, from the tool of the host context, else from its
@@ -354,7 +347,7 @@ export function startApp(views: Record<ViewName, () => Promise<unknown>>): App {
     const view = viewOf(app.getHostContext()?.toolInfo?.tool.name, pending.result?.structuredContent && (pending.result.structuredContent as Record<string, unknown>).kind);
     if (!view) {
       const result = pending.result as ToolResultLike | undefined;
-      if (result) setStatus(result.isError ? (failureReason(result._meta) ?? t("requestFailed", { error: textOf(result) || t("error") })) : textOf(result), result.isError ? "error" : "info");
+      if (result) setStatus(result.isError ? failureText(result) : textOf(result), result.isError ? "error" : "info");
       return;
     }
     chosen = true;
@@ -432,8 +425,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
   app.ontoolresult = (result) => {
     const r = result as ToolResultLike;
     if (r.isError) {
-      const detail = textOf(r) || t("error");
-      setStatus(failureReason(r._meta) ?? t("requestFailed", { error: detail }), "error");
+      setStatus(failureText(r), "error");
     } else if (r.structuredContent && typeof r.structuredContent.kind === "string") {
       setStatus("");
       // before the rendering: a view may hide it for what it shows
