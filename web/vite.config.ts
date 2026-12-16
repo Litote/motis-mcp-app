@@ -3,6 +3,7 @@ import type { Connect, Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import en from "./src/locales/en.json" with { type: "json" };
+import { VIEWS } from "./src/viewer/views";
 
 const { buildSandboxCsp } = createRequire(import.meta.url)("./sandbox-csp.cjs") as {
   buildSandboxCsp: (cspJson: string) => string;
@@ -71,23 +72,66 @@ export function robotsTxt(siteUrl: string | undefined): string {
   return `User-agent: *\nAllow: /\n${siteUrl ? `\nSitemap: ${siteUrl}/sitemap.xml\n` : ""}`;
 }
 
-/** sitemap.xml: the home page, the main page of the instance. */
-export function sitemapXml(siteUrl: string): string {
+/**
+ * sitemap.xml: the home page, the pages of the views shown in the navigation (their empty form), those telling how to
+ * embed them and how to ask the bot and, with the legal pages of the instance (SITE_LEGAL_PAGES), those pages and the ones
+ * of the connector for Claude (web/public/apps/, written for errance.litote.org as the legal pages).
+ */
+export function sitemapXml(siteUrl: string, legalPages = false): string {
+  const views = Object.entries(VIEWS)
+    .filter(([, view]) => view.listed)
+    .map(([name]) => `/v/${name}`);
+  const legal = legalPages ? ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/privacy.html", "/terms.html"] : [];
+  const urls = ["/", ...views, "/v/embed", "/v/bot", ...legal]
+    .map((path) => `  <url><loc>${escapeAttribute(siteUrl + path)}</loc></url>`)
+    .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${escapeAttribute(siteUrl)}/</loc></url>
+${urls}
 </urlset>
 `;
+}
+
+/**
+ * The structured data of the home page (JSON-LD, schema.org): the site and the web app, free, of the instance at
+ * [siteUrl]. In a script element: its `<` written \u003c, so that no text closes the element.
+ */
+export function homeJsonLd(siteUrl: string, title: string): string {
+  const url = `${siteUrl}/`;
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": `${url}#website`, url, name: title, description: DESCRIPTION },
+      {
+        "@type": "WebApplication",
+        "@id": `${url}#app`,
+        url,
+        name: title,
+        description: DESCRIPTION,
+        applicationCategory: "TravelApplication",
+        operatingSystem: "Any",
+        browserRequirements: "Requires JavaScript",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+        image: `${siteUrl}/social-preview.png`,
+        sourceOrganization: { "@type": "Organization", name: "Litote", url: "https://github.com/Litote" },
+        license: "https://www.gnu.org/licenses/agpl-3.0.html",
+      },
+    ],
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
 }
 
 /**
  * The description of index.html, and its link previews (Open Graph, Twitter card) when the build is given the public URL
  * of the instance: SITE_URL (e.g. https://errance.litote.org), and SITE_TITLE for its name. The crawlers of the social
  * networks do not run the JavaScript that reads config.json, hence a build-time setting. Also the top of the home page
- * in the HTML (staticHome), robots.txt and, with the public URL, sitemap.xml.
+ * in the HTML (staticHome), robots.txt and, with the public URL, sitemap.xml (with the legal pages when SITE_LEGAL_PAGES
+ * is true) and the structured data of the home page (homeJsonLd).
  */
 function socialMeta(): Plugin {
   const siteUrl = process.env.SITE_URL?.trim().replace(/\/+$/, "");
+  const legalPages = process.env.SITE_LEGAL_PAGES?.trim() === "true";
   return {
     name: "social-meta",
     transformIndexHtml: {
@@ -110,6 +154,7 @@ function socialMeta(): Plugin {
             meta("property", "og:image:height", "640"),
             meta("property", "og:image:alt", "A journey from Paris to Frankfurt: the connections, the map and the itinerary"),
             meta("name", "twitter:card", "summary_large_image"),
+            homeJsonLd(siteUrl, SITE_TITLE),
           );
         }
         const withTitle = html.replace(/<title>[^<]*<\/title>/, `<title>${escapeAttribute(SITE_TITLE)}</title>`);
@@ -120,7 +165,7 @@ function socialMeta(): Plugin {
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "robots.txt", source: robotsTxt(siteUrl) });
-      if (siteUrl) this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemapXml(siteUrl) });
+      if (siteUrl) this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemapXml(siteUrl, legalPages) });
     },
   };
 }
