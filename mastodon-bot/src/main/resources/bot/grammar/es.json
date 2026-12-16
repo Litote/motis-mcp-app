@@ -23,7 +23,7 @@
     "notFound": "No encontré «{place}»: compruebe el nombre.",
     "failed": "No pude responder a esta solicitud.",
     "ambiguous": "«{place}» corresponde a varios lugares, indique cuál:\n{candidates}",
-    "error": "Lo siento, no he podido responder ahora. Inténtalo más tarde.",
+    "error": "Un error por mi parte me impidió responder a «{request}». Ha quedado registrado: inténtelo más tarde o reformule la solicitud.",
     "tooMany": "Demasiadas solicitudes por ahora: inténtalo dentro de una hora.",
     "noMatch": "{filter}: ninguno entre los próximos en {stop}.",
     "directions": "Destinos: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "No encontré el tren {train} en {stop}.",
     "otherTrains": "Otros trenes {train}: {trains}",
     "imagesOff": "Anotado: a partir de ahora te respondo sin imágenes (resultados en texto). /image para recuperarlas.",
-    "imagesOn": "Anotado: las imágenes vuelven a mis respuestas."
+    "imagesOn": "Anotado: las imágenes vuelven a mis respuestas.",
+    "failedJourney": "No encontré ningún trayecto de «{from}» a «{to}» {when}.",
+    "failedDepartures": "No encontré salidas en «{stop}» {when}.",
+    "failedArrivals": "No encontré llegadas en «{stop}» {when}.",
+    "rephrase": "Si no es lo que quería, escriba un dato por línea:\nMadrid\nToledo\nmañana 8:00",
+    "noJourney": "Ningún trayecto de {from} a {to} {when}. Pruebe otra hora u otro día.",
+    "noDepartures": "Ninguna salida en {stop} {when}. Pruebe otra hora u otro día.",
+    "noArrivals": "Ninguna llegada en {stop} {when}. Pruebe otra hora u otro día.",
+    "unavailable": "El servicio de horarios no responde en este momento: inténtelo de nuevo en unos minutos.",
+    "whenAt": "{day} {time}",
+    "fromNow": "a partir de ahora",
+    "today": "hoy",
+    "tomorrow": "mañana ({date})",
+    "onDate": "el {date}",
+    "fromTime": "a partir de las {time}",
+    "byTime": "para llegar antes de las {time}",
+    "dateFormat": "dd/MM",
+    "timeFormat": "H:mm"
   }
 }

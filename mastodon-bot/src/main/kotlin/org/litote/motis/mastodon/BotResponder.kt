@@ -15,6 +15,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 private val logger: KLogger = KotlinLogging.logger {}
 
@@ -57,26 +58,67 @@ class BotResponder(
     /**
      * The reply to [query], in the language of [lexicon]; the image in [imageLanguage] (one of the 20 languages of the
      * images, more than those of the bot), else in the language of the lexicon; without [images], the result as text, its
-     * image not drawn.
+     * image not drawn; [request], the text of the request as written, told in the reply to a failure of the bot (else what
+     * the bot read).
      */
-    suspend fun reply(query: BotQuery, lexicon: Lexicon, imageLanguage: String? = null, images: Boolean = true): BotReply {
+    suspend fun reply(query: BotQuery, lexicon: Lexicon, imageLanguage: String? = null, images: Boolean = true, request: String? = null): BotReply {
         val messages = lexicon.messages
         // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
         val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
+        val error = errorReply(request ?: asked(query), messages)
+        val context = Context(lang, images, messages, error, helpLink(lexicon))
         return when (query) {
             BotQuery.Help -> BotReply(help(lexicon))
             is BotQuery.Images -> BotReply(if (query.on) messages.imagesOn else messages.imagesOff)
-            is BotQuery.Departures -> departures(query, lang, images, messages)
-            is BotQuery.Journey -> journey(query, lang, images, messages).first
-            is BotQuery.Train -> train(query, lang, images, messages)
+            is BotQuery.Departures -> departures(query, context)
+            is BotQuery.Journey -> journey(query, context).first
+            is BotQuery.Train -> train(query, context)
         }
     }
+
+    /**
+     * What a reply is written with: the [lang] of its image and its link, [images] or not, its [messages], its reply to a
+     * failure of the bot ([error]) and the link of the help page ending the reply to a request not answered ([helpLink]).
+     */
+    private class Context(val lang: String, val images: Boolean, val messages: Lexicon.Messages, val error: BotReply, val helpLink: String?)
+
+    /** What the bot read of [query], for the reply to its failure without the text of the request. */
+    private fun asked(query: BotQuery): String =
+        when (query) {
+            is BotQuery.Departures -> query.stop
+            is BotQuery.Journey -> query.routes.firstOrNull()?.let { "${it.from} → ${it.to}" }.orEmpty()
+            is BotQuery.Train -> listOfNotNull("/train", query.number, query.stop).joinToString(" ")
+            is BotQuery.Images, BotQuery.Help -> ""
+        }
+
+    /**
+     * The time of [time] in a reply ("demain (17/12) à partir de 8h00"): its day and hour as resolved for the request (in
+     * the time zone of the bot), leaving from it, or arriving by it with [arriveBy]; "from now" without time.
+     */
+    private fun whenText(time: QueryTime?, arriveBy: Boolean, messages: Lexicon.Messages): String {
+        if (time == null) return messages.fromNow
+        val now = LocalDateTime.ofInstant(clock(), zone)
+        val asked = time.resolve(now)
+        val date = asked.format(DateTimeFormatter.ofPattern(messages.dateFormat))
+        val day =
+            when (ChronoUnit.DAYS.between(now.toLocalDate(), asked.toLocalDate())) {
+                0L -> messages.today
+                1L -> messages.format(messages.tomorrow, "date" to date)
+                else -> messages.format(messages.onDate, "date" to date)
+            }
+        val hour = messages.format(if (arriveBy) messages.byTime else messages.fromTime, "time" to asked.format(DateTimeFormatter.ofPattern(messages.timeFormat)))
+        return messages.format(messages.whenAt, "day" to day, "time" to hour)
+    }
+
+    /** The reply to a request not answered: [failed], then how to write it otherwise, and the link of the help page. */
+    private fun failedReply(failed: String, context: Context): String = listOfNotNull(failed, context.messages.rephrase, context.helpLink).joinToString("\n")
 
     /**
      * The stops of the train of [query], found by its number at its station: titled by its number and terminus (the first
      * line of its text), the other trains of this number there in a line after them, the link of its trip.
      */
-    private suspend fun train(query: BotQuery.Train, lang: String, images: Boolean, messages: Lexicon.Messages): BotReply {
+    private suspend fun train(query: BotQuery.Train, context: Context): BotReply {
+        val messages = context.messages
         val stop = query.stop ?: return BotReply(messages.format(messages.trainUsage, "train" to query.number))
         val parameters =
             Parameters.build {
@@ -90,11 +132,12 @@ class BotResponder(
                 messages.format(messages.otherTrains, "train" to query.number, "trains" to others.joinToString(", ") { "${hhmm(it.time, zone)} ${it.headsign}" })
             }
         }
-        return replyOrFailure("trip", parameters, query.time, lang, images, messages, Texts(title = null, notFound = notFound, footer = others)).first
+        return replyOrFailure("trip", parameters, query.time, context, Texts(title = null, failed = messages.failed, notFound = notFound, footer = others)).first
     }
 
     /** The departures (arrivals) of [query], of its line and through its place if any. */
-    private suspend fun departures(query: BotQuery.Departures, lang: String, images: Boolean, messages: Lexicon.Messages): BotReply {
+    private suspend fun departures(query: BotQuery.Departures, context: Context): BotReply {
+        val messages = context.messages
         val parameters =
             Parameters.build {
                 append("stop", query.stop)
@@ -109,11 +152,19 @@ class BotResponder(
         // "4 → Gare du Nord", "← Paris" for the arrivals coming from there
         val filter = listOfNotNull(query.line, query.via?.let { if (query.arrivals) "← $it" else "→ $it" }).joinToString(" ").ifEmpty { null }
         val title = messages.format(if (query.arrivals) messages.arrivals else messages.departures, "stop" to query.stop) + (filter?.let { " · $it" } ?: "")
-        val (reply, failure) = replyOrFailure("departures", parameters, query.time, lang, images, messages, Texts(title, noMatch = { noMatch(it.unmatched, query, filter, messages) }))
+        val asked = whenText(query.time, arriveBy = false, messages)
+        val texts =
+            Texts(
+                title,
+                failed = failedReply(messages.format(if (query.arrivals) messages.failedArrivals else messages.failedDepartures, "stop" to query.stop.take(MAX_PLACE), "when" to asked), context),
+                empty = messages.format(if (query.arrivals) messages.noArrivals else messages.noDepartures, "stop" to query.stop.take(MAX_PLACE), "when" to asked),
+                noMatch = { noMatch(it.unmatched, query, filter, messages) },
+            )
+        val (reply, failure) = replyOrFailure("departures", parameters, query.time, context, texts)
         // not a stop, or an ambiguous one: perhaps two places of a journey ("paris nantes"), the reply when found
         val placeFailure = failure == HttpStatusCode.NotFound || failure == HttpStatusCode.BadRequest
         if (!placeFailure || query.journeys.isEmpty()) return reply
-        return journey(BotQuery.Journey(query.journeys, query.time, query.arrivals), lang, images, messages).takeIf { it.second == null }?.first ?: reply
+        return journey(BotQuery.Journey(query.journeys, query.time, query.arrivals), context).takeIf { it.second == null }?.first ?: reply
     }
 
     /** Nothing of the line or through the place of [query] ([filter]): the destinations (origins) and lines read instead. */
@@ -128,7 +179,9 @@ class BotResponder(
      * The journeys of the first route of [query] whose places are found, else the reply of the last one; and the status
      * of its failure, if any.
      */
-    private suspend fun journey(query: BotQuery.Journey, lang: String, images: Boolean, messages: Lexicon.Messages): Pair<BotReply, HttpStatusCode?> {
+    private suspend fun journey(query: BotQuery.Journey, context: Context): Pair<BotReply, HttpStatusCode?> {
+        val messages = context.messages
+        val asked = whenText(query.time, query.arriveBy, messages)
         var last: Pair<BotReply, HttpStatusCode?>? = null
         for (route in query.routes) {
             val parameters =
@@ -138,7 +191,9 @@ class BotResponder(
                     if (query.arriveBy) append("arriveBy", "true")
                 }
             val title = messages.format(messages.journey, "from" to route.from, "to" to route.to)
-            val result = replyOrFailure("journey", parameters, query.time, lang, images, messages, Texts(title))
+            val places = arrayOf("from" to route.from.take(MAX_PLACE), "to" to route.to.take(MAX_PLACE), "when" to asked)
+            val texts = Texts(title, failed = failedReply(messages.format(messages.failedJourney, *places), context), empty = messages.format(messages.noJourney, *places))
+            val result = replyOrFailure("journey", parameters, query.time, context, texts)
             // a place not found: perhaps the cut of the text is wrong, the next one is tried
             if (result.second != HttpStatusCode.NotFound) return result
             last = result
@@ -147,12 +202,15 @@ class BotResponder(
     }
 
     /**
-     * The texts of a reply besides its result: its [title] (null: the first line of the result), the message of what was
-     * asked not found at the place found ([notFound]), a [footer] after a text result, and the reply when nothing matched
-     * the filters of the request ([noMatch]).
+     * The texts of a reply besides its result: its [title] (null: the first line of the result), the reply to a request the
+     * tools could not answer ([failed]), the one to a result holding nothing ([empty], else its text alternative), the
+     * message of what was asked not found at the place found ([notFound]), a [footer] after a text result, and the reply
+     * when nothing matched the filters of the request ([noMatch]).
      */
     private class Texts(
         val title: String?,
+        val failed: String,
+        val empty: String? = null,
         val notFound: String? = null,
         val footer: (SharedImages.Attachment.Text) -> String? = { null },
         val noMatch: (SharedImages.Attachment.NoMatch) -> String = { it.text },
@@ -163,11 +221,11 @@ class BotResponder(
         view: String,
         query: Parameters,
         time: QueryTime?,
-        lang: String,
-        images: Boolean,
-        messages: Lexicon.Messages,
+        context: Context,
         texts: Texts,
     ): Pair<BotReply, HttpStatusCode?> {
+        val lang = context.lang
+        val images = context.images
         val title = texts.title
         val now = clock()
         val asked = localTime(time, now, zone)
@@ -192,6 +250,8 @@ class BotResponder(
                 val budget = MAX_TEXT - (unfiltered?.let { LINK_LENGTH + 1 } ?: 0)
                 BotReply(listOfNotNull(cut(texts.noMatch(attachment), budget), unfiltered).joinToString("\n")) to null
             }
+            // nothing at the time asked: told as such, with the link of the page, to look at another time
+            is SharedImages.Attachment.Empty -> BotReply(listOfNotNull(texts.empty ?: attachment.text, link).joinToString("\n")) to null
             is SharedImages.Attachment.Image -> {
                 val heading = title ?: attachment.text.lineSequence().first()
                 BotReply(text(heading, link, firstResults(attachment.text, attachment.results)), attachment.png, attachment.text, text(heading, link, attachment.text)) to null
@@ -206,28 +266,35 @@ class BotResponder(
                 BotReply(text(heading, textLink, result, footerText)) to null
             }
             is SharedImages.Attachment.Failure ->
-                failure(attachment, messages, texts.notFound) to attachment.status
+                failure(attachment, context, texts) to attachment.status
         }
     }
 
     /**
      * The reply to a failure, in the language of the reader: the error of the tool, written for a model in English,
-     * only logged.
+     * only logged. A request refused (by the tool, or by the server of the timetables) tells what the bot read of it, to
+     * write it otherwise; the server not answering, to try again later; a failure of the server, the bot's own.
      */
-    private fun failure(failure: SharedImages.Attachment.Failure, messages: Lexicon.Messages, notFoundMessage: String? = null): BotReply {
+    private fun failure(failure: SharedImages.Attachment.Failure, context: Context, texts: Texts): BotReply {
+        val messages = context.messages
         val ambiguous = failure.ambiguous
         val notFound = failure.notFound
+        val notFoundMessage = texts.notFound
         return when {
             // the candidates by their name and area
             ambiguous != null -> BotReply(ambiguous(ambiguous, messages))
             notFound != null -> BotReply(messages.format(messages.notFound, "place" to notFound.take(MAX_PLACE)))
             // the place found, not what was asked there (a train by its number)
             notFoundMessage != null && failure.status == HttpStatusCode.NotFound -> BotReply(notFoundMessage)
-            failure.status == HttpStatusCode.NotFound || failure.status == HttpStatusCode.BadRequest -> {
+            failure.status in REFUSED -> {
                 logger.warn { "Request not answered (${failure.status.value}): ${failure.text}" }
-                BotReply(messages.failed)
+                BotReply(texts.failed)
             }
-            else -> BotReply(messages.error)
+            failure.status == HttpStatusCode.ServiceUnavailable -> BotReply(messages.unavailable)
+            else -> {
+                logger.error { "Request failed (${failure.status.value}): ${failure.text}" }
+                context.error
+            }
         }
     }
 
@@ -286,14 +353,29 @@ class BotResponder(
      * The help of [lexicon], followed by the link of the page telling all the requests (`/v/bot`) in its language: the
      * help says the main ones only, in the characters of a post.
      */
-    private fun help(lexicon: Lexicon): String =
-        listOfNotNull(lexicon.messages.help, publicUrl?.let { "${it.trimEnd('/')}/v/bot?lang=${lexicon.language}" }).joinToString("\n")
+    private fun help(lexicon: Lexicon): String = listOfNotNull(lexicon.messages.help, helpLink(lexicon)).joinToString("\n")
+
+    /** The link of the page telling all the requests (`/v/bot`), in the language of [lexicon]. */
+    private fun helpLink(lexicon: Lexicon): String? = publicUrl?.let { "${it.trimEnd('/')}/v/bot?lang=${lexicon.language}" }
 
     /** The local date-time of [time] in [zone] at [now], as the `time` of the URLs. */
     private fun localTime(time: QueryTime?, now: Instant, zone: ZoneId): String? =
         time?.resolve(LocalDateTime.ofInstant(now, zone))?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)?.take("yyyy-MM-ddTHH:mm".length)
 
     companion object {
+        /**
+         * The reply to a failure of the bot answering [request] (as written), in the language of [messages]: the request on
+         * one line, cut.
+         */
+        fun errorReply(request: String, messages: Lexicon.Messages): BotReply =
+            BotReply(messages.format(messages.error, "request" to request.lines().map(String::trim).filter(String::isNotEmpty).joinToString(" ").take(MAX_PLACE)))
+
+        /**
+         * The statuses of a request refused: invalid (400), something asked not found (404), or refused by the server of
+         * the timetables (502, its error: e.g. a day out of its timetables).
+         */
+        private val REFUSED: Set<HttpStatusCode> = setOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.BadGateway)
+
         /** Characters of a post, less the mention of the author. */
         const val MAX_TEXT: Int = 420
 

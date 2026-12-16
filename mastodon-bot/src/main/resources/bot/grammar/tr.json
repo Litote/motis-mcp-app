@@ -20,7 +20,7 @@
     "notFound": "“{place}” bulunamadı: adını kontrol edin.",
     "failed": "Bu isteğe yanıt veremedim.",
     "ambiguous": "“{place}” birden fazla yerle eşleşiyor, hangisi olduğunu belirtin:\n{candidates}",
-    "error": "Üzgünüm, şu anda yanıt veremedim. Lütfen daha sonra tekrar deneyin.",
+    "error": "Benim tarafımdaki bir hata “{request}” isteğine yanıt vermemi engelledi. Hata kaydedildi: daha sonra tekrar deneyin veya isteği farklı yazın.",
     "tooMany": "Şu an çok fazla istek var: bir saat sonra tekrar deneyin.",
     "noMatch": "{filter}: {stop} durağındaki sonrakiler arasında yok.",
     "directions": "Yönler: {names}",
@@ -30,6 +30,23 @@
     "trainNotFound": "{stop} istasyonunda {train} treni bulunamadı.",
     "otherTrains": "Diğer {train} trenleri: {trains}",
     "imagesOff": "Not edildi: artık sana görselsiz yanıt veriyorum (sonuçlar metin olarak). Geri almak için /image.",
-    "imagesOn": "Not edildi: yanıtlarımda görseller geri geldi."
+    "imagesOn": "Not edildi: yanıtlarımda görseller geri geldi.",
+    "failedJourney": "“{from}” ile “{to}” arasında yolculuk bulamadım ({when}).",
+    "failedDepartures": "“{stop}” için kalkış bulamadım ({when}).",
+    "failedArrivals": "“{stop}” için varış bulamadım ({when}).",
+    "rephrase": "Kastettiğiniz bu değilse, her satıra bir bilgi yazın:\nAnkara\nİstanbul\nyarın 8:00",
+    "noJourney": "{from} ile {to} arasında yolculuk yok ({when}). Başka bir saat veya gün deneyin.",
+    "noDepartures": "{stop} için kalkış yok ({when}). Başka bir saat veya gün deneyin.",
+    "noArrivals": "{stop} için varış yok ({when}). Başka bir saat veya gün deneyin.",
+    "unavailable": "Sefer saatleri hizmeti şu anda yanıt vermiyor: birkaç dakika sonra tekrar deneyin.",
+    "whenAt": "{day} {time}",
+    "fromNow": "şu andan itibaren",
+    "today": "bugün",
+    "tomorrow": "yarın, {date}",
+    "onDate": "{date}",
+    "fromTime": "saat {time} sonrası",
+    "byTime": "saat {time} öncesi varış",
+    "dateFormat": "dd.MM",
+    "timeFormat": "HH:mm"
   }
 }

@@ -219,12 +219,12 @@ class MastodonBot(
                 val images = (query is BotQuery.Departures || query is BotQuery.Journey) && !textOnly && !store.exists(preference)
                 val reply =
                     try {
-                        responder.reply(query, lexicon, status.language, images)
+                        responder.reply(query, lexicon, status.language, images, request = text)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         logger.error(e) { "Bot failure: reply to the mention ${status.id} of bot $botId" }
-                        BotReply(lexicon.messages.error)
+                        BotResponder.errorReply(text, lexicon.messages)
                     }
                 sendWithinImageLimit(status, reply, lexicon)
             }

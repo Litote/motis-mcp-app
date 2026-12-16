@@ -23,7 +23,7 @@
     "notFound": "Jag hittade inte ”{place}”: kontrollera namnet.",
     "failed": "Jag kunde inte svara på den här förfrågan.",
     "ambiguous": "”{place}” matchar flera platser, ange vilken:\n{candidates}",
-    "error": "Tyvärr kunde jag inte svara just nu. Försök igen senare.",
+    "error": "Ett fel hos mig hindrade mig från att svara på ”{request}”. Det har loggats: försök igen senare eller formulera om frågan.",
     "tooMany": "För många förfrågningar just nu: försök igen om en timme.",
     "noMatch": "{filter}: inga bland de närmaste vid {stop}.",
     "directions": "Riktningar: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Hittade inget tåg {train} vid {stop}.",
     "otherTrains": "Andra tåg {train}: {trains}",
     "imagesOff": "Noterat: jag svarar dig nu utan bilder (resultat som text). /image för att få tillbaka dem.",
-    "imagesOn": "Noterat: bilderna är tillbaka i mina svar."
+    "imagesOn": "Noterat: bilderna är tillbaka i mina svar.",
+    "failedJourney": "Jag hittade ingen resa från ”{from}” till ”{to}” {when}.",
+    "failedDepartures": "Jag hittade inga avgångar från ”{stop}” {when}.",
+    "failedArrivals": "Jag hittade inga ankomster till ”{stop}” {when}.",
+    "rephrase": "Om det inte var det du menade, skriv en uppgift per rad:\nStockholm\nUppsala\ni morgon 8:00",
+    "noJourney": "Ingen resa från {from} till {to} {when}. Prova en annan tid eller en annan dag.",
+    "noDepartures": "Ingen avgång från {stop} {when}. Prova en annan tid eller en annan dag.",
+    "noArrivals": "Ingen ankomst till {stop} {when}. Prova en annan tid eller en annan dag.",
+    "unavailable": "Tidtabellstjänsten svarar inte just nu: försök igen om några minuter.",
+    "whenAt": "{day} {time}",
+    "fromNow": "från och med nu",
+    "today": "i dag",
+    "tomorrow": "i morgon ({date})",
+    "onDate": "den {date}",
+    "fromTime": "från kl. {time}",
+    "byTime": "med ankomst senast kl. {time}",
+    "dateFormat": "d/M",
+    "timeFormat": "HH:mm"
   }
 }

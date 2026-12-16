@@ -59,10 +59,27 @@ data class Lexicon(
         val journey: String,
         /** A place found nowhere: `{place}` as written. */
         val notFound: String,
-        /** Another request the tools could not answer (their error, in English, is not shown). */
+        /** Another request the tools could not answer (their error, in English, is not shown): a train. */
         val failed: String,
+        /** A journey the tools could not answer: from `{from}` to `{to}`, as written, at `{when}` (see [whenAt]). */
+        val failedJourney: String,
+        /** Departures the tools could not answer: at `{stop}`, as written, at `{when}`. */
+        val failedDepartures: String,
+        /** Arrivals the tools could not answer: at `{stop}`, as written, at `{when}`. */
+        val failedArrivals: String,
+        /** After a request not answered: how to write it one item a line, if the bot read it otherwise. */
+        val rephrase: String,
+        /** No itinerary from `{from}` to `{to}` at `{when}`. */
+        val noJourney: String,
+        /** No departure at `{stop}` at `{when}`. */
+        val noDepartures: String,
+        /** No arrival at `{stop}` at `{when}`. */
+        val noArrivals: String,
+        /** The server of the timetables not answering. */
+        val unavailable: String,
         /** A place matching several ones: `{place}` as written, `{candidates}` one per line. */
         val ambiguous: String,
+        /** A failure of the bot itself, answering `{request}`, as written. */
         val error: String,
         val tooMany: String,
         /** Nothing matched the line or the place asked (`{filter}`) among the next departures of `{stop}`. */
@@ -83,6 +100,23 @@ data class Lexicon(
         val imagesOff: String,
         /** `/image`: the images back in the replies to the account. */
         val imagesOn: String,
+        /** The time of a request: its `{day}` ([today], [tomorrow] or [onDate]) and its `{time}` ([fromTime] or [byTime]). */
+        val whenAt: String,
+        /** A request without time. */
+        val fromNow: String,
+        val today: String,
+        /** Tomorrow, its `{date}` ([dateFormat]). */
+        val tomorrow: String,
+        /** Another day, its `{date}` ([dateFormat]). */
+        val onDate: String,
+        /** Leaving from `{time}` ([timeFormat]). */
+        val fromTime: String,
+        /** Arriving by `{time}` ([timeFormat]). */
+        val byTime: String,
+        /** Pattern of a day and month (`DateTimeFormatter`), e.g. `dd/MM`. */
+        val dateFormat: String,
+        /** Pattern of an hour (`DateTimeFormatter`), e.g. `H'h'mm`. */
+        val timeFormat: String,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
             values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }

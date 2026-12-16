@@ -23,7 +23,7 @@
     "notFound": "Jeg fandt ikke “{place}”: tjek navnet.",
     "failed": "Jeg kunne ikke besvare denne forespørgsel.",
     "ambiguous": "“{place}” passer til flere steder, angiv hvilket:\n{candidates}",
-    "error": "Beklager, jeg kunne ikke svare lige nu. Prøv igen senere.",
+    "error": "En fejl hos mig forhindrede et svar på “{request}”. Den er registreret: prøv igen senere, eller formulér forespørgslen anderledes.",
     "tooMany": "For mange forespørgsler lige nu: prøv igen om en time.",
     "noMatch": "{filter}: ingen blandt de næste ved {stop}.",
     "directions": "Retninger: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Jeg fandt intet tog {train} i {stop}.",
     "otherTrains": "Andre tog {train}: {trains}",
     "imagesOff": "Noteret: jeg svarer dig nu uden billeder (resultater som tekst). /image for at få dem tilbage.",
-    "imagesOn": "Noteret: billederne er tilbage i mine svar."
+    "imagesOn": "Noteret: billederne er tilbage i mine svar.",
+    "failedJourney": "Jeg fandt ingen rejse fra “{from}” til “{to}” {when}.",
+    "failedDepartures": "Jeg fandt ingen afgange fra “{stop}” {when}.",
+    "failedArrivals": "Jeg fandt ingen ankomster til “{stop}” {when}.",
+    "rephrase": "Hvis det ikke var det, du mente, så skriv én oplysning pr. linje:\nKøbenhavn\nOdense\ni morgen 8:00",
+    "noJourney": "Ingen rejse fra {from} til {to} {when}. Prøv et andet tidspunkt eller en anden dag.",
+    "noDepartures": "Ingen afgang fra {stop} {when}. Prøv et andet tidspunkt eller en anden dag.",
+    "noArrivals": "Ingen ankomst til {stop} {when}. Prøv et andet tidspunkt eller en anden dag.",
+    "unavailable": "Køreplanstjenesten svarer ikke lige nu: prøv igen om et par minutter.",
+    "whenAt": "{day} {time}",
+    "fromNow": "fra nu",
+    "today": "i dag",
+    "tomorrow": "i morgen ({date})",
+    "onDate": "den {date}",
+    "fromTime": "fra kl. {time}",
+    "byTime": "med ankomst senest kl. {time}",
+    "dateFormat": "dd.MM",
+    "timeFormat": "HH.mm"
   }
 }

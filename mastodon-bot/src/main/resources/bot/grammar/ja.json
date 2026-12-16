@@ -22,7 +22,7 @@
     "notFound": "「{place}」が見つかりませんでした。名前を確認してください。",
     "failed": "このリクエストには回答できませんでした。",
     "ambiguous": "「{place}」に該当する場所が複数あります。どれか指定してください：\n{candidates}",
-    "error": "申し訳ありません、ただいまお答えできません。後でもう一度お試しください。",
+    "error": "こちらのエラーにより「{request}」にお答えできませんでした。エラーは記録されました。後でもう一度お試しいただくか、別の書き方でお送りください。",
     "tooMany": "リクエストが多すぎます。1時間後にもう一度お試しください。",
     "noMatch": "{filter}：{stop}の次の便にはありません。",
     "directions": "行き先：{names}",
@@ -32,6 +32,23 @@
     "trainNotFound": "{stop} に列車 {train} は見つかりませんでした。",
     "otherTrains": "ほかの列車 {train}:{trains}",
     "imagesOff": "承知しました:これから画像なしで返信します(結果はテキスト)。/image で元に戻します。",
-    "imagesOn": "承知しました:返信に画像が戻ります。"
+    "imagesOn": "承知しました:返信に画像が戻ります。",
+    "failedJourney": "「{from}」から「{to}」への経路が見つかりませんでした({when})。",
+    "failedDepartures": "「{stop}」の発車が見つかりませんでした({when})。",
+    "failedArrivals": "「{stop}」の到着が見つかりませんでした({when})。",
+    "rephrase": "意図と違う場合は、1行に1項目ずつ書いてください:\n東京\n大阪\n明日 8:00",
+    "noJourney": "{from}から{to}への経路はありません({when})。別の時刻か別の日をお試しください。",
+    "noDepartures": "{stop}の発車はありません({when})。別の時刻か別の日をお試しください。",
+    "noArrivals": "{stop}の到着はありません({when})。別の時刻か別の日をお試しください。",
+    "unavailable": "時刻表サービスが現在応答していません。数分後にもう一度お試しください。",
+    "whenAt": "{day} {time}",
+    "fromNow": "現在以降",
+    "today": "今日",
+    "tomorrow": "明日 {date}",
+    "onDate": "{date}",
+    "fromTime": "{time}以降",
+    "byTime": "{time}までに到着",
+    "dateFormat": "M月d日",
+    "timeFormat": "H:mm"
   }
 }

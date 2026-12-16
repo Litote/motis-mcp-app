@@ -282,6 +282,10 @@ class SharedImagesTest {
             assertEquals(HttpStatusCode.NotFound, answer.status)
             assertTrue(answer.text.startsWith("No place found"), answer.text)
             assertEquals(60, answer.cacheSeconds)
+            // with a local time: the time zone of the stop is not read from the error (the bot asking "paris nantes demain")
+            val timed = images(motis).attachment("departures", parameters("stop" to "Nowhere", "time" to "2026-10-13T08:00"))
+            assertEquals(HttpStatusCode.NotFound, (timed as SharedImages.Attachment.Failure).status)
+            assertEquals("Nowhere", timed.notFound)
         }
 
     @Test
@@ -317,6 +321,16 @@ class SharedImagesTest {
             assertEquals("Nowhere", failure.notFound)
             assertNull(failure.ambiguous)
             assertEquals(HttpStatusCode.NotFound, (images().attachment("unknown", parameters) as SharedImages.Attachment.Failure).status)
+        }
+
+    @Test
+    fun `an attachment of a board without departure is empty, its text telling there is none`() =
+        runBlocking {
+            val empty = JsonObject(Json.parseToJsonElement(fixture("stoptimes")).jsonObject + ("stopTimes" to JsonArray(emptyList()))).toString()
+            val motis = MockMotis { request -> respondJson(if (request.url.encodedPath == "/api/v6/stoptimes") empty else fixture(FIXTURES.getValue(request.url.encodedPath))) }
+            val attachment = images(motis).attachment("departures", parameters("stopId" to "stop", "lang" to "fr", "layout" to "full"))
+            assertTrue(attachment is SharedImages.Attachment.Empty, attachment.toString())
+            assertTrue(attachment.text.startsWith("Départs · "), attachment.text)
         }
 
     @Test

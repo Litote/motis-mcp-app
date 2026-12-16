@@ -23,7 +23,7 @@
     "notFound": "Je n'ai pas trouvé « {place} » : vérifiez son nom.",
     "failed": "Je n'ai pas pu répondre à cette demande.",
     "ambiguous": "« {place} » désigne plusieurs lieux, précisez lequel :\n{candidates}",
-    "error": "Désolé, je n'ai pas pu répondre pour l'instant. Réessayez plus tard.",
+    "error": "Une erreur de mon côté m'a empêché de répondre à « {request} ». Elle est enregistrée : réessayez plus tard ou reformulez la demande.",
     "tooMany": "Trop de demandes pour l'instant : réessayez dans une heure.",
     "noMatch": "{filter} : aucun parmi les prochains passages à {stop}.",
     "directions": "Directions : {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Je n'ai pas trouvé de train {train} à {stop}.",
     "otherTrains": "Autres trains {train} : {trains}",
     "imagesOff": "C'est noté : je vous réponds désormais sans image (les résultats en texte). /image pour les retrouver.",
-    "imagesOn": "C'est noté : les images reviennent dans mes réponses."
+    "imagesOn": "C'est noté : les images reviennent dans mes réponses.",
+    "failedJourney": "Je n'ai pas trouvé de trajet de « {from} » à « {to} » {when}.",
+    "failedDepartures": "Je n'ai pas trouvé de départs à « {stop} » {when}.",
+    "failedArrivals": "Je n'ai pas trouvé d'arrivées à « {stop} » {when}.",
+    "rephrase": "Si ce n'est pas ce que vous vouliez, écrivez un élément par ligne :\nParis\nNantes\ndemain 8h",
+    "noJourney": "Aucun trajet de {from} à {to} {when}. Essayez une autre heure ou un autre jour.",
+    "noDepartures": "Aucun départ à {stop} {when}. Essayez une autre heure ou un autre jour.",
+    "noArrivals": "Aucune arrivée à {stop} {when}. Essayez une autre heure ou un autre jour.",
+    "unavailable": "Le service des horaires ne répond pas pour l'instant : réessayez dans quelques minutes.",
+    "whenAt": "{day} {time}",
+    "fromNow": "à partir de maintenant",
+    "today": "aujourd'hui",
+    "tomorrow": "demain ({date})",
+    "onDate": "le {date}",
+    "fromTime": "à partir de {time}",
+    "byTime": "pour arriver avant {time}",
+    "dateFormat": "dd/MM",
+    "timeFormat": "H'h'mm"
   }
 }
