@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hostLocale, hostLocaleTag, language, resolveLanguage, route, setLocale, t, textDirection, tOptional, validLocale } from "./i18n";
+import { hostLocale, hostLocaleTag, language, resolveLanguage, route, setLocale, t, textDirection, tOptional, transfers, validLocale } from "./i18n";
 
 // relative to ui/, the root of the tests (import.meta.url is not a file URL in jsdom)
 const LOCALES = "src/shared/locales";
@@ -131,6 +131,13 @@ describe("i18n", () => {
       "22 przesiadki",
       "25 przesiadek",
     ]);
+  });
+
+  it("says direct rather than no transfer", () => {
+    setLocale("fr");
+    expect([0, 1, 2].map(transfers)).toEqual(["direct", "1 correspondance", "2 correspondances"]);
+    setLocale("de");
+    expect(transfers(0)).toBe("direkt");
   });
 
   it("falls back on English for the other languages, and keeps unknown placeholders", () => {

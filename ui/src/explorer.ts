@@ -2,7 +2,7 @@
 import L from "leaflet";
 import { callTool, setShared, showRefresh, startView, type Args } from "./shared/app";
 import { esc, lineBadge, modeColor, modeLabel, time } from "./shared/format";
-import { t } from "./shared/i18n";
+import { t, transfers } from "./shared/i18n";
 import { arrowLeft } from "./shared/icons";
 import { bounds, createMap, decode, fit } from "./shared/map";
 import type { AreaResult, DeparturesResult, PlaceDto, ReachabilityResult } from "./shared/types";
@@ -230,8 +230,8 @@ function renderReachability(data: ReachabilityResult): void {
   // farthest first, so that the closest places are drawn on top
   for (const place of [...data.places].reverse()) {
     const minutes = place.durationMinutes ?? max;
-    const transfers = place.transfers == null ? "" : ` · ${t("transfers", { count: place.transfers })}`;
-    const html = `<strong>${esc(place.name)}</strong><br>${minutes} min${transfers}`;
+    const changes = place.transfers == null ? "" : ` · ${transfers(place.transfers)}`;
+    const html = `<strong>${esc(place.name)}</strong><br>${minutes} min${changes}`;
     const marker = L.circleMarker([place.lat, place.lon], {
       radius: 5,
       stroke: false,

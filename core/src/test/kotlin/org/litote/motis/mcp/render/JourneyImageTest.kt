@@ -127,7 +127,7 @@ class JourneyImageTest {
         val svg = image.svg().content
         assertTrue(svg.contains(">10 rue de Metz (Paris) – Frankfurt (Main) Hauptbahnhof</text>"), svg)
         assertTrue(svg.contains(">08:02 – 12:02</text>"), svg)
-        assertTrue(svg.contains(">4 h 00 · 0 correspondance</text>"), svg)
+        assertTrue(svg.contains(">4 h 00 · direct</text>"), svg)
         assertTrue(svg.contains(">22:10 – 00:20 J+1</text>"), svg)
         // the badges: the ICE in its color, the logo of the TGV INOUI with its number
         assertTrue(svg.contains("""fill="#EC0016""""), svg)
@@ -136,9 +136,9 @@ class JourneyImageTest {
         assertFalse(svg.contains("<polyline"), svg)
         assertNull(image.undrawableText())
         val alt = image.altText()
-        assertTrue(alt.startsWith("10 rue de Metz (Paris) → Frankfurt (Main) Hauptbahnhof · sam. 5 déc.\n08:02 → 12:02 · 4 h 00 · 0 correspondance · ICE 9553"), alt)
+        assertTrue(alt.startsWith("10 rue de Metz (Paris) → Frankfurt (Main) Hauptbahnhof · sam. 5 déc.\n08:02 → 12:02 · 4 h 00 · direct · ICE 9553"), alt)
         // the number of a train once, not again after a line that has it ("ICE 9553")
-        assertEquals("08:02 → 12:02 · 4 h 00 · 0 correspondance · ICE 9553", alt.lines()[1])
+        assertEquals("08:02 → 12:02 · 4 h 00 · direct · ICE 9553", alt.lines()[1])
         assertTrue(alt.lines().any { it.endsWith(" · TGV INOUI 9575, RE 2 2229, ICE 104") }, alt)
     }
 

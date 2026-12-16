@@ -237,13 +237,12 @@ class JourneyImage(
 
     private fun isDirect(itinerary: ItineraryDto) = itinerary in result.direct && itinerary !in result.itineraries
 
-    /** "3 h 52 · 1 transfer", and "direct" for an itinerary without public transport. */
-    private fun summary(itinerary: ItineraryDto): String =
-        listOfNotNull(
-            duration(itinerary.durationSeconds),
-            messages.plural("transfers", itinerary.transfers),
-            messages.t("itinerary.direct").takeIf { isDirect(itinerary) },
-        ).joinToString(" · ")
+    /** "3 h 52 · 1 transfer", and "direct" without transfer or without public transport (as the list of the view). */
+    private fun summary(itinerary: ItineraryDto): String {
+        val transfers =
+            if (isDirect(itinerary) || itinerary.transfers == 0L) messages.t("itinerary.direct") else messages.plural("transfers", itinerary.transfers)
+        return "${duration(itinerary.durationSeconds)} · $transfers"
+    }
 
     private fun transit(leg: LegDto) = leg.tripId != null || leg.line != null
 
