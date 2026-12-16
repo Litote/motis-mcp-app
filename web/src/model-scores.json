@@ -360,8 +360,8 @@
   "nvidia/nemotron-3-ultra-550b-a55b:free": {
     "alerts": {
       "ok": true,
-      "seconds": 15.2,
-      "date": "2026-11-28"
+      "seconds": 18.7,
+      "date": "2026-12-16"
     },
     "ambiguous": {
       "ok": true,
@@ -370,8 +370,8 @@
     },
     "arrive_by": {
       "ok": true,
-      "seconds": 39.3,
-      "date": "2026-11-28"
+      "seconds": 24.1,
+      "date": "2026-12-16"
     },
     "data_sources": {
       "ok": true,
@@ -384,14 +384,14 @@
       "date": "2026-12-14"
     },
     "english": {
-      "ok": false,
-      "seconds": 34.2,
-      "date": "2026-11-28"
+      "ok": true,
+      "seconds": 19.5,
+      "date": "2026-12-16"
     },
     "explore_area": {
       "ok": true,
-      "seconds": 33.7,
-      "date": "2026-11-27"
+      "seconds": 39.1,
+      "date": "2026-12-16"
     },
     "fastest_of_day": {
       "ok": true,
@@ -410,8 +410,8 @@
     },
     "reachability": {
       "ok": true,
-      "seconds": 31.4,
-      "date": "2026-11-28"
+      "seconds": 10.7,
+      "date": "2026-12-16"
     },
     "rentals": {
       "ok": true,
@@ -420,8 +420,8 @@
     },
     "route_details": {
       "ok": true,
-      "seconds": 20.5,
-      "date": "2026-11-27"
+      "seconds": 17.3,
+      "date": "2026-12-16"
     },
     "search_places": {
       "ok": true,
@@ -489,8 +489,8 @@
     },
     "data_sources": {
       "ok": true,
-      "seconds": 10.1,
-      "date": "2026-11-30"
+      "seconds": 12.8,
+      "date": "2026-12-16"
     },
     "departures": {
       "ok": true,
@@ -549,13 +549,13 @@
     },
     "station board": {
       "ok": true,
-      "seconds": 12.2,
-      "date": "2026-11-30"
+      "seconds": 15.5,
+      "date": "2026-12-16"
     },
     "station line": {
       "ok": true,
-      "seconds": 27,
-      "date": "2026-11-30"
+      "seconds": 18.9,
+      "date": "2026-12-16"
     },
     "tram_only": {
       "ok": true,
