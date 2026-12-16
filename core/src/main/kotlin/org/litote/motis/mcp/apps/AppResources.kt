@@ -27,6 +27,12 @@ private const val LEGACY_RESOURCE_URI_META_KEY: String = "ui/resourceUri"
 /** Prefix of the URIs of the views. */
 private const val VIEW_URI_PREFIX: String = "ui://motis/"
 
+/**
+ * Title of the view resource: pictograms, shown by the hosts whatever the language of the conversation (the view
+ * translates its own headings).
+ */
+private const val VIEW_TITLE: String = "🗺️ 🚉 🧭 🚲"
+
 /** Length of the version of a view in its URI: the start of the SHA-256 of its HTML, in hexadecimal. */
 private const val VIEW_VERSION_LENGTH: Int = 12
 
@@ -34,33 +40,27 @@ private const val VIEW_VERSION_LENGTH: Int = 12
 enum class ToolVisibility(val value: String) { MODEL("model"), APP("app") }
 
 /**
- * MCP App views. Each one is a single HTML file bundled by Vite (`ui/`) and copied to the `ui/` classpath folder.
- * [title] is made of pictograms, shown by the hosts whatever the language of the conversation: the views translate
- * their own headings.
+ * File of the view of the tools: a single HTML file bundled by Vite (`ui/`) and copied to the `ui/` classpath folder.
+ * One view for all the tools, which shows the view of the tool it renders (`ui/src/main.ts`): the hosts limit the size
+ * of all the views of an app (2 MB for Claude), each view bundling the libraries again.
  */
-enum class UiView(val file: String, val title: String, val description: String) {
-    EXPLORER("explorer.html", "🗺️", "Map of stops, routes and reachable places"),
-    DEPARTURES("departures.html", "🚉 ⇄", "Departures/arrivals of a stop and trip details"),
-    ITINERARY("itinerary.html", "🧭", "Itineraries between two places"),
-    RENTALS("rentals.html", "🚲", "Rental providers, stations and vehicles"),
-    ;
-
-    /** URI of the view at [version] of its HTML. */
-    fun uri(version: String): String = "$VIEW_URI_PREFIX$version/$file"
-
-    /** URI without version, given to the tools before the versioning of the views: still served. */
-    val legacyUri: String get() = "$VIEW_URI_PREFIX$file"
-}
+private const val APP_VIEW_FILE: String = "app.html"
 
 /**
- * A view and its [html], at a [uri] versioned by the content of this HTML. The hosts cache the views by URI (ChatGPT
- * keeps them until the plugin is refreshed): a new HTML gets a new URI, read again by the hosts.
+ * Files of the views before they were merged into [APP_VIEW_FILE]: the conversations of the hosts keep the URIs given by
+ * the tools when they started, still served with the HTML of the view.
  */
-class AppView(val view: UiView, val html: String) {
+internal val LEGACY_VIEW_FILES: Set<String> = setOf("explorer.html", "departures.html", "itinerary.html", "rentals.html")
+
+/**
+ * The view of the tools and its [html], at a [uri] versioned by the content of this HTML. The hosts cache the views by
+ * URI (ChatGPT keeps them until the plugin is refreshed): a new HTML gets a new URI, read again by the hosts.
+ */
+class AppView(val html: String) {
     val version: String =
         MessageDigest.getInstance("SHA-256").digest(html.toByteArray()).toHexString().take(VIEW_VERSION_LENGTH)
 
-    val uri: String = view.uri(version)
+    val uri: String = "$VIEW_URI_PREFIX$version/$APP_VIEW_FILE"
 
     /** `_meta` of a tool rendered by this view. */
     fun toolMeta(visibility: List<ToolVisibility>? = null): JsonObject =
@@ -71,19 +71,6 @@ class AppView(val view: UiView, val html: String) {
             }
             put(LEGACY_RESOURCE_URI_META_KEY, uri)
         }
-}
-
-/** The views of [loadViews], prepared once and shared by every server instance. */
-class AppViews(views: Map<UiView, String>) {
-    private val views: Map<UiView, AppView> = views.mapValues { (view, html) -> AppView(view, html) }
-
-    init {
-        require(views.keys == UiView.entries.toSet()) { "Missing views: ${UiView.entries - views.keys}" }
-    }
-
-    operator fun get(view: UiView): AppView = views.getValue(view)
-
-    val all: Collection<AppView> get() = views.values
 }
 
 /**
@@ -149,56 +136,56 @@ internal fun injectShare(html: String, publicUrl: String?): String =
         html.replaceFirst("<head>", """<head><script type="application/json" id="motis-share">$config</script>""")
     }
 
-/** Reads the bundled HTML of [view] from the classpath. */
-fun loadView(view: UiView): String =
-    UiView::class.java.getResource("/ui/${view.file}")?.readText()
-        ?: error("UI view ${view.file} not found in the classpath: run ./gradlew :core:buildUi")
+/** Reads the bundled HTML of the view from the classpath. */
+fun loadView(): String =
+    AppView::class.java.getResource("/ui/$APP_VIEW_FILE")?.readText()
+        ?: error("UI view $APP_VIEW_FILE not found in the classpath: run ./gradlew :core:buildUi")
 
 /**
- * HTML of the views, with the configuration of the [tiles] and the public origin of the web app ([publicUrl], for their
- * share button): prepared once, as a server is created for each request in stateless mode (about 1.7 MB of HTML).
+ * HTML of the view, with the configuration of the [tiles] and the public origin of the web app ([publicUrl], for its
+ * share button): prepared once, as a server is created for each request in stateless mode (about 1 MB of HTML).
  */
-fun loadViews(tiles: MapTiles, publicUrl: String? = null, load: (UiView) -> String = ::loadView): AppViews =
-    AppViews(UiView.entries.associateWith { injectShare(injectTiles(load(it), tiles), publicUrl) })
+fun loadAppView(tiles: MapTiles, publicUrl: String? = null, load: () -> String = ::loadView): AppView =
+    AppView(injectShare(injectTiles(load(), tiles), publicUrl))
 
 /**
- * Registers every view as a `ui://` resource at its versioned URI, with a CSP allowing the [tiles].
- * The other versions of a view, and its URI without version, are still read, with the current HTML: the conversations
- * of the hosts keep the URIs given by the tools when they started. Hence the views read the results of the previous
- * versions of the tools.
+ * Registers the view as a `ui://` resource at its versioned URI, with a CSP allowing the [tiles].
+ * Its other versions, its URI without version, and the URIs of the views it replaced ([LEGACY_VIEW_FILES]) are still
+ * read, with the current HTML: the conversations of the hosts keep the URIs given by the tools when they started. Hence
+ * the view reads the results of the previous versions of the tools.
  */
-fun Server.addAppResources(tiles: MapTiles, domain: String?, views: AppViews) {
+fun Server.addAppResources(tiles: MapTiles, domain: String?, view: AppView) {
     val resourceMeta = resourceMeta(tiles, domain)
-    fun read(view: AppView, uri: String) =
+    fun read(uri: String) =
         ReadResourceResult(listOf(TextResourceContents(text = view.html, uri = uri, mimeType = MCP_APP_MIME_TYPE, meta = resourceMeta)))
     addResources(
-        views.all.map { view ->
+        listOf(
             RegisteredResource(
                 Resource(
                     uri = view.uri,
-                    name = view.view.file.removeSuffix(".html"),
-                    title = view.view.title,
-                    description = view.view.description,
+                    name = APP_VIEW_FILE.removeSuffix(".html"),
+                    title = VIEW_TITLE,
+                    description = "Maps of stops, routes and reachable places, departures, itineraries and shared mobility",
                     mimeType = MCP_APP_MIME_TYPE,
                     meta = resourceMeta,
                 ),
-            ) { read(view, view.uri) }
-        },
+            ) { read(view.uri) },
+        ),
     )
-    val byFile = views.all.associateBy { it.view.file }
+    val files = LEGACY_VIEW_FILES + APP_VIEW_FILE
     listOf("$VIEW_URI_PREFIX{version}/{file}", "$VIEW_URI_PREFIX{file}").forEach { uriTemplate ->
         addResourceTemplate(
             ResourceTemplate(
                 uriTemplate = uriTemplate,
                 name = "view",
-                description = "Previous versions of the views, served with the current HTML",
+                description = "Previous versions of the view, served with the current HTML",
                 mimeType = MCP_APP_MIME_TYPE,
             ),
         ) { request, variables ->
-            val view =
-                byFile[variables["file"]]
-                    ?: throw McpException(RPCError.ErrorCode.RESOURCE_NOT_FOUND, "Resource not found", buildJsonObject { put("uri", request.params.uri) })
-            read(view, request.params.uri)
+            if (variables["file"] !in files) {
+                throw McpException(RPCError.ErrorCode.RESOURCE_NOT_FOUND, "Resource not found", buildJsonObject { put("uri", request.params.uri) })
+            }
+            read(request.params.uri)
         }
     }
 }

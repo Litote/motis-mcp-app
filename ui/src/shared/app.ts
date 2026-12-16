@@ -7,7 +7,7 @@ import {
   type McpUiDisplayMode,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { language, setLocale, t, translateDocument } from "./i18n";
+import { language, type MessageKey, setLocale, t, translateDocument } from "./i18n";
 import { enableReport, hostName, installReport } from "./report";
 import { shareLink, shareOrigin } from "./share";
 import "./style.css";
@@ -123,6 +123,11 @@ export function setStatus(text: string, kind: "info" | "warning" | "error" | "lo
   el.hidden = text === "";
 }
 
+/** Status of a failed tool result: the reason given by the server, else its text. */
+function failureText(result: ToolResultLike): string {
+  return failureReason(result._meta) ?? t("requestFailed", { error: textOf(result) || t("error") });
+}
+
 function textOf(result: ToolResultLike): string {
   return (result.content ?? [])
     .filter((c) => c.type === "text")
@@ -130,11 +135,9 @@ function textOf(result: ToolResultLike): string {
     .join("\n");
 }
 
-function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
-  if (ctx.theme) {
-    applyDocumentTheme(ctx.theme);
-    handlers.themeChanged?.(ctx.theme);
-  }
+/** Theme, styles, language and margins of the host, also applied by the page before its view is loaded. */
+function applyPageContext(ctx: McpUiHostContext): void {
+  if (ctx.theme) applyDocumentTheme(ctx.theme);
   if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
   if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
   if (ctx.locale) {
@@ -145,6 +148,11 @@ function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
     const { top, right, bottom, left } = ctx.safeAreaInsets;
     document.body.style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
   }
+}
+
+function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
+  applyPageContext(ctx);
+  if (ctx.theme) handlers.themeChanged?.(ctx.theme);
   const fullscreen = document.getElementById("fullscreen");
   if (fullscreen && ctx.availableDisplayModes) {
     fullscreen.hidden = !ctx.availableDisplayModes.includes("fullscreen");
@@ -298,9 +306,99 @@ function sendShared(): void {
 /** Last tool call of the view, by the host or by the view itself: sent with a problem report. */
 let lastCall: { tool?: string; args: Args } = { args: {} };
 
-/** Creates the view App, wires the host notifications, and connects to the host. */
+/** The views of the single page of the tools (app.html), each one a module loaded when the page knows it shows it. */
+export type ViewName = "explorer" | "departures" | "itinerary" | "rentals";
+
+/** The view of each tool rendered by the page. */
+const VIEW_OF_TOOL: Record<string, ViewName> = {
+  explore_area: "explorer",
+  route_details: "explorer",
+  reachability: "explorer",
+  departures: "departures",
+  trip_details: "departures",
+  plan_journey: "itinerary",
+  rentals: "rentals",
+};
+
+/** The view of a tool, else of the kind of its result: a host may not give the tool in its context. */
+export function viewOf(tool: string | undefined, kind: unknown): ViewName | undefined {
+  return (tool && VIEW_OF_TOOL[tool]) || (typeof kind === "string" ? VIEW_OF_TOOL[TOOL_OF_KIND[kind] ?? ""] : undefined);
+}
+
+/**
+ * The App of the page, connected to its host before its view is known (see [startApp]), with the notifications received
+ * meanwhile: taken by the view when it starts, which receives them then.
+ */
+let pendingApp: { app: App; input?: Record<string, unknown>; result?: Record<string, unknown> } | undefined;
+
+/**
+ * Starts the single page of the tools: one HTML resource for all of them, the hosts limiting the size of the views of an
+ * app. Connects to the host, then loads the view of the tool shown, from the tool of the host context, else from its
+ * input, else from the kind of its result: the view takes the App, and the notifications received meanwhile.
+ */
+export function startApp(views: Record<ViewName, () => Promise<unknown>>): App {
+  const app = new App({ name: "MOTIS", version: "1.0.0" });
+  const pending: NonNullable<typeof pendingApp> = { app };
+  pendingApp = pending;
+  let connected = false;
+  let chosen = false;
+  const choose = () => {
+    if (!connected || chosen) return;
+    const view = viewOf(app.getHostContext()?.toolInfo?.tool.name, pending.result?.structuredContent && (pending.result.structuredContent as Record<string, unknown>).kind);
+    if (!view) {
+      const result = pending.result as ToolResultLike | undefined;
+      if (result) setStatus(result.isError ? failureText(result) : textOf(result), result.isError ? "error" : "info");
+      return;
+    }
+    chosen = true;
+    const title = t(`${view}.title` as MessageKey);
+    for (const el of [document.querySelector("title"), document.getElementById("title")]) {
+      if (!el) continue;
+      el.dataset.i18n = `${view}.title`;
+      el.textContent = title;
+    }
+    views[view]().catch((e: unknown) => setStatus(t("connectionFailed", { error: String(e) }), "error"));
+  };
+  translateDocument();
+  setStatus(t("loading"), "loading");
+  // set before connect() so that the initial tool input/result are not missed
+  app.ontoolinput = (params) => {
+    pending.input = params as Record<string, unknown>;
+    choose();
+  };
+  app.ontoolresult = (result) => {
+    pending.result = result as Record<string, unknown>;
+    choose();
+  };
+  app.ontoolcancelled = () => setStatus(t("cancelled"), "error");
+  app.onhostcontextchanged = (ctx) => applyPageContext(ctx);
+  app
+    .connect()
+    .then(() => {
+      connected = true;
+      const ctx = app.getHostContext();
+      if (ctx) applyPageContext(ctx);
+      choose();
+    })
+    .catch((e: unknown) => setStatus(t("connectionFailed", { error: String(e) }), "error"));
+  return app;
+}
+
+/**
+ * Creates the view App, wires the host notifications, and connects to the host. In the single page ([startApp]), takes
+ * its App, connected already, and receives the notifications it got before.
+ */
 export function startView(name: string, handlers: ViewHandlers): App {
-  const app = new App({ name, version: "1.0.0" });
+  const pending = pendingApp;
+  pendingApp = undefined;
+  const app = pending?.app ?? new App({ name, version: "1.0.0" });
+  if (pending) {
+    // the handlers of the page removed first: replaced, the host SDK warns
+    app.ontoolinput = undefined;
+    app.ontoolresult = undefined;
+    app.ontoolcancelled = undefined;
+    app.onhostcontextchanged = undefined;
+  }
   let lastArgs: Args = {};
   installReport(
     app,
@@ -327,8 +425,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
   app.ontoolresult = (result) => {
     const r = result as ToolResultLike;
     if (r.isError) {
-      const detail = textOf(r) || t("error");
-      setStatus(failureReason(r._meta) ?? t("requestFailed", { error: detail }), "error");
+      setStatus(failureText(r), "error");
     } else if (r.structuredContent && typeof r.structuredContent.kind === "string") {
       setStatus("");
       // before the rendering: a view may hide it for what it shows
@@ -398,15 +495,25 @@ export function startView(name: string, handlers: ViewHandlers): App {
     }
   });
 
-  app
-    .connect()
-    .then(() => {
-      connectedApp = app;
-      const ctx = app.getHostContext();
-      if (ctx) applyContext(ctx, handlers);
-      enableReport(app);
-    })
-    .catch((e: unknown) => setStatus(t("connectionFailed", { error: String(e) }), "error"));
+  const connected = () => {
+    connectedApp = app;
+    const ctx = app.getHostContext();
+    if (ctx) applyContext(ctx, handlers);
+    enableReport(app);
+  };
+  if (pending) {
+    // once the view is evaluated (its handlers may use what follows its call), before the next notification of the host
+    void Promise.resolve().then(() => {
+      connected();
+      if (pending.input) app.ontoolinput?.(pending.input as Parameters<NonNullable<App["ontoolinput"]>>[0]);
+      if (pending.result) app.ontoolresult?.(pending.result as Parameters<NonNullable<App["ontoolresult"]>>[0]);
+    });
+  } else {
+    app
+      .connect()
+      .then(connected)
+      .catch((e: unknown) => setStatus(t("connectionFailed", { error: String(e) }), "error"));
+  }
   return app;
 }
 

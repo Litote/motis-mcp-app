@@ -23,7 +23,7 @@ core/     Kotlin MCP server, shared by the two deliverables: no AWS, no HTTP eng
   dto/                compact structured content for the views, polyline clipping
   apps/AppResources   ui:// resources (text/html;profile=mcp-app), CSP, tool _meta.ui
 docker/   the server as a process (stdio, Streamable HTTP on Ktor CIO): the Docker image (Dockerfile), installDist
-ui/       views (TypeScript, Vite, Leaflet), each bundled in a single HTML file
+ui/       views (TypeScript, Vite, Leaflet), bundled in a single HTML file for all the tools
 lambda/   AWS Lambda executable (GraalVM native): its handler chooses the function (Main.kt), native-image metadata
   smoke-test/         smoke test of the native executable (`:lambda:smokeTest`, MOTIS mocked by MockMotisServer.kt)
   common/             what the functions share (`:lambda:common`): the loop of the runtime, the function URL events,

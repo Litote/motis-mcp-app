@@ -10,7 +10,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.litote.motis.mcp.apps.MCP_APP_MIME_TYPE
-import org.litote.motis.mcp.apps.UiView
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -56,11 +55,12 @@ class MotisMcpServerTest {
                 ),
                 tools.keys,
             )
-            val viewUris = TEST_APP_VIEWS.all.map { it.uri }.toSet()
+            // one view for all the tools: the hosts limit the size of the views of an app
             val toolUris = tools.values.mapNotNull { it.meta?.get("ui")?.jsonObject?.get("resourceUri")?.jsonPrimitive?.content }
-            assertEquals(viewUris, toolUris.toSet())
-            assertEquals(viewUris, client.listResources().resources.map { it.uri }.toSet())
-            assertEquals(TEST_APP_VIEWS[UiView.DEPARTURES].uri, tools.getValue("departures").meta?.get("ui/resourceUri")?.jsonPrimitive?.content)
+            assertEquals(7, toolUris.size)
+            assertEquals(setOf(TEST_APP_VIEW.uri), toolUris.toSet())
+            assertEquals(listOf(TEST_APP_VIEW.uri), client.listResources().resources.map { it.uri })
+            assertEquals(TEST_APP_VIEW.uri, tools.getValue("departures").meta?.get("ui/resourceUri")?.jsonPrimitive?.content)
             assertNull(tools.getValue("search_places").meta?.get("ui"))
             assertTrue(tools.values.filter { it.name != "report_problem" }.all { it.annotations?.readOnlyHint == true })
         }
@@ -109,9 +109,9 @@ class MotisMcpServerTest {
     }
 
     @Test
-    fun `views are html resources with the tiles CSP and configuration`() {
+    fun `the view is an html resource with the tiles CSP and configuration`() {
         withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
-            val resource = client.listResources().resources.single { it.uri == TEST_APP_VIEWS[UiView.EXPLORER].uri }
+            val resource = client.listResources().resources.single { it.uri == TEST_APP_VIEW.uri }
             assertEquals(MCP_APP_MIME_TYPE, resource.mimeType)
             val csp = resource.meta?.get("ui")?.jsonObject?.get("csp")?.jsonObject
             assertEquals("https://tile.openstreetmap.org", csp?.get("resourceDomains")?.jsonArray?.single()?.jsonPrimitive?.content)
@@ -119,22 +119,23 @@ class MotisMcpServerTest {
             assertNull(resource.meta?.get("ui")?.jsonObject?.get("domain"))
 
             val content =
-                client.readResource(ReadResourceRequest(ReadResourceRequestParams(TEST_APP_VIEWS[UiView.EXPLORER].uri))).contents.single()
+                client.readResource(ReadResourceRequest(ReadResourceRequestParams(TEST_APP_VIEW.uri))).contents.single()
                     as TextResourceContents
             assertEquals(MCP_APP_MIME_TYPE, content.mimeType)
             assertTrue(content.text.contains("""<script type="application/json" id="motis-map">{"tiles":{"url":"https://tile.openstreetmap.org/{z}/{x}/{y}.png""""))
-            assertTrue(content.text.contains("EXPLORER"))
+            assertTrue(content.text.contains("VIEW"))
         }
     }
 
     @Test
     fun `the views given by the previous versions of the tools are still read, with the current HTML`() {
         withMcpClient(MockMotis { error("no MOTIS call expected") }) { client ->
-            listOf("ui://motis/0123456789ab/departures.html", UiView.DEPARTURES.legacyUri).forEach { uri ->
+            // the former views of each tool, merged into the view of all the tools
+            listOf("ui://motis/0123456789ab/app.html", "ui://motis/app.html", "ui://motis/0123456789ab/departures.html", "ui://motis/explorer.html").forEach { uri ->
                 val content = client.readResource(ReadResourceRequest(ReadResourceRequestParams(uri))).contents.single() as TextResourceContents
                 assertEquals(uri, content.uri)
                 assertEquals(MCP_APP_MIME_TYPE, content.mimeType)
-                assertEquals(TEST_APP_VIEWS[UiView.DEPARTURES].html, content.text)
+                assertEquals(TEST_APP_VIEW.html, content.text)
             }
             assertFails { client.readResource(ReadResourceRequest(ReadResourceRequestParams("ui://motis/0123456789ab/unknown.html"))) }
         }

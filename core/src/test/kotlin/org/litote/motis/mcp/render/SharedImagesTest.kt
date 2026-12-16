@@ -15,7 +15,7 @@ import org.litote.motis.mcp.FIXTURES
 import org.litote.motis.mcp.MockMotis
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
-import org.litote.motis.mcp.TEST_APP_VIEWS
+import org.litote.motis.mcp.TEST_APP_VIEW
 import org.litote.motis.mcp.ServerStores
 import org.litote.motis.mcp.cache.InMemorySharedCache
 import org.litote.motis.mcp.cache.NoSharedCache
@@ -36,7 +36,7 @@ class SharedImagesTest {
 
     private fun images(motis: MockMotis = transitous(), resvg: Resvg? = null, sharedCache: SharedCache? = null): SharedImages {
         val config = MotisMcpConfig(contact = "https://example.org/tests")
-        val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEWS, ServerStores())
+        val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEW, ServerStores())
         return SharedImages(server, resvg, "Errance", "Transitous", sharedCache = sharedCache ?: NoSharedCache) { now }
     }
 
@@ -233,7 +233,7 @@ class SharedImagesTest {
             assertEquals("motis.example.org", SharedImages.sourceOf("http://motis.example.org:8080/api"))
             assertNull(SharedImages.sourceOf("motis.example.org"))
             val config = MotisMcpConfig(contact = "https://example.org/tests")
-            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(transitous().engine)), config, TEST_APP_VIEWS, ServerStores())
+            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(transitous().engine)), config, TEST_APP_VIEW, ServerStores())
             val answer = SharedImages.of(server, null, config).answer("departures", "txt", parameters("stopId" to "stop"))
             assertEquals(HttpStatusCode.OK, answer.status, answer.text)
         }

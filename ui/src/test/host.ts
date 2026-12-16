@@ -14,6 +14,8 @@ export class FakeApp {
   static nextLocale = "en-GB";
   /** The next view is on its own page (/v of the web app). */
   static nextOnPage = false;
+  /** Tool of the host context of the next view, if any. */
+  static nextTool: string | undefined;
   ontoolinput?: Handler;
   ontoolresult?: Handler;
   ontoolcancelled?: () => void;
@@ -26,6 +28,7 @@ export class FakeApp {
     styles: { variables: { "--color-text-primary": "#000" }, css: { fonts: "@font-face {}" } },
     safeAreaInsets: { top: 1, right: 2, bottom: 3, left: 4 },
     ...(FakeApp.nextOnPage ? { "errance/page": true } : {}),
+    ...(FakeApp.nextTool ? { toolInfo: { tool: { name: FakeApp.nextTool } } } : {}),
   };
   hostCapabilities: Record<string, unknown> | undefined = { serverTools: {}, updateModelContext: { text: {}, structuredContent: {} } };
   connect = vi.fn(async () => undefined);
@@ -38,6 +41,7 @@ export class FakeApp {
     FakeApp.last = this;
     FakeApp.nextLocale = "en-GB";
     FakeApp.nextOnPage = false;
+    FakeApp.nextTool = undefined;
     if (FakeApp.failNextConnection) {
       FakeApp.failNextConnection = false;
       this.connect.mockRejectedValue(new Error("no host"));
@@ -77,14 +81,28 @@ export function fixture<T = Record<string, unknown>>(name: string): T {
   return JSON.parse(readFileSync(resolve("src/test", `${name}.json`), "utf8")) as T;
 }
 
-/** Loads the body of src/<view>.html, then runs the script of the view: returns its host. */
-export async function loadView(view: string, shareOrigin?: string): Promise<FakeApp> {
-  const html = readFileSync(resolve("src", `${view}.html`), "utf8");
+/** Puts the body of the page (src/app.html) in the document, with the public origin of the web app given by the server. */
+function loadPage(shareOrigin?: string): void {
+  const html = readFileSync(resolve("src", "app.html"), "utf8");
   // the public origin of the web app, given by the server to share the view
   document.head.innerHTML = shareOrigin ? `<script type="application/json" id="motis-share">${JSON.stringify({ origin: shareOrigin })}</script>` : "";
   document.body.innerHTML = html.slice(html.indexOf("<body>") + 6, html.indexOf("</body>"));
   vi.resetModules();
+}
+
+/** Loads the page, then runs the script of [view] with the title of the view, as the page does: returns its host. */
+export async function loadView(view: string, shareOrigin?: string): Promise<FakeApp> {
+  loadPage(shareOrigin);
+  document.getElementById("title")!.dataset.i18n = `${view}.title`;
   await import(`../${view}.ts`);
+  await Promise.resolve();
+  return FakeApp.last;
+}
+
+/** Loads the page and runs its script (src/main.ts), which loads the view of the tool shown: returns its host. */
+export async function loadApp(): Promise<FakeApp> {
+  loadPage();
+  await import("../main");
   await Promise.resolve();
   return FakeApp.last;
 }

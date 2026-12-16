@@ -6,7 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
-import org.litote.motis.mcp.TEST_APP_VIEWS
+import org.litote.motis.mcp.TEST_APP_VIEW
 import org.litote.motis.mcp.ServerStores
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.dto.ItineraryDto
@@ -354,7 +354,7 @@ class JourneyImageTest {
         runBlocking {
             val motis = transitous()
             val config = MotisMcpConfig(contact = "https://example.org/tests")
-            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEWS, ServerStores())
+            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEW, ServerStores())
             val images = SharedImages(server, null, "Errance", "Transitous") { AT }
             val answer = images.answer("journey", "txt", parameters("from" to "48.87,2.35", "to" to "50.1,8.66", "lang" to "fr", "at" to "2026-12-05T07:00:00Z", "count" to "3"))
             assertEquals(HttpStatusCode.OK, answer.status, answer.text)
@@ -371,7 +371,7 @@ class JourneyImageTest {
         runBlocking {
             val motis = transitous()
             val config = MotisMcpConfig(contact = "https://example.org/tests")
-            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEWS, ServerStores())
+            val server = createMotisMcpServer(MotisGateway(config.clientConfiguration(motis.engine)), config, TEST_APP_VIEW, ServerStores())
             val images = SharedImages(server, null, "Errance", "Transitous") { AT }
             val answer =
                 images.answer(

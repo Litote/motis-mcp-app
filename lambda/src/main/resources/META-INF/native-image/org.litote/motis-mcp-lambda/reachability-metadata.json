@@ -1398,16 +1398,7 @@
       "glob": "stations/stations.tsv"
     },
     {
-      "glob": "ui/departures.html"
-    },
-    {
-      "glob": "ui/explorer.html"
-    },
-    {
-      "glob": "ui/itinerary.html"
-    },
-    {
-      "glob": "ui/rentals.html"
+      "glob": "ui/app.html"
     },
     {
       "module": "java.base",

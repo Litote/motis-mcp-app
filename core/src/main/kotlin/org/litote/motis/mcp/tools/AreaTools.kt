@@ -6,8 +6,7 @@ import org.litote.motis.mcp.BoundingBox
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.ResolvedPlace
-import org.litote.motis.mcp.apps.AppViews
-import org.litote.motis.mcp.apps.UiView
+import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.AreaResult
 import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.ReachabilityResult
@@ -70,7 +69,7 @@ private fun AreaResult.summary(): String =
 
 private fun ResolvedPlace.toDto(): PlaceDto = PlaceDto(name = name, lat = lat, lon = lon, stopId = id.takeIf { isStop }, area = area)
 
-fun Server.addAreaTools(gateway: MotisGateway, views: AppViews) {
+fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
     motisTool(
         name = "explore_area",
         labels = ToolLabels("Explore an area", "🗺️ Exploring the area…", "🗺️ Area ready"),
@@ -83,7 +82,7 @@ fun Server.addAreaTools(gateway: MotisGateway, views: AppViews) {
             Not for a journey (plan_journey) nor for shared bikes, scooters and cars (rentals).
             """.trimIndent(),
         output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
-        view = views[UiView.EXPLORER],
+        view = view,
         schema = {
             areaArguments()
             stringArray("modes", "Only the stops and routes of these modes.", TRANSIT_MODES)
@@ -110,7 +109,7 @@ fun Server.addAreaTools(gateway: MotisGateway, views: AppViews) {
             stops. 'routeIdx' comes from explore_area.
             """.trimIndent(),
         output = OutputSchema(AreaResult.serializer(), AREA_VIEW_FIELDS, AREA_MODEL_FIELDS),
-        view = views[UiView.EXPLORER],
+        view = view,
         schema = {
             integer("routeIdx", "Route index returned by explore_area.", required = true, minimum = 0)
             string("language", LANGUAGE_DESCRIPTION)
@@ -135,7 +134,7 @@ fun Server.addAreaTools(gateway: MotisGateway, views: AppViews) {
             Not for a journey to a given destination (plan_journey).
             """.trimIndent(),
         output = OutputSchema(ReachabilityResult.serializer(), REACHABILITY_VIEW_FIELDS),
-        view = views[UiView.EXPLORER],
+        view = view,
         schema = {
             string("place", "Origin: place name, stop name, stop id or 'lat,lon'.", required = true)
             integer("maxTravelTimeMinutes", "Maximum travel time in minutes (default 30).", minimum = 1, maximum = 240)
