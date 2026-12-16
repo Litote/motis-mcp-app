@@ -23,7 +23,7 @@
     "notFound": "Não encontrei «{place}»: verifique o nome.",
     "failed": "Não consegui responder a este pedido.",
     "ambiguous": "«{place}» corresponde a vários lugares, indique qual:\n{candidates}",
-    "error": "Desculpe, não consegui responder agora. Tente novamente mais tarde.",
+    "error": "Um erro da minha parte impediu-me de responder a «{request}». Ficou registado: tente novamente mais tarde ou reformule o pedido.",
     "tooMany": "Pedidos demais por agora: tente novamente daqui a uma hora.",
     "noMatch": "{filter}: nenhum entre os próximos em {stop}.",
     "directions": "Destinos: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Não encontrei o comboio {train} em {stop}.",
     "otherTrains": "Outros comboios {train}: {trains}",
     "imagesOff": "Anotado: a partir de agora respondo-lhe sem imagens (resultados em texto). /image para as recuperar.",
-    "imagesOn": "Anotado: as imagens voltam às minhas respostas."
+    "imagesOn": "Anotado: as imagens voltam às minhas respostas.",
+    "failedJourney": "Não encontrei nenhuma viagem de «{from}» para «{to}» {when}.",
+    "failedDepartures": "Não encontrei partidas em «{stop}» {when}.",
+    "failedArrivals": "Não encontrei chegadas em «{stop}» {when}.",
+    "rephrase": "Se não era isso que queria, escreva um dado por linha:\nLisboa\nPorto\namanhã 8:00",
+    "noJourney": "Nenhuma viagem de {from} para {to} {when}. Experimente outra hora ou outro dia.",
+    "noDepartures": "Nenhuma partida em {stop} {when}. Experimente outra hora ou outro dia.",
+    "noArrivals": "Nenhuma chegada em {stop} {when}. Experimente outra hora ou outro dia.",
+    "unavailable": "O serviço de horários não está a responder de momento: tente novamente dentro de alguns minutos.",
+    "whenAt": "{day} {time}",
+    "fromNow": "a partir de agora",
+    "today": "hoje",
+    "tomorrow": "amanhã ({date})",
+    "onDate": "em {date}",
+    "fromTime": "a partir das {time}",
+    "byTime": "para chegar antes das {time}",
+    "dateFormat": "dd/MM",
+    "timeFormat": "HH:mm"
   }
 }

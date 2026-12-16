@@ -23,7 +23,7 @@
     "notFound": "Ik heb ‘{place}’ niet gevonden: controleer de naam.",
     "failed": "Ik kon deze vraag niet beantwoorden.",
     "ambiguous": "‘{place}’ komt overeen met meerdere plaatsen, geef aan welke:\n{candidates}",
-    "error": "Sorry, ik kon nu niet antwoorden. Probeer het later opnieuw.",
+    "error": "Door een fout aan mijn kant kon ik niet antwoorden op ‘{request}’. De fout is vastgelegd: probeer het later opnieuw of formuleer de vraag anders.",
     "tooMany": "Te veel verzoeken: probeer het over een uur opnieuw.",
     "noMatch": "{filter}: geen bij de volgende in {stop}.",
     "directions": "Richtingen: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Geen trein {train} gevonden in {stop}.",
     "otherTrains": "Andere treinen {train}: {trains}",
     "imagesOff": "Genoteerd: ik antwoord je voortaan zonder afbeeldingen (resultaten als tekst). /image om ze terug te krijgen.",
-    "imagesOn": "Genoteerd: mijn antwoorden hebben weer afbeeldingen."
+    "imagesOn": "Genoteerd: mijn antwoorden hebben weer afbeeldingen.",
+    "failedJourney": "Ik heb geen reis gevonden van ‘{from}’ naar ‘{to}’ {when}.",
+    "failedDepartures": "Ik heb geen vertrektijden gevonden in ‘{stop}’ {when}.",
+    "failedArrivals": "Ik heb geen aankomsten gevonden in ‘{stop}’ {when}.",
+    "rephrase": "Bedoelde u iets anders? Schrijf één gegeven per regel:\nUtrecht\nAmsterdam\nmorgen 8:00",
+    "noJourney": "Geen reis van {from} naar {to} {when}. Probeer een ander uur of een andere dag.",
+    "noDepartures": "Geen vertrek in {stop} {when}. Probeer een ander uur of een andere dag.",
+    "noArrivals": "Geen aankomst in {stop} {when}. Probeer een ander uur of een andere dag.",
+    "unavailable": "De dienstregelingsservice antwoordt nu niet: probeer het over een paar minuten opnieuw.",
+    "whenAt": "{day} {time}",
+    "fromNow": "vanaf nu",
+    "today": "vandaag",
+    "tomorrow": "morgen ({date})",
+    "onDate": "op {date}",
+    "fromTime": "vanaf {time}",
+    "byTime": "met aankomst vóór {time}",
+    "dateFormat": "dd-MM",
+    "timeFormat": "HH:mm"
   }
 }

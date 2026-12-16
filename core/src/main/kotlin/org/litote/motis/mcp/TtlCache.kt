@@ -76,7 +76,7 @@ internal class TtlCache<K : Any, V : Any>(
 
     /**
      * The value of [key], else loaded by [load] and kept: [ttlOf] the value, when given, keeps it less than [ttl], e.g. a
-     * result whose freshness depends on what it holds (the time zone of its place).
+     * result whose freshness depends on what it holds (the time zone of its place); not called for a value not kept ([keep]).
      */
     suspend fun getOrPut(key: K, ttlOf: ((V) -> Duration)? = null, load: suspend () -> V): V {
         val cached: V?
@@ -119,7 +119,8 @@ internal class TtlCache<K : Any, V : Any>(
         try {
             fromShared = readShared(key)
             value = fromShared?.value ?: load()
-            valueTtl = ttlOf?.invoke(value)
+            // only for a value kept: [ttlOf] may not read another one (the error of a tool, without the data of its result)
+            valueTtl = if (keep(value)) ttlOf?.invoke(value) else null
             synchronized(entries) {
                 // a value of the shared tier kept in memory no longer than there (e.g. until the next data import)
                 if (keep(value)) put(key, value, minOf(fromShared?.ttl ?: shared?.ttl() ?: ttl, valueTtl ?: ttl))

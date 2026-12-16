@@ -23,7 +23,7 @@
     "notFound": "Nu am găsit „{place}”: verificați numele.",
     "failed": "Nu am putut răspunde la această cerere.",
     "ambiguous": "„{place}” corespunde mai multor locuri, precizați care:\n{candidates}",
-    "error": "Ne pare rău, nu am putut răspunde acum. Încearcă din nou mai târziu.",
+    "error": "O eroare din partea mea m-a împiedicat să răspund la „{request}”. A fost înregistrată: încercați din nou mai târziu sau reformulați cererea.",
     "tooMany": "Prea multe cereri: încearcă din nou peste o oră.",
     "noMatch": "{filter}: niciunul printre următoarele la {stop}.",
     "directions": "Direcții: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Nu am găsit trenul {train} în {stop}.",
     "otherTrains": "Alte trenuri {train}: {trains}",
     "imagesOff": "Am notat: de acum îți răspund fără imagini (rezultatele ca text). /image pentru a le readuce.",
-    "imagesOn": "Am notat: imaginile revin în răspunsurile mele."
+    "imagesOn": "Am notat: imaginile revin în răspunsurile mele.",
+    "failedJourney": "Nu am găsit nicio călătorie de la „{from}” la „{to}” {when}.",
+    "failedDepartures": "Nu am găsit plecări din „{stop}” {when}.",
+    "failedArrivals": "Nu am găsit sosiri în „{stop}” {when}.",
+    "rephrase": "Dacă nu asta ați vrut, scrieți o informație pe rând:\nBucurești\nBrașov\nmâine 8:00",
+    "noJourney": "Nicio călătorie de la {from} la {to} {when}. Încercați altă oră sau altă zi.",
+    "noDepartures": "Nicio plecare din {stop} {when}. Încercați altă oră sau altă zi.",
+    "noArrivals": "Nicio sosire în {stop} {when}. Încercați altă oră sau altă zi.",
+    "unavailable": "Serviciul de orare nu răspunde momentan: încercați din nou peste câteva minute.",
+    "whenAt": "{day} {time}",
+    "fromNow": "de acum",
+    "today": "azi",
+    "tomorrow": "mâine ({date})",
+    "onDate": "pe {date}",
+    "fromTime": "începând cu ora {time}",
+    "byTime": "cu sosire până la ora {time}",
+    "dateFormat": "dd.MM",
+    "timeFormat": "HH:mm"
   }
 }

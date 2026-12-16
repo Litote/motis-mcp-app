@@ -23,7 +23,7 @@
     "notFound": "„{place}“ jsem nenašel: zkontrolujte název.",
     "failed": "Na tento dotaz jsem nedokázal odpovědět.",
     "ambiguous": "„{place}“ odpovídá více místům, upřesněte které:\n{candidates}",
-    "error": "Omlouvám se, teď se nepodařilo odpovědět. Zkuste to prosím později.",
+    "error": "Chyba na mé straně mi zabránila odpovědět na „{request}“. Byla zaznamenána: zkuste to později nebo dotaz přeformulujte.",
     "tooMany": "Příliš mnoho požadavků: zkuste to znovu za hodinu.",
     "noMatch": "{filter}: žádný mezi nejbližšími v zastávce {stop}.",
     "directions": "Směry: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Vlak {train} jsem v {stop} nenašel.",
     "otherTrains": "Další vlaky {train}: {trains}",
     "imagesOff": "Zaznamenáno: od teď odpovídám bez obrázků (výsledky jako text). /image je vrátí.",
-    "imagesOn": "Zaznamenáno: obrázky se vracejí do mých odpovědí."
+    "imagesOn": "Zaznamenáno: obrázky se vracejí do mých odpovědí.",
+    "failedJourney": "Nenašel jsem spojení z „{from}“ do „{to}“ {when}.",
+    "failedDepartures": "Nenašel jsem odjezdy ze zastávky „{stop}“ {when}.",
+    "failedArrivals": "Nenašel jsem příjezdy do zastávky „{stop}“ {when}.",
+    "rephrase": "Pokud jste mysleli něco jiného, napište jeden údaj na řádek:\nPraha\nBrno\nzítra 8:00",
+    "noJourney": "Žádné spojení z {from} do {to} {when}. Zkuste jiný čas nebo jiný den.",
+    "noDepartures": "Žádný odjezd ze zastávky {stop} {when}. Zkuste jiný čas nebo jiný den.",
+    "noArrivals": "Žádný příjezd do zastávky {stop} {when}. Zkuste jiný čas nebo jiný den.",
+    "unavailable": "Služba jízdních řádů teď neodpovídá: zkuste to znovu za pár minut.",
+    "whenAt": "{day} {time}",
+    "fromNow": "od teď",
+    "today": "dnes",
+    "tomorrow": "zítra ({date})",
+    "onDate": "{date}",
+    "fromTime": "od {time}",
+    "byTime": "s příjezdem do {time}",
+    "dateFormat": "d. M.",
+    "timeFormat": "H:mm"
   }
 }

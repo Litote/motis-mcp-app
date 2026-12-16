@@ -178,14 +178,20 @@ class BotResponderTest {
                 responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for \"Nowhere\"", notFound = "Nowhere") }
                     .reply(BotQuery.Journey(listOf(Route("Lille", "Nowhere"))), fr)
             assertEquals(BotReply("Je n'ai pas trouvé « Nowhere » : vérifiez son nom."), notFound)
-            // another error of the request, written for a model in English: not shown
-            val invalid = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadRequest, "Invalid argument: 'time'") }.reply(BotQuery.Departures("Lyon"), fr)
-            assertEquals(BotReply("Je n'ai pas pu répondre à cette demande."), invalid)
             val english = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No place found for \"Nowhere\"", notFound = "Nowhere") }
                 .reply(BotQuery.Departures("Nowhere"), Lexicon.of("en")!!)
             assertEquals(BotReply("I could not find “Nowhere”: check its name."), english)
-            val failure = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS") }.reply(BotQuery.Departures("Lyon"), fr)
-            assertEquals(BotReply(fr.messages.error), failure)
+            // the server of the timetables not answering: try again later
+            val unavailable = responder { _, _ -> Attachment.Failure(HttpStatusCode.ServiceUnavailable, "Transitous servers overloaded") }.reply(BotQuery.Departures("Lyon"), fr)
+            assertEquals(BotReply("Le service des horaires ne répond pas pour l'instant : réessayez dans quelques minutes."), unavailable)
+            // a failure of the server itself: the request as written, on one line
+            val failure =
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.InternalServerError, "boom") }
+                    .reply(BotQuery.Departures("Lyon"), fr, request = "Lyon\ndemain")
+            assertEquals(
+                BotReply("Une erreur de mon côté m'a empêché de répondre à « Lyon demain ». Elle est enregistrée : réessayez plus tard ou reformulez la demande."),
+                failure,
+            )
             // the help, then the link of the page telling all the requests, in the language of the lexicon
             assertEquals(
                 BotReply(fr.messages.help + "\nhttps://errance.example.org/v/bot?lang=fr"),
@@ -286,4 +292,69 @@ class BotResponderTest {
             val fits = responder { _, _ -> Attachment.Text(whole, ZoneId.of("Europe/Paris"), tripId, short = "JILL Juvisy\n17:30 Austerlitz voie E\n17:52 Juvisy") }
             assertEquals(BotReply("$whole\n$link"), fits.reply(BotQuery.Train("JILL", "Austerlitz"), fr))
         }
+
+    @Test
+    fun `a request refused tells what the bot read - the places, the day and the hour - and how to write it otherwise`() =
+        runBlocking {
+            val help = "Si ce n'est pas ce que vous vouliez, écrivez un élément par ligne :\nParis\nNantes\ndemain 8h\nhttps://errance.example.org/v/bot?lang=fr"
+            // an error of the request, written for a model in English: not shown
+            val invalid = responder { _, _ -> Attachment.Failure(HttpStatusCode.BadRequest, "Invalid argument: 'time'") }.reply(BotQuery.Departures("Lyon"), fr)
+            assertEquals(BotReply("Je n'ai pas trouvé de départs à « Lyon » à partir de maintenant.\n$help"), invalid)
+            // refused by the server of the timetables (e.g. a day out of its timetables): tomorrow, its date
+            val journey =
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.BadGateway, "MOTIS error: invalid date") }
+                    .reply(BotQuery.Journey(listOf(Route("Paris", "Nantes")), QueryTime(1, null, LocalTime.of(8, 0))), fr)
+            assertEquals(BotReply("Je n'ai pas trouvé de trajet de « Paris » à « Nantes » demain (11/12) à partir de 8h00.\n$help"), journey)
+            // arriving by an hour of today, arrivals on a date
+            val arriveBy =
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.BadRequest, "Invalid") }
+                    .reply(BotQuery.Journey(listOf(Route("Paris", "Nantes")), QueryTime(time = LocalTime.of(21, 30)), arriveBy = true), fr)
+            assertTrue(arriveBy.text.startsWith("Je n'ai pas trouvé de trajet de « Paris » à « Nantes » aujourd'hui pour arriver avant 21h30.\n"), arriveBy.text)
+            val arrivals =
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.BadRequest, "Invalid") }
+                    .reply(BotQuery.Departures("Avignon", arrivals = true, time = QueryTime(date = java.time.LocalDate.of(2026, 12, 24), time = LocalTime.of(18, 5))), fr)
+            assertTrue(arrivals.text.startsWith("Je n'ai pas trouvé d'arrivées à « Avignon » le 24/12 à partir de 18h05.\n"), arrivals.text)
+            val english =
+                responder { _, _ -> Attachment.Failure(HttpStatusCode.BadRequest, "Invalid") }
+                    .reply(BotQuery.Journey(listOf(Route("London", "Bristol")), QueryTime(1, null, LocalTime.of(8, 0))), Lexicon.of("en")!!)
+            assertEquals(
+                "I could not find a journey from “London” to “Bristol” tomorrow (11/12) from 08:00.\nIf that is not what you meant, write one item per line:\n" +
+                    "London\nBristol\ntomorrow 8am\nhttps://errance.example.org/v/bot?lang=en",
+                english.text,
+            )
+        }
+
+    @Test
+    fun `a result holding nothing is told with the places and the time asked, and the link of its page`() =
+        runBlocking {
+            val journey =
+                responder { _, _ -> Attachment.Empty("Paris → Nantes · demain\nAucun itinéraire trouvé.") }
+                    .reply(BotQuery.Journey(listOf(Route("Paris", "Nantes")), QueryTime(1, null, LocalTime.of(8, 0))), fr)
+            assertEquals(
+                BotReply(
+                    "Aucun trajet de Paris à Nantes demain (11/12) à partir de 8h00. Essayez une autre heure ou un autre jour.\n" +
+                        "https://errance.example.org/v/journey?from=Paris&to=Nantes&time=2026-12-11T08%3A00&lang=fr&embed=1",
+                ),
+                journey,
+            )
+            val departures = responder { _, _ -> Attachment.Empty("Départs · Lyon\nAucun départ sur cette période.") }.reply(BotQuery.Departures("Lyon"), fr)
+            assertEquals(
+                "Aucun départ à Lyon à partir de maintenant. Essayez une autre heure ou un autre jour.\nhttps://errance.example.org/v/departures?stop=Lyon&lang=fr&embed=1",
+                departures.text,
+            )
+        }
+
+    @Test
+    fun `the dates and hours of every language are valid patterns`() {
+        Lexicon.LANGUAGES.forEach { language ->
+            val messages = Lexicon.of(language)!!.messages
+            java.time.format.DateTimeFormatter.ofPattern(messages.dateFormat).format(java.time.LocalDate.of(2026, 12, 24))
+            java.time.format.DateTimeFormatter.ofPattern(messages.timeFormat).format(LocalTime.of(8, 0))
+            listOf("{from}", "{to}", "{when}").forEach { assertTrue(it in messages.failedJourney && it in messages.noJourney, "$language: $it") }
+            assertTrue("{request}" in messages.error, language)
+            // the example of a request one item a line: a journey of tomorrow, as the bot reads it
+            val example = org.litote.motis.mastodon.grammar.QueryParser().parse(messages.rephrase.lines().drop(1).joinToString("\n"), language)
+            assertTrue(example is BotQuery.Journey && example.time?.dayOffset == 1 && example.time?.time == LocalTime.of(8, 0), "$language: $example")
+        }
+    }
 }

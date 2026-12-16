@@ -20,7 +20,7 @@
     "notFound": "Nem találtam: „{place}”. Ellenőrizze a nevet.",
     "failed": "Erre a kérésre nem tudtam válaszolni.",
     "ambiguous": "„{place}” több helyre is illik, pontosítsa, melyikre:\n{candidates}",
-    "error": "Sajnálom, most nem tudtam válaszolni. Próbáld újra később.",
+    "error": "Egy hiba az én oldalamon megakadályozta, hogy válaszoljak erre: „{request}”. A hibát rögzítettük: próbálja újra később, vagy fogalmazza meg másképp a kérést.",
     "tooMany": "Túl sok kérés: próbáld újra egy óra múlva.",
     "noMatch": "{filter}: nincs a következők között itt: {stop}.",
     "directions": "Irányok: {names}",
@@ -30,6 +30,23 @@
     "trainNotFound": "Nem találtam {train} vonatot itt: {stop}.",
     "otherTrains": "Más {train} vonatok: {trains}",
     "imagesOff": "Rendben: mostantól kép nélkül válaszolok (az eredmények szövegként). /image visszahozza őket.",
-    "imagesOn": "Rendben: a válaszaimban újra lesznek képek."
+    "imagesOn": "Rendben: a válaszaimban újra lesznek képek.",
+    "failedJourney": "Nem találtam utat innen: „{from}”, ide: „{to}”, {when}.",
+    "failedDepartures": "Nem találtam indulást innen: „{stop}”, {when}.",
+    "failedArrivals": "Nem találtam érkezést ide: „{stop}”, {when}.",
+    "rephrase": "Ha nem ezt szerette volna, írjon soronként egy adatot:\nBudapest\nDebrecen\nholnap 8:00",
+    "noJourney": "Nincs út innen: {from}, ide: {to}, {when}. Próbáljon másik időpontot vagy napot.",
+    "noDepartures": "Nincs indulás innen: {stop}, {when}. Próbáljon másik időpontot vagy napot.",
+    "noArrivals": "Nincs érkezés ide: {stop}, {when}. Próbáljon másik időpontot vagy napot.",
+    "unavailable": "A menetrendi szolgáltatás most nem válaszol: próbálja újra néhány perc múlva.",
+    "whenAt": "{day} {time}",
+    "fromNow": "mostantól",
+    "today": "ma",
+    "tomorrow": "holnap ({date})",
+    "onDate": "{date}",
+    "fromTime": "{time} után",
+    "byTime": "{time} előtti érkezéssel",
+    "dateFormat": "MM.dd.",
+    "timeFormat": "H:mm"
   }
 }

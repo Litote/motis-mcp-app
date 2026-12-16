@@ -289,4 +289,15 @@ class TtlCacheTest {
             time += 5.minutes
             assertEquals("private4", cache.getOrPut("private-long", ttlOf = { 1.days }) { "private${++loads}" })
         }
+
+    @Test
+    fun `the time of a value not kept is not asked`() =
+        runBlocking {
+            val cache = TtlCache<String, String>(maxSize = 10, ttl = 5.minutes, time, keep = { !it.startsWith("error") })
+            // the time of an error result cannot be read from it (no data): not asked, and the error returned
+            val ttlOf = { value: String -> if (value.startsWith("error")) throw IllegalStateException("no data in $value") else 1.minutes }
+
+            assertEquals("error1", cache.getOrPut("a", ttlOf) { "error${++loads}" })
+            assertEquals("error2", cache.getOrPut("a", ttlOf) { "error${++loads}" })
+        }
 }

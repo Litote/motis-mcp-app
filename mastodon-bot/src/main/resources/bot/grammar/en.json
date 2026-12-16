@@ -23,7 +23,7 @@
     "notFound": "I could not find “{place}”: check its name.",
     "failed": "I could not answer this request.",
     "ambiguous": "“{place}” matches several places, say which one:\n{candidates}",
-    "error": "Sorry, I could not answer right now. Please try again later.",
+    "error": "An error on my side kept me from answering “{request}”. It has been logged: try again later or rephrase the request.",
     "tooMany": "Too many requests for now: please try again in an hour.",
     "noMatch": "{filter}: none among the next ones at {stop}.",
     "directions": "Directions: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "No train {train} found at {stop}.",
     "otherTrains": "Other trains {train}: {trains}",
     "imagesOff": "Noted: I will reply to you without images (results as text). /image to get them back.",
-    "imagesOn": "Noted: images are back in my replies to you."
+    "imagesOn": "Noted: images are back in my replies to you.",
+    "failedJourney": "I could not find a journey from “{from}” to “{to}” {when}.",
+    "failedDepartures": "I could not find departures at “{stop}” {when}.",
+    "failedArrivals": "I could not find arrivals at “{stop}” {when}.",
+    "rephrase": "If that is not what you meant, write one item per line:\nLondon\nBristol\ntomorrow 8am",
+    "noJourney": "No journey from {from} to {to} {when}. Try another time or another day.",
+    "noDepartures": "No departure at {stop} {when}. Try another time or another day.",
+    "noArrivals": "No arrival at {stop} {when}. Try another time or another day.",
+    "unavailable": "The timetable service is not answering right now: try again in a few minutes.",
+    "whenAt": "{day} {time}",
+    "fromNow": "from now on",
+    "today": "today",
+    "tomorrow": "tomorrow ({date})",
+    "onDate": "on {date}",
+    "fromTime": "from {time}",
+    "byTime": "arriving by {time}",
+    "dateFormat": "dd/MM",
+    "timeFormat": "HH:mm"
   }
 }

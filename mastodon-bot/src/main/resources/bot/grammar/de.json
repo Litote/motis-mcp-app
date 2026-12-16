@@ -23,7 +23,7 @@
     "notFound": "„{place}“ wurde nicht gefunden: bitte den Namen prüfen.",
     "failed": "Auf diese Anfrage konnte ich nicht antworten.",
     "ambiguous": "„{place}“ passt zu mehreren Orten, bitte genauer angeben:\n{candidates}",
-    "error": "Entschuldigung, ich konnte gerade nicht antworten. Bitte versuche es später noch einmal.",
+    "error": "Ein Fehler auf meiner Seite hat die Antwort auf „{request}“ verhindert. Er wurde protokolliert: bitte später erneut versuchen oder die Anfrage umformulieren.",
     "tooMany": "Zu viele Anfragen: Bitte versuche es in einer Stunde noch einmal.",
     "noMatch": "{filter}: keine unter den nächsten in {stop}.",
     "directions": "Richtungen: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Keinen Zug {train} in {stop} gefunden.",
     "otherTrains": "Andere Züge {train}: {trains}",
     "imagesOff": "Notiert: Ich antworte dir ab jetzt ohne Bilder (Ergebnisse als Text). /image, um sie zurückzubekommen.",
-    "imagesOn": "Notiert: Meine Antworten an dich haben wieder Bilder."
+    "imagesOn": "Notiert: Meine Antworten an dich haben wieder Bilder.",
+    "failedJourney": "Keine Verbindung von „{from}“ nach „{to}“ {when} gefunden.",
+    "failedDepartures": "Keine Abfahrten an „{stop}“ {when} gefunden.",
+    "failedArrivals": "Keine Ankünfte an „{stop}“ {when} gefunden.",
+    "rephrase": "Falls das nicht gemeint war, eine Angabe pro Zeile schreiben:\nKöln\nBonn\nmorgen 8 Uhr",
+    "noJourney": "Keine Verbindung von {from} nach {to} {when}. Bitte eine andere Uhrzeit oder einen anderen Tag versuchen.",
+    "noDepartures": "Keine Abfahrt an {stop} {when}. Bitte eine andere Uhrzeit oder einen anderen Tag versuchen.",
+    "noArrivals": "Keine Ankunft an {stop} {when}. Bitte eine andere Uhrzeit oder einen anderen Tag versuchen.",
+    "unavailable": "Der Fahrplandienst antwortet gerade nicht: bitte in einigen Minuten erneut versuchen.",
+    "whenAt": "{day} {time}",
+    "fromNow": "ab jetzt",
+    "today": "heute",
+    "tomorrow": "morgen ({date})",
+    "onDate": "am {date}",
+    "fromTime": "ab {time} Uhr",
+    "byTime": "mit Ankunft bis {time} Uhr",
+    "dateFormat": "dd.MM.",
+    "timeFormat": "HH:mm"
   }
 }

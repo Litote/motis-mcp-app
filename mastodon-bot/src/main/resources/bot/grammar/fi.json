@@ -21,7 +21,7 @@
     "notFound": "En löytänyt paikkaa ”{place}”: tarkista nimi.",
     "failed": "En voinut vastata tähän pyyntöön.",
     "ambiguous": "”{place}” vastaa useaa paikkaa, tarkenna mikä:\n{candidates}",
-    "error": "Valitettavasti en voinut vastata nyt. Yritä myöhemmin uudelleen.",
+    "error": "Virhe minun päässäni esti vastaamasta pyyntöön ”{request}”. Se on kirjattu: yritä myöhemmin uudelleen tai muotoile pyyntö toisin.",
     "tooMany": "Liian monta pyyntöä: yritä uudelleen tunnin kuluttua.",
     "noMatch": "{filter}: ei yhtään seuraavista pysäkillä {stop}.",
     "directions": "Suunnat: {names}",
@@ -31,6 +31,23 @@
     "trainNotFound": "Junaa {train} ei löytynyt asemalta {stop}.",
     "otherTrains": "Muut junat {train}: {trains}",
     "imagesOff": "Selvä: vastaan sinulle nyt ilman kuvia (tulokset tekstinä). /image palauttaa ne.",
-    "imagesOn": "Selvä: kuvat palaavat vastauksiini."
+    "imagesOn": "Selvä: kuvat palaavat vastauksiini.",
+    "failedJourney": "En löytänyt matkaa paikasta ”{from}” paikkaan ”{to}” {when}.",
+    "failedDepartures": "En löytänyt lähtöjä pysäkiltä ”{stop}” {when}.",
+    "failedArrivals": "En löytänyt saapuvia pysäkille ”{stop}” {when}.",
+    "rephrase": "Jos tarkoitit jotain muuta, kirjoita yksi tieto riviä kohden:\nHelsinki\nTampere\nhuomenna 8:00",
+    "noJourney": "Ei matkaa paikasta {from} paikkaan {to} {when}. Kokeile toista kellonaikaa tai päivää.",
+    "noDepartures": "Ei lähtöjä pysäkiltä {stop} {when}. Kokeile toista kellonaikaa tai päivää.",
+    "noArrivals": "Ei saapuvia pysäkille {stop} {when}. Kokeile toista kellonaikaa tai päivää.",
+    "unavailable": "Aikataulupalvelu ei vastaa juuri nyt: yritä uudelleen muutaman minuutin kuluttua.",
+    "whenAt": "{day} {time}",
+    "fromNow": "nyt alkaen",
+    "today": "tänään",
+    "tomorrow": "huomenna ({date})",
+    "onDate": "{date}",
+    "fromTime": "klo {time} alkaen",
+    "byTime": "perillä viimeistään klo {time}",
+    "dateFormat": "d.M.",
+    "timeFormat": "H.mm"
   }
 }

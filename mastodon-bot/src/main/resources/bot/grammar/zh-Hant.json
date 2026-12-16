@@ -22,7 +22,7 @@
     "notFound": "找不到「{place}」，請檢查名稱。",
     "failed": "無法回答這個請求。",
     "ambiguous": "「{place}」對應多個地點，請指明是哪一個：\n{candidates}",
-    "error": "抱歉，現在無法回答，請稍後再試。",
+    "error": "由於我這邊出錯，未能回答「{request}」。錯誤已記錄，請稍後再試或換一種寫法。",
     "tooMany": "請求過多，請一小時後再試。",
     "noMatch": "{filter}：{stop}接下來的班次中沒有。",
     "directions": "方向：{names}",
@@ -32,6 +32,23 @@
     "trainNotFound": "在{stop}沒有找到{train}次列車。",
     "otherTrains": "其他{train}次列車：{trains}",
     "imagesOff": "已記下：今後回覆不附圖片（結果為文字）。傳送 /image 恢復。",
-    "imagesOn": "已記下：回覆中恢復圖片。"
+    "imagesOn": "已記下：回覆中恢復圖片。",
+    "failedJourney": "找不到從「{from}」到「{to}」的行程（{when}）。",
+    "failedDepartures": "找不到「{stop}」的出發班次（{when}）。",
+    "failedArrivals": "找不到「{stop}」的到達班次（{when}）。",
+    "rephrase": "如果這不是您想要的，請每行寫一項：\n台北\n高雄\n明天 8:00",
+    "noJourney": "沒有從{from}到{to}的行程（{when}）。請嘗試其他時間或日期。",
+    "noDepartures": "{stop}沒有出發班次（{when}）。請嘗試其他時間或日期。",
+    "noArrivals": "{stop}沒有到達班次（{when}）。請嘗試其他時間或日期。",
+    "unavailable": "時刻表服務暫時沒有回應，請幾分鐘後再試。",
+    "whenAt": "{day} {time}",
+    "fromNow": "從現在起",
+    "today": "今天",
+    "tomorrow": "明天 {date}",
+    "onDate": "{date}",
+    "fromTime": "{time}以後",
+    "byTime": "{time}前抵達",
+    "dateFormat": "M月d日",
+    "timeFormat": "H:mm"
   }
 }

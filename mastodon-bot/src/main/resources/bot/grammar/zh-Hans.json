@@ -22,7 +22,7 @@
     "notFound": "未找到“{place}”，请检查名称。",
     "failed": "无法回答这个请求。",
     "ambiguous": "“{place}”对应多个地点，请指明是哪一个：\n{candidates}",
-    "error": "抱歉，现在无法回答，请稍后再试。",
+    "error": "由于我这边出错，未能回答“{request}”。错误已记录，请稍后再试或换一种写法。",
     "tooMany": "请求过多，请一小时后再试。",
     "noMatch": "{filter}：{stop}接下来的班次中没有。",
     "directions": "方向：{names}",
@@ -32,6 +32,23 @@
     "trainNotFound": "在{stop}没有找到{train}次列车。",
     "otherTrains": "其他{train}次列车：{trains}",
     "imagesOff": "已记下：今后回复不带图片（结果为文字）。发送 /image 恢复。",
-    "imagesOn": "已记下：回复中恢复图片。"
+    "imagesOn": "已记下：回复中恢复图片。",
+    "failedJourney": "未找到从“{from}”到“{to}”的行程（{when}）。",
+    "failedDepartures": "未找到“{stop}”的出发车次（{when}）。",
+    "failedArrivals": "未找到“{stop}”的到达车次（{when}）。",
+    "rephrase": "如果这不是您想要的，请每行写一项：\n北京\n上海\n明天 8:00",
+    "noJourney": "没有从{from}到{to}的行程（{when}）。请尝试其他时间或日期。",
+    "noDepartures": "{stop}没有出发车次（{when}）。请尝试其他时间或日期。",
+    "noArrivals": "{stop}没有到达车次（{when}）。请尝试其他时间或日期。",
+    "unavailable": "时刻表服务暂时没有响应，请几分钟后再试。",
+    "whenAt": "{day} {time}",
+    "fromNow": "从现在起",
+    "today": "今天",
+    "tomorrow": "明天 {date}",
+    "onDate": "{date}",
+    "fromTime": "{time}以后",
+    "byTime": "{time}前到达",
+    "dateFormat": "M月d日",
+    "timeFormat": "H:mm"
   }
 }

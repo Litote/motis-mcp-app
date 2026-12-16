@@ -141,6 +141,8 @@ class SharedImages(
         val zone: (CallToolResult) -> String? = { null },
         /** What the result holds instead, when nothing matched the filters of the request (see [Attachment.NoMatch]). */
         val unmatched: (CallToolResult) -> UnmatchedDto? = { null },
+        /** True when the result holds nothing (see [Attachment.Empty]). */
+        val empty: (CallToolResult) -> Boolean = { false },
         /** True for a view of a text only (see [TextOnly]): no PNG image. */
         val textOnly: Boolean = false,
         /** The parameters of the page of the view showing the result itself, when the URL asked it otherwise (see [Attachment.Text.link]). */
@@ -202,6 +204,7 @@ class SharedImages(
                     localTime = true,
                     zone = { departures(it).stop.tz },
                     unmatched = { departures(it).unmatched },
+                    empty = { departures(it).stopTimes.isEmpty() },
                     image = { d ->
                         val departures = departures(d.result)
                         // a local time of the URL: in the time zone of the stop, as the tool reads it
@@ -305,6 +308,7 @@ class SharedImages(
                 View(
                     "plan_journey",
                     localTime = true,
+                    empty = { journey(it).let { result -> result.itineraries.isEmpty() && result.direct.isEmpty() } },
                     zone = { JourneyImage.originTimeZone(journey(it)) },
                     image = { d ->
                         val journey = journey(d.result)
@@ -407,6 +411,9 @@ class SharedImages(
          * alternative of the empty result.
          */
         class NoMatch(val unmatched: UnmatchedDto, override val text: String, override val zone: ZoneId? = null) : Attachment
+
+        /** A result holding nothing (no departure, no itinerary): [text], its text alternative, telling there is none. */
+        class Empty(override val text: String, override val zone: ZoneId? = null) : Attachment
 
         /**
          * No result: the error of the request or of the tool, with the [status] of its HTTP answer; to tell it in the
@@ -518,6 +525,7 @@ class SharedImages(
         val text = image.altText()
         val zone = zoneOf(shared.zone(drawn.result))
         shared.unmatched(drawn.result)?.let { return Attachment.NoMatch(it, text, zone) }
+        if (shared.empty(drawn.result)) return Attachment.Empty(text, zone)
         if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result), (image as? TextOnly)?.short)
         if (!withImage || resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
         return rasterize(view, image)?.let { Attachment.Image(it, text, zone, image.altTextResults()) } ?: Attachment.Text(text, zone)

@@ -23,7 +23,7 @@
     "notFound": "Nie znalazłem „{place}”: sprawdź nazwę.",
     "failed": "Nie udało mi się odpowiedzieć na to zapytanie.",
     "ambiguous": "„{place}” pasuje do kilku miejsc, doprecyzuj które:\n{candidates}",
-    "error": "Przepraszam, nie udało się teraz odpowiedzieć. Spróbuj ponownie później.",
+    "error": "Błąd po mojej stronie uniemożliwił odpowiedź na „{request}”. Został zapisany: spróbuj ponownie później lub sformułuj zapytanie inaczej.",
     "tooMany": "Za dużo zapytań: spróbuj ponownie za godzinę.",
     "noMatch": "{filter}: brak wśród najbliższych na przystanku {stop}.",
     "directions": "Kierunki: {names}",
@@ -33,6 +33,23 @@
     "trainNotFound": "Nie znalazłem pociągu {train} na stacji {stop}.",
     "otherTrains": "Inne pociągi {train}: {trains}",
     "imagesOff": "Zapisane: od teraz odpowiadam bez obrazów (wyniki jako tekst). /image, aby je przywrócić.",
-    "imagesOn": "Zapisane: obrazy wracają do moich odpowiedzi."
+    "imagesOn": "Zapisane: obrazy wracają do moich odpowiedzi.",
+    "failedJourney": "Nie znalazłem połączenia z „{from}” do „{to}” {when}.",
+    "failedDepartures": "Nie znalazłem odjazdów z „{stop}” {when}.",
+    "failedArrivals": "Nie znalazłem przyjazdów do „{stop}” {when}.",
+    "rephrase": "Jeśli chodziło o coś innego, napisz jedną informację w wierszu:\nKraków\nWarszawa\njutro 8:00",
+    "noJourney": "Brak połączeń z {from} do {to} {when}. Spróbuj innej godziny lub innego dnia.",
+    "noDepartures": "Brak odjazdów z {stop} {when}. Spróbuj innej godziny lub innego dnia.",
+    "noArrivals": "Brak przyjazdów do {stop} {when}. Spróbuj innej godziny lub innego dnia.",
+    "unavailable": "Serwis rozkładów jazdy teraz nie odpowiada: spróbuj ponownie za kilka minut.",
+    "whenAt": "{day} {time}",
+    "fromNow": "od teraz",
+    "today": "dziś",
+    "tomorrow": "jutro ({date})",
+    "onDate": "{date}",
+    "fromTime": "od {time}",
+    "byTime": "z przyjazdem do {time}",
+    "dateFormat": "dd.MM",
+    "timeFormat": "H:mm"
   }
 }
