@@ -680,7 +680,7 @@ export function Viewer() {
 
   if (embedded) {
     return (
-      <div className="viewer viewer-embedded">
+      <main className="viewer viewer-embedded">
         {viewPart}
         <p className="viewer-credit">
           <a href={fullPageUrl} target="_blank" rel="noreferrer">
@@ -699,13 +699,13 @@ export function Viewer() {
             </>
           )}
         </p>
-      </div>
+      </main>
     );
   }
 
   // the view only while it is shown (or loading): an error, a place to choose, a form to fill are shown with the form
   if (formHidden && (loading || (call && !call.result.isError))) {
-    return <div className="viewer viewer-form-hidden">{viewPart}</div>;
+    return <main className="viewer viewer-form-hidden">{viewPart}</main>;
   }
 
   return (
@@ -732,37 +732,40 @@ export function Viewer() {
         <ThemeButton />
         <LanguagePicker />
       </header>
-      {view.fields.length > 0 && (
-        <form className="viewer-form" onSubmit={submit}>
-          {view.fields.map((field) => (
-            <FieldInput
-              key={field.name}
-              field={field}
-              mcp={mcp}
-              // given by an alternative of the URL (a stop id, the bounds of an area…): can stay empty
-              replaced={replacedField(field, params)}
-              value={values[field.name] ?? ""}
-              onChange={(value, place) => {
-                setValues((previous) => ({ ...previous, [field.name]: value }));
-                if (place) setChosen((previous) => ({ ...previous, [field.name]: { text: value, place } }));
-              }}
-            />
-          ))}
-          <button type="submit" className="primary" disabled={!mcp || running}>
-            {running ? t("viewer.running") : t("viewer.show")}
-          </button>
-        </form>
-      )}
-      {!call && !loading && !error && view.fields.length > 0 && <p className="viewer-hint">{t("viewer.hint")}</p>}
-      {call && !call.result.isError && (
-        <SharePanel
-          name={shown?.view ?? name}
-          view={VIEWS[shown?.view ?? name]}
-          args={shown?.args ?? call.args}
-          initiallyOpen={params.get("share") === "1"}
-        />
-      )}
-      {viewPart}
+      {/* the main landmark of the page, for the screen readers: the form and the view, after the header */}
+      <main>
+        {view.fields.length > 0 && (
+          <form className="viewer-form" onSubmit={submit}>
+            {view.fields.map((field) => (
+              <FieldInput
+                key={field.name}
+                field={field}
+                mcp={mcp}
+                // given by an alternative of the URL (a stop id, the bounds of an area…): can stay empty
+                replaced={replacedField(field, params)}
+                value={values[field.name] ?? ""}
+                onChange={(value, place) => {
+                  setValues((previous) => ({ ...previous, [field.name]: value }));
+                  if (place) setChosen((previous) => ({ ...previous, [field.name]: { text: value, place } }));
+                }}
+              />
+            ))}
+            <button type="submit" className="primary" disabled={!mcp || running}>
+              {running ? t("viewer.running") : t("viewer.show")}
+            </button>
+          </form>
+        )}
+        {!call && !loading && !error && view.fields.length > 0 && <p className="viewer-hint">{t("viewer.hint")}</p>}
+        {call && !call.result.isError && (
+          <SharePanel
+            name={shown?.view ?? name}
+            view={VIEWS[shown?.view ?? name]}
+            args={shown?.args ?? call.args}
+            initiallyOpen={params.get("share") === "1"}
+          />
+        )}
+        {viewPart}
+      </main>
     </div>
   );
 }

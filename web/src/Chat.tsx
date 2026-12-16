@@ -304,7 +304,10 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE }: Readonly<{ apiKe
             {t("logout")}
           </button>
         </header>
-        <Thread />
+        {/* the main landmark of the page, for the screen readers */}
+        <main className="chat-main">
+          <Thread />
+        </main>
       </AppendMessageContext.Provider>
     </AssistantRuntimeProvider>
   );

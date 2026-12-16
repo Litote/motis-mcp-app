@@ -118,6 +118,9 @@ describe("Chat", () => {
     await waitFor(() => expect(picker.options.length).toBe(5));
     expect([...picker.options].map((o) => o.textContent)).toEqual(["Nemotron (recommended)", "Nemotron Ultra", "Llama", "Router", "GPT-5"]);
     expect(screen.getByText("Next departures at Lyon Part-Dieu")).toBeDefined();
+    // the conversation in the main landmark, the header out of it
+    expect(screen.getByRole("main").textContent).toContain("Next departures at Lyon Part-Dieu");
+    expect(screen.getByRole("main").textContent).not.toContain("free requests left");
     // free models fall back on the free models reliable with the tools
     expect(mocks.agentSettings[0].fallbackModels()).toEqual(["nvidia/nemotron-3-ultra-550b-a55b:free"]);
   });

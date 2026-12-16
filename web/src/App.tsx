@@ -88,8 +88,9 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
     }
   };
   const message = invalid ?? error;
+  // the main landmark of the page, for the screen readers
   return (
-    <div className="login">
+    <main className="login">
       <div className="login-settings">
         <ThemeButton />
         <LanguagePicker />
@@ -219,7 +220,7 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
         <a href="https://github.com/Litote/motis-mcp-app">{t("legal.source")}</a> ·{" "}
         <ReportButton link context={homeReportContext} />
       </p>
-    </div>
+    </main>
   );
 }
 
