@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meLinks, robotsTxt, sitemapXml, staticHome } from "../vite.config";
+import { homeJsonLd, meLinks, robotsTxt, sitemapXml, staticHome } from "../vite.config";
 
 describe("files for the search engines (vite.config.ts)", () => {
   it("puts the top of the home page in the HTML, with the instance title and the author of the source", () => {
@@ -23,7 +23,43 @@ describe("files for the search engines (vite.config.ts)", () => {
     ]);
   });
 
-  it("lists the home page in the sitemap", () => {
-    expect(sitemapXml("https://errance.litote.org")).toContain("<loc>https://errance.litote.org/</loc>");
+  it("lists the home page, the pages of the listed views and the help pages in the sitemap", () => {
+    const sitemap = sitemapXml("https://errance.litote.org");
+    const urls = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
+    expect(urls).toEqual([
+      "https://errance.litote.org/",
+      "https://errance.litote.org/v/departures",
+      "https://errance.litote.org/v/journey",
+      "https://errance.litote.org/v/area",
+      "https://errance.litote.org/v/reach",
+      "https://errance.litote.org/v/rentals",
+      "https://errance.litote.org/v/embed",
+      "https://errance.litote.org/v/bot",
+    ]);
+  });
+
+  it("lists the legal pages and the ones of the connector for Claude in the sitemap of an instance with legal pages", () => {
+    expect(sitemapXml("https://errance.litote.org")).not.toContain("privacy.html");
+    const sitemap = sitemapXml("https://errance.litote.org", true);
+    for (const path of ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/privacy.html", "/terms.html"]) {
+      expect(sitemap).toContain(`<loc>https://errance.litote.org${path}</loc>`);
+    }
+  });
+
+  it("describes the site and its free web app in the JSON-LD of the home page", () => {
+    const script = homeJsonLd("https://errance.litote.org", "Errance </script>");
+    expect(script).toMatch(/^<script type="application\/ld\+json">.*<\/script>$/);
+    expect(script.match(/<\/script>/g)).toHaveLength(1);
+    const data = JSON.parse(script.replace(/^<script[^>]*>/, "").replace(/<\/script>$/, ""));
+    expect(data["@context"]).toBe("https://schema.org");
+    const [site, app] = data["@graph"];
+    expect(site).toMatchObject({ "@type": "WebSite", url: "https://errance.litote.org/", name: "Errance </script>" });
+    expect(app).toMatchObject({
+      "@type": "WebApplication",
+      url: "https://errance.litote.org/",
+      applicationCategory: "TravelApplication",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0" },
+    });
   });
 });
