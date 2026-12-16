@@ -2,7 +2,7 @@
 import L from "leaflet";
 import { callTool, callToolResult, setShared, setStatus, startView, updateModelContext, type Args } from "./shared/app";
 import { askedDay, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
-import { language, route, t, type MessageKey } from "./shared/i18n";
+import { language, route, t, transfers, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
 import { createMap, decode, fit, isStraight } from "./shared/map";
@@ -195,7 +195,7 @@ function render(data: JourneyResult): void {
           return `
           <li class="clickable" data-index="${i}">
             <div class="trip-head"><strong>${route(timeOfDay(it.startTime, tz), timeOfDay(it.endTime, data.to.tz))}</strong>
-              <span class="muted">${duration(it.durationSeconds)} · ${t("transfers", { count: it.transfers })}${i >= data.itineraries.length ? ` · ${t("itinerary.direct")}` : ""}</span></div>
+              <span class="muted">${duration(it.durationSeconds)} · ${i >= data.itineraries.length ? t("itinerary.direct") : transfers(it.transfers)}</span></div>
             <div class="badges">${badges}${alertMark(alerts)}</div>
           </li>`;
         })

@@ -121,6 +121,11 @@ export function t(key: MessageKey, values: Record<string, string | number> = {})
   return text.replaceAll(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match));
 }
 
+/** "2 transfers", or "direct" without any: "0 transfers" reads as a missing value. */
+export function transfers(count: number): string {
+  return count === 0 ? t("itinerary.direct") : t("transfers", { count });
+}
+
 /** Text of [key] if it exists, else undefined (keys built from data: modes, form factors…). */
 export function tOptional(key: string): string | undefined {
   return key in en || `${key}_other` in en ? t(key as MessageKey) : undefined;
