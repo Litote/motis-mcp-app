@@ -296,5 +296,9 @@
   "botHelp.example.towards": "til",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "hjælp",
-  "botHelp.example.sentences": "København H linje 5 retning Odense\nfra København til Odense i morgen 8:00"
+  "botHelp.example.sentences": "København H linje 5 retning Odense\nfra København til Odense i morgen 8:00",
+  "crash.title": "Der opstod en fejl",
+  "crash.chat": "Programmet stødte på en uventet fejl. Genindlæs siden for at fortsætte: den aktuelle samtale går tabt.",
+  "crash.page": "Siden stødte på en uventet fejl: genindlæs siden for at prøve igen.",
+  "crash.reload": "Genindlæs siden"
 }

@@ -96,6 +96,7 @@ fun createBotLambda(): BotLambda {
     val settings = BotSettings.of(System.getenv())
     val config = MotisMcpConfig.fromEnv()
     val aws = AwsConfig.fromEnv()
+    aws.installErrorReports("bot", config.baseUrl)
     val region = checkNotNull(aws.region) { "AWS_REGION is required by the bots" }
     val store = DynamoDbBotStore.create(settings.table, region, aws.dynamoDbEndpoint)
     val configs =

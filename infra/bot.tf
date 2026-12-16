@@ -117,6 +117,8 @@ resource "aws_lambda_function" "bot" {
       MOTIS_BOTS                 = join(",", sort(tolist(var.mastodon_bots)))
       MOTIS_BOT_PARAMETER_PREFIX = "/${var.name}/bot/"
       MOTIS_BOT_TABLE            = aws_dynamodb_table.bot_state[0].name
+      # its unexpected errors (reports.tf)
+      MOTIS_REPORTS_BUCKET = aws_s3_bucket.reports.id
       # limits (MastodonBot.Limits): per account, and per bot under the media uploads allowed by its server
       MOTIS_BOT_REQUESTS_PER_HOUR     = tostring(var.mastodon_bot_requests_per_hour)
       MOTIS_BOT_IMAGES_PER_30_MINUTES = tostring(var.mastodon_bot_images_per_30_minutes)
@@ -129,7 +131,7 @@ resource "aws_lambda_function" "bot" {
     ignore_changes = [environment[0].variables["MOTIS_APP_LOG_LEVEL"]]
   }
 
-  depends_on = [aws_cloudwatch_log_group.bot, aws_iam_role_policy.bot]
+  depends_on = [aws_cloudwatch_log_group.bot, aws_iam_role_policy.bot, aws_iam_role_policy.bot_reports_write]
 }
 
 # The endpoint of the pushes, /bot/push/<id>: public, as the servers of the accounts call it; a push not signed by the
@@ -225,6 +227,22 @@ resource "aws_cloudwatch_log_metric_filter" "bot_failures" {
 
   metric_transformation {
     name      = "BotFailures"
+    namespace = local.alarm_namespace
+    value     = "1"
+    unit      = "Count"
+  }
+}
+
+# The unexpected errors of the bots (ERROR_REPORT, ErrorReports.kt), counted in the metric of the problem-report alarm
+# (alerts.tf): the same metric, no new one
+resource "aws_cloudwatch_log_metric_filter" "bot_error_reports" {
+  count          = local.bot_count
+  name           = "${local.bot_name}-error-reports"
+  log_group_name = aws_cloudwatch_log_group.bot[0].name
+  pattern        = "\"ERROR_REPORT\""
+
+  metric_transformation {
+    name      = local.marker_alarms.problem-report.metric
     namespace = local.alarm_namespace
     value     = "1"
     unit      = "Count"

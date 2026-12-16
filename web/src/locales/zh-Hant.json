@@ -293,5 +293,9 @@
   "botHelp.example.towards": "",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "幫助",
-  "botHelp.example.sentences": "台北 線路 1 開往 高雄\n從台北到高雄明天8點"
+  "botHelp.example.sentences": "台北 線路 1 開往 高雄\n從台北到高雄明天8點",
+  "crash.title": "發生錯誤",
+  "crash.chat": "應用程式發生非預期的錯誤。請重新載入頁面以繼續：目前的對話將會遺失。",
+  "crash.page": "頁面發生非預期的錯誤：請重新載入頁面後重試。",
+  "crash.reload": "重新載入頁面"
 }

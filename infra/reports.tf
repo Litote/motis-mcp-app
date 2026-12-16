@@ -1,5 +1,6 @@
 # Problems reported from the views and the web chat (tool report_problem, ReportTools.kt): one JSON object per report,
-# reports/yyyy/MM/dd/<id>.json, and its image next to it (<id>.jpg, png or webp) if any, written by the MCP function, deleted after a year (privacy policies of web/public). The
+# reports/yyyy/MM/dd/<id>.json, and its image next to it (<id>.jpg, png or webp) if any, written by the MCP function, deleted after a year (privacy policies of web/public);
+# and the unexpected errors of the functions and of the views (ErrorReports.kt), as reports without image. The
 # maintainer is told by the problem-report alarm (alerts.tf), and reads the reports with the AWS console or CLI.
 # Personal data (what the users write, their e-mail address if they give one): the deploy and plan roles manage the
 # bucket, not its objects (bootstrap/), and Terraform does not empty it when destroyed.
@@ -70,7 +71,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "reports" {
   }
 }
 
-# The MCP function only writes the reports
+# The functions only write the reports: the MCP function (the problems reported, the errors of the views and its own),
+# the bots and the refresh of the feeds (their errors, ErrorReports.kt)
 data "aws_iam_policy_document" "reports_write" {
   statement {
     actions   = ["s3:PutObject"]
@@ -81,5 +83,18 @@ data "aws_iam_policy_document" "reports_write" {
 resource "aws_iam_role_policy" "reports_write" {
   name   = "reports-write"
   role   = aws_iam_role.lambda.id
+  policy = data.aws_iam_policy_document.reports_write.json
+}
+
+resource "aws_iam_role_policy" "feeds_reports_write" {
+  name   = "reports-write"
+  role   = aws_iam_role.feeds.id
+  policy = data.aws_iam_policy_document.reports_write.json
+}
+
+resource "aws_iam_role_policy" "bot_reports_write" {
+  count  = local.bot_count
+  name   = "reports-write"
+  role   = aws_iam_role.bot[0].id
   policy = data.aws_iam_policy_document.reports_write.json
 }

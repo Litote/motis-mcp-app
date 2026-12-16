@@ -293,5 +293,9 @@
   "botHelp.example.towards": "",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "帮助",
-  "botHelp.example.sentences": "北京南 线路 1 开往 上海\n从北京到上海明天8点30分"
+  "botHelp.example.sentences": "北京南 线路 1 开往 上海\n从北京到上海明天8点30分",
+  "crash.title": "出现错误",
+  "crash.chat": "应用遇到意外错误。请重新加载页面以继续：当前对话将会丢失。",
+  "crash.page": "页面遇到意外错误：请重新加载页面后重试。",
+  "crash.reload": "重新加载页面"
 }

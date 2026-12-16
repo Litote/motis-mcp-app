@@ -152,6 +152,7 @@ MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-m
 | `MOTIS_APP_VERSION`      | version of the build                             | version announced by the server (`serverInfo`, User-Agent); set by Terraform on the Lambda. Not the image tag of compose.yaml (`MOTIS_MCP_APP_VERSION`) |
 | `MOTIS_APP_WEBSITE_URL`  | `https://github.com/Litote/motis-mcp-app`        | website of the instance shown by the clients (`serverInfo`) |
 | `MOTIS_LOG_LEVEL`        | `NONE`                                           | Ktor client logs (`INFO`, `HEADERS`, `ALL`…) |
+| `MOTIS_ERROR_REPORTS`    | none                                             | `log`: the unexpected errors of the server, of the views and of the web chat also logged as reports (`ERROR_REPORT`, one JSON line each), as the problems reported by the users |
 | `MOTIS_TILE_URL`         | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | raster tiles of the maps                     |
 | `MOTIS_TILE_ATTRIBUTION` | OpenStreetMap contributors                       | attribution of the tiles (HTML)              |
 | `MOTIS_VECTOR_TILE_URL`  | none                                             | vector tiles of the Protomaps basemap, replacing the raster tiles (see below) |

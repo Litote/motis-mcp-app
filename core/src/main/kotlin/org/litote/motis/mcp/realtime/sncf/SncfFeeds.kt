@@ -21,6 +21,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.realtime.FeedMessage
+import org.litote.motis.mcp.reports.errorReported
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -228,7 +229,7 @@ class SncfFeedRefresher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.error(e) { "$SNCF_TRAINS_NOT_PUBLISHED: ${feed.id}, $e" }
+            logger.errorReported(e) { "$SNCF_TRAINS_NOT_PUBLISHED: ${feed.id}, $e" }
         }
     }
 

@@ -8,6 +8,7 @@ import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
 import org.litote.motis.mcp.realtime.sncf.SncfFeedRefresher
+import org.litote.motis.mcp.reports.errorReported
 
 private val logger: KLogger by lazy { KotlinLogging.logger("org.litote.motis.mcp.lambda.FeedRefreshLambda") }
 
@@ -35,7 +36,7 @@ class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
             val attributes = runBlocking { refresher.refresh(read) }
             return lambdaJson.encodeToString(FeedRefreshResult(read.id, attributes))
         } catch (e: Exception) {
-            logger.error(e) { "SNCF ${feed?.id ?: "feed of $event"} not refreshed: $e" }
+            runBlocking { logger.errorReported(e) { "SNCF ${feed?.id ?: "feed of $event"} not refreshed: $e" } }
             throw e
         }
     }
@@ -48,6 +49,7 @@ class FeedRefreshLambda(private val refresher: SncfFeedRefresher) {
 fun createFeedRefreshLambda(): FeedRefreshLambda {
     val config = MotisMcpConfig.fromEnv()
     val aws = AwsConfig.fromEnv()
+    aws.installErrorReports("feeds", config.baseUrl)
     // the store checked before the client of the feeds is created (and kept)
     val trains = requireNotNull(aws.sncfTrainStore()) { "MOTIS_SNCF_TRAINS_TABLE is required to refresh the SNCF trains" }
     return FeedRefreshLambda(config.sncfFeedRefresher(config.userAgent(), trains))

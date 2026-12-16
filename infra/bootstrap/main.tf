@@ -260,7 +260,7 @@ data "aws_iam_policy_document" "kill_switch_boundary" {
 }
 
 # The most the role of the refresh of the feeds can do: write the trains, read back the state of the trains written of
-# each feed, and its logs
+# each feed, its logs and its error reports
 data "aws_iam_policy_document" "feeds_boundary" {
   statement {
     sid       = "WriteSncfTrains"
@@ -272,6 +272,13 @@ data "aws_iam_policy_document" "feeds_boundary" {
     sid       = "Logs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["${local.feeds_log}:*"]
+  }
+
+  # its unexpected errors (infra/reports.tf)
+  statement {
+    sid       = "WriteReports"
+    actions   = ["s3:PutObject"]
+    resources = ["${local.reports_bucket}/reports/*"]
   }
 }
 
@@ -297,7 +304,7 @@ resource "aws_iam_policy" "feeds_scheduler_boundary" {
 }
 
 # The most the role of the Mastodon bots can do: the tools (the caches of the MCP function), their state, their
-# configurations (SSM SecureString of the AWS managed key, decrypted through SSM), and its logs
+# configurations (SSM SecureString of the AWS managed key, decrypted through SSM), its logs and its error reports
 data "aws_iam_policy_document" "bot_boundary" {
   statement {
     sid     = "CacheTables"
@@ -330,6 +337,13 @@ data "aws_iam_policy_document" "bot_boundary" {
     sid       = "Logs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
     resources = ["${local.bot_log}:*"]
+  }
+
+  # its unexpected errors (infra/reports.tf)
+  statement {
+    sid       = "WriteReports"
+    actions   = ["s3:PutObject"]
+    resources = ["${local.reports_bucket}/reports/*"]
   }
 }
 

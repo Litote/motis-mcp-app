@@ -2,6 +2,7 @@ package org.litote.motis.mcp.tools
 
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.litote.motis.mcp.reports.errorReported
 import java.time.format.DateTimeFormatter
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -424,7 +425,7 @@ fun Server.motisTool(
         } catch (e: Exception) {
             // a bug or an unexpected MOTIS answer: logged with its stack trace, its details are not given to the caller
             currentCoroutineContext()[ToolErrorRecorder]?.internal = true
-            logger.error(e) { "Tool $name failed unexpectedly" }
+            logger.errorReported(e, context = "Arguments: ${arguments.forLog()}") { "Tool $name failed unexpectedly" }
             CallToolResult(content = listOf(TextContent("Internal error of the tool $name")), isError = true)
         } finally {
             timingLogger.info { "$name $outcome in ${start.elapsedNow().inWholeMilliseconds} ms ${stats.summary()}" }

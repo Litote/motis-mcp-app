@@ -296,5 +296,9 @@
   "botHelp.example.towards": "to",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "help",
-  "botHelp.example.sentences": "departures Paris Gare de Lyon\nfrom Lille to Paris tomorrow 8am"
+  "botHelp.example.sentences": "departures Paris Gare de Lyon\nfrom Lille to Paris tomorrow 8am",
+  "crash.title": "Something went wrong",
+  "crash.chat": "The application met an unexpected error. Reload the page to continue: the current conversation will be lost.",
+  "crash.page": "The page met an unexpected error: reload the page to try again.",
+  "crash.reload": "Reload the page"
 }

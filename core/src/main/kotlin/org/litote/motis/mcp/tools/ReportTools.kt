@@ -19,6 +19,9 @@ import kotlinx.serialization.json.putJsonObject
 import org.litote.motis.mcp.APP_VERSION
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.apps.ToolVisibility
+import org.litote.motis.mcp.reports.ErrorReports
+import org.litote.motis.mcp.reports.MAX_ERROR_DESCRIPTION_LENGTH
+import org.litote.motis.mcp.reports.MAX_STACK_LENGTH
 import org.litote.motis.mcp.reports.ProblemReport
 import org.litote.motis.mcp.reports.ProblemReports
 import org.litote.motis.mcp.reports.Screenshot
@@ -31,10 +34,14 @@ private val logger: KLogger = KotlinLogging.logger {}
 /** Name of the tool of the problem reports, reserved to the views and the web chat. */
 const val REPORT_PROBLEM_TOOL: String = "report_problem"
 
+/** Name of the tool of the errors of the scripts of the views and of the web chat, sent without the user. */
+const val REPORT_ERROR_TOOL: String = "report_error"
+
 internal const val MAX_DESCRIPTION_LENGTH: Int = 4000
 internal const val MAX_CONTEXT_LENGTH: Int = 8000
 private const val MAX_CONTACT_LENGTH: Int = 200
 private const val MAX_SHORT_LENGTH: Int = 100
+private const val MAX_ERROR_CONTEXT_LENGTH: Int = 4000
 
 /** Sources of a report: a view (its name in lowercase, e.g. `journey-planner`), or the web chat. */
 private val SOURCE: Regex = Regex("[a-z][a-z0-9_-]{0,39}")
@@ -44,6 +51,10 @@ private val CONTACT: Regex = Regex("""[^\s@]+@[^\s@]+\.[^\s@]+""")
 
 @Serializable
 data class ReportResult(val id: String)
+
+/** Whether an error report was kept: not when already reported this hour, or without storage. */
+@Serializable
+data class ErrorReportResult(val kept: Boolean)
 
 /**
  * The tool `report_problem`: a problem met by a user, sent from a view or the web chat with what it showed, kept by
@@ -96,6 +107,61 @@ fun Server.addReportTools(reports: ProblemReports, motisBaseUrl: String) {
     }
 }
 
+/**
+ * The tool `report_error`: an unexpected error of the scripts of a view or of the web chat (an exception not caught),
+ * sent by them without the user, kept by [errors] (once an hour each). Reserved to the views (visibility `app`).
+ */
+fun Server.addErrorReportTool(errors: () -> ErrorReports = { ErrorReports.current }) {
+    val labels = ToolLabels("Report an error", "📝 Sending the error…", "📝 Error sent")
+    val schema =
+        SchemaBuilder().apply {
+            string("source", "Where the error comes from: the view (e.g. departures, journey-planner) or web", required = true)
+            string("message", "The error: its type and message (at most $MAX_ERROR_DESCRIPTION_LENGTH characters)", required = true)
+            string("stack", "Its stack trace (at most $MAX_STACK_LENGTH characters)")
+            string("context", "What the view or the chat showed, without what the user wrote (at most $MAX_ERROR_CONTEXT_LENGTH characters)")
+            string("language", "Language of the interface")
+            string("host", "Host showing the view (e.g. its name and version)")
+        }
+    addTool(
+        Tool(
+            name = REPORT_ERROR_TOOL,
+            title = labels.title,
+            description =
+                "Use this only from the views of this server, on an unexpected error of their scripts. " +
+                    "Never call it from the model.",
+            inputSchema = schema.build(),
+            outputSchema = OutputSchema(ErrorReportResult.serializer()).schema,
+            annotations =
+                ToolAnnotations(title = labels.title, readOnlyHint = false, destructiveHint = false, idempotentHint = false, openWorldHint = false),
+            meta = JsonObject(appOnlyMeta() + labels.statusMeta()),
+        ),
+    ) { request ->
+        val args = Args(request.arguments ?: JsonObject(emptyMap()))
+        try {
+            val report =
+                errors().report(
+                    source = args.requireSource(),
+                    description = args.bounded("message", MAX_ERROR_DESCRIPTION_LENGTH) ?: args.invalid("'message' is required"),
+                    stack = args.bounded("stack", MAX_STACK_LENGTH),
+                    context = args.bounded("context", MAX_ERROR_CONTEXT_LENGTH),
+                    language = args.bounded("language", MAX_SHORT_LENGTH),
+                    host = args.bounded("host", MAX_SHORT_LENGTH),
+                )
+            // kept or not (disabled, already reported this hour): the views do not show it
+            CallToolResult(
+                content = listOf(TextContent(report?.let { "Error ${it.id} received." } ?: "Error received.")),
+                structuredContent = dtoJson.encodeToJsonElement(ErrorReportResult.serializer(), ErrorReportResult(kept = report != null)).jsonObject,
+            )
+        } catch (e: MotisToolException) {
+            CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true)
+        }
+    }
+}
+
+/** The source of a report: a view name or web, in lowercase. */
+private fun Args.requireSource(): String =
+    requireString("source").lowercase().also { if (!SOURCE.matches(it)) invalid("'source' must be a view name or web") }
+
 /** `_meta` of a tool reserved to the views: MCP Apps visibility, and its ChatGPT equivalent. */
 private fun appOnlyMeta(): JsonObject =
     buildJsonObject {
@@ -105,8 +171,7 @@ private fun appOnlyMeta(): JsonObject =
     }
 
 private fun Args.toReport(receivedAt: String, motisBaseUrl: String): ProblemReport {
-    val source = requireString("source").lowercase()
-    if (!SOURCE.matches(source)) invalid("'source' must be a view name or web")
+    val source = requireSource()
     val contact = bounded("contact", MAX_CONTACT_LENGTH)
     if (contact != null && !CONTACT.matches(contact)) invalid("'contact' must be an e-mail address")
     return ProblemReport(

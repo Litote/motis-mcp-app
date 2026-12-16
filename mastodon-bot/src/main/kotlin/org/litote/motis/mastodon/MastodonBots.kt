@@ -5,6 +5,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendSdk
+import org.litote.motis.mcp.reports.errorReported
 import java.time.Duration
 import java.time.ZoneId
 
@@ -42,7 +43,7 @@ class MastodonBots(val bots: Map<String, EnrolledBot>) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.error(e) { "Bot failure: push of bot ${bot.config.id}: $e" }
+            logger.errorReported(e) { "Bot failure: push of bot ${bot.config.id}: $e" }
             HttpStatusCode.Created
         }
     }
@@ -61,7 +62,7 @@ class MastodonBots(val bots: Map<String, EnrolledBot>) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.error(e) { "Bot failure: sweep of bot $id: $e" }
+                logger.errorReported(e) { "Bot failure: sweep of bot $id: $e" }
             }
         }
     }

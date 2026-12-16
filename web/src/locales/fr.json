@@ -296,5 +296,9 @@
   "botHelp.example.towards": "vers",
   "botHelp.example.textCommand": "/texte",
   "botHelp.example.help": "aide",
-  "botHelp.example.sentences": "départs Montparnasse ligne 4 vers Gare du Nord\nde Lille à Paris demain 8h"
+  "botHelp.example.sentences": "départs Montparnasse ligne 4 vers Gare du Nord\nde Lille à Paris demain 8h",
+  "crash.title": "Une erreur est survenue",
+  "crash.chat": "L’application a rencontré une erreur imprévue. Rechargez la page pour continuer : la conversation en cours sera perdue.",
+  "crash.page": "La page a rencontré une erreur imprévue : rechargez la page pour réessayer.",
+  "crash.reload": "Recharger la page"
 }

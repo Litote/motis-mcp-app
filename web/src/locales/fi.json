@@ -296,5 +296,9 @@
   "botHelp.example.towards": "",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "apua",
-  "botHelp.example.sentences": "Helsinki linja 1 suunta Tampere\nHelsinki → Tampere huomenna 8:00"
+  "botHelp.example.sentences": "Helsinki linja 1 suunta Tampere\nHelsinki → Tampere huomenna 8:00",
+  "crash.title": "Tapahtui virhe",
+  "crash.chat": "Sovelluksessa tapahtui odottamaton virhe. Jatka lataamalla sivu uudelleen: nykyinen keskustelu menetetään.",
+  "crash.page": "Sivulla tapahtui odottamaton virhe: lataa sivu uudelleen ja yritä uudelleen.",
+  "crash.reload": "Lataa sivu uudelleen"
 }

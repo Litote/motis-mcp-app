@@ -72,6 +72,18 @@ class RequestGuardTest {
     }
 
     @Test
+    fun `error reports have their own limit, apart from the problem reports of the user`() {
+        val guard = guard(limit = 0)
+        repeat(ERROR_REPORTS_PER_HOUR) { assertNull(guard.check(event(tool = "report_error"))) }
+        assertNotNull(guard.check(event(tool = "report_error")))
+        // the problem reports of the same client still accepted
+        repeat(REPORTS_PER_HOUR) { assertNull(guard.check(event(tool = "report_problem"))) }
+        assertNotNull(guard.check(event(tool = "report_problem")))
+        now += 3_600_000
+        assertNull(guard.check(event(tool = "report_error")))
+    }
+
+    @Test
     fun `without secret, every request is accepted`() {
         val guard = guard(secret = null, limit = 0)
         assertNull(guard.check(event(secret = null)))

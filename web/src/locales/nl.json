@@ -296,5 +296,9 @@
   "botHelp.example.towards": "naar",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "hulp",
-  "botHelp.example.sentences": "Utrecht lijn 1 richting Amsterdam\nvan Utrecht naar Amsterdam morgen 8:00"
+  "botHelp.example.sentences": "Utrecht lijn 1 richting Amsterdam\nvan Utrecht naar Amsterdam morgen 8:00",
+  "crash.title": "Er is een fout opgetreden",
+  "crash.chat": "De applicatie is op een onverwachte fout gestuit. Laad de pagina opnieuw om verder te gaan: het huidige gesprek gaat verloren.",
+  "crash.page": "De pagina is op een onverwachte fout gestuit: laad de pagina opnieuw om het nog eens te proberen.",
+  "crash.reload": "Pagina opnieuw laden"
 }

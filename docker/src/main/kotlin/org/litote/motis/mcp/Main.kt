@@ -28,6 +28,8 @@ import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
 import org.litote.motis.mcp.render.sharedImages
 import org.litote.motis.mcp.render.viewPages
+import org.litote.motis.mcp.reports.ErrorReports
+import org.litote.motis.mcp.reports.LogReportSink
 import kotlin.system.exitProcess
 
 // lazy: the logging library must be configured before its first use (see main)
@@ -52,6 +54,8 @@ Environment:
   MOTIS_APP_CONTACT    e-mail address or website URL sent in the User-Agent: required with Transitous (usage policy)
   MOTIS_BASE_URL       MOTIS API (default https://api.transitous.org/)
   MOTIS_LOG_LEVEL      Ktor client log level: NONE (default), INFO, HEADERS, BODY, ALL
+  MOTIS_ERROR_REPORTS  log: the unexpected errors (of the server, of the views, of the web chat) also logged as reports,
+                       one JSON line each, as the problems reported by the users (default: the errors are only logged)
   MOTIS_TILE_URL       raster tiles of the maps (default https://tile.openstreetmap.org/{z}/{x}/{y}.png)
   MOTIS_TILE_ATTRIBUTION  attribution of the tiles (HTML)
   MOTIS_VECTOR_TILE_URL  vector tiles of the Protomaps basemap (.../{z}/{x}/{y}.mvt), replacing the raster tiles
@@ -126,6 +130,7 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
                 "everything in memory or in its logs"
         }
     }
+    if (env["MOTIS_ERROR_REPORTS"] == "log") ErrorReports.current = ErrorReports(LogReportSink, config.baseUrl)
     serve(options, config, input, output, env = env)
     return 0
 }

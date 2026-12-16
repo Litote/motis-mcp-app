@@ -301,5 +301,9 @@
   "botHelp.example.towards": "do",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "pomoc",
-  "botHelp.example.sentences": "Praha hlavní nádraží linka 1 směr Brno\nPraha → Brno zítra 8:00"
+  "botHelp.example.sentences": "Praha hlavní nádraží linka 1 směr Brno\nPraha → Brno zítra 8:00",
+  "crash.title": "Došlo k chybě",
+  "crash.chat": "Aplikace narazila na neočekávanou chybu. Pokračujte načtením stránky znovu: aktuální konverzace bude ztracena.",
+  "crash.page": "Stránka narazila na neočekávanou chybu: načtěte ji znovu a zkuste to znovu.",
+  "crash.reload": "Načíst stránku znovu"
 }

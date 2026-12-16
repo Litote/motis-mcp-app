@@ -296,5 +296,9 @@
   "botHelp.example.towards": "nach",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "hilfe",
-  "botHelp.example.sentences": "Köln Hbf Linie 16 Richtung Bonn\nvon Köln nach Bonn morgen 8 Uhr"
+  "botHelp.example.sentences": "Köln Hbf Linie 16 Richtung Bonn\nvon Köln nach Bonn morgen 8 Uhr",
+  "crash.title": "Ein Fehler ist aufgetreten",
+  "crash.chat": "In der Anwendung ist ein unerwarteter Fehler aufgetreten. Zum Fortfahren die Seite neu laden: Die aktuelle Unterhaltung geht dabei verloren.",
+  "crash.page": "Auf der Seite ist ein unerwarteter Fehler aufgetreten: Die Seite neu laden, um es erneut zu versuchen.",
+  "crash.reload": "Seite neu laden"
 }

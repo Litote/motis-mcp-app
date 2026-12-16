@@ -8,6 +8,7 @@ import {
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
 import { language, type MessageKey, setLocale, t, translateDocument } from "./i18n";
+import { enableErrorReports, trackErrors } from "./errors";
 import { enableReport, hostName, installReport } from "./report";
 import { shareLink, shareOrigin } from "./share";
 import "./style.css";
@@ -340,6 +341,8 @@ export function startApp(views: Record<ViewName, () => Promise<unknown>>): App {
   const app = new App({ name: "MOTIS", version: "1.0.0" });
   const pending: NonNullable<typeof pendingApp> = { app };
   pendingApp = pending;
+  // the errors of the page before its view (loading of its module), sent once connected
+  trackErrors(app, () => ({ view: "app", host: hostName(app) }));
   let connected = false;
   let chosen = false;
   const choose = () => {
@@ -376,6 +379,7 @@ export function startApp(views: Record<ViewName, () => Promise<unknown>>): App {
     .connect()
     .then(() => {
       connected = true;
+      enableErrorReports(app);
       const ctx = app.getHostContext();
       if (ctx) applyPageContext(ctx);
       choose();
@@ -400,6 +404,12 @@ export function startView(name: string, handlers: ViewHandlers): App {
     app.onhostcontextchanged = undefined;
   }
   let lastArgs: Args = {};
+  trackErrors(app, () => ({
+    view: reportSource(name),
+    tool: lastCall.tool,
+    host: hostName(app),
+    displayMode: document.documentElement.dataset.displayMode,
+  }));
   installReport(
     app,
     () => ({
@@ -500,6 +510,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
     const ctx = app.getHostContext();
     if (ctx) applyContext(ctx, handlers);
     enableReport(app);
+    enableErrorReports(app);
   };
   if (pending) {
     // once the view is evaluated (its handlers may use what follows its call), before the next notification of the host

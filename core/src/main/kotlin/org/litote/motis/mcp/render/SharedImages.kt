@@ -58,6 +58,7 @@ import org.litote.motis.mcp.dto.LegPolylines
 import org.litote.motis.mcp.dto.OtherTrainDto
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.UnmatchedDto
+import org.litote.motis.mcp.reports.errorReported
 import org.litote.motis.mcp.tools.AMBIGUOUS_META
 import org.litote.motis.mcp.tools.NOT_FOUND_META
 import org.litote.motis.mcp.tools.ToolErrorRecorder
@@ -554,7 +555,7 @@ class SharedImages(
         return try {
             withContext(renderDispatcher) { renderer.png(image.svg()) }
         } catch (e: RenderException) {
-            logger.error(e) { "Rendering of the $view image failed" }
+            logger.errorReported(e) { "Rendering of the $view image failed" }
             null
         }
     }

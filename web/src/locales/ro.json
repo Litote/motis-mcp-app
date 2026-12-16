@@ -299,5 +299,9 @@
   "botHelp.example.towards": "spre",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "ajutor",
-  "botHelp.example.sentences": "București Nord linia 1 direcția Brașov\ndin București spre Brașov mâine 8:00"
+  "botHelp.example.sentences": "București Nord linia 1 direcția Brașov\ndin București spre Brașov mâine 8:00",
+  "crash.title": "A apărut o eroare",
+  "crash.chat": "Aplicația a întâmpinat o eroare neașteptată. Reîncarcă pagina pentru a continua: conversația curentă se va pierde.",
+  "crash.page": "Pagina a întâmpinat o eroare neașteptată: reîncarcă pagina pentru a încerca din nou.",
+  "crash.reload": "Reîncarcă pagina"
 }

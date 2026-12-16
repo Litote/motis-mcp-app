@@ -308,5 +308,9 @@
   "botHelp.example.towards": "إلى",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "مساعدة",
-  "botHelp.example.sentences": "الرباط المدينة خط 1 باتجاه فاس\nمن الرباط إلى فاس غدا 8:00"
+  "botHelp.example.sentences": "الرباط المدينة خط 1 باتجاه فاس\nمن الرباط إلى فاس غدا 8:00",
+  "crash.title": "حدث خطأ",
+  "crash.chat": "واجه التطبيق خطأً غير متوقع. أعد تحميل الصفحة للمتابعة: ستُفقد المحادثة الحالية.",
+  "crash.page": "واجهت الصفحة خطأً غير متوقع: أعد تحميل الصفحة للمحاولة مجددًا.",
+  "crash.reload": "إعادة تحميل الصفحة"
 }

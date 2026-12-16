@@ -20,6 +20,7 @@ import org.litote.motis.mcp.render.sharedImages
 import org.litote.motis.mcp.render.viewPages
 import org.litote.motis.mcp.rejectUnknownMcpHosts
 import org.litote.motis.mcp.mcpHost
+import org.litote.motis.mcp.reports.errorReported
 import org.litote.motis.mcp.viewDomain
 import kotlin.time.TimeSource
 
@@ -69,7 +70,7 @@ class McpLambda internal constructor(
             try {
                 runBlocking { handle(lambdaJson.decodeFromString<FunctionUrlEvent>(event)) }
             } catch (e: Exception) {
-                logger.error(e) { "Technical error: ${e.message}" }
+                runBlocking { logger.errorReported(e) { "Technical error: ${e.message}" } }
                 FunctionUrlResponse(statusCode = 500)
             }
         return lambdaJson.encodeToString(response)
@@ -79,7 +80,9 @@ class McpLambda internal constructor(
 /** MCP server of the Lambda, configured from the environment (see the README). */
 fun createMcpLambda(): McpLambda {
     val config = MotisMcpConfig.fromEnv()
-    val stores = AwsConfig.fromEnv().stores(config.baseUrl)
+    val aws = AwsConfig.fromEnv()
+    aws.installErrorReports("server", config.baseUrl)
+    val stores = aws.stores(config.baseUrl)
     val gateway = motisGateway(config, stores)
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.warmUp()

@@ -20,6 +20,7 @@ import org.litote.mastodon.ktor.sdk.send.SendSdk
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryParser
+import org.litote.motis.mcp.reports.errorReported
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -152,7 +153,7 @@ class MastodonBot(
                 store.release(claimKey(notification.id))
                 throw e
             } catch (e: Exception) {
-                logger.error(e) { "Bot failure: answer to the notification ${notification.id} of bot $botId" }
+                logger.errorReported(e) { "Bot failure: answer to the notification ${notification.id} of bot $botId" }
                 Outcome.Failed(e.message ?: e.toString())
             }
         if (outcome is Outcome.Failed) {
@@ -223,7 +224,7 @@ class MastodonBot(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        logger.error(e) { "Bot failure: reply to the mention ${status.id} of bot $botId" }
+                        logger.errorReported(e, context = "Request: $text") { "Bot failure: reply to the mention ${status.id} of bot $botId" }
                         BotResponder.errorReply(text, lexicon.messages)
                     }
                 sendWithinImageLimit(status, reply, lexicon)

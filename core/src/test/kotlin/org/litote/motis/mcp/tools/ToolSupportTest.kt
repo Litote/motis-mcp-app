@@ -22,6 +22,9 @@ import kotlinx.serialization.json.putJsonArray
 import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.InMemoryTransport
 import org.litote.motis.mcp.MotisToolException
+import org.litote.motis.mcp.reports.ErrorReports
+import org.litote.motis.mcp.reports.ProblemReport
+import java.util.Collections
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -111,33 +114,47 @@ class ToolSupportTest {
     }
 
     @Test
-    fun `unexpected exceptions are generic tool errors`() =
+    fun `unexpected exceptions are generic tool errors, reported with their arguments`() =
         runBlocking {
-            withTimeout(30.seconds) {
-                val server =
-                    Server(
-                        Implementation("tests", "1.0"),
-                        ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
-                    ).apply {
-                        motisTool(
-                            name = "broken",
-                            labels = ToolLabels("Broken", "Failing…", "Failed"),
-                            description = "Fails.",
-                            output = OutputSchema(SearchResult.serializer()),
-                        ) { error("secret details") }
-                    }
-                val (clientTransport, serverTransport) = InMemoryTransport.pair()
-                server.createSession(serverTransport)
-                val client = Client(Implementation("tests", "1.0"))
-                client.connect(clientTransport)
-                try {
-                    val result = client.callTool("broken", emptyMap())
+            val stored = Collections.synchronizedList(mutableListOf<ProblemReport>())
+            val initial = ErrorReports.current
+            ErrorReports.current = ErrorReports({ report, _ -> stored += report }, "https://api.transitous.org/")
+            try {
+                brokenToolCall()
+            } finally {
+                ErrorReports.current = initial
+            }
+            val report = stored.single()
+            assertEquals("server-error", report.source)
+            assertEquals("java.lang.IllegalStateException: secret details", report.description)
+            assertTrue(report.context!!.startsWith("Tool broken failed unexpectedly\nArguments: stop=\"Lyon\""), report.context)
+        }
 
-                    assertEquals(true, result.isError)
-                    assertEquals("Internal error of the tool broken", (result.content.single() as TextContent).text)
-                } finally {
-                    client.close()
+    private suspend fun brokenToolCall() =
+        withTimeout(30.seconds) {
+            val server =
+                Server(
+                    Implementation("tests", "1.0"),
+                    ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
+                ).apply {
+                    motisTool(
+                        name = "broken",
+                        labels = ToolLabels("Broken", "Failing…", "Failed"),
+                        description = "Fails.",
+                        output = OutputSchema(SearchResult.serializer()),
+                    ) { error("secret details") }
                 }
+            val (clientTransport, serverTransport) = InMemoryTransport.pair()
+            server.createSession(serverTransport)
+            val client = Client(Implementation("tests", "1.0"))
+            client.connect(clientTransport)
+            try {
+                val result = client.callTool("broken", mapOf("stop" to "Lyon"))
+
+                assertEquals(true, result.isError)
+                assertEquals("Internal error of the tool broken", (result.content.single() as TextContent).text)
+            } finally {
+                client.close()
             }
         }
 }
