@@ -111,9 +111,13 @@ a { color: var(--accent); }
 .composer-button { align-self: flex-end; }
 
 .login { max-width: 600px; margin: 6vh auto; padding: 0 16px 32px; display: flex; flex-direction: column; gap: 16px; }
+/* the sections side by side on a wide screen (each at least 320px), one under the other on a phone */
+.home-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px 40px; align-items: start; margin-top: 8px; }
+.home-sections > section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .login .home-title { margin: 0; font-size: 1.6rem; display: flex; align-items: center; gap: 12px; }
 .login .home-tagline { margin: 0; color: var(--fg); font-size: 1.1rem; }
 .login h2 { margin: 8px 0 0; font-size: 1.15rem; }
+.home-sections h2 { margin: 0; }
 .login p, .login ul, .login ol { margin: 0; }
 .home-examples, .home-steps { color: var(--muted); line-height: 1.5; padding-inline-start: 1.4em; }
 .home-examples { margin-top: 4px; list-style: none; padding-inline-start: 0.6em; }
@@ -142,6 +146,11 @@ a { color: var(--accent); }
 }
 .login .home-attribution { font-size: 13px; text-align: center; }
 .login-key input { flex: 1; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--bg); }
+/* after the rules of the home page, which it overrides on a wide screen */
+@media (min-width: 900px) {
+  .login { max-width: 1240px; padding-inline: 32px; }
+  .home-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 4px 40px; }
+}
 .model-picker { display: flex; align-items: center; gap: 8px; }
 .model-all { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .view-loading { height: 420px; display: grid; place-items: center; }
