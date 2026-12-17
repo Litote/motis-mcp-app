@@ -78,6 +78,7 @@ fun main() {
             }
         },
     )
+    request("ping")
     request("tools/list")
     request("resources/list")
     request("resources/templates/list")

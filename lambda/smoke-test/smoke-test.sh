@@ -66,6 +66,8 @@ invoke() {
     curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations
 }
 
+# ping (EmptyResult), sent by the clients to check the connection
+invoke '{"jsonrpc":"2.0","id":0,"method":"ping"}' | jq -e '.statusCode == 200 and (.body | fromjson | .result == {})'
 invoke '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.tools | map(.name) | index("plan_journey"))'
 invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://motis/explorer.html"}}' |
