@@ -266,6 +266,23 @@
       ]
     },
     {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.EmptyResult",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.EmptyResult$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "io.modelcontextprotocol.kotlin.sdk.types.InitializeResult",
       "fields": [
         {
