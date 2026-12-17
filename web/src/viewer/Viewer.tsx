@@ -394,17 +394,19 @@ function useParentResize(embedded: boolean) {
   useEffect(() => {
     const target = embedded && window.parent !== window ? parentOrigin() : null;
     if (!target) return;
-    // the height of the content, not of the page: at least the one of the iframe
+    // the height of the content, not of the page: the page fills the iframe, its credit at the bottom (viewer.css)
     const root = document.getElementById("root")!;
+    const parts = [...(root.querySelector(".viewer-embedded")?.children ?? [root])];
     const send = () => {
+      const height = parts.reduce((sum, part) => sum + part.getBoundingClientRect().height, 0);
       try {
-        window.parent.postMessage({ type: RESIZE_MESSAGE, height: Math.ceil(root.getBoundingClientRect().height) }, target);
+        window.parent.postMessage({ type: RESIZE_MESSAGE, height: Math.ceil(height) }, target);
       } catch {
         // a target the browser refuses: the iframe keeps its height
       }
     };
     const observer = new ResizeObserver(send);
-    observer.observe(root);
+    parts.forEach((part) => observer.observe(part));
     send();
     return () => observer.disconnect();
   }, [embedded]);
@@ -681,7 +683,7 @@ export function Viewer() {
   if (embedded) {
     return (
       <main className="viewer viewer-embedded">
-        {viewPart}
+        <div>{viewPart}</div>
         <p className="viewer-credit">
           <a href={fullPageUrl} target="_blank" rel="noreferrer">
             {t("viewer.creditSite", { site: title })} ↗
