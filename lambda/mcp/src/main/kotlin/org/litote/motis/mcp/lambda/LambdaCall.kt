@@ -16,10 +16,13 @@ import io.ktor.server.engine.BaseApplicationRequest
 import io.ktor.server.engine.BaseApplicationResponse
 import io.ktor.server.request.RequestCookies
 import io.ktor.server.response.ResponseHeaders
-import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.InternalAPI
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.io.Buffer
+import kotlinx.io.Sink
+import kotlinx.io.readByteArray
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.encoding.Base64
 
@@ -70,7 +73,7 @@ internal class LambdaApplicationResponse(call: PipelineCall) : BaseApplicationRe
 
     val capturedHeaders: HeadersBuilder = HeadersBuilder()
 
-    val capturedBody: ByteChannel = ByteChannel(autoFlush = true)
+    val capturedBody: CapturedBody = CapturedBody()
 
     override val headers: ResponseHeaders =
         object : ResponseHeaders() {
@@ -91,6 +94,45 @@ internal class LambdaApplicationResponse(call: PipelineCall) : BaseApplicationRe
 
     override suspend fun respondUpgrade(upgrade: OutgoingContent.ProtocolUpgrade): Unit =
         throw UnsupportedOperationException("Protocol upgrade is not supported on Lambda")
+}
+
+/**
+ * Body of a response, kept whole in memory and read once the pipeline is done. Not a ByteChannel: it holds at most 1 MiB
+ * (CHANNEL_MAX_SIZE), and a write beyond waits for a reader, forever here (e.g. the view of the tools, 1.6 MB). Its
+ * [writeBuffer] is an internal API of Ktor, implemented by its engines: a change of it fails the build.
+ */
+internal class CapturedBody : ByteWriteChannel {
+    private val buffer: Buffer = Buffer()
+
+    @Volatile
+    override var closedCause: Throwable? = null
+        private set
+
+    @Volatile
+    override var isClosedForWrite: Boolean = false
+        private set
+
+    @OptIn(InternalAPI::class)
+    override val writeBuffer: Sink = buffer
+
+    override suspend fun flush() {
+        // written to the buffer already
+    }
+
+    override suspend fun flushAndClose() {
+        isClosedForWrite = true
+    }
+
+    override fun cancel(cause: Throwable?) {
+        closedCause = cause ?: IllegalStateException("Response body cancelled")
+        isClosedForWrite = true
+    }
+
+    /** The bytes written, or the cause of the cancellation of the response. */
+    fun bytes(): ByteArray {
+        closedCause?.let { throw it }
+        return buffer.readByteArray()
+    }
 }
 
 /** Connection point of a synthetic request: only the fields read by the routing and the DNS rebinding check are meaningful. */
