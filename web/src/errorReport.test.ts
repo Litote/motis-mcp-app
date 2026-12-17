@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ERROR_TOOL, MAX_SENT, reportError, reportRenderError, resetErrors, trackErrors } from "./errorReport";
+import { ERROR_TOOL, reportError, reportRenderError, resetErrors, trackErrors } from "./errorReport";
+import { MAX_SENT } from "./pageError";
 
 describe("errorReport", () => {
   let send: ReturnType<typeof vi.fn<(args: Record<string, unknown>) => Promise<unknown>>>;

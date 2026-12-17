@@ -3,33 +3,20 @@
 // the arguments of the tools (what the user asked), the user not checking what is sent.
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { language } from "./i18n";
+import { pageError, SentErrors, type PageError } from "./pageError";
 import { reportContextText, type ReportContext } from "./report";
 
 export const ERROR_TOOL = "report_error";
 
-/** Bounds of the fields, those of the server tool (core/.../tools/ReportTools.kt). */
-const MAX_MESSAGE_LENGTH = 500;
-const MAX_STACK_LENGTH = 8000;
+/** Bound of the context, that of the server tool (core/.../tools/ReportTools.kt). */
 const MAX_CONTEXT_LENGTH = 4000;
-
-/** Errors sent by a page at most: a loop failing sends a few, the server keeps each once an hour anyway. */
-export const MAX_SENT = 3;
-
-/** Errors of the browser, not of the views: an error of a script of another origin, the ResizeObserver loop. */
-const IGNORED = [/^Script error\.?$/, /ResizeObserver loop/];
-
-/** An error of the page, as sent. */
-interface PageError {
-  message: string;
-  stack?: string;
-}
 
 let app: App | undefined;
 let context: () => Omit<ReportContext, "args"> = () => ({ view: "app" });
 let enabled = false;
 let installed = false;
 let sending = false;
-const sent = new Set<string>();
+const sent = new SentErrors();
 const pending: PageError[] = [];
 
 /**
@@ -60,33 +47,10 @@ export function enableErrorReports(current: App): void {
 export function record(error: unknown, message?: string): void {
   // an error of the sending itself is not sent again
   if (sending) return;
-  const pageError = describe(error, message);
-  if (!pageError || IGNORED.some((re) => re.test(pageError.message))) return;
-  const key = `${pageError.message}\n${pageError.stack?.split("\n").find((line) => line.trim() && line.trim() !== pageError.message) ?? ""}`;
-  if (sent.has(key) || sent.size >= MAX_SENT) return;
-  sent.add(key);
-  if (enabled) send(pageError);
-  else pending.push(pageError);
-}
-
-function describe(error: unknown, message?: string): PageError | undefined {
-  if (error instanceof Error) {
-    return { message: `${error.name}: ${error.message}`.slice(0, MAX_MESSAGE_LENGTH), stack: error.stack?.slice(0, MAX_STACK_LENGTH) };
-  }
-  const text = textOf(error, message);
-  return text ? { message: text.slice(0, MAX_MESSAGE_LENGTH) } : undefined;
-}
-
-/** The text of a value thrown that is not an Error: a string, else its JSON (an object, a number), else [message]. */
-function textOf(value: unknown, message?: string): string | undefined {
-  if (value === undefined || value === null) return message;
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value) ?? message;
-  } catch {
-    // a cycle: its type at least
-    return Object.prototype.toString.call(value);
-  }
+  const described = pageError(error, message);
+  if (!described || !sent.admit(described)) return;
+  if (enabled) send(described);
+  else pending.push(described);
 }
 
 function send(error: PageError): void {

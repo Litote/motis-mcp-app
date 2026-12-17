@@ -1,6 +1,7 @@
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { enableErrorReports, ERROR_TOOL, MAX_SENT, record, resetErrors, trackErrors } from "./errors";
+import { enableErrorReports, ERROR_TOOL, record, resetErrors, trackErrors } from "./errors";
+import { MAX_SENT } from "./pageError";
 
 function fakeApp(serverTools: boolean = true) {
   const callServerTool = vi.fn().mockResolvedValue({ content: [{ type: "text", text: "Error received." }] });
