@@ -101,6 +101,13 @@
       "date": "2026-12-04"
     }
   },
+  "~z-ai/glm-latest:free": {
+    "departures": {
+      "ok": true,
+      "seconds": 12.2,
+      "date": "2026-12-17"
+    }
+  },
   "baidu/ernie-5.5-flash-preview:free": {
     "alerts": {
       "ok": true,
