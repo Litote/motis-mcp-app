@@ -42,6 +42,10 @@
       },
       "publication": {
         "translations": {
+          "ar-SA": {
+            "subtitle": "مسارات النقل العام",
+            "description": "يساعدك Errance على التنقل بوسائل النقل العام أينما توفرت بيانات نقل مفتوحة عبر Transitous. خطّط لرحلاتك بين مكانين وقارن المسارات على الخريطة، مع مقاطع المشي والتبديلات والتأخيرات في الوقت الفعلي عند توفرها.\n\nاطّلع على المغادرات القادمة من أي محطة، وتابع رحلة محطةً بمحطة، واستكشف الخطوط والمحطات القريبة. اعثر على الدراجات والسكوترات والسيارات المشتركة بالقرب منك، واكتشف إلى أي مدى يمكنك الوصول خلال وقت محدد.\n\nيستخدم Errance البيانات المفتوحة لشركات النقل المحلية ومزوّدي خدمات التنقل، التي يجمعها Transitous من مصادر GTFS وGTFS-RT وGBFS. تعتمد التغطية ومعلومات الوقت الفعلي على ما ينشره هؤلاء المزوّدون. لا حاجة إلى حساب."
+          },
           "cs-CZ": {
             "subtitle": "Spojení veřejnou dopravou",
             "description": "Errance vám pomůže cestovat veřejnou dopravou všude tam, kde jsou prostřednictvím Transitous k dispozici otevřená data o dopravě. Naplánujte si cestu mezi dvěma místy a porovnejte trasy na mapě, včetně úseků pěšky, přestupů a zpoždění v reálném čase, pokud jsou k dispozici.\n\nZobrazte si nejbližší odjezdy z jakékoli zastávky, sledujte spoj zastávku po zastávce a prozkoumejte linky a zastávky v okolí. Najděte sdílená kola, koloběžky a auta ve vašem okolí a zjistěte, kam se dostanete za daný čas.\n\nErrance využívá otevřená data místních dopravců a poskytovatelů mobility, která Transitous shromažďuje z datových zdrojů GTFS, GTFS-RT a GBFS. Pokrytí a informace v reálném čase závisí na tom, co tito poskytovatelé zveřejňují. Není potřeba žádný účet."
@@ -77,6 +81,14 @@
           "it-IT": {
             "subtitle": "Percorsi coi mezzi pubblici",
             "description": "Errance ti aiuta a spostarti con i mezzi pubblici, ovunque siano disponibili dati di trasporto aperti tramite Transitous. Pianifica viaggi tra due luoghi e confronta gli itinerari su una mappa, con i tratti a piedi, i cambi e i ritardi in tempo reale quando disponibili.\n\nConsulta le prossime partenze da qualsiasi fermata, segui un viaggio fermata per fermata ed esplora le linee e le fermate vicine. Trova bici, monopattini e auto in condivisione nei dintorni e scopri fin dove puoi arrivare in un tempo dato.\n\nErrance utilizza i dati aperti delle aziende di trasporto locali e dei fornitori di mobilità, aggregati da Transitous a partire da feed GTFS, GTFS-RT e GBFS. La copertura e le informazioni in tempo reale dipendono da ciò che pubblicano questi fornitori. Non serve alcun account."
+          },
+          "ja-JP": {
+            "subtitle": "公共交通の経路検索",
+            "description": "Errance は、Transitous を通じてオープンな交通データが公開されている場所ならどこでも、公共交通機関での移動をサポートします。2 地点間の経路を検索し、徒歩区間、乗り換え、リアルタイムの遅延情報（利用可能な場合）とともに、地図上でルートを比較できます。\n\n任意の停留所・駅の次の発車時刻を確認し、便を停車駅ごとにたどり、周辺の路線や停留所を探索できます。近くのシェアサイクル、電動キックボード、カーシェアを見つけ、決まった時間内にどこまで行けるかも確認できます。\n\nErrance は、地域の交通事業者やモビリティ事業者が公開するオープンデータを使用しています。これらのデータは Transitous が GTFS、GTFS-RT、GBFS フィードから集約したものです。対応エリアやリアルタイム情報は、各事業者が公開する内容によって異なります。アカウントは不要です。"
+          },
+          "ko-KR": {
+            "subtitle": "대중교통 경로 찾기",
+            "description": "Errance는 Transitous를 통해 공개 교통 데이터가 제공되는 곳이라면 어디서든 대중교통으로 이동할 수 있도록 도와줍니다. 두 장소 사이의 경로를 계획하고, 도보 구간, 환승, 실시간 지연 정보(제공되는 경우)와 함께 지도에서 경로를 비교해 보세요.\n\n모든 정류장의 다음 출발 시각을 확인하고, 운행 편을 정류장별로 따라가며, 주변 노선과 정류장을 살펴보세요. 근처의 공유 자전거, 킥보드, 차량을 찾고, 주어진 시간 안에 얼마나 멀리 갈 수 있는지도 알아보세요.\n\nErrance는 지역 교통 운영사와 모빌리티 제공업체의 공개 데이터를 사용하며, 이 데이터는 Transitous가 GTFS, GTFS-RT, GBFS 피드에서 수집한 것입니다. 제공 범위와 실시간 정보는 이들 제공업체가 공개하는 내용에 따라 달라집니다. 계정이 필요하지 않습니다."
           },
           "nb-NO": {
             "subtitle": "Reiser med kollektivtransport",
@@ -117,6 +129,14 @@
           "uk-UA": {
             "subtitle": "Маршрути транспортом",
             "description": "Errance допомагає пересуватися громадським транспортом скрізь, де через Transitous доступні відкриті транспортні дані. Плануйте поїздки між двома місцями й порівнюйте маршрути на карті — з пішими ділянками, пересадками та затримками в реальному часі, якщо вони доступні.\n\nПереглядайте найближчі відправлення з будь-якої зупинки, стежте за рейсом від зупинки до зупинки та досліджуйте лінії й зупинки поблизу. Знаходьте спільні велосипеди, самокати й автомобілі поруч і дізнавайтеся, як далеко можна дістатися за певний час.\n\nErrance використовує відкриті дані місцевих транспортних компаній і операторів мобільності, які Transitous збирає з потоків GTFS, GTFS-RT і GBFS. Покриття та дані в реальному часі залежать від того, що публікують ці оператори. Обліковий запис не потрібен."
+          },
+          "zh-CN": {
+            "subtitle": "公共交通路线查询",
+            "description": "只要能通过 Transitous 获取开放交通数据，Errance 就能帮助你乘坐公共交通出行。规划两地之间的行程，在地图上比较路线，包括步行路段、换乘以及实时延误信息（如有）。\n\n查看任意站点的下一班发车，逐站跟踪一个班次，探索附近的线路和站点。查找附近的共享单车、滑板车和共享汽车，并了解在给定时间内能到达多远。\n\nErrance 使用当地交通运营商和出行服务提供商的开放数据，这些数据由 Transitous 从 GTFS、GTFS-RT 和 GBFS 数据源汇总而来。覆盖范围和实时信息取决于这些提供商所发布的内容。无需注册账号。"
+          },
+          "zh-TW": {
+            "subtitle": "大眾運輸路線查詢",
+            "description": "只要能透過 Transitous 取得開放交通資料，Errance 就能協助你搭乘大眾運輸出行。規劃兩地之間的行程，在地圖上比較路線，包括步行路段、轉乘以及即時誤點資訊（如有提供）。\n\n查看任何站牌或車站的下一班發車，逐站追蹤一個班次，探索附近的路線與站點。尋找附近的共享單車、滑板車與共享汽車，並了解在指定時間內能抵達多遠。\n\nErrance 使用當地運輸業者與移動服務供應商的開放資料，這些資料由 Transitous 從 GTFS、GTFS-RT 與 GBFS 資料來源彙整而成。涵蓋範圍與即時資訊取決於這些供應商所發布的內容。無需註冊帳號。"
           }
         },
         "release_notes": "First release of Errance in ChatGPT: plan public transport journeys with transfers and real-time delays, see the next departures of a stop and every stop of a trip, explore the lines and stops of an area, find shared bikes, scooters and cars, and see how far you can travel within a given time. Interactive maps and departure boards, worldwide wherever open transport data is published through Transitous."
