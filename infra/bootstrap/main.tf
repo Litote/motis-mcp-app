@@ -231,10 +231,11 @@ data "aws_iam_policy_document" "lambda_boundary" {
     resources = ["arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains"]
   }
 
+  # the problems reported (reports/), the unexpected errors (errors/)
   statement {
     sid       = "WriteReports"
     actions   = ["s3:PutObject"]
-    resources = ["${local.reports_bucket}/reports/*"]
+    resources = ["${local.reports_bucket}/reports/*", "${local.reports_bucket}/errors/*"]
   }
 }
 
@@ -276,9 +277,9 @@ data "aws_iam_policy_document" "feeds_boundary" {
 
   # its unexpected errors (infra/reports.tf)
   statement {
-    sid       = "WriteReports"
+    sid       = "WriteErrors"
     actions   = ["s3:PutObject"]
-    resources = ["${local.reports_bucket}/reports/*"]
+    resources = ["${local.reports_bucket}/errors/*"]
   }
 }
 
@@ -341,9 +342,9 @@ data "aws_iam_policy_document" "bot_boundary" {
 
   # its unexpected errors (infra/reports.tf)
   statement {
-    sid       = "WriteReports"
+    sid       = "WriteErrors"
     actions   = ["s3:PutObject"]
-    resources = ["${local.reports_bucket}/reports/*"]
+    resources = ["${local.reports_bucket}/errors/*"]
   }
 }
 

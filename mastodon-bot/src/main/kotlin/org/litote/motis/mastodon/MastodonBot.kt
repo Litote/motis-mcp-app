@@ -224,7 +224,7 @@ class MastodonBot(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        logger.errorReported(e, context = "Request: $text") { "Bot failure: reply to the mention ${status.id} of bot $botId" }
+                        logger.errorReported(e) { "Bot failure: reply to the mention ${status.id} of bot $botId" }
                         BotResponder.errorReply(text, lexicon.messages)
                     }
                 sendWithinImageLimit(status, reply, lexicon)

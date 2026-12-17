@@ -80,7 +80,7 @@ resource "aws_lambda_function" "feeds" {
     ignore_changes = [environment[0].variables["MOTIS_APP_LOG_LEVEL"]]
   }
 
-  depends_on = [aws_cloudwatch_log_group.feeds, aws_iam_role_policy.feeds, aws_iam_role_policy.feeds_reports_write]
+  depends_on = [aws_cloudwatch_log_group.feeds, aws_iam_role_policy.feeds, aws_iam_role_policy.feeds_errors_write]
 }
 
 # ─── Schedules ────────────────────────────────────────────────────────────────

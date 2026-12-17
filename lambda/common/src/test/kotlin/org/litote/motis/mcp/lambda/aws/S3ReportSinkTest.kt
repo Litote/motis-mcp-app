@@ -18,5 +18,7 @@ class S3ReportSinkTest {
             )
         assertEquals("reports/2026/12/02/f3c1.json", S3ReportSink.key(report))
         assertEquals("reports/2026/12/02/f3c1.jpg", S3ReportSink.key(report, "jpg"))
+        // the unexpected errors apart, kept 14 days (infra/reports.tf)
+        assertEquals("errors/2026/12/02/f3c1.json", S3ReportSink.key(report, prefix = S3ReportSink.ERRORS_PREFIX))
     }
 }

@@ -131,7 +131,7 @@ resource "aws_lambda_function" "bot" {
     ignore_changes = [environment[0].variables["MOTIS_APP_LOG_LEVEL"]]
   }
 
-  depends_on = [aws_cloudwatch_log_group.bot, aws_iam_role_policy.bot, aws_iam_role_policy.bot_reports_write]
+  depends_on = [aws_cloudwatch_log_group.bot, aws_iam_role_policy.bot, aws_iam_role_policy.bot_errors_write]
 }
 
 # The endpoint of the pushes, /bot/push/<id>: public, as the servers of the accounts call it; a push not signed by the

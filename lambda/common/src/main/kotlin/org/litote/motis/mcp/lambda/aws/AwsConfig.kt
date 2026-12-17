@@ -21,8 +21,8 @@ import org.litote.motis.mcp.reports.ReportSink
  * - [sncfTrainsTable]: the DynamoDB table of the real time of the SNCF train by train, written by the refresh function
  *   with the feeds (the state of the trains it wrote kept there too) and read by the tool calls, null to download the
  *   feeds in the tool calls;
- * - [reportsBucket]: the S3 bucket of the problems reported from the views and the web chat, null to log them, and of
- *   the unexpected errors ([installErrorReports]).
+ * - [reportsBucket]: the S3 bucket of the problems reported from the views and the web chat (`reports/`), null to log
+ *   them, and of the unexpected errors (`errors/`, [installErrorReports]).
  *
  * [dynamoDbEndpoint], [s3Endpoint] and [ssmEndpoint] replace the endpoints of the region, e.g. DynamoDB Local or a mock of
  * S3 or of SSM (the configurations of the Mastodon bots).
@@ -63,7 +63,7 @@ data class AwsConfig(
                 cityStationsTable?.let { DynamoDbCityStationsStore.create(it, checkNotNull(region), dynamoDbEndpoint) }
                     ?: InMemoryCityStationsStore(),
             sncfTrains = sncfTrainsTable?.let { SncfTrainReader(DynamoDbSncfTrainStore.createForReads(it, checkNotNull(region), dynamoDbEndpoint)) },
-            reports = reportsBucket?.let(::s3ReportSink) ?: LogReportSink,
+            reports = reportsBucket?.let { s3ReportSink(it, S3ReportSink.REPORTS_PREFIX) } ?: LogReportSink,
         )
 
     /**
@@ -71,12 +71,12 @@ data class AwsConfig(
      * `bot`, `feeds`), kept in [reportsBucket]: none without it, the errors are in the logs.
      */
     fun installErrorReports(source: String, motisBaseUrl: String) {
-        ErrorReports.current = ErrorReports(reportsBucket?.let(::s3ReportSink), motisBaseUrl, source)
+        ErrorReports.current = ErrorReports(reportsBucket?.let { s3ReportSink(it, S3ReportSink.ERRORS_PREFIX) }, motisBaseUrl, source)
     }
 
     /** The reports in [bucket]: its client created at the first report, rare, rather than at the start of the instance. */
-    private fun s3ReportSink(bucket: String): ReportSink {
-        val sink by lazy { S3ReportSink(s3Client(checkNotNull(region), s3Endpoint), bucket) }
+    private fun s3ReportSink(bucket: String, prefix: String): ReportSink {
+        val sink by lazy { S3ReportSink(s3Client(checkNotNull(region), s3Endpoint), bucket, prefix) }
         return ReportSink { report, screenshot -> sink.store(report, screenshot) }
     }
 

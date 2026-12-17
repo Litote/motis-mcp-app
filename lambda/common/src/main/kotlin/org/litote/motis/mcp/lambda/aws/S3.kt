@@ -34,31 +34,36 @@ fun s3Client(region: String, endpoint: String? = null): S3Client =
     }
 
 /**
- * The reports in the S3 [bucket], one JSON object each, `reports/yyyy/MM/dd/<id>.json`, and its image next to it,
- * `reports/yyyy/MM/dd/<id>.<jpg|png|webp>` (written first: a report never names a missing image).
+ * The reports in the S3 [bucket], one JSON object each, `<prefix>/yyyy/MM/dd/<id>.json`, and its image next to it,
+ * `<prefix>/yyyy/MM/dd/<id>.<jpg|png|webp>` (written first: a report never names a missing image). [prefix]: `reports`
+ * for the problems reported by the users (kept a year), [ERRORS_PREFIX] for the unexpected errors (kept 14 days, as the
+ * technical errors of the logs: see infra/reports.tf).
  */
-class S3ReportSink(private val client: S3Client, private val bucket: String) : ReportSink {
+class S3ReportSink(private val client: S3Client, private val bucket: String, private val prefix: String = REPORTS_PREFIX) : ReportSink {
     override suspend fun store(report: ProblemReport, screenshot: Screenshot?) {
         screenshot?.let { image ->
             client.putObject {
                 bucket = this@S3ReportSink.bucket
-                key = key(report, image.extension)
+                key = key(report, image.extension, prefix)
                 body = ByteStream.fromBytes(image.bytes)
                 contentType = image.contentType
             }
         }
         client.putObject {
             bucket = this@S3ReportSink.bucket
-            key = key(report)
+            key = key(report, prefix = prefix)
             body = ByteStream.fromString(report.toJson())
             contentType = "application/json"
         }
     }
 
     companion object {
-        fun key(report: ProblemReport, extension: String = "json"): String {
+        const val REPORTS_PREFIX: String = "reports"
+        const val ERRORS_PREFIX: String = "errors"
+
+        fun key(report: ProblemReport, extension: String = "json", prefix: String = REPORTS_PREFIX): String {
             val day = report.receivedAt.substringBefore('T').replace('-', '/')
-            return "reports/$day/${report.id}.$extension"
+            return "$prefix/$day/${report.id}.$extension"
         }
     }
 }

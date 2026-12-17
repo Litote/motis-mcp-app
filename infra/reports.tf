@@ -1,6 +1,7 @@
 # Problems reported from the views and the web chat (tool report_problem, ReportTools.kt): one JSON object per report,
 # reports/yyyy/MM/dd/<id>.json, and its image next to it (<id>.jpg, png or webp) if any, written by the MCP function, deleted after a year (privacy policies of web/public);
-# and the unexpected errors of the functions and of the views (ErrorReports.kt), as reports without image. The
+# and the unexpected errors of the functions and of the views (ErrorReports.kt), as reports without image, under
+# errors/, deleted after 14 days. The
 # maintainer is told by the problem-report alarm (alerts.tf), and reads the reports with the AWS console or CLI.
 # Personal data (what the users write, their e-mail address if they give one): the deploy and plan roles manage the
 # bucket, not its objects (bootstrap/), and Terraform does not empty it when destroyed.
@@ -8,6 +9,8 @@
 
 locals {
   reports_retention_days = 365
+  # the unexpected errors (ErrorReports.kt): as the technical errors of the logs (privacy policies of web/public)
+  errors_retention_days = 14
 }
 
 resource "aws_s3_bucket" "reports" {
@@ -69,14 +72,31 @@ resource "aws_s3_bucket_lifecycle_configuration" "reports" {
       days = local.reports_retention_days
     }
   }
+  rule {
+    id     = "expire-errors"
+    status = "Enabled"
+    filter {
+      prefix = "errors/"
+    }
+    expiration {
+      days = local.errors_retention_days
+    }
+  }
 }
 
-# The functions only write the reports: the MCP function (the problems reported, the errors of the views and its own),
-# the bots and the refresh of the feeds (their errors, ErrorReports.kt)
+# The functions only write the reports: the MCP function the problems reported (reports/) and the errors of the views
+# and its own (errors/), the bots and the refresh of the feeds their errors (ErrorReports.kt)
 data "aws_iam_policy_document" "reports_write" {
   statement {
     actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.reports.arn}/reports/*"]
+    resources = ["${aws_s3_bucket.reports.arn}/reports/*", "${aws_s3_bucket.reports.arn}/errors/*"]
+  }
+}
+
+data "aws_iam_policy_document" "errors_write" {
+  statement {
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.reports.arn}/errors/*"]
   }
 }
 
@@ -86,15 +106,15 @@ resource "aws_iam_role_policy" "reports_write" {
   policy = data.aws_iam_policy_document.reports_write.json
 }
 
-resource "aws_iam_role_policy" "feeds_reports_write" {
-  name   = "reports-write"
+resource "aws_iam_role_policy" "feeds_errors_write" {
+  name   = "errors-write"
   role   = aws_iam_role.feeds.id
-  policy = data.aws_iam_policy_document.reports_write.json
+  policy = data.aws_iam_policy_document.errors_write.json
 }
 
-resource "aws_iam_role_policy" "bot_reports_write" {
+resource "aws_iam_role_policy" "bot_errors_write" {
   count  = local.bot_count
-  name   = "reports-write"
+  name   = "errors-write"
   role   = aws_iam_role.bot[0].id
-  policy = data.aws_iam_policy_document.reports_write.json
+  policy = data.aws_iam_policy_document.errors_write.json
 }
