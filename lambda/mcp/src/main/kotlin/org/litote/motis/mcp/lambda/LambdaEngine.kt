@@ -8,7 +8,9 @@ import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.ApplicationEngineFactory
 import io.ktor.server.engine.BaseApplicationEngine
 import io.ktor.util.pipeline.execute
-import io.ktor.utils.io.readBuffer
+import io.ktor.utils.io.readRemaining
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.io.readByteArray
 import kotlin.io.encoding.Base64
@@ -31,12 +33,21 @@ class LambdaEngine internal constructor(
         // no server to release
     }
 
-    suspend fun handle(event: FunctionUrlEvent): FunctionUrlResponse {
-        val call = LambdaApplicationCall(applicationProvider(), event, currentCoroutineContext())
-        pipeline.execute(call)
-        call.response.capturedBody.flushAndClose()
-        return call.response.toFunctionUrlResponse()
-    }
+    /**
+     * The body is read while the pipeline writes it: a byte channel holds at most 1 MiB (CHANNEL_MAX_SIZE), and a write
+     * beyond waits for a reader, e.g. forever for the view of the tools read alone.
+     */
+    suspend fun handle(event: FunctionUrlEvent): FunctionUrlResponse =
+        coroutineScope {
+            val call = LambdaApplicationCall(applicationProvider(), event, currentCoroutineContext())
+            val body = async { call.response.capturedBody.readRemaining().readByteArray() }
+            try {
+                pipeline.execute(call)
+            } finally {
+                call.response.capturedBody.flushAndClose()
+            }
+            call.response.toFunctionUrlResponse(body.await())
+        }
 
     companion object Factory : ApplicationEngineFactory<LambdaEngine, Configuration> {
         override fun configuration(configure: Configuration.() -> Unit): Configuration = Configuration().apply(configure)
@@ -51,8 +62,7 @@ class LambdaEngine internal constructor(
     }
 }
 
-private suspend fun LambdaApplicationResponse.toFunctionUrlResponse(): FunctionUrlResponse {
-    val bytes = capturedBody.readBuffer().readByteArray()
+private fun LambdaApplicationResponse.toFunctionUrlResponse(bytes: ByteArray): FunctionUrlResponse {
     val headers = capturedHeaders.entries().associate { (name, values) -> name to values.joinToString(",") }
     val text =
         headers.entries
