@@ -61,6 +61,14 @@ describe("errors", () => {
     expect(callServerTool).not.toHaveBeenCalled();
   });
 
+  it("sends a value thrown that is not an Error as JSON", () => {
+    const { app, callServerTool } = fakeApp();
+    trackErrors(app, context, new EventTarget() as unknown as Window);
+    enableErrorReports(app);
+    record({ code: 42 });
+    expect(callServerTool.mock.calls[0][0].arguments.message).toBe('{"code":42}');
+  });
+
   it("ignores the errors of the browser", () => {
     const { app, callServerTool } = fakeApp();
     trackErrors(app, context, new EventTarget() as unknown as Window);

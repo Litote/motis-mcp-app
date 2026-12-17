@@ -85,8 +85,20 @@ function describe(error: unknown, message?: string): { message: string; stack?: 
   if (error instanceof Error) {
     return { message: `${error.name}: ${error.message}`.slice(0, MAX_MESSAGE_LENGTH), stack: error.stack?.slice(0, MAX_STACK_LENGTH) };
   }
-  const text = error === undefined || error === null ? message : typeof error === "string" ? error : String(error);
+  const text = textOf(error, message);
   return text ? { message: text.slice(0, MAX_MESSAGE_LENGTH) } : undefined;
+}
+
+/** The text of a value thrown that is not an Error: a string, else its JSON (an object, a number), else [message]. */
+function textOf(value: unknown, message?: string): string | undefined {
+  if (value === undefined || value === null) return message;
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value) ?? message;
+  } catch {
+    // a cycle: its type at least
+    return Object.prototype.toString.call(value);
+  }
 }
 
 /** For the tests: the state of a new page. */

@@ -44,6 +44,14 @@ describe("errorReport", () => {
     expect(send.mock.calls.map((call) => call[0].message)).toEqual(["RangeError: bad index", "aborted"]);
   });
 
+  it("sends a value thrown that is not an Error as JSON", () => {
+    reportError({ code: 42 });
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    reportError(cyclic);
+    expect(send.mock.calls.map((call) => call[0].message)).toEqual(['{"code":42}', "[object Object]"]);
+  });
+
   it("ignores the errors of the browser", () => {
     reportError(null, "Script error.");
     reportError(new Error("ResizeObserver loop limit exceeded"));
