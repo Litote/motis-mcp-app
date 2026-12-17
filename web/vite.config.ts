@@ -67,9 +67,12 @@ export function meLinks(profiles: string | undefined): string[] {
     .map((url) => `<link rel="me" href="${escapeAttribute(url)}" />`);
 }
 
-/** robots.txt: everything may be crawled; with the public URL of the instance, its sitemap. */
+/**
+ * robots.txt: everything may be crawled but the MCP endpoint (/mcp, /mcp/<host>: a GET is refused there, 405), its Glama
+ * claim (/mcp/.well-known/) still allowed; with the public URL of the instance, its sitemap.
+ */
 export function robotsTxt(siteUrl: string | undefined): string {
-  return `User-agent: *\nAllow: /\n${siteUrl ? `\nSitemap: ${siteUrl}/sitemap.xml\n` : ""}`;
+  return `User-agent: *\nAllow: /\nDisallow: /mcp\nAllow: /mcp/.well-known/\n${siteUrl ? `\nSitemap: ${siteUrl}/sitemap.xml\n` : ""}`;
 }
 
 /**

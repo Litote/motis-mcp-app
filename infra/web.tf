@@ -105,6 +105,22 @@ data "aws_iam_policy_document" "web_bucket" {
       values   = [aws_cloudfront_distribution.app.arn, aws_cloudfront_distribution.sandbox.arn]
     }
   }
+  # A missing file answered 404 rather than 403 (AccessDenied): S3 tells the absence only to who may list the bucket.
+  # The listing itself stays out of reach: the root is index.html (default_root_object) and the query strings
+  # (list-type, prefix) are not forwarded to S3 by the cache policies; keep both if either changes
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.web.arn]
+    principals {
+      type        = "Service"
+      identifiers = ["cloudfront.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "AWS:SourceArn"
+      values   = [aws_cloudfront_distribution.app.arn, aws_cloudfront_distribution.sandbox.arn]
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "web" {

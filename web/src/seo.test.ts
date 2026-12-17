@@ -10,8 +10,8 @@ describe("files for the search engines (vite.config.ts)", () => {
     expect(html).toContain("Source code (AGPL, Litote)");
   });
 
-  it("lets everything be crawled, with the sitemap when the public URL is known", () => {
-    expect(robotsTxt(undefined)).toBe("User-agent: *\nAllow: /\n");
+  it("lets everything be crawled but the MCP endpoint, with the sitemap when the public URL is known", () => {
+    expect(robotsTxt(undefined)).toBe("User-agent: *\nAllow: /\nDisallow: /mcp\nAllow: /mcp/.well-known/\n");
     expect(robotsTxt("https://errance.litote.org")).toContain("Sitemap: https://errance.litote.org/sitemap.xml");
   });
 
