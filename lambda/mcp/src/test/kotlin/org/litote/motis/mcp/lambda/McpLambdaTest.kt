@@ -139,6 +139,21 @@ class McpLambdaTest {
         assertTrue(contents.single().jsonObject.getValue("text").jsonPrimitive.content.contains("VIEW"))
     }
 
+    @Test
+    fun `a response over the capacity of a byte channel (1 MiB) is served whole`() {
+        val view = "<html><head></head><body>${"x".repeat(2_000_000)}</body></html>"
+        val config = MotisMcpConfig(contact = "https://example.org/tests")
+        val lambda =
+            McpLambda(null, null) {
+                createMotisMcpServer(MotisGateway(config.clientConfiguration()), config, AppView(view), ServerStores())
+            }
+        val body = """{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"ui://motis/app.html"}}"""
+        val response = lambdaJson.decodeFromString<FunctionUrlResponse>(lambda.handle(event("POST", body)))
+        assertEquals(200, response.statusCode)
+        val contents = lambdaJson.parseToJsonElement(response.body!!).jsonObject.getValue("result").jsonObject.getValue("contents")
+        assertTrue(contents.jsonArray.single().jsonObject.getValue("text").jsonPrimitive.content.length > 2_000_000)
+    }
+
     private fun viewDomain(path: String): String? =
         rpc("resources/list", path = path).getValue("resources").jsonArray.first().jsonObject
             .getValue("_meta").jsonObject.getValue("ui").jsonObject["domain"]?.jsonPrimitive?.content

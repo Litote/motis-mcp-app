@@ -8,9 +8,7 @@ import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.ApplicationEngineFactory
 import io.ktor.server.engine.BaseApplicationEngine
 import io.ktor.util.pipeline.execute
-import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.io.readByteArray
 import kotlin.io.encoding.Base64
 
 /**
@@ -51,8 +49,8 @@ class LambdaEngine internal constructor(
     }
 }
 
-private suspend fun LambdaApplicationResponse.toFunctionUrlResponse(): FunctionUrlResponse {
-    val bytes = capturedBody.readBuffer().readByteArray()
+private fun LambdaApplicationResponse.toFunctionUrlResponse(): FunctionUrlResponse {
+    val bytes = capturedBody.bytes()
     val headers = capturedHeaders.entries().associate { (name, values) -> name to values.joinToString(",") }
     val text =
         headers.entries

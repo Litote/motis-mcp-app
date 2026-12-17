@@ -11,6 +11,8 @@ await build({
   plugins: [viteSingleFile()],
   build: {
     outDir: "../dist",
+    // Not minified: the Claude directory review must read the code of the page (no "scrambled" code), under 2 MB.
+    minify: false,
     emptyOutDir: true,
     rollupOptions: { input: "src/app.html" },
   },
