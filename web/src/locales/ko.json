@@ -293,5 +293,9 @@
   "botHelp.example.towards": "",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "도움말",
-  "botHelp.example.sentences": "서울역 출발\n서울에서 부산까지 내일 8시"
+  "botHelp.example.sentences": "서울역 출발\n서울에서 부산까지 내일 8시",
+  "crash.title": "오류가 발생했습니다",
+  "crash.chat": "앱에서 예기치 않은 오류가 발생했습니다. 계속하려면 페이지를 새로고침하세요: 현재 대화는 사라집니다.",
+  "crash.page": "페이지에서 예기치 않은 오류가 발생했습니다: 페이지를 새로고침하여 다시 시도하세요.",
+  "crash.reload": "페이지 새로고침"
 }

@@ -296,5 +296,9 @@
   "botHelp.example.towards": "para",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "ajuda",
-  "botHelp.example.sentences": "Lisboa Oriente linha 1 direção Porto\nde Lisboa para Porto amanhã 8:00"
+  "botHelp.example.sentences": "Lisboa Oriente linha 1 direção Porto\nde Lisboa para Porto amanhã 8:00",
+  "crash.title": "Ocorreu um erro",
+  "crash.chat": "A aplicação encontrou um erro inesperado. Recarregue a página para continuar: a conversa atual será perdida.",
+  "crash.page": "A página encontrou um erro inesperado: recarregue a página para tentar novamente.",
+  "crash.reload": "Recarregar a página"
 }

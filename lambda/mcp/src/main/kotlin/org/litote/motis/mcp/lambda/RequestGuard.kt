@@ -11,6 +11,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import org.litote.motis.mcp.tools.REPORT_ERROR_TOOL
 import java.net.InetAddress
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -41,6 +42,12 @@ private const val WINDOW_MILLIS: Long = 60_000L
 /** Problem reports an hour of a client on one Lambda instance: a bound of the reports one user can send. */
 internal const val REPORTS_PER_HOUR: Int = 5
 
+/**
+ * Error reports an hour of a client on one Lambda instance, sent by the views without the user: apart from the problem
+ * reports, so that the errors do not use those of the user.
+ */
+internal const val ERROR_REPORTS_PER_HOUR: Int = 10
+
 private const val REPORT_WINDOW_MILLIS: Long = 3_600_000L
 
 /** Clients tracked in a window: beyond, new clients are not limited (bounded memory). */
@@ -55,7 +62,8 @@ private const val CONTENT_TYPE_HEADER: String = "content-type"
  * - with a [toolCallsPerMinute] limit, the tool calls of a client above it are answered by a tool error, so that the
  *   assistant can tell the user to retry. The images (`/img`, a tool call each) count as tool calls, answered by a 429
  *   above the limit. The other requests (initialize, tools/list…) are not limited.
- * - the problem reports (`report_problem`) of a client above [reportsPerHour] are answered by a tool error.
+ * - the problem reports (`report_problem`) of a client above [reportsPerHour], and its error reports (`report_error`)
+ *   above [errorReportsPerHour], are answered by a tool error.
  *
  * The counters are in memory, per Lambda instance: as the requests of a client are spread over the instances, the
  * effective limit is between 1 and [the reserved concurrency] times [toolCallsPerMinute], and a cold start resets them.
@@ -67,8 +75,12 @@ internal class RequestGuard(
     private val toolCallsPerMinute: Int,
     private val clock: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = { message -> logger.warn { message } },
-    private val reportsPerHour: Int = REPORTS_PER_HOUR,
+    reportsPerHour: Int = REPORTS_PER_HOUR,
+    errorReportsPerHour: Int = ERROR_REPORTS_PER_HOUR,
 ) {
+    /** The reports an hour of a client, by tool. */
+    private val reportLimits: Map<String, Int> = mapOf(REPORT_PROBLEM_TOOL to reportsPerHour, REPORT_ERROR_TOOL to errorReportsPerHour)
+
     private val secret: ByteArray? = originSecret?.takeIf { it.isNotEmpty() }?.encodeToByteArray()
 
     // pseudonyms stable across the instances when the secret is set
@@ -78,6 +90,8 @@ internal class RequestGuard(
     private val toolCalls: HashMap<String, Int> = HashMap()
 
     private var reportWindow: Long = -1L
+
+    /** The reports of the hour, by tool and client. */
     private val reports: HashMap<String, Int> = HashMap()
 
     private var originRejected: Int = 0
@@ -141,15 +155,17 @@ internal class RequestGuard(
     }
 
     private fun limitReports(event: FunctionUrlEvent): FunctionUrlResponse? {
-        val request = toolCall(event)?.takeIf { it.toolName() == REPORT_PROBLEM_TOOL } ?: return null
-        val client = clientKey(event) ?: return null
+        val request = toolCall(event) ?: return null
+        val tool = request.toolName() ?: return null
+        val limit = reportLimits[tool] ?: return null
+        val client = clientKey(event)?.let { "$tool $it" } ?: return null
         val current = clock() / REPORT_WINDOW_MILLIS
         if (current != reportWindow) {
             reportWindow = current
             reports.clear()
         }
         if (client !in reports && reports.size >= MAX_CLIENTS) return null
-        if (reports.merge(client, 1, Int::plus)!! <= reportsPerHour) return null
+        if (reports.merge(client, 1, Int::plus)!! <= limit) return null
         return toolError(request["id"] ?: JsonNull, "Too many reports sent: retry in an hour", retryAfter = null)
     }
 

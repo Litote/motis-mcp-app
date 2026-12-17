@@ -296,5 +296,9 @@
   "botHelp.example.towards": "till",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "hjälp",
-  "botHelp.example.sentences": "Stockholm C linje 1 riktning Uppsala\nfrån Stockholm till Uppsala i morgon 8:00"
+  "botHelp.example.sentences": "Stockholm C linje 1 riktning Uppsala\nfrån Stockholm till Uppsala i morgon 8:00",
+  "crash.title": "Ett fel uppstod",
+  "crash.chat": "Appen stötte på ett oväntat fel. Läs in sidan igen för att fortsätta: den pågående konversationen går förlorad.",
+  "crash.page": "Sidan stötte på ett oväntat fel: läs in sidan igen för att försöka på nytt.",
+  "crash.reload": "Läs in sidan igen"
 }

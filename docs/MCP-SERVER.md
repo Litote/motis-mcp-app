@@ -152,6 +152,7 @@ MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-m
 | `MOTIS_APP_VERSION`      | version of the build                             | version announced by the server (`serverInfo`, User-Agent); set by Terraform on the Lambda. Not the image tag of compose.yaml (`MOTIS_MCP_APP_VERSION`) |
 | `MOTIS_APP_WEBSITE_URL`  | `https://github.com/Litote/motis-mcp-app`        | website of the instance shown by the clients (`serverInfo`) |
 | `MOTIS_LOG_LEVEL`        | `NONE`                                           | Ktor client logs (`INFO`, `HEADERS`, `ALL`…) |
+| `MOTIS_ERROR_REPORTS`    | none                                             | `log`: the unexpected errors of the server, of the views and of the web chat also logged as reports (`ERROR_REPORT`, one JSON line each), as the problems reported by the users |
 | `MOTIS_TILE_URL`         | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | raster tiles of the maps                     |
 | `MOTIS_TILE_ATTRIBUTION` | OpenStreetMap contributors                       | attribution of the tiles (HTML)              |
 | `MOTIS_VECTOR_TILE_URL`  | none                                             | vector tiles of the Protomaps basemap, replacing the raster tiles (see below) |
@@ -178,6 +179,15 @@ JSON line at the WARN level, without the image); on AWS, it is written to an S3 
 [AWS deployment](AWS-DEPLOYMENT.md#storage-of-the-function)). Each report also
 logs a `PROBLEM_REPORT` line without its content, for an alarm. At most 30 reports an hour are kept by a process, and on
 AWS 5 an hour by client (`RequestGuard`).
+
+The unexpected errors are reported the same way, without the user: the exceptions logged as errors by the server
+(`server-error`, `bot-error`, `feeds-error`), and the errors of the scripts of the views, of the web chat and of the
+pages /v (exceptions not caught, promises rejected without handler), sent to the tool `report_error`, reserved to the
+views too (`<view>-error`, `web-error`, `viewer-error`: the error, its stack, the view and its last tool without its
+arguments, the language, the host, the browser). The same error is kept once an hour, 20 errors an hour at most by a
+process (3 a page, and on AWS 10 an hour by client); each logs an `ERROR_REPORT` line, counted by the same alarm. On
+AWS they are written under `errors/` in the bucket, deleted after 14 days; a self-hosted server only logs the error,
+unless `MOTIS_ERROR_REPORTS=log`.
 
 When MOTIS has no real time for the SNCF trains (feed `fr-horaires-sncf` of Transitous, or regional feeds of TER such
 as ZOU !), the departures take their

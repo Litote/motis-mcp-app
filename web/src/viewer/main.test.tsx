@@ -14,6 +14,15 @@ vi.mock("./Viewer", () => ({ EMBED_HELP: "embed", BOT_HELP: "bot", Viewer: () =>
 vi.mock("./EmbedHelp", () => ({ EmbedHelp: () => "embed help" }));
 vi.mock("./BotHelp", () => ({ BotHelp: () => "bot help" }));
 
+/** The page rendered, within the fallback of a rendering failing. */
+function page(): { type: () => string } {
+  const boundary = mocks.render.mock.calls[0][0] as { type: { name: string }; props: { page: string; children: { type: () => string } } };
+  // by its name: the modules are loaded again for each page (vi.resetModules)
+  expect(boundary.type.name).toBe("CrashBoundary");
+  expect(boundary.props.page).toBe("viewer");
+  return boundary.props.children;
+}
+
 async function start(url: string) {
   vi.resetModules();
   document.body.innerHTML = '<div id="root"></div>';
@@ -50,15 +59,13 @@ describe("viewer entry", () => {
     mocks.showLanguage.mockResolvedValue(true);
     await start("/v/embed?lang=fr");
 
-    const element = mocks.render.mock.calls[0][0] as { type: () => string };
-    expect(element.type()).toBe("embed help");
+    expect(page().type()).toBe("embed help");
   });
 
   it("shows the page telling how to ask the Mastodon bot at /v/bot", async () => {
     mocks.showLanguage.mockResolvedValue(true);
     await start("/v/bot?lang=fr");
 
-    const element = mocks.render.mock.calls[0][0] as { type: () => string };
-    expect(element.type()).toBe("bot help");
+    expect(page().type()).toBe("bot help");
   });
 });

@@ -4,6 +4,8 @@ import "../zod-config";
 import type { ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { applyLanguage, loadLanguage, showLanguage } from "../i18n";
+import { CrashBoundary } from "../CrashBoundary";
+import { reportRenderError, trackErrors } from "../errorReport";
 import { applyTheme, showTheme } from "../theme";
 import { BOT_HELP, EMBED_HELP, Viewer } from "./Viewer";
 import { BotHelp } from "./BotHelp";
@@ -16,6 +18,9 @@ import viewerStyles from "./viewer.css?inline";
 const style = document.createElement("style");
 style.textContent = styles + viewerStyles;
 document.head.append(style);
+
+// the unexpected errors sent to the server, from the start
+trackErrors("viewer");
 
 const params = new URLSearchParams(window.location.search);
 applyLanguage();
@@ -32,4 +37,9 @@ const HELP_PAGES = new Map<string | undefined, ComponentType>([
   [BOT_HELP, BotHelp],
 ]);
 const Page = HELP_PAGES.get(viewName(window.location)) ?? Viewer;
-createRoot(document.getElementById("root")!).render(<Page />);
+// an error of the rendering: reported, and a message rather than a blank page
+createRoot(document.getElementById("root")!, { onCaughtError: reportRenderError, onUncaughtError: reportRenderError }).render(
+  <CrashBoundary page="viewer">
+    <Page />
+  </CrashBoundary>,
+);

@@ -52,6 +52,7 @@ class MotisMcpServerTest {
                 setOf(
                     "search_places", "server_info", "explore_area", "route_details", "reachability",
                     "departures", "trip_details", "plan_journey", "rentals", "data_sources", "report_problem",
+                    "report_error",
                 ),
                 tools.keys,
             )
@@ -62,7 +63,7 @@ class MotisMcpServerTest {
             assertEquals(listOf(TEST_APP_VIEW.uri), client.listResources().resources.map { it.uri })
             assertEquals(TEST_APP_VIEW.uri, tools.getValue("departures").meta?.get("ui/resourceUri")?.jsonPrimitive?.content)
             assertNull(tools.getValue("search_places").meta?.get("ui"))
-            assertTrue(tools.values.filter { it.name != "report_problem" }.all { it.annotations?.readOnlyHint == true })
+            assertTrue(tools.values.filter { it.name !in setOf("report_problem", "report_error") }.all { it.annotations?.readOnlyHint == true })
         }
     }
 
@@ -75,7 +76,7 @@ class MotisMcpServerTest {
                 assertTrue(tool.description.orEmpty().startsWith("Use this "), "description of ${tool.name}")
                 val annotations = assertNotNull(tool.annotations)
                 // the reports are written, once each, on this server only
-                val expected = if (tool.name == "report_problem") listOf(false, false, false, false) else listOf(true, false, true, true)
+                val expected = if (tool.name in setOf("report_problem", "report_error")) listOf(false, false, false, false) else listOf(true, false, true, true)
                 assertEquals(expected, with(annotations) { listOf(readOnlyHint, destructiveHint, idempotentHint, openWorldHint) })
                 assertNotNull(tool.outputSchema?.properties, "outputSchema of ${tool.name}")
                 listOf("openai/toolInvocation/invoking", "openai/toolInvocation/invoked").forEach { key ->

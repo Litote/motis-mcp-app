@@ -296,5 +296,9 @@
   "botHelp.example.towards": "verso",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "aiuto",
-  "botHelp.example.sentences": "Milano Centrale linea 2 direzione Torino\nda Milano a Torino domani 8:00"
+  "botHelp.example.sentences": "Milano Centrale linea 2 direzione Torino\nda Milano a Torino domani 8:00",
+  "crash.title": "Si è verificato un errore",
+  "crash.chat": "L’applicazione ha riscontrato un errore imprevisto. Ricarica la pagina per continuare: la conversazione in corso andrà persa.",
+  "crash.page": "La pagina ha riscontrato un errore imprevisto: ricaricala per riprovare.",
+  "crash.reload": "Ricarica la pagina"
 }

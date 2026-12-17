@@ -69,6 +69,8 @@ resource "aws_lambda_function" "feeds" {
       MOTIS_APP_CONTACT       = var.motis_app_contact
       MOTIS_APP_VERSION       = local.app_version
       MOTIS_SNCF_TRAINS_TABLE = aws_dynamodb_table.sncf_trains.name
+      # its unexpected errors (reports.tf)
+      MOTIS_REPORTS_BUCKET = aws_s3_bucket.reports.id
       # AWS_REGION is set by Lambda
     }
   }
@@ -78,7 +80,7 @@ resource "aws_lambda_function" "feeds" {
     ignore_changes = [environment[0].variables["MOTIS_APP_LOG_LEVEL"]]
   }
 
-  depends_on = [aws_cloudwatch_log_group.feeds, aws_iam_role_policy.feeds]
+  depends_on = [aws_cloudwatch_log_group.feeds, aws_iam_role_policy.feeds, aws_iam_role_policy.feeds_errors_write]
 }
 
 # ─── Schedules ────────────────────────────────────────────────────────────────

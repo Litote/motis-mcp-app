@@ -302,5 +302,9 @@
   "botHelp.example.towards": "do",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "pomoc",
-  "botHelp.example.sentences": "Kraków Główny linia 1 kierunek Warszawa\nKraków → Warszawa jutro 8:00"
+  "botHelp.example.sentences": "Kraków Główny linia 1 kierunek Warszawa\nKraków → Warszawa jutro 8:00",
+  "crash.title": "Wystąpił błąd",
+  "crash.chat": "W aplikacji wystąpił nieoczekiwany błąd. Odśwież stronę, aby kontynuować: bieżąca rozmowa zostanie utracona.",
+  "crash.page": "Na stronie wystąpił nieoczekiwany błąd: odśwież stronę, aby spróbować ponownie.",
+  "crash.reload": "Odśwież stronę"
 }

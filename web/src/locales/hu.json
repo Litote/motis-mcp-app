@@ -296,5 +296,9 @@
   "botHelp.example.towards": "",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "segítség",
-  "botHelp.example.sentences": "Budapest-Nyugati vonal 1 irány Debrecen\nBudapest → Debrecen holnap 8:00"
+  "botHelp.example.sentences": "Budapest-Nyugati vonal 1 irány Debrecen\nBudapest → Debrecen holnap 8:00",
+  "crash.title": "Hiba történt",
+  "crash.chat": "Az alkalmazásban váratlan hiba történt. A folytatáshoz töltse be újra az oldalt: a jelenlegi beszélgetés elvész.",
+  "crash.page": "Az oldalon váratlan hiba történt: töltse be újra az oldalt, és próbálja újra.",
+  "crash.reload": "Oldal újratöltése"
 }

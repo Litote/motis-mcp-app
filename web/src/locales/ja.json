@@ -293,5 +293,9 @@
   "botHelp.example.towards": "",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "ヘルプ",
-  "botHelp.example.sentences": "京都の発車\n東京から大阪まで明日8時30分"
+  "botHelp.example.sentences": "京都の発車\n東京から大阪まで明日8時30分",
+  "crash.title": "エラーが発生しました",
+  "crash.chat": "アプリで予期しないエラーが発生しました。続けるにはページを再読み込みしてください：現在の会話は失われます。",
+  "crash.page": "ページで予期しないエラーが発生しました：ページを再読み込みしてもう一度お試しください。",
+  "crash.reload": "ページを再読み込み"
 }

@@ -9,6 +9,7 @@ import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.apps.addAppResources
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.tools.addAreaTools
+import org.litote.motis.mcp.tools.addErrorReportTool
 import org.litote.motis.mcp.tools.addPlaceTools
 import org.litote.motis.mcp.tools.addRentalTools
 import org.litote.motis.mcp.tools.addReportTools
@@ -99,4 +100,5 @@ fun createMotisMcpServer(
         addRentalTools(gateway, view)
         addSourceTools(gateway, config)
         addReportTools(stores.problemReports, config.baseUrl)
+        addErrorReportTool()
     }

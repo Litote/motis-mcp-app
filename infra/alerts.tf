@@ -12,19 +12,23 @@
 #     (logged once per pause and per instance): the load sent to it is too high. Also a metric of its own, UpstreamPaused,
 #     shown by the dashboard
 #   alarms of their own:
-#   - problem report: a problem reported from a view or the web chat (ProblemReports.kt), to read in the bucket of
-#     reports.tf; not an abuse, a functional error, apart from the abuse alarm
+#   - problem report: a problem reported from a view or the web chat (ProblemReports.kt), or an unexpected error of the
+#     server, of the bots or of the views (ErrorReports.kt), to read in the bucket of reports.tf; not an abuse, a
+#     functional error, apart from the abuse alarm
 #   - upstream error: requests to MOTIS (Transitous) failed (429, 502, 503, 504, no response), from 5 in 5 minutes: a
 #     server down or overloaded, one failure now and then is not worth an e-mail
 
 locals {
   alarm_namespace = var.name
   marker_alarms = {
+    # the problems reported by the users, and the unexpected errors (ErrorReports.kt): one alarm, within the free tier
+    # of CloudWatch (10 metrics), the source of a report telling them apart (<view>-error, web-error, server-error…)
     problem-report = {
       marker      = "PROBLEM_REPORT"
+      pattern     = "?PROBLEM_REPORT ?ERROR_REPORT"
       metric      = "ProblemReports"
       threshold   = 1
-      description = "Problems reported from the views or the web chat: see the bucket ${aws_s3_bucket.reports.id} (reports/<date>/), and the logs of ${aws_cloudwatch_log_group.lambda.name}."
+      description = "Problems reported from the views or the web chat, or unexpected errors (source ending with -error): see the bucket ${aws_s3_bucket.reports.id} (reports/<date>/), and the logs of ${aws_cloudwatch_log_group.lambda.name} (and of the bots)."
     }
     upstream-error = {
       marker      = "UPSTREAM_ERROR"
@@ -54,7 +58,7 @@ resource "aws_cloudwatch_log_metric_filter" "marker" {
   for_each       = local.marker_alarms
   name           = "${var.name}-${each.key}"
   log_group_name = aws_cloudwatch_log_group.lambda.name
-  pattern        = "\"${each.value.marker}\""
+  pattern        = lookup(each.value, "pattern", "\"${each.value.marker}\"")
 
   metric_transformation {
     name      = each.value.metric

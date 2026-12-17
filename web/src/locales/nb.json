@@ -296,5 +296,9 @@
   "botHelp.example.towards": "til",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "hjelp",
-  "botHelp.example.sentences": "Oslo S linje 5 retning Bergen\nfra Oslo til Bergen i morgen 8:00"
+  "botHelp.example.sentences": "Oslo S linje 5 retning Bergen\nfra Oslo til Bergen i morgen 8:00",
+  "crash.title": "Det oppstod en feil",
+  "crash.chat": "Programmet støtte på en uventet feil. Last inn siden på nytt for å fortsette: den pågående samtalen går tapt.",
+  "crash.page": "Siden støtte på en uventet feil: last inn siden på nytt for å prøve igjen.",
+  "crash.reload": "Last inn siden på nytt"
 }

@@ -296,5 +296,9 @@
   "botHelp.example.towards": "",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "yardım",
-  "botHelp.example.sentences": "Ankara hat 1 yönü İstanbul\nAnkara → İstanbul yarın 8:00"
+  "botHelp.example.sentences": "Ankara hat 1 yönü İstanbul\nAnkara → İstanbul yarın 8:00",
+  "crash.title": "Bir hata oluştu",
+  "crash.chat": "Uygulama beklenmeyen bir hatayla karşılaştı. Devam etmek için sayfayı yeniden yükleyin: geçerli sohbet kaybolacak.",
+  "crash.page": "Sayfa beklenmeyen bir hatayla karşılaştı: tekrar denemek için sayfayı yeniden yükleyin.",
+  "crash.reload": "Sayfayı yeniden yükle"
 }

@@ -296,5 +296,9 @@
   "botHelp.example.towards": "hacia",
   "botHelp.example.textCommand": "/text",
   "botHelp.example.help": "ayuda",
-  "botHelp.example.sentences": "Madrid Atocha línea C3 dirección Toledo\nde Madrid a Toledo mañana 8:00"
+  "botHelp.example.sentences": "Madrid Atocha línea C3 dirección Toledo\nde Madrid a Toledo mañana 8:00",
+  "crash.title": "Se ha producido un error",
+  "crash.chat": "La aplicación ha encontrado un error inesperado. Vuelve a cargar la página para continuar: se perderá la conversación actual.",
+  "crash.page": "La página ha encontrado un error inesperado: vuelve a cargarla para intentarlo de nuevo.",
+  "crash.reload": "Volver a cargar la página"
 }

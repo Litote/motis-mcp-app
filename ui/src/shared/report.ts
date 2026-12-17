@@ -16,7 +16,8 @@ export const REPORT_TOOL = "report_problem";
 export interface ReportContext {
   view: string;
   tool?: string;
-  args: Record<string, unknown>;
+  /** The arguments of the tool: left out of the errors sent without the user (errors.ts). */
+  args?: Record<string, unknown>;
   host?: string;
   displayMode?: string;
 }
@@ -32,7 +33,7 @@ export function reportContextText(context: ReportContext): string {
   return [
     `view: ${context.view}`,
     context.tool && `tool: ${context.tool}`,
-    `arguments: ${JSON.stringify(context.args)}`,
+    context.args && `arguments: ${JSON.stringify(context.args)}`,
     `language: ${language()}`,
     hostLocaleTag() && `locale: ${hostLocaleTag()}`,
     context.host && `host: ${context.host}`,
