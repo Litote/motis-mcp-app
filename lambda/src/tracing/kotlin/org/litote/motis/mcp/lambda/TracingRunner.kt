@@ -85,6 +85,9 @@ fun main() {
     listOf("ui://motis/app.html", "ui://motis/0123456789ab/app.html", "ui://motis/explorer.html", "ui://motis/0123456789ab/departures.html").forEach { uri ->
         request("resources/read", buildJsonObject { put("uri", uri) })
     }
+    // JSON-RPC errors: unknown resource, unknown method
+    request("resources/read", buildJsonObject { put("uri", "ui://motis/unknown.html") })
+    request("prompts/list")
 
     callTool("server_info")
     callTool("search_places", "text" to PLACE)

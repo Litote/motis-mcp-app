@@ -70,6 +70,11 @@ invoke '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.tools | map(.name) | index("plan_journey"))'
 invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://motis/explorer.html"}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.contents[0].text | contains("<html"))'
+# the templates of the former URIs of the view, and a JSON-RPC error (unknown resource): serialized in the native image
+invoke '{"jsonrpc":"2.0","id":3,"method":"resources/templates/list","params":{}}' |
+  jq -e '.statusCode == 200 and (.body | fromjson | .result.resourceTemplates | length == 2)'
+invoke '{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"ui://motis/unknown.html"}}' |
+  jq -e '.body | fromjson | .error.code == -32002'
 
 # image of a departures board (GET /img/departures.png): the tool called in the process, the SVG rasterized by resvg
 # (FFM downcalls of the native image), a PNG of 1200×630
