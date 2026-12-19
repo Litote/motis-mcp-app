@@ -242,8 +242,8 @@ variable "mastodon_bot_self_service_max" {
   default     = 50
 
   validation {
-    condition     = var.mastodon_bot_self_service_max >= 1
-    error_message = "At least one bot in self-service."
+    condition     = var.mastodon_bot_self_service_max >= 1 && floor(var.mastodon_bot_self_service_max) == var.mastodon_bot_self_service_max
+    error_message = "A whole number of bots in self-service, at least one."
   }
 }
 

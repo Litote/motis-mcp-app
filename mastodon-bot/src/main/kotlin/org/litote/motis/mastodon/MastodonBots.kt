@@ -122,6 +122,11 @@ class MastodonBots(
         }
     }
 
+    /** Reads the configurations of the bots now, whatever [READ_INTERVAL]: after a bot installed, or installed again. */
+    suspend fun reload() {
+        loading.withLock { read() }
+    }
+
     /**
      * Reads the configurations of the bots again ([read]), then answers the mentions of every bot that no push
      * answered, a bot failing not stopping the others. When the configurations cannot be read, the bots already loaded

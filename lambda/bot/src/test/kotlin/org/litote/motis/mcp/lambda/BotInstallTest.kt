@@ -11,14 +11,18 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import org.litote.motis.mastodon.BotConfig
 import org.litote.motis.mastodon.BotConfigs
+import org.litote.motis.mastodon.BotStore
 import org.litote.motis.mastodon.InMemoryBotStore
 import org.litote.motis.mastodon.InMemoryInstallStore
 import org.litote.motis.mastodon.MastodonBots
 import org.litote.motis.mastodon.SelfService
 import java.net.InetAddress
+import java.net.UnknownHostException
+import java.time.Duration
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -146,5 +150,38 @@ class BotInstallTest {
         assertEquals(3, settings.selfService?.maxBots)
         assertEquals("s", settings.originSecret)
         assertNull(BotSettings.of(base + ("MOTIS_ORIGIN_SECRET" to " ")).originSecret)
+    }
+
+    @Test
+    fun `the client of the rate limit is the IPv4 address, or the IPv6 network`() {
+        assertEquals("198.51.100.10", BotInstall.client("198.51.100.10"))
+        assertEquals("20010db800000001::/64", BotInstall.client("[2001:db8:0:1::5]"))
+        assertEquals(BotInstall.client("2001:db8:0:1:ffff::9"), BotInstall.client("[2001:db8:0:1::5]"))
+        assertEquals("unknown", BotInstall.client(null))
+    }
+
+    @Test
+    fun `an installation is refused as failed when its rate limit cannot be counted`() =
+        runBlocking {
+            val down =
+                object : BotStore by InMemoryBotStore() {
+                    override suspend fun increment(key: String, ttl: Duration, delta: Long): Long = error("DynamoDB down")
+                }
+            val response = BotInstall(service, "s3cret", down).handle(event("POST", "/bot/install", body = "server=piaille.fr"))!!
+            assertEquals("failed", response.location().parameters["error"])
+        }
+
+    @Test
+    fun `the Mastodon servers are called on public addresses only, at each connection`() {
+        assertEquals(listOf(InetAddress.getByName("203.0.113.7")), PublicDns.lookup("203.0.113.7"))
+        assertFailsWith<UnknownHostException> { PublicDns.lookup("127.0.0.1") }
+        assertFailsWith<UnknownHostException> { PublicDns.lookup("10.1.2.3") }
+    }
+
+    @Test
+    fun `a most of bots that is not a whole number is the default`() {
+        val base = mapOf("MOTIS_BOT_TABLE" to "bots", "MOTIS_BOT_SELF_SERVICE" to "true")
+        assertEquals(BotSettings.SELF_SERVICE_MAX, BotSettings.of(base + ("MOTIS_BOT_SELF_SERVICE_MAX" to "2.5")).selfService?.maxBots)
+        assertEquals(BotSettings.SELF_SERVICE_MAX, BotSettings.of(base + ("MOTIS_BOT_SELF_SERVICE_MAX" to "0")).selfService?.maxBots)
     }
 }

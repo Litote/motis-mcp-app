@@ -32,9 +32,14 @@ class SelfServiceTest {
         var bot: Boolean = true
         var accountId: String = "42"
         var tokenStatus: HttpStatusCode = HttpStatusCode.OK
+        var credentialsStatus: HttpStatusCode = HttpStatusCode.OK
+        var operatorStatus: HttpStatusCode = HttpStatusCode.OK
+        var instance: String? = null
         val apps: MutableList<Parameters> = mutableListOf()
         val tokens: MutableList<Parameters> = mutableListOf()
         val revoked: MutableList<String> = mutableListOf()
+        val revokedBy: MutableList<String> = mutableListOf()
+        val unsubscribed: MutableList<String> = mutableListOf()
         val requests: MutableList<HttpRequestData> = mutableListOf()
         private var issued: Int = 0
 
@@ -50,10 +55,14 @@ class SelfServiceTest {
                     requests += request
                     if (request.url.host != "piaille.fr") return@MockEngine json("{}", HttpStatusCode.NotFound)
                     when (request.url.encodedPath) {
-                        "/api/v2/instance" -> json("""{"domain":"piaille.fr","version":"$version"}""")
+                        "/api/v2/instance" -> json(instance ?: """{"domain":"piaille.fr","version":"$version"}""")
                         "/api/v1/apps" -> {
                             apps += form(request)
-                            json("""{"id":"1","name":"Errance","client_id":"cid","client_secret":"csecret"}""")
+                            json("""{"id":"1","name":"Errance","client_id":"cid${apps.size}","client_secret":"csecret${apps.size}"}""")
+                        }
+                        "/api/v1/push/subscription" -> {
+                            unsubscribed += request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ").orEmpty()
+                            json("{}")
                         }
                         "/oauth/token" -> {
                             tokens += form(request)
@@ -61,12 +70,17 @@ class SelfServiceTest {
                         }
                         "/oauth/revoke" -> {
                             revoked += form(request)["token"].orEmpty()
+                            revokedBy += form(request)["client_id"].orEmpty()
                             json("{}")
                         }
                         "/api/v1/accounts/verify_credentials" -> {
                             val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
                             // the token of the bot of the operator
-                            if (token == "operator") json("""{"id":"7","username":"errance","bot":true}""") else json("""{"id":"$accountId","username":"transports","bot":$bot}""")
+                            if (token == "operator") {
+                                json("""{"id":"7","username":"errance","bot":true}""", operatorStatus)
+                            } else {
+                                json("""{"id":"$accountId","username":"transports","bot":$bot}""", credentialsStatus)
+                            }
                         }
                         else -> json("{}", HttpStatusCode.NotFound)
                     }
@@ -78,6 +92,9 @@ class SelfServiceTest {
     private val written: MutableMap<String, BotConfig> = mutableMapOf()
     private val manual: MutableList<BotConfig> = mutableListOf()
     private val enrolled: MutableList<String> = mutableListOf()
+    private val reloaded: MutableList<String> = mutableListOf()
+    private var writeFails: Boolean = false
+    private val store: InMemoryInstallStore = InMemoryInstallStore()
 
     private fun config(id: String, server: String, token: String, endpoint: String, account: String? = null): BotConfig =
         BotConfig(id, server, token, "private", "p256dh", "auth", "serverKey", endpoint, account)
@@ -86,8 +103,11 @@ class SelfServiceTest {
         SelfService(
             http = server.http,
             configs = BotConfigs { manual + written.values },
-            writer = { written[it.id] = it },
-            store = InMemoryInstallStore(),
+            writer = {
+                check(!writeFails) { "SSM down" }
+                written[it.id] = it
+            },
+            store = store,
             publicUrl = "https://errance.example.org",
             maxBots = max,
             resolve = addresses,
@@ -95,6 +115,7 @@ class SelfServiceTest {
                 enrolled += endpoint
                 config(id, host, token, endpoint)
             },
+            installed = { reloaded += it.id },
         )
 
     private fun query(location: String): Parameters = Url(location).parameters
@@ -114,7 +135,7 @@ class SelfServiceTest {
             assertEquals("piaille.fr", url.host)
             assertEquals("/oauth/authorize", url.encodedPath)
             val query = url.parameters
-            assertEquals("cid", query["client_id"])
+            assertEquals("cid1", query["client_id"])
             assertEquals("code", query["response_type"])
             assertEquals("https://errance.example.org/bot/install/callback", query["redirect_uri"])
             assertEquals(SelfService.SCOPES, query["scope"])
@@ -147,7 +168,10 @@ class SelfServiceTest {
             assertEquals("piaille.fr", config.server)
             assertEquals("token1", config.token)
             assertEquals("42", config.account)
+            assertEquals("cid1", config.clientId)
+            assertEquals("csecret1", config.clientSecret)
             assertEquals(listOf("https://bot.example.org/bot/push/${config.id}"), enrolled)
+            assertEquals(listOf(config.id), reloaded)
             assertEquals(emptyList(), server.revoked)
         }
 
@@ -276,5 +300,79 @@ class SelfServiceTest {
             assertNull(store.take("a"))
             store.put("b", "2", java.time.Duration.ZERO)
             assertNull(store.get("b"))
+        }
+
+    @Test
+    fun `a token is revoked when the installation fails after it, its subscription removed once made`() =
+        runBlocking {
+            writeFails = true
+            assertEquals(SelfService.Refusal.FAILED, assertIs<SelfService.Outcome.Refused>(selfService().install()).refusal)
+            assertEquals(listOf("token1"), server.revoked)
+            assertEquals(listOf("token1"), server.unsubscribed)
+
+            writeFails = false
+            server.credentialsStatus = HttpStatusCode.InternalServerError
+            assertEquals(SelfService.Refusal.FAILED, assertIs<SelfService.Outcome.Refused>(selfService().install()).refusal)
+            assertEquals(listOf("token1", "token2"), server.revoked)
+            assertEquals(listOf("token1"), server.unsubscribed)
+            assertEquals(emptyMap(), written)
+        }
+
+    @Test
+    fun `a token is revoked by the application that issued it, and exchanged with the one it was asked for`() =
+        runBlocking {
+            val service = selfService()
+            service.install()
+            // the application of the server registered again (lost), between the two steps of the next installation
+            val state = query(assertIs<SelfService.Outcome.Authorize>(service.start("piaille.fr")).location)["state"]
+            store.take("install#app#piaille.fr")
+            service.start("piaille.fr")
+            assertEquals(2, server.apps.size)
+
+            assertIs<SelfService.Outcome.Installed>(service.finish("code", state, null, "https://bot.example.org/bot/push/"))
+            assertEquals("cid1", server.tokens.last()["client_id"])
+            assertEquals(listOf("token1"), server.revoked)
+            assertEquals(listOf("cid1"), server.revokedBy)
+
+            // installed again with the new application: the previous token revoked by the one that issued it
+            assertIs<SelfService.Outcome.Installed>(service.install())
+            assertEquals("cid2", server.tokens.last()["client_id"])
+            assertEquals("cid2", written.values.single().clientId)
+            assertEquals(listOf("token1", "token2"), server.revoked)
+            assertEquals(listOf("cid1", "cid1"), server.revokedBy)
+        }
+
+    @Test
+    fun `an account already being installed is not installed twice at once`() =
+        runBlocking {
+            store.claim("install#account#piaille.fr#42", java.time.Duration.ofMinutes(1))
+            assertEquals(SelfService.Refusal.FAILED, assertIs<SelfService.Outcome.Refused>(selfService().install()).refusal)
+            assertEquals(listOf("token1"), server.revoked)
+            assertEquals(emptyMap(), written)
+
+            store.release("install#account#piaille.fr#42")
+            store.claim("install#new", java.time.Duration.ofMinutes(1))
+            assertEquals(SelfService.Refusal.FAILED, assertIs<SelfService.Outcome.Refused>(selfService().install()).refusal)
+            store.release("install#new")
+            assertIs<SelfService.Outcome.Installed>(selfService().install())
+            // the locks given back
+            assertTrue(store.claim("install#account#piaille.fr#42", java.time.Duration.ofMinutes(1)))
+            assertTrue(store.claim("install#new", java.time.Duration.ofMinutes(1)))
+        }
+
+    @Test
+    fun `an account is refused when a bot of the operator on its server cannot tell its own`() =
+        runBlocking {
+            manual += config("errance", "piaille.fr", "operator", "https://bot.example.org/bot/push/errance")
+            server.operatorStatus = HttpStatusCode.ServiceUnavailable
+            assertEquals(SelfService.Refusal.FAILED, assertIs<SelfService.Outcome.Refused>(selfService().install()).refusal)
+            assertEquals(listOf("token1"), server.revoked)
+        }
+
+    @Test
+    fun `a response of a server beyond its largest size is not read`() =
+        runBlocking {
+            server.instance = """{"version":"4.4.0","padding":"${"x".repeat(SelfService.MAX_BODY)}"}"""
+            assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(selfService().start("piaille.fr")).refusal)
         }
 }

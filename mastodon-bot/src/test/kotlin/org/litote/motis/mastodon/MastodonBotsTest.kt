@@ -192,4 +192,19 @@ class MastodonBotsTest {
             assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(config("b")))
             assertEquals(Duration.ofMinutes(1), MastodonBots.READ_INTERVAL)
         }
+
+    @Test
+    fun `a reload reads the configurations at once, a bot installed again taken with its new keys`() =
+        runBlocking {
+            val store = Store()
+            val a = config("a")
+            store.configs["a"] = a
+            val bots = bots(store)
+            bots.sweep()
+            val again = config("a")
+            store.configs["a"] = again
+            bots.reload()
+            assertEquals(2, store.reads)
+            assertEquals(again, bots.bots.getValue("a").config)
+        }
 }

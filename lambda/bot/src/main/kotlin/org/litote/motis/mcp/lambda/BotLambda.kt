@@ -24,6 +24,9 @@ import org.litote.motis.mastodon.SelfService
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import okhttp3.Dns
+import java.net.InetAddress
+import java.net.UnknownHostException
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import java.time.ZoneId
@@ -104,7 +107,7 @@ internal class BotSettings(
                 options = BotOptions.of(env),
                 selfService =
                     if (env["MOTIS_BOT_SELF_SERVICE"]?.trim() == "true") {
-                        SelfServiceSettings(env["MOTIS_BOT_SELF_SERVICE_MAX"]?.trim()?.takeIf { it.isNotEmpty() }?.toInt() ?: SELF_SERVICE_MAX)
+                        SelfServiceSettings(env["MOTIS_BOT_SELF_SERVICE_MAX"]?.trim()?.toIntOrNull()?.takeIf { it >= 1 } ?: SELF_SERVICE_MAX)
                     } else {
                         null
                     },
@@ -144,8 +147,10 @@ fun createBotLambda(): BotLambda {
             }
             val http =
                 HttpClient(OkHttp) {
-                    // a Mastodon server cannot send the function elsewhere (SelfService.publicHost)
+                    // a Mastodon server cannot send the function elsewhere, nor its name resolve to a private address
+                    // at any connection (SelfService.publicHost)
                     followRedirects = false
+                    engine { config { dns(PublicDns) } }
                     install(HttpTimeout) {
                         requestTimeoutMillis = 10_000
                         connectTimeoutMillis = 5_000
@@ -153,10 +158,31 @@ fun createBotLambda(): BotLambda {
                 }
             logger.info { "Bot installation in self-service enabled, ${selfService.maxBots} bots at most" }
             BotInstall(
-                SelfService(http, configs, SsmBotConfigWriter(ssm, settings.parameterPrefix), store, publicUrl, selfService.maxBots, config.identity.title),
+                SelfService(
+                    http,
+                    configs,
+                    SsmBotConfigWriter(ssm, settings.parameterPrefix),
+                    store,
+                    publicUrl,
+                    selfService.maxBots,
+                    config.identity.title,
+                    installed = { bots.reload() },
+                ),
                 secret,
                 store,
             )
         }
     return BotLambda(bots, install)
+}
+
+/**
+ * The resolver of the calls to the Mastodon servers of the installation in self-service: the addresses of a host, all
+ * public ([SelfService.public]), checked at each connection, otherwise none.
+ */
+internal object PublicDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> {
+        val addresses = Dns.SYSTEM.lookup(hostname)
+        if (!addresses.all(SelfService::public)) throw UnknownHostException("$hostname: not a public address")
+        return addresses
+    }
 }

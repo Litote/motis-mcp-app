@@ -4,10 +4,16 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.parseQueryString
 import org.litote.motis.mastodon.BotStore
 import org.litote.motis.mastodon.SelfService
+import io.github.oshai.kotlinlogging.KLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import java.net.InetAddress
 import java.security.MessageDigest
 import java.time.Clock
 import java.time.Duration
 import java.util.Base64
+
+private val logger: KLogger by lazy { KotlinLogging.logger {} }
 
 /** Custom origin header of the CloudFront distribution (infra/web.tf), also sent to the bot function. */
 internal const val BOT_ORIGIN_SECRET_HEADER: String = "x-origin-verify"
@@ -55,11 +61,18 @@ class BotInstall(
     }
 
     private suspend fun start(event: FunctionUrlEvent): FunctionUrlResponse {
-        val client = event.header(BOT_VIEWER_ADDRESS_HEADER)?.substringBeforeLast(':')?.removeSurrounding("[", "]") ?: event.requestContext.http.sourceIp
+        val client = client(event.header(BOT_VIEWER_ADDRESS_HEADER)?.substringBeforeLast(':') ?: event.requestContext.http.sourceIp)
         val hour = clock.instant().epochSecond / 3600
-        if (limits.increment("install#client#$client#$hour", Duration.ofHours(2)) > perHour) {
-            return redirect(service.refused(SelfService.Refusal.RATE).location)
-        }
+        val count =
+            try {
+                limits.increment("install#client#$client#$hour", Duration.ofHours(2))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warn { "Bot failure: installation, rate limit not counted (${e::class.simpleName})" }
+                return redirect(service.refused(SelfService.Refusal.FAILED).location)
+            }
+        if (count > perHour) return redirect(service.refused(SelfService.Refusal.RATE).location)
         return redirect(service.start(parseQueryString(body(event))["server"].orEmpty()).location)
     }
 
@@ -72,5 +85,16 @@ class BotInstall(
     companion object {
         /** Installations started an hour by a client. */
         const val INSTALLATIONS_PER_HOUR: Int = 10
+
+        /**
+         * The client of the [address] of a request, for its rate limit: an IPv4 address, or the /64 network of an IPv6
+         * one (the addresses a client may take in turn).
+         */
+        internal fun client(address: String?): String {
+            val ip = address?.removeSurrounding("[", "]") ?: return "unknown"
+            if (':' !in ip) return ip
+            val bytes = runCatching { InetAddress.getByName(ip).address }.getOrNull()?.takeIf { it.size == 16 } ?: return ip
+            return bytes.take(8).joinToString("") { "%02x".format(it) } + "::/64"
+        }
     }
 }
