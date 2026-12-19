@@ -1,8 +1,8 @@
 # Mastodon bot
 
-A Mastodon account that answers its mentions asking for the next departures of a stop or for a journey, with the image
-of the result ([Images to share](IMAGES.md)) and its text alternative, in reply to the mention. One deployment can run
-several bots, each on its own Mastodon server.
+A Mastodon account that answers its mentions asking for the next departures of a stop or for a journey, with the result
+as text in reply to the mention, or its image ([Images to share](IMAGES.md)) and its text alternative for the accounts
+that asked the images (`/image`). One deployment can run several bots, each on its own Mastodon server.
 
 ## Asking
 
@@ -37,8 +37,9 @@ On one line, the short syntax is the same in every language:
 | `@bot Avignon TGV,A>Paris`                    | the arrivals coming from Paris            |
 | `@bot /train 8414 Bordeaux`                   | the stops of the train 8414               |
 | `@bot /train JILL Austerlitz`                 | the stops of the next RER C JILL          |
-| `@bot Avignon TGV,T`, `@bot Avignon TGV,D,T`   | the reply without image                   |
-| `@bot /texte` (or `/text`), `@bot /image`     | the replies to the account without images from now on, or with them again |
+| `@bot /image` (or `/images`), `@bot /texte`   | the replies to the account with images from now on, or as text again |
+| `@bot Avignon TGV,I`, `@bot Avignon TGV,D,I`   | one reply with its image                  |
+| `@bot Avignon TGV,T`, `@bot Avignon TGV,D,T`   | one reply without image, after `/image`   |
 | `@bot help`                                   | how to ask, and the link of the page `/v/bot` |
 
 - A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
@@ -65,10 +66,11 @@ On one line, the short syntax is the same in every language:
   (another operator or destination) are listed in a line after its stops. The reply is a text, without image, linked to
   the page of the trip (`/v/trip?tripId=…`), the same run whenever it is opened. The `trip_details` tool takes the same
   `train` and `stop`.
-- `,T`, at the end or before or after `,A` and `,D` (`Paris.Avignon 18h,T`, `Châtelet,D,T`), asks the reply without
-  image: the result as text, its image not drawn. `/texte` (or `/text`) asks it for every reply to the account, until
-  `/image` (or `/images`); the choice is kept a year after it was made (`pref#text#<bot>#<account>` in the table of the
-  bot state). The same in every language.
+- The replies are text by default: the result as text, its image not drawn. `/image` (or `/images`) asks the image for
+  every reply to the account, until `/texte` (or `/text`); the choice is kept a year after it was made
+  (`pref#image#<bot>#<account>` in the table of the bot state). `,I`, at the end or before or after `,A` and `,D`
+  (`Paris.Avignon 18h,I`, `Châtelet,D,I`), asks the image of one reply, whatever the choice of the account; `,T` one
+  reply without image (both: without). The same in every language.
 - A time (`8h`, `8:15`, `8.30`, `8am`, `kl. 8`, `8時30分`, `20 heures`) is in the time zone of the place. A time already
   past there by more than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`)
   give the day; `now`, `maintenant`, `jetzt`… the current time, as without time.
@@ -100,7 +102,7 @@ Two limits, set in `terraform.tfvars`:
   the ones after it are ignored until the next hour. Nobody can call the tools, and Transitous behind them, in a loop
   through the bot.
 - **By bot**: `mastodon_bot_images_per_30_minutes` images in 30 minutes (25 by default), all replies together. Beyond
-  that, the replies give the result as text. A reply asked without image (`,T`, `/texte`) does not count. A Mastodon server limits the media uploads of an account (30 in 30 minutes
+  that, the replies give the result as text. A reply as text (by default, or `,T`) does not count. A Mastodon server limits the media uploads of an account (30 in 30 minutes
   by default): without this limit, the replies past it would fail. Lower it if the server of the bot is stricter.
 
 The words of each language are in `mastodon-bot/src/main/resources/bot/grammar/<language>.json`. Adding a language takes

@@ -96,9 +96,9 @@ data class Lexicon(
         val trainNotFound: String,
         /** Other trains of the number `{train}` at the station: `{trains}`, their time and destination. */
         val otherTrains: String,
-        /** `/texte`: the replies to the account without images from now on, `/image` to get them back. */
+        /** `/texte`: the replies to the account as text again, `/image` to get the images back. */
         val imagesOff: String,
-        /** `/image`: the images back in the replies to the account. */
+        /** `/image`: the replies to the account with images from now on, `/texte` to get the text alone back. */
         val imagesOn: String,
         /** The time of a request: its `{day}` ([today], [tomorrow] or [onDate]) and its `{time}` ([fromTime] or [byTime]). */
         val whenAt: String,

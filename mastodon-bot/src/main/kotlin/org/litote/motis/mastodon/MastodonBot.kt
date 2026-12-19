@@ -41,8 +41,9 @@ private val logger: KLogger = KotlinLogging.logger {}
  * - beyond [limits].imagesPerWindow images in a window of 30 minutes, the replies are the result as text: the
  *   Mastodon servers limit the media uploads of an account (30 in 30 minutes by default), all its replies together.
  *
- * The result is replied as text, its image not drawn, to a mention ending with `,T`, and to the accounts that asked it with
- * `/texte` (kept a year from their last `/texte`, until their `/image`).
+ * The result is replied as text by default, its image not drawn; with its image to a mention ending with `,I`, and to the
+ * accounts that asked it with `/image` (kept a year from their last `/image`, until their `/texte`) unless their mention
+ * ends with `,T`.
  */
 class MastodonBot(
     private val botId: String,
@@ -210,14 +211,15 @@ class MastodonBot(
             count > limits.requestsPerHour + 1 -> Outcome.Ignored("too many requests")
             count == limits.requestsPerHour + 1L -> send(status, BotReply(lexicon.messages.tooMany), lexicon)
             else -> {
-                val (text, textOnly) = parser.textOnly(StatusText.of(status.content))
+                val (text, imageFlag) = parser.imageFlag(StatusText.of(status.content))
                 val query = parser.parse(text, status.language)
-                val preference = "pref#text#$botId#$acct"
+                // text by default: the images for the accounts that asked them (/image)
+                val preference = "pref#image#$botId#$acct"
                 if (query is BotQuery.Images) {
-                    if (query.on) store.release(preference) else store.put(preference, PREFERENCE_TTL)
+                    if (query.on) store.put(preference, PREFERENCE_TTL) else store.release(preference)
                 }
-                // the preference read for a result with an image only (not a train: its stops are text)
-                val images = (query is BotQuery.Departures || query is BotQuery.Journey) && !textOnly && !store.exists(preference)
+                // for a result with an image only (not a train: its stops are text): its ,T or ,I, else the preference
+                val images = (query is BotQuery.Departures || query is BotQuery.Journey) && (imageFlag ?: store.exists(preference))
                 val reply =
                     try {
                         responder.reply(query, lexicon, status.language, images, request = text)
@@ -311,7 +313,7 @@ class MastodonBot(
         private val CLAIM_TTL: Duration = Duration.ofDays(7)
         private val RATE_TTL: Duration = Duration.ofHours(2)
 
-        /** How long the choice of an account of replies without images (`/texte`) is kept after it was made. */
+        /** How long the choice of an account of replies with images (`/image`) is kept after it was made. */
         private val PREFERENCE_TTL: Duration = Duration.ofDays(365)
     }
 }

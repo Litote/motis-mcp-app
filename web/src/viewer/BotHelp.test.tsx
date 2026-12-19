@@ -53,7 +53,8 @@ describe("BotHelp", () => {
     const rows = screen.getAllByRole("row").map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
     expect(rows).toContainEqual(["Paris Gare de Lyon.Avignon tomorrow 8am", "The journeys from that time"]);
     expect(rows).toContainEqual(["Montparnasse,D 4>Gare du Nord", "The departures of line 4 towards Gare du Nord"]);
-    expect(rows).toContainEqual(["/text", "From now on, all your replies without image"]);
+    expect(rows).toContainEqual(["/image", "From now on, all your replies with an image"]);
+    expect(rows).toContainEqual(["Avignon TGV,I", "The reply with its image"]);
     expect(rows).toContainEqual(["Paris.Avignon <6pm", "The journeys arriving before that time"]);
   });
 
