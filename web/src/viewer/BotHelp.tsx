@@ -9,6 +9,9 @@ import { t, useLanguage, type MessageKey } from "../i18n";
 import { CodeBlock, HelpHeader, rich } from "./EmbedHelp";
 import { BOT_INSTALL, pageUrl } from "./Viewer";
 
+/** The privacy policy of the bot, its sections in English (#en) and in French (#fr). */
+export const BOT_PRIVACY = "/bot/privacy.html";
+
 /** The address mentioned in the examples when the instance gives none (a development server). */
 const DEFAULT_HANDLE = "@bot";
 
@@ -193,7 +196,7 @@ export function BotHelp() {
         {bot.legalPages && (
           <p>
             {rich("botHelp.privacyMore", {
-              policy: <a href={`/privacy.html#${lang === "fr" ? "bot-fr" : "bot"}`}>{t("botHelp.privacyPolicy")}</a>,
+              policy: <a href={`${BOT_PRIVACY}#${lang === "fr" ? "fr" : "en"}`}>{t("botHelp.privacyPolicy")}</a>,
             })}
           </p>
         )}

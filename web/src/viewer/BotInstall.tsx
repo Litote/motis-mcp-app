@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_TITLE, botHandle, loadConfig } from "../config";
 import { t, useLanguage, type MessageKey } from "../i18n";
-import { BotHelp } from "./BotHelp";
+import { BOT_PRIVACY, BotHelp } from "./BotHelp";
 import { HelpHeader, rich } from "./EmbedHelp";
 import { BOT_HELP, pageUrl } from "./Viewer";
 
@@ -137,7 +137,7 @@ export function BotInstall() {
             <>
               {" "}
               {rich("botHelp.privacyMore", {
-                policy: <a href={`/privacy.html#${lang === "fr" ? "bot-fr" : "bot"}`}>{t("botHelp.privacyPolicy")}</a>,
+                policy: <a href={`${BOT_PRIVACY}#${lang === "fr" ? "install-fr" : "install"}`}>{t("botHelp.privacyPolicy")}</a>,
               })}
             </>
           )}

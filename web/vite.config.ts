@@ -78,13 +78,14 @@ export function robotsTxt(siteUrl: string | undefined): string {
 /**
  * sitemap.xml: the home page, the pages of the views shown in the navigation (their empty form), those telling how to
  * embed them and how to ask the bot and, with the legal pages of the instance (SITE_LEGAL_PAGES), those pages and the ones
- * of the connector for Claude (web/public/apps/, written for errance.litote.org as the legal pages).
+ * of the connector for Claude and of the Mastodon bot (web/public/apps/, web/public/bot/, written for errance.litote.org
+ * as the legal pages).
  */
 export function sitemapXml(siteUrl: string, legalPages = false): string {
   const views = Object.entries(VIEWS)
     .filter(([, view]) => view.listed)
     .map(([name]) => `/v/${name}`);
-  const legal = legalPages ? ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/privacy.html", "/terms.html"] : [];
+  const legal = legalPages ? ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/bot/privacy.html", "/bot/terms.html", "/privacy.html", "/terms.html"] : [];
   const urls = ["/", ...views, "/v/embed", "/v/bot", ...legal]
     .map((path) => `  <url><loc>${escapeAttribute(siteUrl + path)}</loc></url>`)
     .join("\n");
