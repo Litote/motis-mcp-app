@@ -675,7 +675,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
          */
         private val COMBINED_FLAG: Regex =
             Regex(
-                """(?<comma>[,、،])(?:(?<k1>[aAаАαΑdD])(?<i1>[tTтТτΤiIıİіІιΙ])|(?<i2>[tTтТτΤiIıİіІιΙ])(?<k2>[aAаАαΑdD]))(?=[\s>→,、،]|[.!?。？！]?\s*$)""",
+                """(?<comma>[,、،])(?:(?<k1>[aAаАαΑdD])(?<i1>[tTтТτΤiIıİіІιΙ])|(?<i2>[tTтТτΤiIıİіІιΙ])(?<k2>[aAаАαΑdD]))(?=[\s>→,、،]|(?:[.!?。？！]?\s*$))""",
                 RegexOption.MULTILINE,
             )
 
