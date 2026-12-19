@@ -142,10 +142,11 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
    - in *Preferences → Development*, create an application with the scopes `profile read:notifications
      write:statuses write:media write:notifications push` and no other (`profile`: its own account only, enough to know
      its id; the redirect URI left at `urn:ietf:wg:oauth:2.0:oob`), and copy its token.
-2. Add its id to `mastodon_bots` and deploy: in the GitHub variable `MASTODON_BOTS` for the deploys of the CI (a JSON
-   list, e.g. `["errance"]`), else in `terraform.tfvars` (`mastodon_bots = ["errance"]`). Before the first bot, apply
-   `infra/bootstrap/` (its roles and boundaries). The endpoint of the bot comes from the output `bot_push_url`, followed
-   by `bot/push/<id>`; until its configuration is stored (step 4), the function fails to start.
+2. For the first bot only, create the bot function: add its id to `mastodon_bots` and deploy, in the GitHub variable
+   `MASTODON_BOTS` for the deploys of the CI (a JSON list, e.g. `["errance"]`), else in `terraform.tfvars`
+   (`mastodon_bots = ["errance"]`). Before it, apply `infra/bootstrap/` (its roles and boundaries). The next bots need
+   neither: the function serves every parameter `/<name>/bot/<id>` (steps 3 and 4). The endpoint of a bot is the
+   output `bot_push_url`, followed by `bot/push/<id>`.
 3. Enrol the account. This generates its keys, subscribes it to its mentions and writes its configuration to
    `bot-<id>.json`, readable by you only:
    ```sh
@@ -156,8 +157,12 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
    aws ssm put-parameter --type SecureString --name /<name>/bot/errance --value file://bot-errance.json --overwrite
    rm bot-errance.json
    ```
-   The function reads its configurations when an instance starts: a new bot answers once the instances are replaced,
-   at the next deploy or within a few minutes without requests.
+   The function reads the configurations while it runs: at each sweep, and for a push to a bot it does not know, once
+   a minute at most whatever the ids pushed to. Until then, such a push is answered 503, which its server sends again
+   (a 4xx would make it drop the subscription): the bot answers within a minute, its mentions received before at the
+   next sweep (within 15 minutes). A configuration enrolled again (new keys) is taken at the next sweep. An id of
+   `mastodon_bots` without parameter is reported (`Bot failure`), and stops only itself. A configuration that cannot be
+   read is reported by its name only, never its content (secret).
 
 To show the bot on the site, with the page telling how to ask it (`/v/bot`, `web/src/viewer/BotHelp.tsx`, linked from the
 home page and from the help of the bot), put the URL of its profile in the GitHub variable `MASTODON_BOT_ACCOUNTS` (a
@@ -169,7 +174,8 @@ written in `config.json`, with the answers an hour of an account. When the accou
 To show the site of the instance as verified on the profile of the bot, put its URL in a field of the profile, and the
 URL of the profile in the GitHub variable `WEB_ME_LINKS` (`rel="me"` links of the web chat, at the next deploy).
 
-To remove a bot, remove its id from `mastodon_bots` (or `MASTODON_BOTS`), delete its parameter, and revoke the application on its server.
+To remove a bot, delete its parameter (it stops at the next sweep), revoke the application on its server, and remove its
+id from `mastodon_bots` (or `MASTODON_BOTS`) if it is there.
 
 ## In Docker
 
@@ -187,9 +193,9 @@ The Mastodon server pushes to an HTTPS endpoint only: the origin of the web chat
    ```sh
    docker compose run --rm -e MASTODON_TOKEN=<token> mcp enroll --bot errance --server mastodon.example \
      --endpoint https://<APP_ORIGIN>/bot/push/errance
-   docker compose restart mcp
    ```
-   The server reads every `bot-<id>.json` of the directory at its start; one whose endpoint is not HTTPS is left out.
+   The server reads the files `bot-<id>.json` of the directory while it runs, without restart, as the Lambda reads its
+   parameters (above). One whose endpoint is not HTTPS, or of another id than its name, is left out.
 3. To show the bot on the home page and on `/v/bot`, set `WEB_BOT` in `.env`
    (`{"accounts": ["https://mastodon.example/@errance"], "requestsPerHour": 30}`).
 
@@ -199,7 +205,7 @@ restart forgets it, the accounts that asked replies without image get images aga
 dismissed on Mastodon, and not answered twice.
 
 To remove a bot, delete its file (`docker compose run --rm --entrypoint rm mcp /var/lib/motis-bots/bot-errance.json`),
-restart, and revoke the application on its server.
+and revoke the application on its server: it stops at the next sweep.
 
 ## Monitoring
 

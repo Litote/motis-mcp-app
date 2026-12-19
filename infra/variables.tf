@@ -197,7 +197,7 @@ variable "legal_pages" {
 }
 
 variable "mastodon_bots" {
-  description = "Ids of the Mastodon bots answering their mentions (bot.tf, docs/MASTODON-BOT.md), each configured by the SSM SecureString parameter /<name>/bot/<id> written after its enrolment. Empty: no bot function."
+  description = "Ids of the Mastodon bots expected (bot.tf, docs/MASTODON-BOT.md), each configured by the SSM SecureString parameter /<name>/bot/<id> written after its enrolment: one without parameter is reported. Any other parameter /<name>/bot/<id> is a bot too, without a deploy. Empty: no bot function."
   type        = set(string)
   default     = []
 

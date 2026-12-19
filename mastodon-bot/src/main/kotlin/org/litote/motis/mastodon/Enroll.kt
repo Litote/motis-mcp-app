@@ -84,7 +84,7 @@ internal fun pushSdk(server: String, token: String): PushSdk =
 
 /** Generates the keys of [id] and subscribes its [token] to the pushes of its mentions on [endpoint]. */
 suspend fun enroll(id: String, server: String, token: String, endpoint: String, push: PushSdk = pushSdk(server, token)): BotConfig {
-    require(Regex("[a-z0-9-]{1,32}").matches(id)) { "The id of a bot is made of lowercase letters, digits and -" }
+    require(BotConfigs.ID.matches(id)) { "The id of a bot is made of lowercase letters, digits and -" }
     val keys = WebPushKeys.generate()
     val subscription =
         when (val result = push.subscribe(endpoint, keys.publicKeys, setOf(NotificationTypeEnum.MENTION))) {

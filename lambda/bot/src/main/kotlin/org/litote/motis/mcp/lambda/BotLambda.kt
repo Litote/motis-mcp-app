@@ -1,25 +1,24 @@
 package org.litote.motis.mcp.lambda
 
 import aws.sdk.kotlin.services.ssm.SsmClient
-import aws.sdk.kotlin.services.ssm.getParameter
 import aws.smithy.kotlin.runtime.net.url.Url
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
-import org.litote.motis.mastodon.BotConfig
 import org.litote.motis.mastodon.BotOptions
 import org.litote.motis.mastodon.BotResponder
 import org.litote.motis.mastodon.EnrolledBot
 import org.litote.motis.mastodon.MastodonBot
 import org.litote.motis.mastodon.MastodonBots
-import org.litote.motis.mastodon.enrolledBots
+import org.litote.motis.mastodon.enrolledBot
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.apps.loadAppView
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.lambda.aws.DynamoDbBotStore
+import org.litote.motis.mcp.lambda.aws.SsmBotConfigs
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import java.time.ZoneId
@@ -42,8 +41,9 @@ internal class BotSweepEvent(val sweep: Boolean = false)
  * [SharedImages]: the Web Push requests of their servers, through the function URL, and a sweep of their mentions run by
  * EventBridge Scheduler, for the pushes lost.
  */
-class BotLambda(bots: Map<String, EnrolledBot>) {
-    private val bots = MastodonBots(bots)
+class BotLambda(private val bots: MastodonBots) {
+    /** The bots [bots], fixed. */
+    constructor(bots: Map<String, EnrolledBot>) : this(MastodonBots(bots))
 
     fun handle(event: String): String =
         runBlocking {
@@ -67,9 +67,10 @@ class BotLambda(bots: Map<String, EnrolledBot>) {
 }
 
 /**
- * The settings of the bots in the environment: `MOTIS_BOTS` (their ids, separated by commas), each configured by the
- * SSM SecureString parameter `MOTIS_BOT_PARAMETER_PREFIX<id>` (the JSON written by the enrolment), their state in
- * `MOTIS_BOT_TABLE`, and the settings of every deployment ([BotOptions]).
+ * The settings of the bots in the environment: the SSM SecureString parameters `MOTIS_BOT_PARAMETER_PREFIX<id>` (the
+ * JSON written by the enrolment), one a bot, read while the bots run ([SsmBotConfigs]); `MOTIS_BOTS`, the ids of the
+ * bots expected among them (separated by commas), one without parameter reported; their state in `MOTIS_BOT_TABLE`;
+ * and the settings of every deployment ([BotOptions]).
  */
 internal class BotSettings(
     val ids: List<String>,
@@ -91,7 +92,7 @@ internal class BotSettings(
     }
 }
 
-/** The bots of the environment (see [BotSettings]). */
+/** The bots of the environment (see [BotSettings]), read from their parameters while they run. */
 fun createBotLambda(): BotLambda {
     val settings = BotSettings.of(System.getenv())
     val config = MotisMcpConfig.fromEnv()
@@ -99,26 +100,20 @@ fun createBotLambda(): BotLambda {
     aws.installErrorReports("bot", config.baseUrl)
     val region = checkNotNull(aws.region) { "AWS_REGION is required by the bots" }
     val store = DynamoDbBotStore.create(settings.table, region, aws.dynamoDbEndpoint)
-    val configs =
-        runBlocking {
-            SsmClient {
-                this.region = region
-                endpointUrl = aws.ssmEndpoint?.let(Url::parse)
-            }.use { ssm ->
-                settings.ids.map { id ->
-                    val parameter =
-                        ssm.getParameter {
-                            name = "${settings.parameterPrefix}$id"
-                            withDecryption = true
-                        }
-                    BotConfig.parse(checkNotNull(parameter.parameter?.value) { "No configuration for bot $id" })
-                }
-            }
+    // open for the life of the instance: the bots are read from their parameters while they run (SsmBotConfigs)
+    val ssm =
+        SsmClient {
+            this.region = region
+            endpointUrl = aws.ssmEndpoint?.let(Url::parse)
         }
     val stores = aws.stores(config.baseUrl)
     val view = loadAppView(config.tiles, config.publicUrl)
     val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, view, stores), Resvg.load(), config)
-    val bots = enrolledBots(configs, BotResponder(images::attachment, config.publicUrl, settings.zone), store, settings.limits)
-    logger.info { "Bots ${bots.keys.joinToString()} started" }
+    val responder = BotResponder(images::attachment, config.publicUrl, settings.zone)
+    val bots =
+        MastodonBots(SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)) { bot ->
+            enrolledBot(bot, responder, store, settings.limits)
+        }
+    logger.info { "Bots read from the parameters ${settings.parameterPrefix}<id>, expected: ${settings.ids.joinToString()}" }
     return BotLambda(bots)
 }
