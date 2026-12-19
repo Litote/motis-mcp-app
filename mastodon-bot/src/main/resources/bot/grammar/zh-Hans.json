@@ -15,7 +15,7 @@
   "help": ["帮助", "help", "?"],
   "spaced": false,
   "messages": {
-    "help": "每行一项：一个车站查出发，两个地点查行程，然后是日期或时间，到达加 A：\n北京\n上海\n明天 8:00\n写在一行：“北京。上海 明天 8:00”、“北京南,A”、“北京南,D>上海”。\n也可以写：“北京南 线路 1 开往 上海”。\n列车：/train 8414 Bordeaux，/train JILL Austerlitz",
+    "help": "每行一项：一个车站查出发，两个地点查行程，然后是日期或时间，到达加 A：\n北京\n上海\n明天 8:00\n写在一行：“北京。上海；明天 8:00”、“北京南,A”、“北京南,D>上海”。\n也可以写：“北京南 线路 1 开往 上海”。\n列车：/train 8414 Bordeaux，/train JILL Austerlitz",
     "departures": "出发 · {stop}",
     "arrivals": "到达 · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,7 @@
     "trainUsage": "请加上列车停靠的车站，例如：/train {train} Bordeaux",
     "trainNotFound": "在{stop}没有找到{train}次列车。",
     "otherTrains": "其他{train}次列车：{trains}",
+    "unknownTime": "没看懂日期“{time}”。分号后面写：时间（18:00，到达用 <18:00）、日期（明天、后天、12/24）或两者都写。",
     "imagesOff": "已记下：恢复为文字回复，不带图片。发送 /image 重新获取图片。",
     "imagesOn": "已记下：今后回复附带结果图片。发送 /text 恢复为纯文字。",
     "failedJourney": "未找到从“{from}”到“{to}”的行程（{when}）。",

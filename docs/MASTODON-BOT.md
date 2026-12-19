@@ -29,20 +29,25 @@ On one line, the short syntax is the same in every language:
 |-----------------------------------------------|-------------------------------------------|
 | `@bot Avignon TGV` (or `@bot Avignon TGV,D`)  | the next departures of the stop           |
 | `@bot Avignon TGV,A`                          | its next arrivals                         |
+| `@bot Avignon TGV;demain 8h` (or `…,A`)       | its departures (arrivals) from that time  |
 | `@bot Paris Gare de Lyon.Avignon`             | the next journeys                         |
-| `@bot Paris Gare de Lyon.Avignon demain 8h`   | the journeys leaving from that time       |
-| `@bot Paris.Avignon <18h` (or `18h,A`)        | the journeys arriving before that time    |
+| `@bot Paris Gare de Lyon.Avignon;demain 8h`   | the journeys leaving from that time       |
+| `@bot Paris.Avignon;<18h` (or `;18h,A`)       | the journeys arriving before that time    |
 | `@bot Montparnasse,D 4>Gare du Nord`         | the departures of line 4 to Gare du Nord  |
 | `@bot Montparnasse,D 4`, `@bot Avignon TGV,D>Lyon` | those of a line, to a place         |
 | `@bot Avignon TGV,A>Paris`                    | the arrivals coming from Paris            |
 | `@bot /train 8414 Bordeaux`                   | the stops of the train 8414               |
 | `@bot /train JILL Austerlitz`                 | the stops of the next RER C JILL          |
 | `@bot /image` (or `/images`), `@bot /texte`   | the replies to the account with images from now on, or as text again |
-| `@bot Avignon TGV,I`, `@bot Avignon TGV,D,I`   | one reply with its image                  |
-| `@bot Avignon TGV,T`, `@bot Avignon TGV,D,T`   | one reply without image, after `/image`   |
+| `@bot Avignon TGV,I`, `@bot Avignon TGV,DI`    | one reply with its image                  |
+| `@bot Avignon TGV,T`, `@bot Avignon TGV,DT`    | one reply without image, after `/image`   |
+| `@bot Montparnasse,ID 4>Gare du Nord`         | the flags combined after a single comma   |
 | `@bot help`                                   | how to ask, and the link of the page `/v/bot` |
 
-- A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
+- The fields of one line: `Place[.Place][;Time][,Flags][ line][>place]`. All that follows the semicolon (or `；`, `؛`)
+  is the time, never a place: written otherwise than the words of a time of the language (`Avignon;lundi`), the bot
+  says it did not understand it. After a space, the words of a time are read too (`Paris.Avignon demain 8h`), as
+  long as they are words of the language. A point separates the two places of a journey, with or without a space after it (the double space of a phone). The
   point of an abbreviation (`St. Gallen`) or of an hour (`8.30`) is tried last.
 - `<` before an hour (`<18h`, `< 18h`) asks a journey arriving by that time, in every language and in the sentences
   too (`de Lille à Paris <9h30`): unlike `,A`, it is not the arrivals of a stop.
@@ -68,12 +73,13 @@ On one line, the short syntax is the same in every language:
   `train` and `stop`.
 - The replies are text by default: the result as text, its image not drawn. `/image` (or `/images`) asks the image for
   every reply to the account, until `/texte` (or `/text`); the choice is kept a year after it was made
-  (`pref#image#<bot>#<account>` in the table of the bot state). `,I`, at the end or before or after `,A` and `,D`
-  (`Paris.Avignon 18h,I`, `Châtelet,D,I`), asks the image of one reply, whatever the choice of the account; `,T` one
+  (`pref#image#<bot>#<account>` in the table of the bot state). `,I`, at the end or before or after `,A` and `,D`, or with
+  them after a single comma in any order (`Paris.Avignon;18h,I`, `Châtelet,D,I`, `Châtelet,DI`, `Montparnasse,ID 4`), asks the image of one reply, whatever the choice of the account; `,T` one
   reply without image (both: without). The same in every language.
 - A time (`8h`, `8:15`, `8.30`, `8am`, `kl. 8`, `8時30分`, `20 heures`) is in the time zone of the place. A time already
-  past there by more than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the ISO dates (`2026-12-24`)
-  give the day; `now`, `maintenant`, `jetzt`… the current time, as without time.
+  past there by more than an hour is the next day's. `tomorrow`, `demain`, `morgen`… and the dates (`2026-12-24`, `24/12`, `24/12/2026`;
+  day and month in the order of the language, the other one when only it gives a date: `12/24`; without year, the next
+  one to come) give the day; `now`, `maintenant`, `jetzt`… the current time, as without time.
 
 The bot speaks the languages of motis-mcp-app: English, French, German, Spanish, Italian, Dutch, Portuguese, Polish, Czech,
 Danish, Swedish, Norwegian, Finnish, Hungarian, Romanian, Turkish, Greek, Russian, Ukrainian, Arabic, Japanese, Korean

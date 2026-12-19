@@ -70,6 +70,7 @@ class BotResponder(
         return when (query) {
             BotQuery.Help -> BotReply(help(lexicon))
             is BotQuery.Images -> BotReply(if (query.on) messages.imagesOn else messages.imagesOff)
+            is BotQuery.UnknownTime -> BotReply(messages.format(messages.unknownTime, "time" to query.text))
             is BotQuery.Departures -> departures(query, context)
             is BotQuery.Journey -> journey(query, context).first
             is BotQuery.Train -> train(query, context)
@@ -88,7 +89,7 @@ class BotResponder(
             is BotQuery.Departures -> query.stop
             is BotQuery.Journey -> query.routes.firstOrNull()?.let { "${it.from} → ${it.to}" }.orEmpty()
             is BotQuery.Train -> listOfNotNull("/train", query.number, query.stop).joinToString(" ")
-            is BotQuery.Images, BotQuery.Help -> ""
+            is BotQuery.Images, is BotQuery.UnknownTime, BotQuery.Help -> ""
         }
 
     /**

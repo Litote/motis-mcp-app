@@ -16,7 +16,7 @@
   "towards": ["retning", "mod", "til"],
   "help": ["hjælp", "help", "?"],
   "messages": {
-    "help": "Én oplysning pr. linje: et stoppested for dets afgange eller to steder for en rejse, derefter dag eller klokkeslæt, og A for ankomster:\nKøbenhavn\nOdense\ni morgen 8:00\nPå én linje: „København.Odense i morgen 8:00“, „København H,A“, „København H,D>Odense“.\nI en sætning: „København H linje 5 retning Odense“ („til“ alene: en rejse).\nEt tog: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Én oplysning pr. linje: et stoppested for dets afgange eller to steder for en rejse, derefter dag eller klokkeslæt, og A for ankomster:\nKøbenhavn\nOdense\ni morgen 8:00\nPå én linje: „København.Odense;i morgen 8:00“, „København H,A“, „København H,D>Odense“.\nI en sætning: „København H linje 5 retning Odense“ („til“ alene: en rejse).\nEt tog: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Afgange · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Tilføj en station, hvor toget standser, fx: /train {train} Bordeaux",
     "trainNotFound": "Jeg fandt intet tog {train} i {stop}.",
     "otherTrains": "Andre tog {train}: {trains}",
+    "unknownTime": "Jeg forstod ikke datoen „{time}“. Efter semikolonet: et klokkeslæt (18:00, <18:00 for at ankomme inden), en dag (i morgen, i overmorgen, 24/12, 24/12/2027) eller begge dele.",
     "imagesOff": "Noteret: jeg svarer igen som tekst, uden billeder. /image for at få billederne tilbage.",
     "imagesOn": "Noteret: jeg svarer nu med et billede af resultaterne. /text for kun tekst igen.",
     "failedJourney": "Jeg fandt ingen rejse fra “{from}” til “{to}” {when}.",

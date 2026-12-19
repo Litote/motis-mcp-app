@@ -117,6 +117,8 @@ data class Lexicon(
         val dateFormat: String,
         /** Pattern of an hour (`DateTimeFormatter`), e.g. `H'h'mm`. */
         val timeFormat: String,
+        /** The text written after the semicolon of a time, `{time}`, not read as one; how to write a time. */
+        val unknownTime: String,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
             values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }

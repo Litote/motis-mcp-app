@@ -4,6 +4,7 @@ import org.litote.motis.mastodon.BotResponder
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -76,6 +77,54 @@ class QueryParserTest {
         assertEquals(journey("Lille" to "Paris", time = QueryTime(time = LocalTime.of(9, 30)), arriveBy = true), parse("from Lille to Paris <9:30", "en"))
         assertEquals(journey("Lille" to "Paris", time = QueryTime(time = LocalTime.of(9, 30)), arriveBy = true), parse("de Lille à Paris <9h30"))
         assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(8, 30))), parse("Paris.Avignon 8.30", "nl"))
+    }
+
+    @Test
+    fun `the time after a semicolon, never a place`() {
+        assertEquals(journey("Paris Gare de Lyon" to "Avignon", time = QueryTime(1, null, LocalTime.of(8, 0))), parse("Paris Gare de Lyon.Avignon;demain 8h"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true), parse("Paris.Avignon;<18h"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(18, 0)), arriveBy = true), parse("Paris.Avignon ; 18h,A"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(time = LocalTime.of(8, 30))), parse("Paris.Avignon;8.30", "nl"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(date = LocalDate.of(2026, 12, 24))), parse("Paris.Avignon;2026-12-24"))
+        assertEquals(journey("東京" to "大阪", time = QueryTime(1)), parse("東京.大阪；明日", "ja"))
+        // the departures and arrivals of a stop at a time to come, read in the language of the words of the time
+        assertEquals(BotQuery.Departures("Avignon TGV", arrivals = true, time = QueryTime(1, null, LocalTime.of(18, 0))), parse("Avignon TGV;demain 18h,A"))
+        assertEquals(BotQuery.Departures("Avignon TGV", time = QueryTime(1)), parse("Avignon TGV;demain", "en"))
+        assertEquals(
+            BotQuery.Departures("Montparnasse", time = QueryTime(1, null, LocalTime.of(8, 0)), line = "4", via = "Gare du Nord"),
+            parse("Montparnasse;demain 8h,D 4>Gare du Nord"),
+        )
+        // the words before it left as written
+        assertEquals(BotQuery.Departures("Gare de Demain", time = QueryTime(time = LocalTime.of(8, 0))), parse("Gare de Demain;8h"))
+        // not a time: told, not searched as a place
+        assertEquals(BotQuery.UnknownTime("lundi 8h"), parse("Paris.Avignon;lundi 8h"))
+        assertEquals(BotQuery.UnknownTime("lundi"), parse("Avignon TGV;lundi,A"))
+        assertEquals(BotQuery.UnknownTime("lundi"), parse("Montparnasse;lundi,D 4"))
+        assertEquals(BotQuery.UnknownTime("lundi"), parse("Paris\nAvignon;lundi"))
+        // a date with slashes, in the order of the language, or the other one when only it gives a date
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(monthDay = MonthDay.of(12, 24))), parse("Paris.Avignon;24/12"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(monthDay = MonthDay.of(12, 24))), parse("Paris.Avignon;12/24", "en"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(monthDay = MonthDay.of(4, 3))), parse("Paris.Avignon;03/04"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(monthDay = MonthDay.of(3, 4))), parse("Paris.Avignon;03/04", "hu"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(date = LocalDate.of(2027, 1, 5), time = LocalTime.of(8, 0))), parse("Paris.Avignon;5/1/2027 8h"))
+        assertEquals(journey("Paris" to "Avignon", time = QueryTime(date = LocalDate.of(2027, 1, 5))), parse("Paris.Avignon;05/01/27"))
+        assertEquals(BotQuery.Departures("Avignon TGV", time = QueryTime(monthDay = MonthDay.of(12, 24))), parse("Avignon TGV 24/12"))
+        assertEquals(BotQuery.Train("8414", "Bordeaux", QueryTime(monthDay = MonthDay.of(12, 24))), parse("/train 8414 Bordeaux 24/12"))
+        assertEquals(BotQuery.UnknownTime("31/02"), parse("Paris.Avignon;31/02"))
+        // the day of a date without year: this year, or the next one when already past
+        val december = LocalDateTime.of(2026, 12, 19, 10, 0)
+        assertEquals(LocalDateTime.of(2026, 12, 24, 10, 0), QueryTime(monthDay = MonthDay.of(12, 24)).resolve(december))
+        assertEquals(LocalDateTime.of(2027, 1, 5, 8, 0), QueryTime(time = LocalTime.of(8, 0), monthDay = MonthDay.of(1, 5)).resolve(december))
+        assertEquals(LocalDateTime.of(2026, 12, 19, 8, 0), QueryTime(time = LocalTime.of(8, 0), monthDay = MonthDay.of(12, 19)).resolve(december))
+        // the journey of the help of every language: its day after the semicolon of the language
+        Lexicon.ordered(null).forEach { lexicon ->
+            val help = lexicon.messages.help
+            val example = Regex("""[^\s«“„”‘「]+[.。][^;；؛]+[;；؛][^»”“’」]+""").find(help)?.value ?: error("${lexicon.language}: $help")
+            val query = parse(example, lexicon.language)
+            assertTrue(query is BotQuery.Journey && query.time?.dayOffset == 1, "${lexicon.language}: $example → $query")
+        }
+        // nothing after it: the question mark of Greek
+        assertEquals(BotQuery.Departures("Αθήνα"), parse("Αθήνα;", "el"))
     }
 
     @Test
@@ -263,8 +312,16 @@ class QueryParserTest {
         assertEquals("Київ,D" to true, parser.imageFlag("Київ,D,І"))
         // both: the text wins
         assertEquals("Châtelet" to false, parser.imageFlag("Châtelet,I,T"))
+        // the flag of the kind and the one of the image after a single comma, in any order
+        assertEquals("Montparnasse,D 4>Gare du Nord" to true, parser.imageFlag("Montparnasse,ID 4>Gare du Nord"))
+        assertEquals("Montparnasse,D 4" to true, parser.imageFlag("Montparnasse,DI 4"))
+        assertEquals("Montparnasse,d>Gare du Nord" to false, parser.imageFlag("Montparnasse,dt>Gare du Nord"))
+        assertEquals("Avignon TGV,A" to false, parser.imageFlag("Avignon TGV,AT"))
+        assertEquals("Paris.Avignon.18h,A." to true, parser.imageFlag("Paris.Avignon.18h,AI."))
+        assertEquals("Москва,D" to false, parser.imageFlag("Москва,DТ"))
+        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse(parser.imageFlag("Montparnasse,ID 4>Gare du Nord").first))
         // a name after a comma
-        listOf("Lille, Tours", "Paris, T2", "Lille,TGV", "Lyon, Info", "Paris, I2").forEach { assertEquals(it to null, parser.imageFlag(it)) }
+        listOf("Paris,Ida", "London, at 8am", "Lille,AD", "Lille,TI", "Lille, Tours", "Paris, T2", "Lille,TGV", "Lyon, Info", "Paris, I2").forEach { assertEquals(it to null, parser.imageFlag(it)) }
     }
 
     @Test

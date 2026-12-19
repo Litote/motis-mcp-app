@@ -16,7 +16,7 @@
   "towards": ["direção", "sentido", "para"],
   "help": ["ajuda", "help", "?"],
   "messages": {
-    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto amanhã 8:00», «Lisboa Oriente,A», «Lisboa Oriente,D>Porto».\nNuma frase: «Lisboa Oriente linha 1 direção Porto» («para» sozinho: uma viagem).\nUm comboio: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Um dado por linha: uma estação para as partidas, ou dois lugares para uma viagem, depois o dia ou a hora, e A para as chegadas:\nLisboa\nPorto\namanhã 8:00\nNuma linha: «Lisboa.Porto;amanhã 8:00», «Lisboa Oriente,A», «Lisboa Oriente,D>Porto».\nNuma frase: «Lisboa Oriente linha 1 direção Porto» («para» sozinho: uma viagem).\nUm comboio: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Partidas · {stop}",
     "arrivals": "Chegadas · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Acrescente uma estação onde o comboio para, p. ex.: /train {train} Bordeaux",
     "trainNotFound": "Não encontrei o comboio {train} em {stop}.",
     "otherTrains": "Outros comboios {train}: {trains}",
+    "unknownTime": "Não percebi a data «{time}». Depois do ponto e vírgula: uma hora (18:00, <18:00 para chegar antes), um dia (amanhã, depois de amanhã, 24/12, 24/12/2027) ou ambos.",
     "imagesOff": "Anotado: volto a responder em texto, sem imagens. /image para recuperar as imagens.",
     "imagesOn": "Anotado: a partir de agora respondo com a imagem dos resultados. /text para voltar só ao texto.",
     "failedJourney": "Não encontrei nenhuma viagem de «{from}» para «{to}» {when}.",

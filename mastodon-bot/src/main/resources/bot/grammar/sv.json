@@ -16,7 +16,7 @@
   "towards": ["riktning", "mot", "till"],
   "help": ["hjälp", "help", "?"],
   "messages": {
-    "help": "En uppgift per rad: en hållplats för dess avgångar eller två platser för en resa, sedan dag eller tid, och A för ankomster:\nStockholm\nUppsala\ni morgon 8:00\nPå en rad: ”Stockholm.Uppsala i morgon 8:00”, ”Stockholm C,A”, ”Stockholm C,D>Uppsala”.\nI en mening: ”Stockholm C linje 1 riktning Uppsala” (”till” ensamt: en resa).\nEtt tåg: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "En uppgift per rad: en hållplats för dess avgångar eller två platser för en resa, sedan dag eller tid, och A för ankomster:\nStockholm\nUppsala\ni morgon 8:00\nPå en rad: ”Stockholm.Uppsala;i morgon 8:00”, ”Stockholm C,A”, ”Stockholm C,D>Uppsala”.\nI en mening: ”Stockholm C linje 1 riktning Uppsala” (”till” ensamt: en resa).\nEtt tåg: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Avgångar · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Lägg till en station där tåget stannar, t.ex.: /train {train} Bordeaux",
     "trainNotFound": "Hittade inget tåg {train} vid {stop}.",
     "otherTrains": "Andra tåg {train}: {trains}",
+    "unknownTime": "Jag förstod inte datumet ”{time}”. Efter semikolonet: en tid (18:00, <18:00 för att komma fram före), en dag (i morgon, i övermorgon, 24/12, 24/12/2027) eller båda.",
     "imagesOff": "Noterat: jag svarar som text igen, utan bilder. /image för att få tillbaka bilderna.",
     "imagesOn": "Noterat: jag svarar nu med en bild av resultaten. /text för bara text igen.",
     "failedJourney": "Jag hittade ingen resa från ”{from}” till ”{to}” {when}.",

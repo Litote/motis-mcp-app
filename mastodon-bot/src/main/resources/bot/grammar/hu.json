@@ -13,7 +13,7 @@
   "towards": ["irány"],
   "help": ["segítség", "súgó", "help", "?"],
   "messages": {
-    "help": "Soronként egy adat: egy megálló az indulásaihoz, vagy két hely egy utazáshoz, aztán a nap vagy az időpont, és A az érkezésekhez:\nBudapest\nDebrecen\nholnap 8:00\nEgy sorban: „Budapest.Debrecen holnap 8:00”, „Szeged,A”, „Budapest-Nyugati,D>Debrecen”.\nMondatban: „Budapest-Nyugati vonal 1 irány Debrecen”.\nVonat: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Soronként egy adat: egy megálló az indulásaihoz, vagy két hely egy utazáshoz, aztán a nap vagy az időpont, és A az érkezésekhez:\nBudapest\nDebrecen\nholnap 8:00\nEgy sorban: „Budapest.Debrecen;holnap 8:00”, „Szeged,A”, „Budapest-Nyugati,D>Debrecen”.\nMondatban: „Budapest-Nyugati vonal 1 irány Debrecen”.\nVonat: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Indulások · {stop}",
     "arrivals": "Érkezések · {stop}",
     "journey": "{from} → {to}",
@@ -29,6 +29,7 @@
     "trainUsage": "Adjon meg egy állomást, ahol a vonat megáll, pl.: /train {train} Bordeaux",
     "trainNotFound": "Nem találtam {train} vonatot itt: {stop}.",
     "otherTrains": "Más {train} vonatok: {trains}",
+    "unknownTime": "Nem értettem a dátumot: „{time}”. A pontosvessző után: időpont (18:00, <18:00 az addigi érkezéshez), nap (holnap, holnapután, 12/24, 12/24/2027) vagy mindkettő.",
     "imagesOff": "Rendben: újra szövegként válaszolok, kép nélkül. /image visszahozza a képeket.",
     "imagesOn": "Rendben: mostantól az eredmények képével válaszolok. /text a csak szöveges válaszokhoz.",
     "failedJourney": "Nem találtam utat innen: „{from}”, ide: „{to}”, {when}.",
