@@ -246,19 +246,25 @@ class QueryParserTest {
     }
 
     @Test
-    fun `a ,T asks the reply without image, before or after the other flags, in every script`() {
+    fun `a ,T asks the reply without image, a ,I with it, before or after the other flags, in every script`() {
         val parser = QueryParser()
-        assertEquals("Châtelet" to true, parser.textOnly("Châtelet,T"))
-        assertEquals("Châtelet,D" to true, parser.textOnly("Châtelet,D,T"))
-        assertEquals("Châtelet,D" to true, parser.textOnly("Châtelet ,t ,D"))
+        assertEquals("Châtelet" to false, parser.imageFlag("Châtelet,T"))
+        assertEquals("Châtelet,D" to false, parser.imageFlag("Châtelet,D,T"))
+        assertEquals("Châtelet,D" to false, parser.imageFlag("Châtelet ,t ,D"))
         // the final punctuation kept, trimmed by the parser
-        assertEquals("Paris.Avignon demain 8h." to true, parser.textOnly("Paris.Avignon demain 8h, T."))
-        assertEquals("Montparnasse,D 4>Gare du Nord" to true, parser.textOnly("Montparnasse,D 4>Gare du Nord ,T"))
-        assertEquals("Москва,D" to true, parser.textOnly("Москва,D,Т"))
-        assertEquals("Paris\nAvignon" to true, parser.textOnly("Paris\nAvignon,T"))
-        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse(parser.textOnly("Montparnasse,D 4>Gare du Nord,T").first))
+        assertEquals("Paris.Avignon demain 8h." to false, parser.imageFlag("Paris.Avignon demain 8h, T."))
+        assertEquals("Montparnasse,D 4>Gare du Nord" to false, parser.imageFlag("Montparnasse,D 4>Gare du Nord ,T"))
+        assertEquals("Москва,D" to false, parser.imageFlag("Москва,D,Т"))
+        assertEquals("Paris\nAvignon" to false, parser.imageFlag("Paris\nAvignon,T"))
+        assertEquals(BotQuery.Departures("Montparnasse", line = "4", via = "Gare du Nord"), parse(parser.imageFlag("Montparnasse,D 4>Gare du Nord,T").first))
+        assertEquals("Châtelet" to true, parser.imageFlag("Châtelet,I"))
+        assertEquals("Châtelet,D" to true, parser.imageFlag("Châtelet,D,i"))
+        assertEquals("Paris.Avignon 18h,A" to true, parser.imageFlag("Paris.Avignon 18h,I,A"))
+        assertEquals("Київ,D" to true, parser.imageFlag("Київ,D,І"))
+        // both: the text wins
+        assertEquals("Châtelet" to false, parser.imageFlag("Châtelet,I,T"))
         // a name after a comma
-        listOf("Lille, Tours", "Paris, T2", "Lille,TGV").forEach { assertEquals(it to false, parser.textOnly(it)) }
+        listOf("Lille, Tours", "Paris, T2", "Lille,TGV", "Lyon, Info", "Paris, I2").forEach { assertEquals(it to null, parser.imageFlag(it)) }
     }
 
     @Test

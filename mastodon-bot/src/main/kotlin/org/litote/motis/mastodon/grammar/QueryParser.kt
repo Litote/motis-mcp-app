@@ -22,10 +22,10 @@ import java.time.format.DateTimeParseException
  * - the time at the end, before the `,A` or `,D`;
  * - `Montparnasse,D 4>Gare du Nord`: the departures of line 4 towards Gare du Nord, the line and the place each optional
  *   (`Montparnasse,D 4`, `Avignon TGV,D>Lyon`); `Avignon TGV,A>Paris`: the arrivals coming from Paris;
- * - `,T` at the end, before or after the `,A` or `,D`: the reply without image (see [textOnly]).
+ * - `,T` or `,I` at the end, before or after the `,A` or `,D`: the reply without image, or with it (see [imageFlag]).
  *
- * The commands `/train <number> <station>` (see [train]), `/texte` and `/image` (the images of the replies to the account,
- * off or back) are the same in every language.
+ * The commands `/train <number> <station>` (see [train]), `/image` and `/texte` (the images of the replies to the account,
+ * on or off again) are the same in every language.
  *
  * Then, as a fallback, the words of the [Lexicon] of its language, and the syntax that every language shares:
  * - `Lille → Paris` (or `->`, `>`): a journey;
@@ -328,15 +328,16 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     }
 
     /**
-     * [text] without its `,T` (a reply without image: at the end of a line, or before another `,A` or `,D`), and whether it
-     * had one.
+     * [text] without its `,T` or `,I` (at the end of a line, or before another `,A` or `,D`), and the reply they ask:
+     * without image (`,T`, which wins over `,I`), with it (`,I`), or null without them (the preference of the account).
      */
-    fun textOnly(text: String): Pair<String, Boolean> {
-        if (!TEXT_FLAG.containsMatchIn(text)) return text to false
-        return text.replace(TEXT_FLAG, "").lines().joinToString("\n") { it.trimEnd() } to true
+    fun imageFlag(text: String): Pair<String, Boolean?> {
+        val flags = IMAGE_FLAG.findAll(text).map { fold(it.groupValues[1]) }.toList()
+        if (flags.isEmpty()) return text to null
+        return text.replace(IMAGE_FLAG, "").lines().joinToString("\n") { it.trimEnd() } to flags.none { it in TEXT_LETTERS }
     }
 
-    /** The command `/texte` (images off) or `/image` (images back), the same in every language; null for another text. */
+    /** The command `/image` (images on) or `/texte` (text again), the same in every language; null for another text. */
     private fun images(text: String): BotQuery? {
         val command = fold(trimPunctuation(text.trim().split(SPACES).first()))
         return when (command) {
@@ -597,10 +598,14 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         private val FLAG: Regex = Regex("""[,、،]\s*([adаα])\s*[.!?。？！]?$""")
 
         /**
-         * The `,T` of a reply without image (Latin, or the Cyrillic or Greek letter of the same look): at the end of a line,
-         * before its final punctuation, or before another flag (`Châtelet,T,D`); not `Lille, Tours`.
+         * The `,T` of a reply without image, the `,I` of a reply with it (Latin, or the Cyrillic or Greek letter of the same
+         * look): at the end of a line, before its final punctuation, or before another flag (`Châtelet,T,D`); not
+         * `Lille, Tours`.
          */
-        private val TEXT_FLAG: Regex = Regex("""\s*[,、،]\s*[tTтТτΤ]\s*(?=[,、،]|(?:[.!?。？！]?\s*$))""", RegexOption.MULTILINE)
+        private val IMAGE_FLAG: Regex = Regex("""\s*[,、،]\s*([tTтТτΤiIıİіІιΙ])\s*(?=[,、،]|(?:[.!?。？！]?\s*$))""", RegexOption.MULTILINE)
+
+        /** The letters of `,T`, folded. */
+        private val TEXT_LETTERS: Set<String> = setOf("t", "т", "τ")
 
         /** The commands of the images of the replies to an account (see [images]), folded. */
         private val TEXT_COMMANDS: Set<String> = setOf("/texte", "/text")

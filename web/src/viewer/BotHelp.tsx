@@ -1,6 +1,6 @@
 /**
  * The page telling how to ask the Mastodon bot of the instance (`/v/bot`), linked from its help reply: the requests, one
- * item a line or on one line, the sentences, the trains by their number, the replies without image, the limits and the
+ * item a line or on one line, the sentences, the trains by their number, the replies with images, the limits and the
  * data kept. The developer's side (deployment, parsing) stays in docs/MASTODON-BOT.md.
  */
 import { useEffect, useState, type ReactNode } from "react";
@@ -63,9 +63,10 @@ function shortRows(): { request: string; answer: MessageKey }[] {
     { request: "Avignon TGV,A>Paris", answer: "botHelp.short.from" },
     { request: "/train 8414 Bordeaux", answer: "botHelp.short.train" },
     { request: "/train JILL Austerlitz", answer: "botHelp.short.mission" },
+    { request: "Avignon TGV,I", answer: "botHelp.short.image" },
+    { request: "/image", answer: "botHelp.short.imagesAlways" },
+    { request: t("botHelp.example.textCommand"), answer: "botHelp.short.textAgain" },
     { request: "Avignon TGV,T", answer: "botHelp.short.text" },
-    { request: t("botHelp.example.textCommand"), answer: "botHelp.short.textAlways" },
-    { request: "/image", answer: "botHelp.short.images" },
     { request: t("botHelp.example.help"), answer: "botHelp.short.help" },
   ];
 }
@@ -135,7 +136,7 @@ export function BotHelp() {
         </div>
         <ul>
           <li>{rich("botHelp.note.point", { abbreviation: code("St. Gallen"), hour: code("8.30") })}</li>
-          <li>{rich("botHelp.note.comma", { arrivals: code(",A"), departures: code(",D"), text: code(",T"), example: code("Paris, Gare de Lyon") })}</li>
+          <li>{rich("botHelp.note.comma", { arrivals: code(",A"), departures: code(",D"), image: code(",I"), text: code(",T"), example: code("Paris, Gare de Lyon") })}</li>
           <li>{rich("botHelp.note.line", { short: code("14"), long: code("M14") })}</li>
           <li>{t("botHelp.note.time")}</li>
         </ul>
@@ -152,8 +153,8 @@ export function BotHelp() {
         <p>{rich("botHelp.trainMission", { example: code("/train JILL Austerlitz") })}</p>
         <p>{t("botHelp.trainStation")}</p>
 
-        <h2>{t("botHelp.textTitle")}</h2>
-        <p>{rich("botHelp.text", { short: code(",T"), always: code(textCommand), images: code("/image") })}</p>
+        <h2>{t("botHelp.imageTitle")}</h2>
+        <p>{rich("botHelp.image", { short: code(",I"), always: code("/image"), text: code(textCommand), once: code(",T") })}</p>
 
         <h2>{t("botHelp.replyTitle")}</h2>
         <p>{t("botHelp.replyContent")}</p>

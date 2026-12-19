@@ -16,7 +16,7 @@ import java.time.Duration
 /**
  * The state of the bots in the DynamoDB table [table] (partition key `k`, string; TTL attribute `expiresAt`): the
  * notifications taken (`notif#…`), the requests of each account in an hour (`rate#…`, count `n`) and the images of a
- * bot in a window (`media#…`, count `n`), and the accounts asking replies without images (`pref#text#…`). DynamoDB deletes
+ * bot in a window (`media#…`, count `n`), and the accounts asking replies with images (`pref#image#…`). DynamoDB deletes
  * the expired items up to a few days late: their expiry is checked when a notification is taken, and when a key is read.
  */
 class DynamoDbBotStore(

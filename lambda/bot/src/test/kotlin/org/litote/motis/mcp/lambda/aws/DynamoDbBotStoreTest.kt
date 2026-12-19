@@ -76,7 +76,7 @@ class DynamoDbBotStoreTest {
     @Test
     fun `a key put is read until it expires or is given back, and put again when taken`() =
         withStore { store ->
-            val key = "pref#text#test#${UUID.randomUUID()}"
+            val key = "pref#image#test#${UUID.randomUUID()}"
             assertFalse(store.exists(key))
             store.put(key, Duration.ofHours(1))
             store.put(key, Duration.ofHours(1))

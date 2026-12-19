@@ -34,6 +34,7 @@ class MastodonBotTest {
         store: BotStore = InMemoryBotStore(),
         attachment: Attachment = Attachment.Image(png, "Départs · Gare de Lyon\n08:00 TGV"),
         limits: MastodonBot.Limits = MastodonBot.Limits(requestsPerHour = 10),
+        images: Boolean = true,
     ): MastodonBot {
         val responder =
             BotResponder(
@@ -47,10 +48,15 @@ class MastodonBotTest {
             ReadSdk(mastodon.config),
             SendSdk(mastodon.config),
             responder,
-            store,
+            if (images) ImagesAsked(store) else store,
             limits = limits,
             clock = Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), ZoneOffset.UTC),
         )
+    }
+
+    /** [store], where every account asked the images (`/image`): the replies are text by default. */
+    private class ImagesAsked(private val store: BotStore) : BotStore by store {
+        override suspend fun exists(key: String): Boolean = key.startsWith("pref#image#") || store.exists(key)
     }
 
     private fun posted(mastodon: MockMastodon, index: Int = 0): JsonObject = Json.parseToJsonElement(mastodon.posted[index]).jsonObject
@@ -177,22 +183,33 @@ class MastodonBotTest {
         }
 
     @Test
-    fun `an account replied without images after its texte, with them again after its image`() =
+    fun `a mention ending with ,I is replied with its image, the others of the account as text`() =
+        runBlocking {
+            val mastodon = MockMastodon(mutableMapOf("1" to MockMastodon.mention("1", "Lyon,D,I"), "2" to MockMastodon.mention("2", "Lyon")))
+            val bot = bot(mastodon, images = false)
+            bot.handleNotification("1")
+            bot.handleNotification("2")
+            assertEquals(listOf(true, false), (0..1).map { "media_ids" in posted(mastodon, it) })
+            assertEquals(listOf("departures Lyon", "departures Lyon"), rendered)
+        }
+
+    @Test
+    fun `an account replied as text by default, with images after its image, as text again after its texte`() =
         runBlocking {
             val bob = MockMastodon.account("b", "bob")
-            val mentions = listOf("/texte", "Lyon", "Lyon", "/image", "Lyon")
+            val mentions = listOf("Lyon", "/image", "Lyon", "Lyon", "/texte", "Lyon")
             val mastodon =
                 MockMastodon(
                     (mentions.mapIndexed { index, text -> "${index + 1}" to MockMastodon.mention("${index + 1}", text, author = bob) } +
                         ("9" to MockMastodon.mention("9", "Lyon", author = MockMastodon.account("e", "eve")))).toMap().toMutableMap(),
                 )
-            val bot = bot(mastodon, limits = MastodonBot.Limits(imagesPerWindow = 100))
+            val bot = bot(mastodon, limits = MastodonBot.Limits(imagesPerWindow = 100), images = false)
             (1..mentions.size).forEach { bot.handleNotification("$it") }
             bot.handleNotification("9")
-            val statuses = (0..5).map { posted(mastodon, it) }
-            assertEquals("@bob ${fr.messages.imagesOff}", statuses[0].getValue("status").jsonPrimitive.content)
-            assertEquals("@bob ${fr.messages.imagesOn}", statuses[3].getValue("status").jsonPrimitive.content)
-            assertEquals(listOf(false, false, false, false, true, true), statuses.map { "media_ids" in it })
+            val statuses = (0..6).map { posted(mastodon, it) }
+            assertEquals("@bob ${fr.messages.imagesOn}", statuses[1].getValue("status").jsonPrimitive.content)
+            assertEquals("@bob ${fr.messages.imagesOff}", statuses[4].getValue("status").jsonPrimitive.content)
+            assertEquals(listOf(false, false, true, true, false, false, false), statuses.map { "media_ids" in it })
         }
 
     @Test
