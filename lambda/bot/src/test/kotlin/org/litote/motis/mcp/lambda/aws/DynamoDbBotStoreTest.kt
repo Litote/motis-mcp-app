@@ -20,6 +20,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Against DynamoDB Local, when `DYNAMODB_LOCAL_ENDPOINT` is set (see DynamoDbSharedCacheTest): skipped otherwise. */
@@ -100,4 +101,21 @@ class DynamoDbBotStoreTest {
     private companion object {
         const val TABLE: String = "bot-state-test"
     }
+
+    @Test
+    fun `a value of the installation is read until it expires, and taken once`() =
+        withStore { store ->
+            val key = "install#state#${UUID.randomUUID()}"
+            assertNull(store.get(key))
+            store.put(key, "pending", Duration.ofMinutes(10))
+            assertEquals("pending", store.get(key))
+            assertEquals("pending", store.take(key))
+            assertNull(store.take(key))
+            assertNull(store.get(key))
+
+            store.put(key, "expired", Duration.ofMinutes(10))
+            clock.now = clock.now.plusSeconds(601)
+            assertNull(store.get(key))
+            assertNull(store.take(key))
+        }
 }

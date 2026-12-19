@@ -230,6 +230,28 @@ variable "mastodon_bot_replies_kept_days" {
   default     = 0
 }
 
+variable "mastodon_bot_self_service" {
+  description = "Installation of the bot on their own Mastodon account by anyone, from the page /v/bot-install of the web app, without the operator (bot.tf, docs/MASTODON-BOT.md): needs a bot function (mastodon_bots) and the custom domain (domain_name). Off by default."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.mastodon_bot_self_service || (length(var.mastodon_bots) > 0 && var.domain_name != "")
+    error_message = "The installation of bots in self-service needs a bot function (mastodon_bots, at least one bot of the operator) and the custom domain (domain_name): the redirect URI of the OAuth applications."
+  }
+}
+
+variable "mastodon_bot_self_service_max" {
+  description = "Bots installed in self-service at most (mastodon_bot_self_service): beyond, the installation is refused. Each one is swept every 15 minutes."
+  type        = number
+  default     = 50
+
+  validation {
+    condition     = var.mastodon_bot_self_service_max >= 1 && floor(var.mastodon_bot_self_service_max) == var.mastodon_bot_self_service_max
+    error_message = "A whole number of bots in self-service, at least one."
+  }
+}
+
 variable "mastodon_bot_images_per_30_minutes" {
   description = "Images posted by a Mastodon bot in 30 minutes, all its replies together, beyond which it replies with text: under the limit of media uploads of its server (30 in 30 minutes by default on Mastodon)."
   type        = number

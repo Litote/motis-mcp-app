@@ -49,7 +49,7 @@ class SsmBotConfigsTest {
      * A mock of SSM (its JSON protocol, the operation in `X-Amz-Target`) serving [parameters], those of a path in pages
      * of two, to [test] through [SsmBotConfigs.of]; the requests are recorded in [requests].
      */
-    private fun withSsm(requests: MutableList<JsonObject>, test: suspend (SsmBotConfigs) -> Unit) {
+    private fun withSsm(requests: MutableList<JsonObject>, test: suspend (SsmClient) -> Unit) {
         val stored = parameters + ("/x/bot/empty" to null)
         val names = stored.keys.sorted()
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -70,6 +70,7 @@ class SsmBotConfigsTest {
                             if (start + 2 < names.size) put("NextToken", (start + 2).toString())
                         }
                     }
+                    "AmazonSSM.PutParameter" -> 200 to buildJsonObject { put("Version", 1); put("Tier", "Standard") }
                     else -> 400 to buildJsonObject { put("__type", "UnknownOperationException") }
                 }
             val bytes = body.toString().encodeToByteArray()
@@ -84,7 +85,7 @@ class SsmBotConfigsTest {
                     region = "eu-west-3"
                     endpointUrl = Url.parse("http://127.0.0.1:${http.address.port}")
                     credentialsProvider = StaticCredentialsProvider(Credentials("local", "local"))
-                }.use { ssm -> test(SsmBotConfigs.of(ssm, "/x/bot/", listOf("a"))) }
+                }.use { ssm -> test(ssm) }
             }
         } finally {
             http.stop(0)
@@ -94,12 +95,23 @@ class SsmBotConfigsTest {
     @Test
     fun `the parameters of the path are read from SSM, decrypted, page after page`() {
         val requests = mutableListOf<JsonObject>()
-        withSsm(requests) { ssm -> assertEquals(listOf(config("a")), ssm.all()) }
+        withSsm(requests) { ssm -> assertEquals(listOf(config("a")), SsmBotConfigs.of(ssm, "/x/bot/", listOf("a")).all()) }
         assertEquals(true, requests.all { it.getValue("WithDecryption").jsonPrimitive.content == "true" })
         val paths = requests
         // 4 parameters (one without value), 2 a page
         assertEquals(2, paths.size)
         assertEquals(listOf("/x/bot"), paths.map { it.getValue("Path").jsonPrimitive.content }.distinct())
         assertEquals(listOf("false"), paths.map { it.getValue("Recursive").jsonPrimitive.content }.distinct())
+    }
+
+    @Test
+    fun `the configuration of a bot installed in self-service is written as a SecureString, replacing the previous one`() {
+        val requests = mutableListOf<JsonObject>()
+        withSsm(requests) { ssm -> SsmBotConfigWriter(ssm, "/x/bot/").write(config("s-abc")) }
+        val put = requests.single()
+        assertEquals("/x/bot/s-abc", put.getValue("Name").jsonPrimitive.content)
+        assertEquals(config("s-abc"), BotConfig.parse(put.getValue("Value").jsonPrimitive.content))
+        assertEquals("SecureString", put.getValue("Type").jsonPrimitive.content)
+        assertEquals("true", put.getValue("Overwrite").jsonPrimitive.content)
     }
 }

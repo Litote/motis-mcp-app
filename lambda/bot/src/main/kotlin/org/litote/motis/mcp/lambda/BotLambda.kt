@@ -18,7 +18,22 @@ import org.litote.motis.mcp.apps.loadAppView
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.lambda.aws.DynamoDbBotStore
+import org.litote.motis.mcp.lambda.aws.SsmBotConfigWriter
 import org.litote.motis.mcp.lambda.aws.SsmBotConfigs
+import org.litote.motis.mastodon.SelfService
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import okhttp3.Dns
+import okhttp3.Interceptor
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
+import java.io.IOException
+import java.net.InetAddress
+import java.net.UnknownHostException
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import java.time.ZoneId
@@ -39,16 +54,17 @@ internal class BotSweepEvent(val sweep: Boolean = false)
 /**
  * The Mastodon bots of the deployment (see docs/MASTODON-BOT.md), answering their mentions with the images of
  * [SharedImages]: the Web Push requests of their servers, through the function URL, and a sweep of their mentions run by
- * EventBridge Scheduler, for the pushes lost.
+ * EventBridge Scheduler, for the pushes lost. With [install], their installation in self-service, through CloudFront.
  */
-class BotLambda(private val bots: MastodonBots) {
+class BotLambda(private val bots: MastodonBots, private val install: BotInstall? = null) {
     /** The bots [bots], fixed. */
     constructor(bots: Map<String, EnrolledBot>) : this(MastodonBots(bots))
 
     fun handle(event: String): String =
         runBlocking {
             if (event.contains("\"requestContext\"")) {
-                lambdaJson.encodeToString(push(lambdaJson.decodeFromString<FunctionUrlEvent>(event)))
+                val request = lambdaJson.decodeFromString<FunctionUrlEvent>(event)
+                lambdaJson.encodeToString(install?.handle(request) ?: push(request))
             } else {
                 require(lambdaJson.decodeFromString<BotSweepEvent>(event).sweep) { "Unknown event of the bot Lambda" }
                 sweep()
@@ -77,17 +93,32 @@ internal class BotSettings(
     val parameterPrefix: String,
     val table: String,
     options: BotOptions,
+    val selfService: SelfServiceSettings? = null,
+    val originSecret: String? = null,
 ) {
     val zone: ZoneId = options.zone
     val limits: MastodonBot.Limits = options.limits
 
+    /** The installation in self-service, enabled by `MOTIS_BOT_SELF_SERVICE=true`: [maxBots] in `MOTIS_BOT_SELF_SERVICE_MAX`. */
+    class SelfServiceSettings(val maxBots: Int)
+
     companion object {
+        /** Bots installed in self-service at most, by default. */
+        const val SELF_SERVICE_MAX: Int = 50
+
         fun of(env: Map<String, String>): BotSettings =
             BotSettings(
                 ids = env["MOTIS_BOTS"].orEmpty().split(',').map(String::trim).filter(String::isNotEmpty),
                 parameterPrefix = env["MOTIS_BOT_PARAMETER_PREFIX"] ?: "/motis/bot/",
                 table = checkNotNull(env["MOTIS_BOT_TABLE"]) { "MOTIS_BOT_TABLE is required by the bots" },
                 options = BotOptions.of(env),
+                selfService =
+                    if (env["MOTIS_BOT_SELF_SERVICE"]?.trim() == "true") {
+                        SelfServiceSettings(env["MOTIS_BOT_SELF_SERVICE_MAX"]?.trim()?.toIntOrNull()?.takeIf { it >= 1 } ?: SELF_SERVICE_MAX)
+                    } else {
+                        null
+                    },
+                originSecret = env["MOTIS_ORIGIN_SECRET"]?.takeIf { it.isNotBlank() },
             )
     }
 }
@@ -110,10 +141,101 @@ fun createBotLambda(): BotLambda {
     val view = loadAppView(config.tiles, config.publicUrl)
     val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, view, stores), Resvg.load(), config)
     val responder = BotResponder(images::attachment, config.publicUrl, settings.zone)
+    val configs = SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)
+    // the calls to the servers of the bots installed in self-service, chosen by whoever installs them: public addresses
+    // only, at each connection, bounded in time and size, the function shared by every bot
+    val public by lazy {
+        HttpClient(OkHttp) {
+            followRedirects = false
+            engine {
+                config {
+                    dns(PublicDns)
+                    addNetworkInterceptor(BoundedBodies(PUBLIC_MAX_BODY))
+                }
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 20_000
+                connectTimeoutMillis = 3_000
+                socketTimeoutMillis = 5_000
+            }
+        }
+    }
     val bots =
-        MastodonBots(SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)) { bot ->
-            enrolledBot(bot, responder, store, settings.limits)
+        MastodonBots(configs) { bot ->
+            enrolledBot(bot, responder, store, settings.limits, if (bot.id.startsWith(SelfService.PREFIX)) public else null)
         }
     logger.info { "Bots read from the parameters ${settings.parameterPrefix}<id>, expected: ${settings.ids.joinToString()}" }
-    return BotLambda(bots)
+    val install =
+        settings.selfService?.let { selfService ->
+            val publicUrl = config.publicUrl
+            val secret = settings.originSecret
+            if (publicUrl == null || secret == null) {
+                logger.warn { "Bot installation in self-service disabled: MOTIS_PUBLIC_URL and MOTIS_ORIGIN_SECRET are required" }
+                return@let null
+            }
+            // a Mastodon server cannot send the function elsewhere, nor its name resolve to a private address at any
+            // connection (SelfService.publicHost), nor hold it long (SelfService.STEP_TIMEOUT)
+            val http =
+                public.config {
+                    install(HttpTimeout) {
+                        requestTimeoutMillis = 5_000
+                        connectTimeoutMillis = 3_000
+                        socketTimeoutMillis = 5_000
+                    }
+                }
+            logger.info { "Bot installation in self-service enabled, ${selfService.maxBots} bots at most" }
+            BotInstall(
+                SelfService(
+                    http,
+                    configs,
+                    SsmBotConfigWriter(ssm, settings.parameterPrefix),
+                    store,
+                    publicUrl,
+                    selfService.maxBots,
+                    config.identity.title,
+                    installed = { bots.reload() },
+                ),
+                secret,
+                store,
+            )
+        }
+    return BotLambda(bots, install)
+}
+
+/**
+ * The resolver of the calls to the Mastodon servers of the installation in self-service: the addresses of a host, all
+ * public ([SelfService.public]), checked at each connection, otherwise none.
+ */
+internal val PublicDns: Dns =
+    Dns { hostname ->
+        val addresses = Dns.SYSTEM.lookup(hostname)
+        if (!addresses.all(SelfService::public)) throw UnknownHostException("$hostname: not a public address")
+        addresses
+    }
+
+/** The largest response read from the server of a bot installed in self-service. */
+internal const val PUBLIC_MAX_BODY: Long = 1024 * 1024
+
+/** The bodies of the responses cut beyond [max] bytes: a server cannot fill the memory of the function. */
+internal class BoundedBodies(private val max: Long) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        val body = response.body
+        if (body.contentLength() > max) {
+            response.close()
+            throw IOException("Response of ${chain.request().url.host} too large")
+        }
+        val source =
+            object : ForwardingSource(body.source()) {
+                private var read: Long = 0
+
+                override fun read(sink: Buffer, byteCount: Long): Long {
+                    val count = super.read(sink, byteCount)
+                    if (count > 0) read += count
+                    if (read > max) throw IOException("Response too large")
+                    return count
+                }
+            }
+        return response.newBuilder().body(source.buffer().asResponseBody(body.contentType(), body.contentLength())).build()
+    }
 }

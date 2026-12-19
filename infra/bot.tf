@@ -13,6 +13,8 @@ locals {
   bot_name    = "${var.name}-bot"
   bot_enabled = length(var.mastodon_bots) > 0
   bot_count   = local.bot_enabled ? 1 : 0
+  # installation in self-service: through CloudFront (web.tf), its redirect URI on the custom domain
+  bot_self_service = local.bot_enabled && var.mastodon_bot_self_service
 }
 
 # Pay per request: a few items a mention, the provisioned free tier taken by sncf_trains (main.tf)
@@ -68,6 +70,16 @@ data "aws_iam_policy_document" "bot" {
     # GetItem: the accounts asking replies without images (pref#text#…)
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
     resources = [aws_dynamodb_table.bot_state[0].arn]
+  }
+
+  # The configurations of the bots installed in self-service, written by the function (ids s-<random>): never those of the
+  # bots of the operator
+  dynamic "statement" {
+    for_each = local.bot_self_service ? [1] : []
+    content {
+      actions   = ["ssm:PutParameter"]
+      resources = ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/bot/s-*"]
+    }
   }
 
   # The parameters of every bot, read at each sweep and for a push to a bot not known (once a minute at most): a bot is
@@ -129,7 +141,12 @@ resource "aws_lambda_function" "bot" {
       MOTIS_BOT_REQUESTS_PER_HOUR     = tostring(var.mastodon_bot_requests_per_hour)
       MOTIS_BOT_IMAGES_PER_30_MINUTES = tostring(var.mastodon_bot_images_per_30_minutes)
       # AWS_REGION is set by Lambda
-    }, local.optional_env)
+      }, local.optional_env, local.bot_self_service ? {
+      # installation in self-service (BotInstall): through CloudFront only, which sends this secret (web.tf)
+      MOTIS_BOT_SELF_SERVICE     = "true"
+      MOTIS_BOT_SELF_SERVICE_MAX = tostring(var.mastodon_bot_self_service_max)
+      MOTIS_ORIGIN_SECRET        = random_password.origin_secret.result
+    } : {})
   }
 
   # MOTIS_APP_LOG_LEVEL may be set by hand, without deploy: kept by the deploys

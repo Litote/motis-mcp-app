@@ -192,4 +192,43 @@ class MastodonBotsTest {
             assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(config("b")))
             assertEquals(Duration.ofMinutes(1), MastodonBots.READ_INTERVAL)
         }
+
+    @Test
+    fun `a reload reads the configurations at once, a bot installed again taken with its new keys`() =
+        runBlocking {
+            val store = Store()
+            val a = config("a")
+            store.configs["a"] = a
+            val bots = bots(store)
+            bots.sweep()
+            val again = config("a")
+            store.configs["a"] = again
+            bots.reload()
+            assertEquals(2, store.reads)
+            assertEquals(again, bots.bots.getValue("a").config)
+        }
+
+    @Test
+    fun `a push not decrypted reads the configurations again, a bot installed again by another instance answered with its new keys`() =
+        runBlocking {
+            val store = Store()
+            val old = config("a")
+            store.configs["a"] = old
+            val bots = bots(store, mapOf("a" to MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))))
+            assertEquals(HttpStatusCode.Created, bots.push(old))
+
+            val again = config("a")
+            store.configs["a"] = again
+            // read a moment ago: sent again later, rather than its subscription dropped by a 4xx
+            assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(again))
+            assertEquals(1, store.reads)
+            clock.now = clock.now.plus(MastodonBots.READ_INTERVAL)
+            assertEquals(HttpStatusCode.Created, bots.push(again))
+            assertEquals(2, store.reads)
+
+            // not decrypted with the configuration as it is
+            clock.now = clock.now.plus(MastodonBots.READ_INTERVAL)
+            assertEquals(HttpStatusCode.BadRequest, bots.push(old))
+            assertEquals(3, store.reads)
+        }
 }

@@ -25,6 +25,11 @@ data class BotConfig(
     val auth: String,
     val serverKey: String,
     val endpoint: String,
+    /** The id of the account of the bot on its server: set by the installation in self-service ([SelfService]). */
+    val account: String? = null,
+    /** The OAuth application that issued [token], to revoke it: set by the installation in self-service. */
+    val clientId: String? = null,
+    val clientSecret: String? = null,
 ) {
     val sdk: SdkConfiguration get() = SdkConfiguration(server = server, token = token, visibility = "unlisted")
 

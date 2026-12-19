@@ -10,20 +10,23 @@ import aws.sdk.kotlin.services.dynamodb.putItem
 import aws.sdk.kotlin.services.dynamodb.updateItem
 import aws.smithy.kotlin.runtime.net.url.Url
 import org.litote.motis.mastodon.BotStore
+import org.litote.motis.mastodon.InstallStore
 import java.time.Clock
 import java.time.Duration
 
 /**
  * The state of the bots in the DynamoDB table [table] (partition key `k`, string; TTL attribute `expiresAt`): the
  * notifications taken (`notif#…`), the requests of each account in an hour (`rate#…`, count `n`) and the images of a
- * bot in a window (`media#…`, count `n`), and the accounts asking replies with images (`pref#image#…`). DynamoDB deletes
- * the expired items up to a few days late: their expiry is checked when a notification is taken, and when a key is read.
+ * bot in a window (`media#…`, count `n`), the accounts asking replies with images (`pref#image#…`), and the values of
+ * the installation in self-service (`install#…`, value `v`: the OAuth applications of the servers, the authorisations
+ * under way). DynamoDB deletes the expired items up to a few days late: their expiry is checked when a notification is
+ * taken, and when a key is read.
  */
 class DynamoDbBotStore(
     private val client: DynamoDbClient,
     private val table: String,
     private val clock: Clock = Clock.systemUTC(),
-) : BotStore {
+) : BotStore, InstallStore {
     private fun now(): Long = clock.instant().epochSecond
 
     private fun expiry(ttl: Duration): AttributeValue = AttributeValue.N((now() + ttl.seconds).toString())
@@ -81,8 +84,41 @@ class DynamoDbBotStore(
             ?.asN()
             ?.toLong() ?: delta
 
+    /** The value of [item], unless expired. */
+    private fun value(item: Map<String, AttributeValue>?): String? {
+        val expiresAt = item?.get(EXPIRES_AT)?.asN()?.toLongOrNull() ?: return null
+        return item[V]?.asS()?.takeIf { expiresAt >= now() }
+    }
+
+    override suspend fun get(key: String): String? =
+        value(
+            client.getItem {
+                tableName = table
+                this.key = mapOf(K to AttributeValue.S(key))
+                consistentRead = true
+            }.item,
+        )
+
+    override suspend fun put(key: String, value: String, ttl: Duration) {
+        client.putItem {
+            tableName = table
+            item = mapOf(K to AttributeValue.S(key), V to AttributeValue.S(value), EXPIRES_AT to expiry(ttl))
+        }
+    }
+
+    // deleted and returned at once: a value taken twice at the same time is returned once
+    override suspend fun take(key: String): String? =
+        value(
+            client.deleteItem {
+                tableName = table
+                this.key = mapOf(K to AttributeValue.S(key))
+                returnValues = ReturnValue.AllOld
+            }.attributes,
+        )
+
     companion object {
         private const val K: String = "k"
+        private const val V: String = "v"
         private const val N: String = "n"
         private const val EXPIRES_AT: String = "expiresAt"
 
