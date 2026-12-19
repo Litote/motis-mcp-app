@@ -51,6 +51,8 @@
     "fromTime": "från kl. {time}",
     "byTime": "med ankomst senast kl. {time}",
     "dateFormat": "d/M",
-    "timeFormat": "HH:mm"
+    "timeFormat": "HH:mm",
+    "paused": "Det här kontot är inte längre markerat som bot: jag svarar inte längre på dess omnämnanden. Kryssa i ”Detta är ett botkonto” i dess profil så fortsätter jag inom en timme.",
+    "idle": "Jag har inte svarat på något omnämnande på fem månader: utan ett omnämnande inom en månad tas jag bort från det här kontot, min prenumeration raderas och min åtkomst återkallas. Ett enda omnämnande räcker för att behålla mig."
   }
 }

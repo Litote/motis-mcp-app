@@ -35,6 +35,8 @@
     "unknownTime": "Je n'ai pas compris la date « {time} ». Après le point-virgule : une heure (18h, <18h pour arriver avant), un jour (demain, après-demain, 24/12, 24/12/2027) ou les deux.",
     "imagesOff": "C'est noté : je réponds de nouveau en texte, sans image. /image pour retrouver les images.",
     "imagesOn": "C'est noté : je réponds désormais avec l'image des résultats. /texte pour revenir au texte seul.",
+    "paused": "Ce compte n'est plus marqué comme automatisé : je ne réponds plus à ses mentions. Cochez « Ceci est un compte automatisé » dans son profil pour que je reprenne, dans l'heure.",
+    "idle": "Je n'ai répondu à aucune mention depuis cinq mois : sans mention d'ici un mois, je serai retiré de ce compte, mon abonnement supprimé et mon accès révoqué. Une seule mention suffit à me garder.",
     "failedJourney": "Je n'ai pas trouvé de trajet de « {from} » à « {to} » {when}.",
     "failedDepartures": "Je n'ai pas trouvé de départs à « {stop} » {when}.",
     "failedArrivals": "Je n'ai pas trouvé d'arrivées à « {stop} » {when}.",

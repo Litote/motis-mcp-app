@@ -35,6 +35,7 @@ class MastodonBotTest {
         attachment: Attachment = Attachment.Image(png, "Départs · Gare de Lyon\n08:00 TGV"),
         limits: MastodonBot.Limits = MastodonBot.Limits(requestsPerHour = 10),
         images: Boolean = true,
+        replied: suspend () -> Unit = {},
     ): MastodonBot {
         val responder =
             BotResponder(
@@ -51,6 +52,7 @@ class MastodonBotTest {
             if (images) ImagesAsked(store) else store,
             limits = limits,
             clock = Clock.fixed(Instant.parse("2026-12-10T10:00:00Z"), ZoneOffset.UTC),
+            replied = replied,
         )
     }
 
@@ -307,5 +309,41 @@ class MastodonBotTest {
             statusesDown = false
             assertEquals(listOf<Outcome>(Outcome.Replied("reply1")), bot.sweep())
             assertTrue("media_ids" in posted(mastodon), "the reply, not the notice of too many requests")
+        }
+
+    @Test
+    fun `the bots sharing a limit answer that many mentions an hour together, each answer told`() =
+        runBlocking {
+            val store = InMemoryBotStore()
+            val shared = MastodonBot.Limits(requestsPerHour = 10, shared = MastodonBot.Shared("self-service", 2))
+            val first = MockMastodon((1..2).associate { "$it" to MockMastodon.mention("$it", "Lyon") }.toMutableMap())
+            val second = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))
+            var answers = 0
+            val bot = bot(first, store, limits = shared, replied = { answers++ })
+            assertEquals(listOf(Outcome.Replied("reply1"), Outcome.Replied("reply2")), (1..2).map { bot.handleNotification("$it") })
+            assertEquals(Outcome.Ignored("shared limit"), bot(second, store, limits = shared).handleNotification("3"))
+            assertEquals(2, answers)
+            // the bots without the shared limit not counted
+            assertEquals(Outcome.Replied("reply1"), bot(MockMastodon(mutableMapOf("4" to MockMastodon.mention("4", "Lyon"))), store).handleNotification("4"))
+        }
+
+    @Test
+    fun `a reply not posted gives back its place in the shared limit`() =
+        runBlocking<Unit> {
+            val store = InMemoryBotStore()
+            val shared = MastodonBot.Limits(requestsPerHour = 10, shared = MastodonBot.Shared("self-service", 1))
+            var mediaDown = true
+            val failing =
+                MockMastodon(mutableMapOf("1" to MockMastodon.mention("1", "Lyon"))) { request ->
+                    if (request.url.encodedPath == "/api/v2/media" && mediaDown) {
+                        respond("""{"error":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "application/json"))
+                    } else {
+                        null
+                    }
+                }
+            val bot = bot(failing, store, limits = shared)
+            assertTrue(bot.handleNotification("1") is Outcome.Failed)
+            mediaDown = false
+            assertEquals(Outcome.Replied("reply1"), bot.handleNotification("1"))
         }
 }

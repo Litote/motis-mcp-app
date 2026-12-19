@@ -21,6 +21,7 @@ import org.litote.motis.mcp.lambda.aws.DynamoDbBotStore
 import org.litote.motis.mcp.lambda.aws.SsmBotConfigWriter
 import org.litote.motis.mcp.lambda.aws.SsmBotConfigs
 import org.litote.motis.mastodon.SelfService
+import org.litote.motis.mastodon.SelfServiceLifecycle
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -95,6 +96,8 @@ internal class BotSettings(
     options: BotOptions,
     val selfService: SelfServiceSettings? = null,
     val originSecret: String? = null,
+    /** Answers an hour of all the bots installed in self-service together (`MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR`). */
+    val selfServiceRequestsPerHour: Int = SELF_SERVICE_REQUESTS_PER_HOUR,
 ) {
     val zone: ZoneId = options.zone
     val limits: MastodonBot.Limits = options.limits
@@ -105,6 +108,9 @@ internal class BotSettings(
     companion object {
         /** Bots installed in self-service at most, by default. */
         const val SELF_SERVICE_MAX: Int = 50
+
+        /** Answers an hour of all the bots installed in self-service together, by default. */
+        const val SELF_SERVICE_REQUESTS_PER_HOUR: Int = 600
 
         fun of(env: Map<String, String>): BotSettings =
             BotSettings(
@@ -119,6 +125,8 @@ internal class BotSettings(
                         null
                     },
                 originSecret = env["MOTIS_ORIGIN_SECRET"]?.takeIf { it.isNotBlank() },
+                selfServiceRequestsPerHour =
+                    env["MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR"]?.trim()?.toIntOrNull()?.takeIf { it >= 1 } ?: SELF_SERVICE_REQUESTS_PER_HOUR,
             )
     }
 }
@@ -160,9 +168,18 @@ fun createBotLambda(): BotLambda {
             }
         }
     }
+    val writer = SsmBotConfigWriter(ssm, settings.parameterPrefix)
+    // the bots installed in self-service: uninstalled by their token revoked, purged when idle, paused when no longer
+    // bots, their answers counted together (the MOTIS server a shared service); the bots of the operator unchanged
+    val lifecycle = SelfServiceLifecycle(public, store, writer)
+    val shared = settings.limits.copy(shared = MastodonBot.Shared("self-service", settings.selfServiceRequestsPerHour))
     val bots =
-        MastodonBots(configs) { bot ->
-            enrolledBot(bot, responder, store, settings.limits, if (bot.id.startsWith(SelfService.PREFIX)) public else null)
+        MastodonBots(configs, lifecycle = lifecycle) { bot ->
+            if (bot.id.startsWith(SelfService.PREFIX)) {
+                enrolledBot(bot, responder, store, shared, public, lifecycle)
+            } else {
+                enrolledBot(bot, responder, store, settings.limits)
+            }
         }
     logger.info { "Bots read from the parameters ${settings.parameterPrefix}<id>, expected: ${settings.ids.joinToString()}" }
     val install =
@@ -188,12 +205,15 @@ fun createBotLambda(): BotLambda {
                 SelfService(
                     http,
                     configs,
-                    SsmBotConfigWriter(ssm, settings.parameterPrefix),
+                    writer,
                     store,
                     publicUrl,
                     selfService.maxBots,
                     config.identity.title,
-                    installed = { bots.reload() },
+                    installed = {
+                        lifecycle.active(it.id)
+                        bots.reload()
+                    },
                 ),
                 secret,
                 store,

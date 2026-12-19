@@ -48,6 +48,8 @@
     "fromTime": "{time} után",
     "byTime": "{time} előtti érkezéssel",
     "dateFormat": "MM.dd.",
-    "timeFormat": "H:mm"
+    "timeFormat": "H:mm",
+    "paused": "Ez a fiók már nincs botként megjelölve: nem válaszolok többé az említéseire. Jelöld be a profiljában: „Ez a fiók egy bot”, és egy órán belül folytatom.",
+    "idle": "Öt hónapja egyetlen említésre sem válaszoltam: ha egy hónapon belül nem érkezik említés, eltávolítanak erről a fiókról, törlik az előfizetésemet és visszavonják a hozzáférésemet. Egyetlen említés elég, hogy megtartsanak."
   }
 }

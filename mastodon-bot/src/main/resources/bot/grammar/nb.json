@@ -51,6 +51,8 @@
     "fromTime": "fra kl. {time}",
     "byTime": "med ankomst innen kl. {time}",
     "dateFormat": "dd.MM.",
-    "timeFormat": "HH:mm"
+    "timeFormat": "HH:mm",
+    "paused": "Denne kontoen er ikke lenger merket som automatisert: jeg svarer ikke lenger på omtalene dens. Kryss av for «Dette er en automatisert konto» i profilen, så fortsetter jeg innen en time.",
+    "idle": "Jeg har ikke svart på noen omtale på fem måneder: uten en omtale innen en måned blir jeg fjernet fra denne kontoen, abonnementet mitt slettet og tilgangen min tilbakekalt. Én omtale er nok til å beholde meg."
   }
 }

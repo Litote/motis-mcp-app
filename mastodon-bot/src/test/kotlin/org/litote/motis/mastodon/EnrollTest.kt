@@ -106,7 +106,7 @@ class EnrollTest {
 
     @Test
     fun `a bot is not enrolled with an invalid id, or when its server refuses the subscription`() =
-        runBlocking {
+        runBlocking<Unit> {
             val push = PushSdk(MockMastodon().config)
             assertFailsWith<IllegalArgumentException> { enroll("Errance!", "example.social", "token", config.endpoint, push) }
             // the mock server does not know the subscriptions

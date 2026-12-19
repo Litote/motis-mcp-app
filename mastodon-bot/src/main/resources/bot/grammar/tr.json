@@ -48,6 +48,8 @@
     "fromTime": "saat {time} sonrası",
     "byTime": "saat {time} öncesi varış",
     "dateFormat": "dd.MM",
-    "timeFormat": "HH:mm"
+    "timeFormat": "HH:mm",
+    "paused": "Bu hesap artık bot olarak işaretli değil: bahsetmelerine artık yanıt vermiyorum. Bir saat içinde devam etmem için profilinde “Bu bir bot hesabı” seçeneğini işaretleyin.",
+    "idle": "Beş aydır hiçbir bahsetmeye yanıt vermedim: bir ay içinde bir bahsetme olmazsa bu hesaptan kaldırılacağım, aboneliğim silinecek ve erişimim iptal edilecek. Beni tutmak için tek bir bahsetme yeterli."
   }
 }

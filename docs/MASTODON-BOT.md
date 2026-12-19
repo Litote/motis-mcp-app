@@ -214,7 +214,25 @@ client (an IPv4 address, an IPv6 /64 network) starting 10 installations an hour 
 are read up to 64 KB, each step taking 15 seconds at most (5 by call, 3 for the resolution of a name): a slow server
 does not hold the function, shared with the pushes of the bots. The bots installed are bounded too: 20 seconds a call,
 1 MB a response. A token issued by a server answering after the 5 seconds of its call is not read, so left valid: the
-one known limit. To uninstall, the person revokes the application on its server.
+one known limit. Each server has 5 bots at most: one person controlling a server does not take every place.
+
+Once installed, each bot in self-service (`s-…`, never those of the operator) is checked once an hour by the sweep or
+by a push (`verify_credentials`, whatever the instance, through the table of the bot state):
+- **uninstalled** when its token is refused (401): the person revokes the application on its server (*Authorized
+  apps*), its configuration is removed within the hour (`ssm:DeleteParameter`, on `bot/s-*` only);
+- **paused** while its account is no longer marked as a bot: its mentions ignored (no loop between bots), answered
+  again once it is;
+- **purged** after six months without a mention answered: its subscription removed, its token revoked, its
+  configuration removed.
+
+The person who installed it is told on the account of the bot, by a post seen by that account alone (a direct message
+mentioning no one), in the language of its posts: when it is paused, and a month before its purge (a mention then
+keeps it).
+
+Their answers are counted together, `MASTODON_BOT_SELF_SERVICE_REQUESTS_PER_HOUR` an hour at most
+(`mastodon_bot_self_service_requests_per_hour`, 600 by default; the bots of the operator not counted): the MOTIS server
+is a shared service. Beyond, their mentions are ignored until the next hour. The sweep runs 8 bots at a time, the
+function 4 at a time (`reserved_concurrent_executions`).
 
 ## In Docker
 

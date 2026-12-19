@@ -51,6 +51,8 @@
     "fromTime": "ab {time} Uhr",
     "byTime": "mit Ankunft bis {time} Uhr",
     "dateFormat": "dd.MM.",
-    "timeFormat": "HH:mm"
+    "timeFormat": "HH:mm",
+    "paused": "Dieses Konto ist nicht mehr als automatisiert markiert: Ich beantworte seine Erwähnungen nicht mehr. Aktiviere „Dieses Profil ist automatisiert“ in seinem Profil, damit ich innerhalb einer Stunde weitermache.",
+    "idle": "Ich habe seit fünf Monaten keine Erwähnung beantwortet: Ohne eine Erwähnung innerhalb eines Monats werde ich von diesem Konto entfernt, mein Abonnement gelöscht und mein Zugriff widerrufen. Eine einzige Erwähnung genügt, um mich zu behalten."
   }
 }

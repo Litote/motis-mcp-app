@@ -150,6 +150,9 @@ class BotInstallTest {
         assertEquals(3, settings.selfService?.maxBots)
         assertEquals("s", settings.originSecret)
         assertNull(BotSettings.of(base + ("MOTIS_ORIGIN_SECRET" to " ")).originSecret)
+        assertEquals(BotSettings.SELF_SERVICE_REQUESTS_PER_HOUR, BotSettings.of(base).selfServiceRequestsPerHour)
+        assertEquals(100, BotSettings.of(base + ("MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR" to "100")).selfServiceRequestsPerHour)
+        assertEquals(BotSettings.SELF_SERVICE_REQUESTS_PER_HOUR, BotSettings.of(base + ("MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR" to "0")).selfServiceRequestsPerHour)
     }
 
     @Test

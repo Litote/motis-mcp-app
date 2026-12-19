@@ -51,6 +51,8 @@
     "fromTime": "începând cu ora {time}",
     "byTime": "cu sosire până la ora {time}",
     "dateFormat": "dd.MM",
-    "timeFormat": "HH:mm"
+    "timeFormat": "HH:mm",
+    "paused": "Acest cont nu mai este marcat ca automat: nu mai răspund la mențiunile lui. Bifează „Acesta este un cont automat (bot)” în profilul lui ca să reiau, în decurs de o oră.",
+    "idle": "Nu am răspuns la nicio mențiune de cinci luni: fără o mențiune în următoarea lună, voi fi eliminat de pe acest cont, abonamentul meu șters și accesul meu revocat. O singură mențiune ajunge ca să mă păstrezi."
   }
 }

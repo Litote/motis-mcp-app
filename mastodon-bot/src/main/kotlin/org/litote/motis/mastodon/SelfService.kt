@@ -109,6 +109,9 @@ class SelfService(
         /** [maxBots] bots installed already. */
         FULL("full"),
 
+        /** [MAX_PER_SERVER] bots installed already on the server of the account. */
+        SERVER_FULL("server-full"),
+
         /** An account not marked as automated. */
         NOT_BOT("not-bot"),
 
@@ -193,8 +196,6 @@ class SelfService(
 
     /** Whether [statement] succeeds, its body not read. */
     private suspend fun succeeds(statement: HttpStatement): Boolean = statement.execute { it.status.isSuccess() }
-
-    private suspend fun selfServiceCount(): Int = configs.all().count { it.id.startsWith(PREFIX) }
 
     /** The Mastodon server [server], null when it cannot be read. */
     private suspend fun instance(server: String): Instance? =
@@ -376,11 +377,19 @@ class SelfService(
             if (previous != null) {
                 installed(grant, previous.id, account, previous)
             } else {
-                // a new bot: one at a time, under the most bots
+                // a new bot: one at a time, under the most bots, and under the most of its server (one person
+                // controlling a server does not take every place)
                 locked(NEW_KEY, "Installation of another bot under way") {
-                    if (selfServiceCount() >= maxBots) {
+                    val installed = configs.all().filter { it.id.startsWith(PREFIX) }
+                    val full =
+                        when {
+                            installed.size >= maxBots -> Refusal.FULL
+                            installed.count { it.server == server } >= MAX_PER_SERVER -> Refusal.SERVER_FULL
+                            else -> null
+                        }
+                    if (full != null) {
                         discard(grant)
-                        refused(Refusal.FULL)
+                        refused(full)
                     } else {
                         installed(grant, newId(), account, null)
                     }
@@ -549,6 +558,9 @@ class SelfService(
          * pushes of the bots.
          */
         val STEP_TIMEOUT: Duration = Duration.ofSeconds(15)
+
+        /** The most bots installed on one server. */
+        const val MAX_PER_SERVER: Int = 5
 
         /** How long an installation holds its locks at most. */
         val LOCK_TTL: Duration = Duration.ofMinutes(2)

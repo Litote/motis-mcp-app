@@ -57,14 +57,29 @@ class MastodonBot(
     private val parser: QueryParser = QueryParser(),
     private val limits: Limits = Limits(),
     private val clock: Clock = Clock.systemUTC(),
+    /** Told each mention answered ([BotLifecycle.active]). */
+    private val replied: suspend () -> Unit = {},
 ) {
     /**
      * @property requestsPerHour Answers to an account in an hour.
      * @property imagesPerWindow Images posted by the bot in [IMAGE_WINDOW], under the limit of its server.
+     * @property shared Answers in an hour of all the bots sharing it (those installed in self-service), the MOTIS
+     *   server being a shared service: beyond, their mentions are ignored until the next hour.
      */
-    data class Limits(val requestsPerHour: Int = REQUESTS_PER_HOUR, val imagesPerWindow: Int = IMAGES_PER_WINDOW) {
+    data class Limits(
+        val requestsPerHour: Int = REQUESTS_PER_HOUR,
+        val imagesPerWindow: Int = IMAGES_PER_WINDOW,
+        val shared: Shared? = null,
+    ) {
         init {
             require(requestsPerHour > 0 && imagesPerWindow >= 0) { "Invalid limits of the bot: $this" }
+        }
+    }
+
+    /** At most [perHour] answers an hour for all the bots counted under [name]. */
+    data class Shared(val name: String, val perHour: Int) {
+        init {
+            require(perHour > 0) { "Invalid shared limit of the bots: $this" }
         }
     }
 
@@ -194,6 +209,13 @@ class MastodonBot(
         if (ignored != null || status == null) return Outcome.Ignored(ignored ?: "no status")
         val lexicon = Lexicon.of(status.language) ?: Lexicon.default
         val hour = clock.instant().epochSecond / Duration.ofHours(1).seconds
+        val shared = limits.shared
+        val sharedKey = shared?.let { "rate#shared#${it.name}#$hour" }
+        if (shared != null && sharedKey != null && store.increment(sharedKey, RATE_TTL) > shared.perHour) {
+            store.increment(sharedKey, RATE_TTL, -1)
+            logger.info { "Bot $botId: shared limit of ${shared.perHour} answers an hour reached, mention ${status.id} ignored" }
+            return Outcome.Ignored("shared limit")
+        }
         val rateKey = "rate#$botId#${author.acct}#$hour"
         val count = store.increment(rateKey, RATE_TTL)
         val outcome =
@@ -201,10 +223,16 @@ class MastodonBot(
                 reply(status, author.acct, lexicon, count)
             } catch (e: Exception) {
                 store.increment(rateKey, RATE_TTL, -1)
+                sharedKey?.let { store.increment(it, RATE_TTL, -1) }
                 throw e
             }
         // a reply not posted is tried again by the sweep: counted then, not twice
-        if (outcome is Outcome.Failed) store.increment(rateKey, RATE_TTL, -1)
+        if (outcome is Outcome.Failed) {
+            store.increment(rateKey, RATE_TTL, -1)
+            sharedKey?.let { store.increment(it, RATE_TTL, -1) }
+        } else if (outcome is Outcome.Replied) {
+            replied()
+        }
         return outcome
     }
 

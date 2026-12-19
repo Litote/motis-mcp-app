@@ -1,6 +1,8 @@
 package org.litote.motis.mcp.lambda.aws
 
 import aws.sdk.kotlin.services.ssm.SsmClient
+import aws.sdk.kotlin.services.ssm.deleteParameter
+import aws.sdk.kotlin.services.ssm.model.ParameterNotFound
 import aws.sdk.kotlin.services.ssm.model.ParameterTier
 import aws.sdk.kotlin.services.ssm.model.ParameterType
 import aws.sdk.kotlin.services.ssm.paginators.getParametersByPathPaginated
@@ -10,7 +12,9 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.toList
 import org.litote.motis.mastodon.BotConfig
 import org.litote.motis.mastodon.BotConfig.Companion.toJson
+import org.litote.motis.mastodon.BotConfigRemover
 import org.litote.motis.mastodon.BotConfigWriter
+import org.litote.motis.mastodon.SelfService
 import org.litote.motis.mastodon.BotConfigs
 
 private val logger: KLogger by lazy { KotlinLogging.logger {} }
@@ -56,7 +60,17 @@ class SsmBotConfigs(
  * Writes the configuration of a bot installed in self-service in the SSM SecureString parameter `<prefix><id>` (AWS
  * managed key aws/ssm), replacing that of an account installed again: read by [SsmBotConfigs].
  */
-class SsmBotConfigWriter(private val ssm: SsmClient, private val prefix: String) : BotConfigWriter {
+class SsmBotConfigWriter(private val ssm: SsmClient, private val prefix: String) : BotConfigWriter, BotConfigRemover {
+    /** Removes the parameter of the bot [id], installed in self-service: the role may remove none other. */
+    override suspend fun remove(id: String) {
+        require(id.startsWith(SelfService.PREFIX)) { "Only the bots installed in self-service are removed" }
+        try {
+            ssm.deleteParameter { name = "$prefix$id" }
+        } catch (_: ParameterNotFound) {
+            // removed already, by another instance
+        }
+    }
+
     override suspend fun write(config: BotConfig) {
         ssm.putParameter {
             name = "$prefix${config.id}"

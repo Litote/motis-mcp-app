@@ -49,6 +49,8 @@
     "fromTime": "klo {time} alkaen",
     "byTime": "perillä viimeistään klo {time}",
     "dateFormat": "d.M.",
-    "timeFormat": "H.mm"
+    "timeFormat": "H.mm",
+    "paused": "Tätä tiliä ei ole enää merkitty botiksi: en vastaa enää sen mainintoihin. Valitse sen profiilista ”Tämä on botti”, niin jatkan tunnin kuluessa.",
+    "idle": "En ole vastannut yhteenkään mainintaan viiteen kuukauteen: ilman mainintaa kuukauden sisällä minut poistetaan tältä tililtä, tilaukseni poistetaan ja käyttöoikeuteni perutaan. Yksi maininta riittää pitämään minut."
   }
 }
