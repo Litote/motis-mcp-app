@@ -38,7 +38,6 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -111,22 +110,39 @@ class BotsTest {
     }
 
     @Test
-    fun `the bots of the environment are disabled without configuration`() {
-        val env = mapOf("MOTIS_BOT_CONFIG_DIR" to dir.path, "MOTIS_BOT_REQUESTS_PER_HOUR" to "2")
-        assertNull(mastodonBots(env, renderer, null, InMemoryBotStore()))
+    fun `the bots of the environment are the files of its directory, read while the server runs`() =
+        runBlocking {
+            val env = mapOf("MOTIS_BOT_CONFIG_DIR" to dir.path, "MOTIS_BOT_REQUESTS_PER_HOUR" to "2")
+            val bots = mastodonBots(env, renderer, null, InMemoryBotStore())
+            assertEquals(emptySet(), bots.bots.keys)
 
-        File(dir, "bot-a.json").writeText(config("a").toJson())
-        assertEquals(setOf("a"), assertNotNull(mastodonBots(env, renderer, null, InMemoryBotStore())).bots.keys)
-    }
+            File(dir, "bot-a.json").writeText(config("a").toJson())
+            bots.sweep()
+            assertEquals(setOf("a"), bots.bots.keys)
+        }
 
     @Test
-    fun `the server serves the pushes of the bots of its environment, and nothing without them`() {
+    fun `the configuration of a bot is its file, if valid`() =
+        runBlocking {
+            val configs = DirectoryBotConfigs(dir)
+            val valid = config("a")
+            File(dir, "bot-a.json").writeText(valid.toJson())
+            File(dir, "bot-c.json").writeText(config("c", endpoint = "http://localhost:3001/bot/push/c").toJson())
+
+            assertEquals(valid, configs.config("a"))
+            assertNull(configs.config("b"))
+            assertNull(configs.config("c"))
+            assertEquals(listOf(valid), configs.all())
+        }
+
+    @Test
+    fun `the server serves the pushes of the bots of its directory, a file added without restart`() {
         val env = mapOf("MOTIS_BOT_CONFIG_DIR" to dir.path)
         val config = config("a")
-        serve({ mastodonBots(env, renderer, null) }) { port -> assertEquals(404, push(port, "/bot/push/a", config)) }
-
-        File(dir, "bot-a.json").writeText(config.toJson())
         serve({ mastodonBots(env, renderer, null) }) { port ->
+            assertEquals(404, push(port, "/bot/push/b", config))
+
+            File(dir, "bot-a.json").writeText(config.toJson())
             assertEquals(401, push(port, "/bot/push/a", config, "vapid t=a.b.c, k=x"))
             assertEquals(404, push(port, "/bot/push/other", config))
         }

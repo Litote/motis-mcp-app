@@ -5,7 +5,8 @@
 # (mentions answered, last mention swept, requests of each account in an hour, images of each bot in 30 minutes) is in
 # the table bot_state.
 # Each bot is configured by the SSM SecureString parameter /<name>/bot/<id>, written by hand after its enrolment (its
-# token and its keys: not in the state of Terraform).
+# token and its keys: not in the state of Terraform), read while the function runs: a parameter added makes a bot
+# without a deploy, once the function exists (var.mastodon_bots, the ids expected).
 # The roles are created with the boundaries of bootstrap/ (apply it first).
 
 locals {
@@ -72,6 +73,15 @@ data "aws_iam_policy_document" "bot" {
   statement {
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/bot/*"]
+  }
+
+  # The parameters of every bot, read at each sweep: a bot is added by its parameter alone, without a deploy
+  statement {
+    actions = ["ssm:GetParametersByPath"]
+    resources = [
+      "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/bot",
+      "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/bot/*",
+    ]
   }
 
   statement {
