@@ -51,6 +51,8 @@
     "fromTime": "dalle {time}",
     "byTime": "con arrivo entro le {time}",
     "dateFormat": "dd/MM",
-    "timeFormat": "H:mm"
+    "timeFormat": "H:mm",
+    "paused": "Questo account non è più contrassegnato come bot: non rispondo più alle sue menzioni. Seleziona «Questo account è un bot» nel suo profilo perché io riprenda, entro un'ora.",
+    "idle": "Non rispondo a nessuna menzione da cinque mesi: senza una menzione entro un mese, sarò rimosso da questo account, la mia iscrizione eliminata e il mio accesso revocato. Basta una sola menzione per tenermi."
   }
 }

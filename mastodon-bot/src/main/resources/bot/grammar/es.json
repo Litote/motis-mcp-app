@@ -51,6 +51,8 @@
     "fromTime": "a partir de las {time}",
     "byTime": "para llegar antes de las {time}",
     "dateFormat": "dd/MM",
-    "timeFormat": "H:mm"
+    "timeFormat": "H:mm",
+    "paused": "Esta cuenta ya no está marcada como bot: ya no respondo a sus menciones. Marca «Esta es una cuenta bot» en su perfil para que vuelva a responder, en menos de una hora.",
+    "idle": "No he respondido a ninguna mención en cinco meses: sin ninguna en el próximo mes, me retirarán de esta cuenta, se eliminará mi suscripción y se revocará mi acceso. Basta una sola mención para conservarme."
   }
 }

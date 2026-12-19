@@ -51,6 +51,8 @@
     "fromTime": "od {time}",
     "byTime": "s příjezdem do {time}",
     "dateFormat": "d. M.",
-    "timeFormat": "H:mm"
+    "timeFormat": "H:mm",
+    "paused": "Tento účet už není označen jako robot: na jeho zmínky už neodpovídám. Zaškrtněte v jeho profilu „Tohle je účet robota“ a do hodiny budu pokračovat.",
+    "idle": "Pět měsíců jsem neodpověděl na žádnou zmínku: bez zmínky během měsíce budu z tohoto účtu odebrán, můj odběr smazán a můj přístup odvolán. K mému zachování stačí jediná zmínka."
   }
 }

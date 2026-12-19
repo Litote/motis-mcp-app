@@ -51,6 +51,8 @@
     "fromTime": "fra kl. {time}",
     "byTime": "med ankomst senest kl. {time}",
     "dateFormat": "dd.MM",
-    "timeFormat": "HH.mm"
+    "timeFormat": "HH.mm",
+    "paused": "Denne konto er ikke længere markeret som bot: jeg svarer ikke længere på dens omtaler. Sæt flueben ved “Dette er en bot-konto” i dens profil, så fortsætter jeg inden for en time.",
+    "idle": "Jeg har ikke svaret på nogen omtale i fem måneder: uden en omtale inden for en måned bliver jeg fjernet fra denne konto, mit abonnement slettet og min adgang tilbagekaldt. Én omtale er nok til at beholde mig."
   }
 }

@@ -119,13 +119,10 @@ data class Lexicon(
         val timeFormat: String,
         /** The text written after the semicolon of a time, `{time}`, not read as one; how to write a time. */
         val unknownTime: String,
-        /**
-         * To the account of a bot installed in self-service, no longer marked as automated: its mentions ignored until
-         * it is again (null: not translated yet, in English).
-         */
-        val paused: String? = null,
+        /** To the account of a bot installed in self-service, no longer marked as automated: its mentions ignored until it is again. */
+        val paused: String,
         /** To the account of a bot installed in self-service answering no mention for five months: purged in a month. */
-        val idle: String? = null,
+        val idle: String,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
             values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }
@@ -178,8 +175,7 @@ data class Lexicon(
 
         val default: Lexicon get() = lexicons.getValue(LANGUAGES.first())
 
-        /** The message [message] of [language], in English when not translated. */
-        fun message(language: String?, message: (Messages) -> String?): String =
-            of(language)?.messages?.let(message) ?: checkNotNull(message(default.messages)) { "English message missing" }
+        /** The message [message] of [language], in English when the language has no lexicon. */
+        fun message(language: String?, message: (Messages) -> String): String = message((of(language) ?: default).messages)
     }
 }

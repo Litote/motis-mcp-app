@@ -51,6 +51,8 @@
     "fromTime": "a partir das {time}",
     "byTime": "para chegar antes das {time}",
     "dateFormat": "dd/MM",
-    "timeFormat": "HH:mm"
+    "timeFormat": "HH:mm",
+    "paused": "Esta conta não está mais marcada como robô: não respondo mais às menções dela. Marque “Robô” no perfil para que eu volte a responder, em até uma hora.",
+    "idle": "Não respondi a nenhuma menção em cinco meses: sem uma menção no próximo mês, serei removido desta conta, minha assinatura excluída e meu acesso revogado. Uma única menção basta para me manter."
   }
 }
