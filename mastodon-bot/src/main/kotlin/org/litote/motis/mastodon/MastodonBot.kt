@@ -44,6 +44,9 @@ private val logger: KLogger = KotlinLogging.logger {}
  * The result is replied as text by default, its image not drawn; with its image to a mention ending with `,I`, and to the
  * accounts that asked it with `/image` (kept a year from their last `/image`, until their `/texte`) unless their mention
  * ends with `,T`.
+ *
+ * Only the text after the mention of the bot is read, when there is one: what comes before it is the message of the
+ * author (`En train d'arriver @errance départs Gare de Lyon`), see [StatusText].
  */
 class MastodonBot(
     private val botId: String,
@@ -205,13 +208,19 @@ class MastodonBot(
         return outcome
     }
 
+    /** The account of the bot as [status] mentions it, null when not found (the whole status is then read). */
+    private suspend fun botAccount(status: Status): StatusText.BotAccount? {
+        val id = selfId() ?: return null
+        return status.mentions.firstOrNull { it.id == id }?.let { StatusText.BotAccount(it.url, it.username) }
+    }
+
     /** The reply to [status], the [count]-th request of its author [acct] in the hour. */
     private suspend fun reply(status: Status, acct: String, lexicon: Lexicon, count: Long): Outcome =
         when {
             count > limits.requestsPerHour + 1 -> Outcome.Ignored("too many requests")
             count == limits.requestsPerHour + 1L -> send(status, BotReply(lexicon.messages.tooMany), lexicon)
             else -> {
-                val (text, imageFlag) = parser.imageFlag(StatusText.of(status.content))
+                val (text, imageFlag) = parser.imageFlag(StatusText.of(status.content, botAccount(status)))
                 val query = parser.parse(text, status.language)
                 // text by default: the images for the accounts that asked them (/image)
                 val preference = "pref#image#$botId#$acct"

@@ -92,10 +92,10 @@ class MockMastodon(
                 """, "role": {"id": "-99", "name": "", "color": "", "permissions": "0", "highlighted": false},
                 "source": {"fields": [], "follow_requests_count": 0, "note": "", "privacy": "public", "sensitive": false}}"""
 
-        fun status(id: String, content: String, visibility: String, account: String, language: String? = "fr") =
+        fun status(id: String, content: String, visibility: String, account: String, language: String? = "fr", mentions: String = "[]") =
             """
             {"id": "$id", "content": ${JsonPrimitive(content)}, "created_at": "2026-12-10T10:00:00Z",
-             "emojis": [], "favourites_count": 0, "media_attachments": [], "mentions": [], "reblogs_count": 0,
+             "emojis": [], "favourites_count": 0, "media_attachments": [], "mentions": $mentions, "reblogs_count": 0,
              "replies_count": 0, "sensitive": false, "spoiler_text": "", "tags": [], "uri": "https://example.social/s/$id",
              "visibility": "$visibility", "language": ${language?.let { "\"$it\"" } ?: "null"}, "account": $account}
             """.trimIndent()
@@ -107,8 +107,12 @@ class MockMastodon(
             author: String = account("alice", "alice@other.social"),
             language: String? = "fr",
             createdAt: String = "2026-12-10T10:00:00Z",
+            before: String = "",
         ) =
             """{"id": "$id", "type": "mention", "created_at": "$createdAt", "account": $author,
-               "status": ${status("s$id", "<p><span class=\"h-card\"><a href=\"https://example.social/@errance\" class=\"u-url mention\">@<span>errance</span></a></span> $text</p>", visibility, author, language)}}"""
+               "status": ${status("s$id", "<p>$before<span class=\"h-card\"><a href=\"https://example.social/@errance\" class=\"u-url mention\">@<span>errance</span></a></span> $text</p>", visibility, author, language, BOT_MENTION)}}"""
+
+        /** The mention of the bot in the `mentions` of a status. */
+        const val BOT_MENTION: String = """[{"id": "bot", "username": "errance", "url": "https://example.social/@errance", "acct": "errance"}]"""
     }
 }

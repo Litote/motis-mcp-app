@@ -37,7 +37,9 @@ describe("BotHelp", () => {
     expect(screen.getByRole("link", { name: "@errance@mastodon.social" }).getAttribute("href")).toBe("https://mastodon.social/@errance");
     const blocks = [...container.querySelectorAll("pre")].map((pre) => pre.textContent ?? "");
     expect(blocks[0]).toBe("@errance@mastodon.social Paris\nAvignon\ndemain 8h");
-    expect(blocks[1]).toBe(
+    // a message of its own before the mention
+    expect(blocks[1]).toBe("En route vers le Sud ! @errance@mastodon.social Paris Gare de Lyon.Avignon");
+    expect(blocks[2]).toBe(
       "@errance@mastodon.social départs Montparnasse ligne 4 vers Gare du Nord\n@errance@mastodon.social de Lille à Paris demain 8h",
     );
     expect(screen.getByText("30 réponses par heure", { exact: false })).toBeDefined();
@@ -56,6 +58,9 @@ describe("BotHelp", () => {
     expect(rows).toContainEqual(["/image", "From now on, all your replies with an image"]);
     expect(rows).toContainEqual(["Avignon TGV,DI", "The reply with its image"]);
     expect(rows).toContainEqual(["Paris.Avignon;<6pm", "The journeys arriving before that time"]);
+    // the reply with its image once, after the images for all the replies and back to text
+    const requests = rows.map((row) => row[0]);
+    expect(requests.indexOf("Avignon TGV,DI")).toBe(requests.indexOf("/text") + 1);
   });
 
   it("shows a text whose words between two codes repeat, without the error of a duplicate key", async () => {

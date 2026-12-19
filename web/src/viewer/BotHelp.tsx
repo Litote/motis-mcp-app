@@ -63,9 +63,9 @@ function shortRows(): { request: string; answer: MessageKey }[] {
     { request: "Avignon TGV,A>Paris", answer: "botHelp.short.from" },
     { request: "/train 8414 Bordeaux", answer: "botHelp.short.train" },
     { request: "/train JILL Austerlitz", answer: "botHelp.short.mission" },
-    { request: "Avignon TGV,DI", answer: "botHelp.short.image" },
     { request: "/image", answer: "botHelp.short.imagesAlways" },
     { request: t("botHelp.example.textCommand"), answer: "botHelp.short.textAgain" },
+    { request: "Avignon TGV,DI", answer: "botHelp.short.image" },
     { request: "Avignon TGV,T", answer: "botHelp.short.text" },
     { request: t("botHelp.example.help"), answer: "botHelp.short.help" },
   ];
@@ -113,6 +113,8 @@ export function BotHelp() {
             <li>{rich("botHelp.ask.towards", { word: code(t("botHelp.example.towards")), arrivals, departures })}</li>
           )}
         </ul>
+        <p>{rich("botHelp.afterMention", { account: code(handle) })}</p>
+        <CodeBlock text={`${t("botHelp.example.beforeMention")} ${handle} Paris Gare de Lyon.Avignon`} />
 
         <h2>{t("botHelp.shortTitle")}</h2>
         <p>{rich("botHelp.short.intro", { account: code(handle) })}</p>
