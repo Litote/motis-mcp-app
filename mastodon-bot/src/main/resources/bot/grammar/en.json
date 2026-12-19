@@ -35,6 +35,8 @@
     "unknownTime": "I did not understand the date “{time}”. After the semicolon: a time (6pm, <6pm to arrive before), a day (tomorrow, day after tomorrow, 24/12, 24/12/2027) or both.",
     "imagesOff": "Noted: I reply as text again, without images. /image to get the images back.",
     "imagesOn": "Noted: from now on I reply with the image of the results. /text to go back to text only.",
+    "paused": "This account is no longer marked as automated: I no longer answer its mentions. Tick “This is an automated account” in its profile for me to resume, within the hour.",
+    "idle": "I have answered no mention for five months: without one within a month, I will be removed from this account, my subscription deleted and my access revoked. A single mention is enough to keep me.",
     "failedJourney": "I could not find a journey from “{from}” to “{to}” {when}.",
     "failedDepartures": "I could not find departures at “{stop}” {when}.",
     "failedArrivals": "I could not find arrivals at “{stop}” {when}.",

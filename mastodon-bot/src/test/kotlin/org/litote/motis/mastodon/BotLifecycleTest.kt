@@ -6,7 +6,10 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import io.ktor.http.parseQueryString
 import kotlinx.coroutines.runBlocking
 import java.time.Clock
 import java.time.Duration
@@ -14,6 +17,7 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class BotLifecycleTest {
     private val clock =
@@ -31,14 +35,22 @@ class BotLifecycleTest {
     private var bot: Boolean = true
     private val calls: MutableList<String> = mutableListOf()
     private val removed: MutableList<String> = mutableListOf()
+    private val notes: MutableList<Parameters> = mutableListOf()
     private val store: InMemoryBotStore = InMemoryBotStore(clock)
 
     private val http: HttpClient =
         HttpClient(
             MockEngine { request ->
                 calls += "${request.method.value} ${request.url.encodedPath}"
+                if (request.url.encodedPath == "/api/v1/statuses") {
+                    notes += parseQueryString((request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())
+                }
                 if (request.method == HttpMethod.Get) {
-                    respond("""{"id":"42","username":"transports","bot":$bot}""", status, headersOf(HttpHeaders.ContentType, "application/json"))
+                    respond(
+                        """{"id":"42","username":"transports","bot":$bot,"source":{"language":"fr","privacy":"public"}}""",
+                        status,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
                 } else {
                     respond("{}", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
                 }
@@ -86,10 +98,16 @@ class BotLifecycleTest {
             bot = false
             assertEquals(BotState.PAUSED, lifecycle.check(config))
             assertEquals(BotState.PAUSED, lifecycle.check(config))
+            later(SelfServiceLifecycle.CHECK_INTERVAL)
+            assertEquals(BotState.PAUSED, lifecycle.check(config))
+            // told once, on its account alone, in the language of its posts
+            val note = notes.single()
+            assertEquals("direct", note["visibility"])
+            assertTrue(note["status"].orEmpty().startsWith("Ce compte n'est plus marqué comme automatisé"))
             bot = true
             later(SelfServiceLifecycle.CHECK_INTERVAL)
             assertEquals(BotState.ACTIVE, lifecycle.check(config))
-            assertEquals(2, calls.size)
+            assertEquals(3, calls.count { it.startsWith("GET") })
         }
 
     @Test
@@ -106,8 +124,15 @@ class BotLifecycleTest {
         runBlocking {
             val config = config("s-a")
             lifecycle.active("s-a")
-            later(SelfServiceLifecycle.IDLE.minusDays(1))
+            later(SelfServiceLifecycle.IDLE.minus(SelfServiceLifecycle.NOTICE).minusDays(1))
             assertEquals(BotState.ACTIVE, lifecycle.check(config))
+            assertEquals(emptyList(), notes)
+            // a month before its purge: told, once
+            later(Duration.ofDays(2))
+            assertEquals(BotState.ACTIVE, lifecycle.check(config))
+            later(SelfServiceLifecycle.CHECK_INTERVAL)
+            assertEquals(BotState.ACTIVE, lifecycle.check(config))
+            assertTrue(notes.single()["status"].orEmpty().startsWith("Je n'ai répondu à aucune mention depuis cinq mois"))
             // a mention answered: six months again
             lifecycle.active("s-a")
             later(SelfServiceLifecycle.IDLE.minusDays(1))
@@ -117,6 +142,6 @@ class BotLifecycleTest {
             later(Duration.ofDays(2))
             assertEquals(BotState.REMOVED, lifecycle.check(config))
             assertEquals(listOf("s-a"), removed)
-            assertEquals(listOf("DELETE /api/v1/push/subscription", "POST /oauth/revoke"), calls.drop(2))
+            assertEquals(listOf("DELETE /api/v1/push/subscription", "POST /oauth/revoke"), calls.takeLast(2))
         }
 }

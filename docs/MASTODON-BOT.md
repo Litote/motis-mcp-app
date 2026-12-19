@@ -225,6 +225,10 @@ by a push (`verify_credentials`, whatever the instance, through the table of the
 - **purged** after six months without a mention answered: its subscription removed, its token revoked, its
   configuration removed.
 
+The person who installed it is told on the account of the bot, by a post seen by that account alone (a direct message
+mentioning no one), in the language of its posts: when it is paused, and a month before its purge (a mention then
+keeps it).
+
 Their answers are counted together, `MASTODON_BOT_SELF_SERVICE_REQUESTS_PER_HOUR` an hour at most
 (`mastodon_bot_self_service_requests_per_hour`, 600 by default; the bots of the operator not counted): the MOTIS server
 is a shared service. Beyond, their mentions are ignored until the next hour. The sweep runs 8 bots at a time, the
