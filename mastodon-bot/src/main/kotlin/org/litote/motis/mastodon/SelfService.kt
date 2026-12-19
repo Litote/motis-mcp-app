@@ -147,9 +147,9 @@ class SelfService(
 
     private fun secret(): String = ByteArray(32).also(random::nextBytes).let(Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)::encode)
 
-    private suspend fun <T> HttpResponse.read(serializer: KSerializer<T>): T {
-        check(status.isSuccess()) { "HTTP ${status.value} for ${call.request.url.encodedPath}" }
-        return json.decodeFromString(serializer, bodyAsText())
+    private suspend fun <T> read(response: HttpResponse, serializer: KSerializer<T>): T {
+        check(response.status.isSuccess()) { "HTTP ${response.status.value} for ${response.call.request.url.encodedPath}" }
+        return json.decodeFromString(serializer, response.bodyAsText())
     }
 
     private suspend fun selfServiceCount(): Int = configs.all().count { it.id.startsWith(PREFIX) }
@@ -160,7 +160,7 @@ class SelfService(
             val server = publicHost(input) ?: return@guarded refused(Refusal.SERVER)
             if (selfServiceCount() >= maxBots) return@guarded refused(Refusal.FULL)
             val version =
-                runCatching { http.get("https://$server/api/v2/instance").read(Instance.serializer()).version }
+                runCatching { read(http.get("https://$server/api/v2/instance"), Instance.serializer()).version }
                     .getOrElse {
                         logger.info { "Bot installation: $server not reached as a Mastodon server: $it" }
                         return@guarded refused(Refusal.SERVER)
@@ -189,7 +189,7 @@ class SelfService(
     /** The OAuth application of [server], registered the first time, kept [APP_TTL]. */
     private suspend fun application(server: String): Application {
         store.get("$APP_KEY$server")?.let { return json.decodeFromString(Application.serializer(), it) }
-        val app =
+        val response =
             http.submitForm(
                 "https://$server/api/v1/apps",
                 parameters {
@@ -198,7 +198,8 @@ class SelfService(
                     append("scopes", SCOPES)
                     append("website", publicUrl)
                 },
-            ).read(Application.serializer())
+            )
+        val app = read(response, Application.serializer())
         store.put("$APP_KEY$server", json.encodeToString(Application.serializer(), app), APP_TTL)
         return app
     }
@@ -215,7 +216,7 @@ class SelfService(
             val authorization = code?.takeIf { error == null } ?: return@guarded refused(Refusal.DENIED)
             val server = pending.server
             val app = application(server)
-            val token =
+            val response =
                 http.submitForm(
                     "https://$server/oauth/token",
                     parameters {
@@ -227,7 +228,8 @@ class SelfService(
                         append("code_verifier", pending.verifier)
                         append("scope", SCOPES)
                     },
-                ).read(Token.serializer()).accessToken
+                )
+            val token = read(response, Token.serializer()).accessToken
             val account = credentials(server, token)
             val refusal =
                 when {
@@ -255,7 +257,7 @@ class SelfService(
         }
 
     private suspend fun credentials(server: String, token: String): Account =
-        http.get("https://$server/api/v1/accounts/verify_credentials") { bearerAuth(token) }.read(Account.serializer())
+        read(http.get("https://$server/api/v1/accounts/verify_credentials") { bearerAuth(token) }, Account.serializer())
 
     /** Whether the account [accountId] of [server] is answered by a bot of the operator (not in self-service). */
     private suspend fun operatorBot(server: String, accountId: String): Boolean =
@@ -304,7 +306,7 @@ class SelfService(
                 .substringAfterLast('@')
         if (!HOST.matches(host)) return null
         val addresses = runCatching { resolve(host) }.getOrNull()
-        return host.takeIf { addresses != null && addresses.isNotEmpty() && addresses.all(::public) }
+        return host.takeIf { !addresses.isNullOrEmpty() && addresses.all(::public) }
     }
 
     companion object {
