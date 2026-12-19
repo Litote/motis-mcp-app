@@ -84,4 +84,19 @@ describe("BotHelp", () => {
     expect(screen.queryByRole("link", { name: "privacy policy" })).toBeNull();
     expect(screen.queryByText("Its replies are deleted", { exact: false })).toBeNull();
   });
+
+  it("links to the installation of the bot on one's own account when the instance opens it", async () => {
+    mocks.loadConfig.mockResolvedValue({ ...CONFIG, bot: { ...CONFIG.bot, selfService: { maxBots: 50 } } });
+    render(<BotHelp />);
+
+    const link = await screen.findByRole("link", { name: "install the bot on your account" });
+    expect(link.getAttribute("href")).toBe("/v/bot-install?lang=en");
+  });
+
+  it("leaves out the installation when the instance does not open it", async () => {
+    render(<BotHelp />);
+
+    await screen.findByRole("link", { name: "@errance@mastodon.social" });
+    expect(screen.queryByRole("link", { name: "install the bot on your account" })).toBeNull();
+  });
 });

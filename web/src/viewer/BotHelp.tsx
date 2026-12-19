@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_TITLE, botHandle, loadConfig } from "../config";
 import { t, useLanguage, type MessageKey } from "../i18n";
 import { CodeBlock, HelpHeader, rich } from "./EmbedHelp";
+import { BOT_INSTALL, pageUrl } from "./Viewer";
 
 /** The address mentioned in the examples when the instance gives none (a development server). */
 const DEFAULT_HANDLE = "@bot";
@@ -30,10 +31,12 @@ interface Bot {
   requestsPerHour?: number;
   repliesKeptDays?: number;
   legalPages: boolean;
+  /** Whether anyone may install the bot on their own account (BotInstall.tsx). */
+  selfService: boolean;
 }
 
 function useBot(): Bot {
-  const [bot, setBot] = useState<Bot>({ site: DEFAULT_TITLE, handle: DEFAULT_HANDLE, legalPages: false });
+  const [bot, setBot] = useState<Bot>({ site: DEFAULT_TITLE, handle: DEFAULT_HANDLE, legalPages: false, selfService: false });
   useEffect(() => {
     loadConfig().then((config) => {
       // the first account that is a Mastodon profile
@@ -45,6 +48,7 @@ function useBot(): Bot {
         requestsPerHour: config.bot?.requestsPerHour,
         repliesKeptDays: config.bot?.repliesKeptDays,
         legalPages: config.legalPages === true,
+        selfService: config.bot?.selfService !== undefined,
       });
     }, () => {});
   }, []);
@@ -97,6 +101,14 @@ export function BotHelp() {
         <h1>{t("botHelp.title", { site: bot.site })}</h1>
         <p>{rich("botHelp.intro", { account })}</p>
         <p>{t("botHelp.noAi")}</p>
+        {bot.selfService && (
+          <p>
+            {rich("botHelp.selfService", {
+              site: bot.site,
+              link: <a href={pageUrl(BOT_INSTALL, new URLSearchParams({ lang }))}>{t("botHelp.selfServiceLink")}</a>,
+            })}
+          </p>
+        )}
 
         <h2>{t("botHelp.askTitle")}</h2>
         <p>{t("botHelp.ask")}</p>

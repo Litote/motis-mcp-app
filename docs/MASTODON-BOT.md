@@ -216,6 +216,12 @@ does not hold the function, shared with the pushes of the bots. The bots install
 1 MB a response. A token issued by a server answering after the 5 seconds of its call is not read, so left valid: the
 one known limit. To uninstall, the person revokes the application on its server.
 
+The page `/v/bot-install` (`web/src/viewer/BotInstall.tsx`) tells, in the 25 languages of the site, why a bot on one's
+own server (the mentions and the replies without the trip between two servers), the account to prepare (the labels of
+Mastodon quoted as its interface writes them in that language), what the instance receives, how to uninstall, the
+limits, and the outcome of an installation. Terraform opens it with the installation (`bot.selfService.maxBots` in
+`config.json`), and the page of the bot (`/v/bot`) then links to it; else it shows the page of the bot.
+
 ## In Docker
 
 The MCP server of the Docker image ([Self-hosting](SELF-HOSTING.md)) runs the bots too, in HTTP mode: their pushes on

@@ -86,6 +86,8 @@ describe("views without an assistant", () => {
 
   it("finds the view of the page and of a tool", () => {
     expect(viewName({ pathname: "/v/journey", search: "" })).toBe("journey");
+    expect(viewName({ pathname: "/v/bot-install/", search: "" })).toBe("bot-install");
+    expect(viewName({ pathname: "/v/bot-", search: "" })).toBeUndefined();
     expect(viewName({ pathname: "/viewer.html", search: "?view=area" })).toBe("area");
     expect(viewOfTool("plan_journey")).toBe("journey");
     expect(viewOfTool("search_places")).toBeUndefined();
