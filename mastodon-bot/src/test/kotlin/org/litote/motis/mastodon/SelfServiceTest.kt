@@ -15,6 +15,7 @@ import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import io.ktor.http.parseQueryString
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.delay
 import java.net.InetAddress
 import java.security.MessageDigest
 import kotlin.io.encoding.Base64
@@ -35,6 +36,7 @@ class SelfServiceTest {
         var credentialsStatus: HttpStatusCode = HttpStatusCode.OK
         var operatorStatus: HttpStatusCode = HttpStatusCode.OK
         var instance: String? = null
+        var slow: String? = null
         val apps: MutableList<Parameters> = mutableListOf()
         val tokens: MutableList<Parameters> = mutableListOf()
         val revoked: MutableList<String> = mutableListOf()
@@ -53,6 +55,14 @@ class SelfServiceTest {
             HttpClient(
                 MockEngine { request ->
                     requests += request
+                    if (request.url.encodedPath == slow) delay(5_000)
+                    if (request.url.host == "example.com" && request.url.encodedPath == "/.well-known/webfinger") {
+                        return@MockEngine if (request.url.parameters["resource"] == "acct:transports@example.com") {
+                            json("""{"subject":"acct:transports@example.com","links":[{"rel":"self","type":"application/activity+json","href":"https://piaille.fr/users/transports"}]}""")
+                        } else {
+                            json("{}", HttpStatusCode.NotFound)
+                        }
+                    }
                     if (request.url.host != "piaille.fr") return@MockEngine json("{}", HttpStatusCode.NotFound)
                     when (request.url.encodedPath) {
                         "/api/v2/instance" -> json(instance ?: """{"domain":"piaille.fr","version":"$version"}""")
@@ -116,6 +126,7 @@ class SelfServiceTest {
                 config(id, host, token, endpoint)
             },
             installed = { reloaded += it.id },
+            stepTimeout = java.time.Duration.ofMillis(500),
         )
 
     private fun query(location: String): Parameters = Url(location).parameters
@@ -214,8 +225,12 @@ class SelfServiceTest {
         runBlocking {
             val service = selfService(max = 1)
             service.install()
+            // installed again: no bot more
+            assertIs<SelfService.Outcome.Installed>(service.install())
             server.accountId = "43"
-            assertEquals(SelfService.Refusal.FULL, assertIs<SelfService.Outcome.Refused>(service.start("piaille.fr")).refusal)
+            assertEquals(SelfService.Refusal.FULL, assertIs<SelfService.Outcome.Refused>(service.install()).refusal)
+            assertEquals(listOf("token1", "token3"), server.revoked)
+            server.revoked.clear()
 
             // a bot of the operator does not count
             manual += config("errance", "other.social", "operator", "https://bot.example.org/bot/push/errance")
@@ -224,7 +239,7 @@ class SelfServiceTest {
             written["s-other"] = config("s-other", "other.social", "t", "e", "1")
             val refused = service.finish("code", query(authorize.location)["state"], null, "https://bot.example.org/bot/push/")
             assertEquals(SelfService.Refusal.FULL, assertIs<SelfService.Outcome.Refused>(refused).refusal)
-            assertEquals(listOf("token2"), server.revoked)
+            assertEquals(listOf("token4"), server.revoked)
         }
 
     @Test
@@ -325,7 +340,7 @@ class SelfServiceTest {
             service.install()
             // the application of the server registered again (lost), between the two steps of the next installation
             val state = query(assertIs<SelfService.Outcome.Authorize>(service.start("piaille.fr")).location)["state"]
-            store.take("install#app#piaille.fr")
+            store.take("install#app#piaille.fr#https://errance.example.org/bot/install/callback")
             service.start("piaille.fr")
             assertEquals(2, server.apps.size)
 
@@ -375,4 +390,43 @@ class SelfServiceTest {
             server.instance = """{"version":"4.4.0","padding":"${"x".repeat(SelfService.MAX_BODY)}"}"""
             assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(selfService().start("piaille.fr")).refusal)
         }
+
+    @Test
+    fun `an account typed on a domain whose Mastodon runs on another is installed there, found by WebFinger`() =
+        runBlocking {
+            val authorize = assertIs<SelfService.Outcome.Authorize>(selfService().start("@transports@example.com"))
+            assertEquals("piaille.fr", Url(authorize.location).host)
+            assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(selfService().start("@other@example.com")).refusal)
+            assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(selfService().start("example.com")).refusal)
+        }
+
+    @Test
+    fun `a server too slow fails the step, the token given revoked`() =
+        runBlocking {
+            server.slow = "/api/v2/instance"
+            assertEquals(SelfService.Refusal.FAILED, assertIs<SelfService.Outcome.Refused>(selfService().start("piaille.fr")).refusal)
+
+            server.slow = null
+            val service = selfService()
+            val state = query(assertIs<SelfService.Outcome.Authorize>(service.start("piaille.fr")).location)["state"]
+            server.slow = "/api/v1/accounts/verify_credentials"
+            assertEquals(
+                SelfService.Refusal.FAILED,
+                assertIs<SelfService.Outcome.Refused>(service.finish("code", state, null, "https://bot.example.org/bot/push/")).refusal,
+            )
+            assertEquals(listOf("token1"), server.revoked)
+            assertEquals(emptyMap(), written)
+            // the locks given back
+            assertTrue(store.claim("install#new", java.time.Duration.ofMinutes(1)))
+        }
+
+    @Test
+    fun `the addresses that are not public, IPv6 ones carrying them included, are refused`() {
+        fun public(address: String): Boolean = SelfService.public(InetAddress.getByName(address))
+        listOf("203.0.113.7", "2a01:4f8::1", "64:ff9b::cb00:7107", "2002:cb00:7107::1").forEach { assertTrue(public(it), it) }
+        listOf(
+            "10.0.0.1", "127.0.0.1", "169.254.169.254", "100.64.0.1", "192.0.0.8", "198.18.0.1", "0.1.2.3", "240.0.0.1",
+            "::1", "fd00::1", "fe80::1", "64:ff9b::a00:1", "64:ff9b:1::1", "2002:a00:1::1", "::a00:1", "2001:0:4136:e378::1",
+        ).forEach { assertFalse(public(it), it) }
+    }
 }

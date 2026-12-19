@@ -1,5 +1,11 @@
 package org.litote.motis.mastodon
 
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.litote.mastodon.ktor.sdk.api.client.ClientConfiguration
@@ -57,6 +63,10 @@ suspend fun enrollCommand(
         err.println("Usage: MASTODON_TOKEN=<token> enroll --bot <id> --server <host> --endpoint <https url> [--output <file>]")
         return 2
     }
+    if (id.startsWith(SelfService.PREFIX)) {
+        err.println("The ids starting with ${SelfService.PREFIX} are those of the bots installed in self-service.")
+        return 2
+    }
     val output = options["output"]?.let(::File) ?: File(directory, "bot-$id.json")
     val config = enroll(id, server, token, endpoint)
     Files.createFile(output.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
@@ -78,9 +88,34 @@ internal val subscriptionJson: Json =
         isLenient = true
     }
 
-/** The client of the subscription of [token] on [server], with [subscriptionJson]. */
-internal fun pushSdk(server: String, token: String): PushSdk =
-    PushSdk(ClientConfiguration(baseUrl = SdkConfiguration(server, token).toClientConfiguration().baseUrl, accessToken = token, json = subscriptionJson))
+/** The client of the subscription of [token] on [server], with [subscriptionJson], its requests made by [http] if given. */
+internal fun pushSdk(server: String, token: String, http: HttpClient? = null): PushSdk = PushSdk(sdkClient(server, token, subscriptionJson, http))
+
+/** The JSON of the calls of the bots, as that of the SDK. */
+internal val sdkJson: Json =
+    Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
+
+/**
+ * The configuration of the SDK calling [server] with [token] and [json]: its requests made by [http] when given (its
+ * engine shared, a bot in self-service calling only public addresses), otherwise by a client of its own.
+ */
+internal fun sdkClient(server: String, token: String, json: Json, http: HttpClient?): ClientConfiguration {
+    val baseUrl = SdkConfiguration(server, token).toClientConfiguration().baseUrl
+    if (http == null) return ClientConfiguration(baseUrl = baseUrl, accessToken = token, json = json)
+    val authorization: HttpClientConfig<*>.() -> Unit = { defaultRequest { header(HttpHeaders.Authorization, "Bearer $token") } }
+    val configure = ClientConfiguration.defaultHttpClientConfig(baseUrl, json, LogLevel.HEADERS, httpClientAuthorization = authorization)
+    return ClientConfiguration(
+        baseUrl = baseUrl,
+        accessToken = token,
+        json = json,
+        httpClientAuthorization = authorization,
+        httpClientConfig = configure,
+        client = http.config(configure),
+    )
+}
 
 /** Generates the keys of [id] and subscribes its [token] to the pushes of its mentions on [endpoint]. */
 suspend fun enroll(id: String, server: String, token: String, endpoint: String, push: PushSdk = pushSdk(server, token)): BotConfig {

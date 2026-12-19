@@ -1,6 +1,10 @@
 package org.litote.motis.mastodon
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
@@ -107,5 +111,30 @@ class EnrollTest {
             assertFailsWith<IllegalArgumentException> { enroll("Errance!", "example.social", "token", config.endpoint, push) }
             // the mock server does not know the subscriptions
             assertFailsWith<IllegalStateException> { enroll("errance", "example.social", "token", config.endpoint, push) }
+        }
+
+    @Test
+    fun `the ids of the bots installed in self-service are refused`() =
+        runBlocking {
+            val err = ByteArrayOutputStream()
+            val args = listOf("--bot", "s-ncf", "--server", "example.social", "--endpoint", config.endpoint)
+            assertEquals(2, enrollCommand(args, "token", PrintStream(ByteArrayOutputStream()), PrintStream(err)) { _, _, _, _ -> error("not enrolled") })
+            assertContains(err.toString(), "self-service")
+        }
+
+    @Test
+    fun `the calls of a bot in self-service are made by the client given, with its token`() =
+        runBlocking {
+            val seen = mutableListOf<HttpRequestData>()
+            val http =
+                HttpClient(
+                    MockEngine { request ->
+                        seen += request
+                        respond("{}", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    },
+                )
+            sdkClient("example.social", "token", sdkJson, http).client.get("api/v1/accounts/verify_credentials")
+            assertEquals("https://example.social/api/v1/accounts/verify_credentials", seen.single().url.toString())
+            assertEquals("Bearer token", seen.single().headers[HttpHeaders.Authorization])
         }
 }

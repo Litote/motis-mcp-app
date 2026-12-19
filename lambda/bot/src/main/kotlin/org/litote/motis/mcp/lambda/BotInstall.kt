@@ -94,7 +94,7 @@ class BotInstall(
             val ip = address?.removeSurrounding("[", "]") ?: return "unknown"
             if (':' !in ip) return ip
             val bytes = runCatching { InetAddress.getByName(ip).address }.getOrNull()?.takeIf { it.size == 16 } ?: return ip
-            return bytes.take(8).joinToString("") { "%02x".format(it) } + "::/64"
+            return bytes.take(8).joinToString("") { "%02x".format(it) } + "/64"
         }
     }
 }

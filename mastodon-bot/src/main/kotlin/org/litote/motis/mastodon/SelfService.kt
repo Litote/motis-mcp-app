@@ -10,7 +10,11 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.HttpStatement
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
+import io.ktor.client.request.parameter
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
 import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
@@ -82,7 +86,9 @@ class SelfService(
     private val appName: String = "Errance",
     private val resolve: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
     private val random: SecureRandom = SecureRandom(),
-    private val enroll: suspend (id: String, server: String, token: String, endpoint: String) -> BotConfig = { i, s, t, e -> org.litote.motis.mastodon.enroll(i, s, t, e) },
+    private val enroll: suspend (id: String, server: String, token: String, endpoint: String) -> BotConfig = { i, s, t, e -> org.litote.motis.mastodon.enroll(i, s, t, e, pushSdk(s, t, http)) },
+    /** The longest time of each step ([STEP_TIMEOUT]). */
+    private val stepTimeout: Duration = STEP_TIMEOUT,
     /** Told each configuration written: the bots running read it at once (an account installed again has new keys). */
     private val installed: suspend (BotConfig) -> Unit = {},
 ) {
@@ -144,6 +150,12 @@ class SelfService(
     private class Pending(val server: String, val verifier: String, val app: Application)
 
     @Serializable
+    private class Finger(val links: List<FingerLink> = emptyList())
+
+    @Serializable
+    private class FingerLink(val rel: String = "", val href: String? = null)
+
+    @Serializable
     private class Token(@SerialName("access_token") val accessToken: String)
 
     @Serializable
@@ -166,7 +178,7 @@ class SelfService(
         statement.execute { response ->
             check(response.status.isSuccess()) { "HTTP ${response.status.value} for ${response.call.request.url.encodedPath}" }
             check((response.contentLength() ?: 0) <= MAX_BODY) { "Response too large" }
-            val bytes = response.bodyAsChannel().readRemaining(MAX_BODY + 1L).readByteArray()
+            val bytes = response.bodyAsChannel().readBuffer(MAX_BODY + 1L).readByteArray()
             check(bytes.size <= MAX_BODY) { "Response too large" }
             json.decodeFromString(serializer, bytes.decodeToString())
         }
@@ -176,44 +188,69 @@ class SelfService(
 
     private suspend fun selfServiceCount(): Int = configs.all().count { it.id.startsWith(PREFIX) }
 
+    /** The version of the Mastodon server [server], null when it cannot be read. */
+    private suspend fun version(server: String): String? =
+        attempt { read(http.prepareGet("https://$server/api/v2/instance"), Instance.serializer()).version }
+            ?: null.also { logger.info { "Bot installation: $server not reached as a Mastodon server" } }
+
+    /**
+     * The web domain of the server of the account [input] when typed as `@me@example.com` on [host], a domain whose
+     * Mastodon runs on another (`social.example.com`): the host of the account WebFinger gives, if public.
+     */
+    private suspend fun webDomain(input: String, host: String): String? {
+        val account = input.trim().lowercase().removePrefix("@").takeIf { '@' in it && '/' !in it && ':' !in it } ?: return null
+        val finger =
+            attempt {
+                read(http.prepareGet("https://$host/.well-known/webfinger") { parameter("resource", "acct:$account") }, Finger.serializer())
+            } ?: return null
+        val self = finger.links.firstOrNull { it.rel == "self" }?.href ?: return null
+        return publicHost(self)?.takeIf { it != host }
+    }
+
     /** The first step: the authorisation page of [input], the server of the account as typed (`piaille.fr`, its URL). */
     suspend fun start(input: String): Outcome =
         guarded {
-            val server = publicHost(input) ?: return@guarded refused(Refusal.SERVER)
-            if (selfServiceCount() >= maxBots) return@guarded refused(Refusal.FULL)
-            val version =
-                runCatching { read(http.prepareGet("https://$server/api/v2/instance"), Instance.serializer()).version }
-                    .getOrElse {
-                        logger.info { "Bot installation: $server not reached as a Mastodon server: $it" }
-                        return@guarded refused(Refusal.SERVER)
-                    }
-            if (!supported(version)) return@guarded refused(Refusal.VERSION)
-            val app = application(server)
-            val state = secret()
-            val verifier = secret()
-            store.put("$STATE_KEY$state", json.encodeToString(Pending.serializer(), Pending(server, verifier, app)), STATE_TTL)
-            val challenge = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
-            Outcome.Authorize(
-                URLBuilder("https://$server/oauth/authorize").apply {
-                    parameters.append("response_type", "code")
-                    parameters.append("client_id", app.clientId)
-                    parameters.append("redirect_uri", redirectUri)
-                    parameters.append("scope", SCOPES)
-                    parameters.append("state", state)
-                    parameters.append("code_challenge", challenge)
-                    parameters.append("code_challenge_method", "S256")
-                    // the login asked again: not the personal account open in the browser by mistake
-                    parameters.append("force_login", "true")
-                }.buildString(),
-            )
+            withTimeoutOrNull(stepTimeout.toMillis()) { authorize(input) }
+                ?: refused(Refusal.FAILED).also { logger.warn { "Bot failure: installation, first step too long" } }
         }
 
+    private suspend fun authorize(input: String): Outcome {
+        val host = publicHost(input) ?: return refused(Refusal.SERVER)
+        // the most bots told at the end only: an account installed again does not add one
+        var server = host
+        var version = version(host)
+        if (version == null) {
+            server = webDomain(input, host) ?: return refused(Refusal.SERVER)
+            version = version(server) ?: return refused(Refusal.SERVER)
+        }
+        if (!supported(version)) return refused(Refusal.VERSION)
+        val app = application(server)
+        val state = secret()
+        val verifier = secret()
+        store.put("$STATE_KEY$state", json.encodeToString(Pending.serializer(), Pending(server, verifier, app)), STATE_TTL)
+        val challenge = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
+        return Outcome.Authorize(
+            URLBuilder("https://$server/oauth/authorize").apply {
+                parameters.append("response_type", "code")
+                parameters.append("client_id", app.clientId)
+                parameters.append("redirect_uri", redirectUri)
+                parameters.append("scope", SCOPES)
+                parameters.append("state", state)
+                parameters.append("code_challenge", challenge)
+                parameters.append("code_challenge_method", "S256")
+                // the login asked again: not the personal account open in the browser by mistake
+                parameters.append("force_login", "true")
+            }.buildString(),
+        )
+    }
+
     /**
-     * The OAuth application of [server], registered the first time, kept [APP_TTL] (in practice for good: the tokens are
-     * revoked with the application that issued them, kept in their configuration).
+     * The OAuth application of [server] for [redirectUri], registered the first time, kept [APP_TTL] (in practice for
+     * good: the tokens are revoked with the application that issued them, kept in their configuration).
      */
     private suspend fun application(server: String): Application {
-        store.get("$APP_KEY$server")?.let { return json.decodeFromString(Application.serializer(), it) }
+        val key = "$APP_KEY$server#$redirectUri"
+        store.get(key)?.let { return json.decodeFromString(Application.serializer(), it) }
         val response =
             http.prepareForm(
                 "https://$server/api/v1/apps",
@@ -225,8 +262,17 @@ class SelfService(
                 },
             )
         val app = read(response, Application.serializer())
-        store.put("$APP_KEY$server", json.encodeToString(Application.serializer(), app), APP_TTL)
+        store.put(key, json.encodeToString(Application.serializer(), app), APP_TTL)
         return app
+    }
+
+    /** An authorisation given: the [token] of [server] issued to [app], for the bot's pushes on `<pushBase><id>`. */
+    private class Grant(val server: String, val app: Application, val token: String, val pushBase: String) {
+        /** Whether the pushes of [token] may have been subscribed. */
+        @Volatile var subscribed: Boolean = false
+
+        /** The outcome, once the configuration written: the installation is done whatever happens next. */
+        @Volatile var done: Outcome? = null
     }
 
     /**
@@ -239,38 +285,54 @@ class SelfService(
                 state?.let { store.take("$STATE_KEY$it") }?.let { json.decodeFromString(Pending.serializer(), it) }
                     ?: return@guarded refused(Refusal.EXPIRED)
             val authorization = code?.takeIf { error == null } ?: return@guarded refused(Refusal.DENIED)
-            val server = pending.server
-            val app = pending.app
-            val response =
-                http.prepareForm(
-                    "https://$server/oauth/token",
-                    parameters {
-                        append("grant_type", "authorization_code")
-                        append("code", authorization)
-                        append("client_id", app.clientId)
-                        append("client_secret", app.clientSecret)
-                        append("redirect_uri", redirectUri)
-                        append("code_verifier", pending.verifier)
-                        append("scope", SCOPES)
-                    },
-                )
-            val token = read(response, Token.serializer()).accessToken
+            val token =
+                withTimeoutOrNull(stepTimeout.toMillis()) { exchange(pending, authorization) }
+                    ?: return@guarded refused(Refusal.FAILED).also { logger.warn { "Bot failure: installation, token not exchanged in time" } }
+            val grant = Grant(pending.server, pending.app, token, pushBase)
             // from here, the token is revoked unless the bot is installed: none left valid and unknown
-            var subscribed = false
-            try {
-                install(server, app, token, pushBase) { subscribed = true }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (subscribed) unsubscribe(server, token)
-                revoke(server, app.clientId, app.clientSecret, token)
-                throw e
+            val outcome =
+                try {
+                    withTimeoutOrNull(stepTimeout.toMillis()) { install(grant) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (grant.done == null) discard(grant)
+                    throw e
+                }
+            outcome ?: grant.done ?: refused(Refusal.FAILED).also {
+                logger.warn { "Bot failure: installation, second step too long" }
+                discard(grant)
             }
         }
 
-    /** Installs the account of [token], once the authorisation given: [subscribed] told once its pushes are subscribed. */
-    private suspend fun install(server: String, app: Application, token: String, pushBase: String, subscribed: () -> Unit): Outcome {
-        val account = credentials(server, token)
+    /** The token of the authorisation [code] of [pending]. */
+    private suspend fun exchange(pending: Pending, code: String): String {
+        val response =
+            http.prepareForm(
+                "https://${pending.server}/oauth/token",
+                parameters {
+                    append("grant_type", "authorization_code")
+                    append("code", code)
+                    append("client_id", pending.app.clientId)
+                    append("client_secret", pending.app.clientSecret)
+                    append("redirect_uri", redirectUri)
+                    append("code_verifier", pending.verifier)
+                    append("scope", SCOPES)
+                },
+            )
+        return read(response, Token.serializer()).accessToken
+    }
+
+    /** The token of [grant] revoked, its subscription removed if it may have been made. */
+    private suspend fun discard(grant: Grant) {
+        if (grant.subscribed) unsubscribe(grant.server, grant.token)
+        revoke(grant.server, grant.app.clientId, grant.app.clientSecret, grant.token)
+    }
+
+    /** Installs the account of [grant], once the authorisation given. */
+    private suspend fun install(grant: Grant): Outcome {
+        val server = grant.server
+        val account = credentials(server, grant.token)
         val refusal =
             when {
                 !account.bot -> Refusal.NOT_BOT
@@ -278,52 +340,58 @@ class SelfService(
                 else -> null
             }
         if (refusal != null) {
-            revoke(server, app.clientId, app.clientSecret, token)
+            discard(grant)
             return refused(refusal)
         }
-        val accountKey = "$ACCOUNT_KEY$server#${account.id}"
-        check(store.claim(accountKey, LOCK_TTL)) { "Installation of the account under way" }
-        try {
+        return locked("$ACCOUNT_KEY$server#${account.id}", "Installation of the account under way") {
             val previous = configs.all().firstOrNull { it.id.startsWith(PREFIX) && it.server == server && it.account == account.id }
-            if (previous != null) return installed(previous.id, server, app, token, pushBase, account, previous, subscribed)
-            // a new bot: one at a time, under the most bots
-            check(store.claim(NEW_KEY, LOCK_TTL)) { "Installation of another bot under way" }
-            try {
-                if (selfServiceCount() >= maxBots) {
-                    revoke(server, app.clientId, app.clientSecret, token)
-                    return refused(Refusal.FULL)
+            if (previous != null) {
+                installed(grant, previous.id, account, previous)
+            } else {
+                // a new bot: one at a time, under the most bots
+                locked(NEW_KEY, "Installation of another bot under way") {
+                    if (selfServiceCount() >= maxBots) {
+                        discard(grant)
+                        refused(Refusal.FULL)
+                    } else {
+                        installed(grant, newId(), account, null)
+                    }
                 }
-                return installed(newId(), server, app, token, pushBase, account, null, subscribed)
-            } finally {
-                store.release(NEW_KEY)
             }
+        }
+    }
+
+    /** [block] holding [key], failing with [busy] when another holds it: given back whatever happens. */
+    private suspend fun locked(key: String, busy: String, block: suspend () -> Outcome): Outcome {
+        check(store.claim(key, LOCK_TTL)) { busy }
+        try {
+            return block()
         } finally {
-            store.release(accountKey)
+            withContext(NonCancellable) { store.release(key) }
         }
     }
 
     /** The account enrolled under [id], its configuration written, the [previous] one's token revoked. */
-    private suspend fun installed(
-        id: String,
-        server: String,
-        app: Application,
-        token: String,
-        pushBase: String,
-        account: Account,
-        previous: BotConfig?,
-        subscribed: () -> Unit,
-    ): Outcome {
-        val config = enroll(id, server, token, "$pushBase$id").copy(account = account.id, clientId = app.clientId, clientSecret = app.clientSecret)
-        subscribed()
-        writer.write(config)
-        runCatching { installed(config) }.onFailure { logger.warn { "Bot installation: bot $id not reloaded (${it::class.simpleName})" } }
-        previous?.let { old ->
-            // with the application that issued it, if known
-            revoke(server, old.clientId ?: app.clientId, old.clientSecret ?: app.clientSecret, old.token)
+    private suspend fun installed(grant: Grant, id: String, account: Account, previous: BotConfig?): Outcome {
+        val server = grant.server
+        val app = grant.app
+        grant.subscribed = true
+        val config =
+            enroll(id, server, grant.token, "${grant.pushBase}$id").copy(account = account.id, clientId = app.clientId, clientSecret = app.clientSecret)
+        // the configuration written, the installation is done: nothing after stops it
+        return withContext(NonCancellable) {
+            writer.write(config)
+            val handle = "@${account.username}@$server"
+            val outcome = Outcome.Installed(handle, page("installed" to handle))
+            grant.done = outcome
+            attempt { installed(config) } ?: logger.warn { "Bot installation: bot $id not reloaded" }
+            previous?.let { old ->
+                // with the application that issued it, if known
+                revoke(server, old.clientId ?: app.clientId, old.clientSecret ?: app.clientSecret, old.token)
+            }
+            logger.info { "Bot installation: bot $id installed on $handle${if (previous != null) " again" else ""}" }
+            outcome
         }
-        val handle = "@${account.username}@$server"
-        logger.info { "Bot installation: bot $id installed on $handle${if (previous != null) " again" else ""}" }
-        return Outcome.Installed(handle, page("installed" to handle))
     }
 
     private suspend fun credentials(server: String, token: String): Account =
@@ -341,7 +409,7 @@ class SelfService(
     /** Revokes [token] on [server], issued to the application [clientId]: a token not used must not be left valid. */
     private suspend fun revoke(server: String, clientId: String, clientSecret: String, token: String) {
         val revoked =
-            runCatching {
+            attempt {
                 succeeds(
                     http.prepareForm(
                         "https://$server/oauth/revoke",
@@ -353,19 +421,28 @@ class SelfService(
                     ),
                 )
             }
-        if (revoked.getOrNull() != true) {
-            logger.warn { "Bot failure: installation, token not revoked on $server (${revoked.exceptionOrNull()?.let { it::class.simpleName } ?: "refused"})" }
-        }
+        if (revoked != true) logger.warn { "Bot failure: installation, token not revoked on $server" }
     }
 
     /** Removes the subscription of [token] to its mentions on [server]. */
     private suspend fun unsubscribe(server: String, token: String) {
-        val removed = runCatching { succeeds(http.prepareDelete("https://$server/api/v1/push/subscription") { bearerAuth(token) }) }
-        if (removed.getOrNull() != true) logger.warn { "Bot failure: installation, push subscription not removed on $server" }
+        val removed = attempt { succeeds(http.prepareDelete("https://$server/api/v1/push/subscription") { bearerAuth(token) }) }
+        if (removed != true) logger.warn { "Bot failure: installation, push subscription not removed on $server" }
     }
 
     private fun newId(): String =
         PREFIX + String(CharArray(ID_LENGTH) { ID_CHARS[random.nextInt(ID_CHARS.length)] })
+
+    /** [block], null when it fails (its failure logged by type only): a cancellation goes on. */
+    private suspend fun <T : Any> attempt(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.debug { "Bot installation: call failed (${e::class.simpleName})" }
+            null
+        }
 
     /** [block], its failures reported and refused as [Refusal.FAILED]. */
     private suspend fun guarded(block: suspend () -> Outcome): Outcome =
@@ -416,6 +493,12 @@ class SelfService(
         /** How long the OAuth application of a server is kept before being registered again. */
         val APP_TTL: Duration = Duration.ofDays(3650)
 
+        /**
+         * The longest time of each step of an installation: a slow server does not hold the function, shared with the
+         * pushes of the bots.
+         */
+        val STEP_TIMEOUT: Duration = Duration.ofSeconds(15)
+
         /** How long an installation holds its locks at most. */
         val LOCK_TTL: Duration = Duration.ofMinutes(2)
 
@@ -438,18 +521,42 @@ class SelfService(
             return major.toInt() > 4 || major.toInt() == 4 && minor.toInt() >= 4
         }
 
-        /** Whether [address] is public: not loopback, private, link-local, shared (CGNAT), unique local, multicast… */
+        /**
+         * Whether [address] is public: not loopback, private, link-local, shared (CGNAT), unique local, multicast,
+         * reserved (IETF, benchmarks)…, nor an IPv6 address carrying an IPv4 one that is not (NAT64, 6to4,
+         * IPv4-compatible), nor a tunnel (Teredo).
+         */
         fun public(address: InetAddress): Boolean {
-            val bytes = address.address
-            val first = bytes[0].toInt() and 0xff
-            val second = bytes.getOrNull(1)?.toInt()?.and(0xff) ?: 0
-            return !(
-                address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
-                    address.isSiteLocalAddress || address.isMulticastAddress ||
-                    (bytes.size == 4 && (first == 0 || first == 100 && second in 64..127 || first >= 240)) ||
-                    (bytes.size == 16 && (first and 0xfe) == 0xfc)
-            )
+            if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+                address.isSiteLocalAddress || address.isMulticastAddress
+            ) {
+                return false
+            }
+            val bytes = address.address.map { it.toInt() and 0xff }
+            if (bytes.size == 4) {
+                val (first, second, third) = bytes
+                return !(
+                    first == 0 || first >= 240 ||
+                        first == 100 && second in 64..127 ||
+                        first == 192 && second == 0 && third == 0 ||
+                        first == 198 && second in 18..19
+                )
+            }
+            val prefix = bytes.take(12)
+            return when {
+                // unique local fc00::/7
+                bytes[0] and 0xfe == 0xfc -> false
+                // Teredo 2001:0::/32, local NAT64 64:ff9b:1::/48
+                bytes.take(4) == listOf(0x20, 0x01, 0, 0) || bytes.take(6) == listOf(0, 0x64, 0xff, 0x9b, 0, 1) -> false
+                // NAT64 64:ff9b::/96, IPv4-compatible ::a.b.c.d
+                prefix == listOf(0, 0x64, 0xff, 0x9b) + List(8) { 0 } || prefix == List(12) { 0 } -> public(ipv4(bytes.drop(12)))
+                // 6to4 2002:a.b.c.d::/48
+                bytes[0] == 0x20 && bytes[1] == 0x02 -> public(ipv4(bytes.subList(2, 6)))
+                else -> true
+            }
         }
+
+        private fun ipv4(bytes: List<Int>): InetAddress = InetAddress.getByAddress(ByteArray(4) { bytes[it].toByte() })
     }
 }
 

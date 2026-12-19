@@ -1,7 +1,9 @@
 package org.litote.motis.mastodon
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
+import org.litote.mastodon.ktor.sdk.api.model.StatusVisibilityEnum
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,9 +21,19 @@ private val logger = KotlinLogging.logger {}
 /** A bot: its configuration, its pushes, its mentions. */
 class EnrolledBot(val config: BotConfig, val bot: MastodonBot, val receiver: PushReceiver)
 
-/** The bot of [config], answering with [responder], its state in [store]. */
-fun enrolledBot(config: BotConfig, responder: BotResponder, store: BotStore, limits: MastodonBot.Limits): EnrolledBot {
-    val mastodon = MastodonBot(config.id, ReadSdk(config.sdk), SendSdk(config.sdk), responder, store, limits = limits)
+/**
+ * The bot of [config], answering with [responder], its state in [store]: its calls to its server made by [http] when
+ * given (a bot installed in self-service, calling only public addresses), otherwise by clients of its own.
+ */
+fun enrolledBot(config: BotConfig, responder: BotResponder, store: BotStore, limits: MastodonBot.Limits, http: HttpClient? = null): EnrolledBot {
+    val read = if (http == null) ReadSdk(config.sdk) else ReadSdk(sdkClient(config.server, config.token, sdkJson, http))
+    val send =
+        if (http == null) {
+            SendSdk(config.sdk)
+        } else {
+            SendSdk(sdkClient(config.server, config.token, sdkJson, http), defaultVisibility = StatusVisibilityEnum.UNLISTED, defaultLanguage = config.sdk.language)
+        }
+    val mastodon = MastodonBot(config.id, read, send, responder, store, limits = limits)
     return EnrolledBot(config, mastodon, PushReceiver(config, mastodon))
 }
 
@@ -79,7 +91,28 @@ class MastodonBots(
                 logger.errorReported(e) { "Bot failure: configurations of the bots not read, push to bot $id: $e" }
                 null
             } ?: return HttpStatusCode.ServiceUnavailable
-        return try {
+        val status = receive(bot, authorization, contentEncoding, body)
+        if (status != HttpStatusCode.BadRequest) return status
+        // not decrypted: the bot may have been installed again, its keys new, the configuration read by another instance
+        val again =
+            try {
+                reloaded(bot)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.errorReported(e) { "Bot failure: configurations of the bots not read, push to bot $id: $e" }
+                null
+            }
+        return when {
+            // not read again yet: sent again later, rather than its subscription dropped by its server (a 4xx)
+            again == null -> HttpStatusCode.ServiceUnavailable
+            again === bot -> status
+            else -> receive(again, authorization, contentEncoding, body)
+        }
+    }
+
+    private suspend fun receive(bot: EnrolledBot, authorization: String?, contentEncoding: String?, body: ByteArray): HttpStatusCode =
+        try {
             bot.receiver.receive(authorization, contentEncoding, body)
         } catch (e: CancellationException) {
             throw e
@@ -87,7 +120,21 @@ class MastodonBots(
             logger.errorReported(e) { "Bot failure: push of bot ${bot.config.id}: $e" }
             HttpStatusCode.Created
         }
-    }
+
+    /**
+     * The bot [bot] as its configuration is now: the configurations read again if it is still that loaded and they were
+     * not read for [READ_INTERVAL]; null when not read again yet, or when it is no longer.
+     */
+    private suspend fun reloaded(bot: EnrolledBot): EnrolledBot? =
+        loading.withLock {
+            val id = bot.config.id
+            if (loaded[id] === bot) {
+                val last = lastRead
+                if (last != null && clock.instant().isBefore(last.plus(READ_INTERVAL))) return@withLock null
+                read()
+            }
+            loaded[id]
+        }
 
     /** The bot [id], the configurations read again when unknown and not read for [READ_INTERVAL]: null when unknown. */
     private suspend fun bot(id: String): EnrolledBot? =

@@ -135,7 +135,17 @@ fun createBotLambda(): BotLambda {
     val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, view, stores), Resvg.load(), config)
     val responder = BotResponder(images::attachment, config.publicUrl, settings.zone)
     val configs = SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)
-    val bots = MastodonBots(configs) { bot -> enrolledBot(bot, responder, store, settings.limits) }
+    // the calls to the servers of the bots installed in self-service: public addresses only, at each connection
+    val public by lazy {
+        HttpClient(OkHttp) {
+            followRedirects = false
+            engine { config { dns(PublicDns) } }
+        }
+    }
+    val bots =
+        MastodonBots(configs) { bot ->
+            enrolledBot(bot, responder, store, settings.limits, if (bot.id.startsWith(SelfService.PREFIX)) public else null)
+        }
     logger.info { "Bots read from the parameters ${settings.parameterPrefix}<id>, expected: ${settings.ids.joinToString()}" }
     val install =
         settings.selfService?.let { selfService ->
@@ -145,15 +155,13 @@ fun createBotLambda(): BotLambda {
                 logger.warn { "Bot installation in self-service disabled: MOTIS_PUBLIC_URL and MOTIS_ORIGIN_SECRET are required" }
                 return@let null
             }
+            // a Mastodon server cannot send the function elsewhere, nor its name resolve to a private address at any
+            // connection (SelfService.publicHost), nor hold it long (SelfService.STEP_TIMEOUT)
             val http =
-                HttpClient(OkHttp) {
-                    // a Mastodon server cannot send the function elsewhere, nor its name resolve to a private address
-                    // at any connection (SelfService.publicHost)
-                    followRedirects = false
-                    engine { config { dns(PublicDns) } }
+                public.config {
                     install(HttpTimeout) {
-                        requestTimeoutMillis = 10_000
-                        connectTimeoutMillis = 5_000
+                        requestTimeoutMillis = 5_000
+                        connectTimeoutMillis = 3_000
                     }
                 }
             logger.info { "Bot installation in self-service enabled, ${selfService.maxBots} bots at most" }
@@ -179,10 +187,9 @@ fun createBotLambda(): BotLambda {
  * The resolver of the calls to the Mastodon servers of the installation in self-service: the addresses of a host, all
  * public ([SelfService.public]), checked at each connection, otherwise none.
  */
-internal object PublicDns : Dns {
-    override fun lookup(hostname: String): List<InetAddress> {
+internal val PublicDns: Dns =
+    Dns { hostname ->
         val addresses = Dns.SYSTEM.lookup(hostname)
         if (!addresses.all(SelfService::public)) throw UnknownHostException("$hostname: not a public address")
-        return addresses
+        addresses
     }
-}

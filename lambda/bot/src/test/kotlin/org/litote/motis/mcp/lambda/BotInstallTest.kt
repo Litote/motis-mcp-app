@@ -155,7 +155,7 @@ class BotInstallTest {
     @Test
     fun `the client of the rate limit is the IPv4 address, or the IPv6 network`() {
         assertEquals("198.51.100.10", BotInstall.client("198.51.100.10"))
-        assertEquals("20010db800000001::/64", BotInstall.client("[2001:db8:0:1::5]"))
+        assertEquals("20010db800000001/64", BotInstall.client("[2001:db8:0:1::5]"))
         assertEquals(BotInstall.client("2001:db8:0:1:ffff::9"), BotInstall.client("[2001:db8:0:1::5]"))
         assertEquals("unknown", BotInstall.client(null))
     }
