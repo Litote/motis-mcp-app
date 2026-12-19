@@ -96,6 +96,8 @@ GitHub configuration:
 | variable (optional)          | `MASTODON_BOT_REQUESTS_PER_HOUR`                | answers of a Mastodon bot to an account in an hour, default 30, see [MASTODON-BOT.md](MASTODON-BOT.md#asking) |
 | variable (optional)          | `MASTODON_BOT_ACCOUNTS`                         | JSON list of the URLs of the profiles of the bots, e.g. `["https://mastodon.social/@errance"]`, shown by the web app, see [MASTODON-BOT.md](MASTODON-BOT.md#adding-a-bot) |
 | variable (optional)          | `MASTODON_BOT_REPLIES_KEPT_DAYS`                | days after which the accounts of the bots delete their replies (automated post deletion on Mastodon), told by the web app, default 0: not told |
+| variable (optional)          | `MASTODON_BOT_SELF_SERVICE`                     | `true`: anyone installs the bot on their own Mastodon account from `/v/bot-install`, see [MASTODON-BOT.md](MASTODON-BOT.md#installing-on-ones-own-account-self-service); default off. Needs `WEB_DOMAIN` and `make bootstrap` |
+| variable (optional)          | `MASTODON_BOT_SELF_SERVICE_MAX`                 | bots installed in self-service at most, default 50 |
 | environment                  | `production`                                    | deployment branch policy: `main` only                |
 
 The endpoint uses the **stateless** Streamable HTTP mode: successive requests of a client may reach different Lambda

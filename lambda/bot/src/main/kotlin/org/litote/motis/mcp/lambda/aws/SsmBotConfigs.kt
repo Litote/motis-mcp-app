@@ -1,11 +1,16 @@
 package org.litote.motis.mcp.lambda.aws
 
 import aws.sdk.kotlin.services.ssm.SsmClient
+import aws.sdk.kotlin.services.ssm.model.ParameterTier
+import aws.sdk.kotlin.services.ssm.model.ParameterType
 import aws.sdk.kotlin.services.ssm.paginators.getParametersByPathPaginated
+import aws.sdk.kotlin.services.ssm.putParameter
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.flow.toList
 import org.litote.motis.mastodon.BotConfig
+import org.litote.motis.mastodon.BotConfig.Companion.toJson
+import org.litote.motis.mastodon.BotConfigWriter
 import org.litote.motis.mastodon.BotConfigs
 
 private val logger: KLogger by lazy { KotlinLogging.logger {} }
@@ -44,5 +49,21 @@ class SsmBotConfigs(
                     page.parameters.orEmpty().mapNotNull { p -> p.name?.let { name -> p.value?.let { name to it } } }
                 }
             }
+    }
+}
+
+/**
+ * Writes the configuration of a bot installed in self-service in the SSM SecureString parameter `<prefix><id>` (AWS
+ * managed key aws/ssm), replacing that of an account installed again: read by [SsmBotConfigs].
+ */
+class SsmBotConfigWriter(private val ssm: SsmClient, private val prefix: String) : BotConfigWriter {
+    override suspend fun write(config: BotConfig) {
+        ssm.putParameter {
+            name = "$prefix${config.id}"
+            value = config.toJson()
+            type = ParameterType.SecureString
+            tier = ParameterTier.Standard
+            overwrite = true
+        }
     }
 }

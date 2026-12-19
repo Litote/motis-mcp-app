@@ -9,6 +9,8 @@ data "aws_caller_identity" "current" {}
 
 locals {
   function_url_host = trimsuffix(trimprefix(aws_lambda_function_url.mcp.function_url, "https://"), "/")
+  # the function of the bots, origin of their installation in self-service (bot.tf)
+  bot_function_url_host = local.bot_self_service ? trimsuffix(trimprefix(aws_lambda_function_url.bot[0].function_url, "https://"), "/") : ""
 
   app_origin     = "https://${local.custom_domain ? var.domain_name : aws_cloudfront_distribution.app.domain_name}"
   sandbox_origin = "https://${local.custom_domain ? local.sandbox_domain : aws_cloudfront_distribution.sandbox.domain_name}"
@@ -275,6 +277,26 @@ resource "aws_cloudfront_distribution" "app" {
     }
   }
 
+  dynamic "origin" {
+    for_each = local.bot_self_service ? [1] : []
+    content {
+      origin_id   = "bot"
+      domain_name = local.bot_function_url_host
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+        origin_read_timeout    = 60
+      }
+      # checked by the function: the installation through CloudFront only (BotInstall)
+      custom_header {
+        name  = "x-origin-verify"
+        value = random_password.origin_secret.result
+      }
+    }
+  }
+
   default_cache_behavior {
     target_origin_id           = "web"
     viewer_protocol_policy     = "redirect-to-https"
@@ -322,6 +344,23 @@ resource "aws_cloudfront_distribution" "app" {
     cache_policy_id            = aws_cloudfront_cache_policy.images.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
     response_headers_policy_id = data.aws_cloudfront_response_headers_policy.simple_cors.id
+  }
+
+  # Installation of the bots in self-service (/bot/install, its form, and /bot/install/callback, the return of the
+  # Mastodon servers): not cached, the function of the bots. The origin request policy forwards CloudFront-Viewer-Address,
+  # the client of its rate limit
+  dynamic "ordered_cache_behavior" {
+    for_each = local.bot_self_service ? [1] : []
+    content {
+      path_pattern             = "/bot/install*"
+      target_origin_id         = "bot"
+      viewer_protocol_policy   = "https-only"
+      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods           = ["GET", "HEAD"]
+      compress                 = true
+      cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
+      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+    }
   }
 
   # Pages of the views without an assistant (/v/<view>), written by the Lambda with their link preview: cached like the

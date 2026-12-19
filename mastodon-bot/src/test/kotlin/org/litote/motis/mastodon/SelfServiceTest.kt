@@ -1,0 +1,280 @@
+package org.litote.motis.mastodon
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.Url
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.headersOf
+import io.ktor.http.parseQueryString
+import kotlinx.coroutines.runBlocking
+import java.net.InetAddress
+import java.security.MessageDigest
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SelfServiceTest {
+    /** A Mastodon server `piaille.fr`, its account `transports` (id `42`) a bot unless [bot] is false. */
+    private inner class Server {
+        var version: String = "4.4.2"
+        var bot: Boolean = true
+        var accountId: String = "42"
+        var tokenStatus: HttpStatusCode = HttpStatusCode.OK
+        val apps: MutableList<Parameters> = mutableListOf()
+        val tokens: MutableList<Parameters> = mutableListOf()
+        val revoked: MutableList<String> = mutableListOf()
+        val requests: MutableList<HttpRequestData> = mutableListOf()
+        private var issued: Int = 0
+
+        private fun MockRequestHandleScope.json(content: String, status: HttpStatusCode = HttpStatusCode.OK): HttpResponseData =
+            respond(content, status, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+
+        private fun form(request: HttpRequestData): Parameters =
+            parseQueryString((request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())
+
+        val http: HttpClient =
+            HttpClient(
+                MockEngine { request ->
+                    requests += request
+                    if (request.url.host != "piaille.fr") return@MockEngine json("{}", HttpStatusCode.NotFound)
+                    when (request.url.encodedPath) {
+                        "/api/v2/instance" -> json("""{"domain":"piaille.fr","version":"$version"}""")
+                        "/api/v1/apps" -> {
+                            apps += form(request)
+                            json("""{"id":"1","name":"Errance","client_id":"cid","client_secret":"csecret"}""")
+                        }
+                        "/oauth/token" -> {
+                            tokens += form(request)
+                            json("""{"access_token":"token${++issued}","token_type":"Bearer","scope":"x"}""", tokenStatus)
+                        }
+                        "/oauth/revoke" -> {
+                            revoked += form(request)["token"].orEmpty()
+                            json("{}")
+                        }
+                        "/api/v1/accounts/verify_credentials" -> {
+                            val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+                            // the token of the bot of the operator
+                            if (token == "operator") json("""{"id":"7","username":"errance","bot":true}""") else json("""{"id":"$accountId","username":"transports","bot":$bot}""")
+                        }
+                        else -> json("{}", HttpStatusCode.NotFound)
+                    }
+                },
+            ) { followRedirects = false }
+    }
+
+    private val server: Server = Server()
+    private val written: MutableMap<String, BotConfig> = mutableMapOf()
+    private val manual: MutableList<BotConfig> = mutableListOf()
+    private val enrolled: MutableList<String> = mutableListOf()
+
+    private fun config(id: String, server: String, token: String, endpoint: String, account: String? = null): BotConfig =
+        BotConfig(id, server, token, "private", "p256dh", "auth", "serverKey", endpoint, account)
+
+    private fun selfService(max: Int = 50, addresses: (String) -> List<InetAddress> = { listOf(InetAddress.getByName("203.0.113.7")) }): SelfService =
+        SelfService(
+            http = server.http,
+            configs = BotConfigs { manual + written.values },
+            writer = { written[it.id] = it },
+            store = InMemoryInstallStore(),
+            publicUrl = "https://errance.example.org",
+            maxBots = max,
+            resolve = addresses,
+            enroll = { id, host, token, endpoint ->
+                enrolled += endpoint
+                config(id, host, token, endpoint)
+            },
+        )
+
+    private fun query(location: String): Parameters = Url(location).parameters
+
+    /** The two steps, the authorisation given: the outcome of the return. */
+    private suspend fun SelfService.install(input: String = "piaille.fr"): SelfService.Outcome {
+        val authorize = assertIs<SelfService.Outcome.Authorize>(start(input))
+        return finish("code", query(authorize.location)["state"], null, "https://bot.example.org/bot/push/")
+    }
+
+    @Test
+    fun `the first step sends to the authorisation page of the server, the login asked again, with PKCE`() =
+        runBlocking {
+            val service = selfService()
+            val authorize = assertIs<SelfService.Outcome.Authorize>(service.start(" https://Piaille.fr/@me "))
+            val url = Url(authorize.location)
+            assertEquals("piaille.fr", url.host)
+            assertEquals("/oauth/authorize", url.encodedPath)
+            val query = url.parameters
+            assertEquals("cid", query["client_id"])
+            assertEquals("code", query["response_type"])
+            assertEquals("https://errance.example.org/bot/install/callback", query["redirect_uri"])
+            assertEquals(SelfService.SCOPES, query["scope"])
+            assertEquals("S256", query["code_challenge_method"])
+            assertEquals("true", query["force_login"])
+            assertEquals(1, server.apps.size)
+            assertEquals("https://errance.example.org/bot/install/callback", server.apps.single()["redirect_uris"])
+
+            // its application registered once
+            service.start("piaille.fr")
+            assertEquals(1, server.apps.size)
+
+            // the verifier sent with the code is the one of the challenge
+            service.finish("code", query["state"], null, "https://bot.example.org/bot/push/")
+            val verifier = server.tokens.single()["code_verifier"].orEmpty()
+            val challenge = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
+            assertEquals(query["code_challenge"], challenge)
+        }
+
+    @Test
+    fun `an account marked as a bot is enrolled under a random id, its configuration written`() =
+        runBlocking {
+            val installed = assertIs<SelfService.Outcome.Installed>(selfService().install())
+            assertEquals("@transports@piaille.fr", installed.account)
+            assertEquals("https://errance.example.org/v/bot-install", installed.location.substringBefore('?'))
+            assertEquals("@transports@piaille.fr", query(installed.location)["installed"])
+
+            val config = written.values.single()
+            assertTrue(Regex("s-[a-z2-7]{20}").matches(config.id))
+            assertEquals("piaille.fr", config.server)
+            assertEquals("token1", config.token)
+            assertEquals("42", config.account)
+            assertEquals(listOf("https://bot.example.org/bot/push/${config.id}"), enrolled)
+            assertEquals(emptyList(), server.revoked)
+        }
+
+    @Test
+    fun `an account installed again keeps its id, its previous token revoked`() =
+        runBlocking {
+            val service = selfService()
+            service.install()
+            val id = written.keys.single()
+            assertIs<SelfService.Outcome.Installed>(service.install())
+
+            assertEquals(setOf(id), written.keys)
+            assertEquals("token2", written.getValue(id).token)
+            assertEquals(listOf("token1"), server.revoked)
+        }
+
+    @Test
+    fun `an account not marked as a bot is refused, its token revoked`() =
+        runBlocking {
+            server.bot = false
+            val refused = assertIs<SelfService.Outcome.Refused>(selfService().install())
+            assertEquals(SelfService.Refusal.NOT_BOT, refused.refusal)
+            assertEquals("not-bot", query(refused.location)["error"])
+            assertEquals(emptyMap(), written)
+            assertEquals(listOf("token1"), server.revoked)
+        }
+
+    @Test
+    fun `an account answered by a bot of the operator is refused, its token revoked`() =
+        runBlocking {
+            manual += config("errance", "piaille.fr", "operator", "https://bot.example.org/bot/push/errance")
+            server.accountId = "7"
+            val refused = assertIs<SelfService.Outcome.Refused>(selfService().install())
+            assertEquals(SelfService.Refusal.OPERATOR, refused.refusal)
+            assertEquals(listOf("token1"), server.revoked)
+        }
+
+    @Test
+    fun `beyond the most bots, the installation is refused, before or after the authorisation`() =
+        runBlocking {
+            val service = selfService(max = 1)
+            service.install()
+            server.accountId = "43"
+            assertEquals(SelfService.Refusal.FULL, assertIs<SelfService.Outcome.Refused>(service.start("piaille.fr")).refusal)
+
+            // a bot of the operator does not count
+            manual += config("errance", "other.social", "operator", "https://bot.example.org/bot/push/errance")
+            written.clear()
+            val authorize = assertIs<SelfService.Outcome.Authorize>(service.start("piaille.fr"))
+            written["s-other"] = config("s-other", "other.social", "t", "e", "1")
+            val refused = service.finish("code", query(authorize.location)["state"], null, "https://bot.example.org/bot/push/")
+            assertEquals(SelfService.Refusal.FULL, assertIs<SelfService.Outcome.Refused>(refused).refusal)
+            assertEquals(listOf("token2"), server.revoked)
+        }
+
+    @Test
+    fun `an authorisation is used once, refused or expired otherwise`() =
+        runBlocking {
+            val service = selfService()
+            val state = query(assertIs<SelfService.Outcome.Authorize>(service.start("piaille.fr")).location)["state"]
+            assertIs<SelfService.Outcome.Installed>(service.finish("code", state, null, "https://b/bot/push/"))
+            assertEquals(SelfService.Refusal.EXPIRED, assertIs<SelfService.Outcome.Refused>(service.finish("code", state, null, "https://b/bot/push/")).refusal)
+            assertEquals(SelfService.Refusal.EXPIRED, assertIs<SelfService.Outcome.Refused>(service.finish("code", "made-up", null, "https://b/bot/push/")).refusal)
+            assertEquals(SelfService.Refusal.EXPIRED, assertIs<SelfService.Outcome.Refused>(service.finish("code", null, null, "https://b/bot/push/")).refusal)
+
+            val denied = query(assertIs<SelfService.Outcome.Authorize>(service.start("piaille.fr")).location)["state"]
+            assertEquals(SelfService.Refusal.DENIED, assertIs<SelfService.Outcome.Refused>(service.finish(null, denied, "access_denied", "https://b/bot/push/")).refusal)
+        }
+
+    @Test
+    fun `a server that is not a public Mastodon 4_4 or later is refused, without calling a private address`() =
+        runBlocking {
+            val service = selfService()
+            listOf("", "localhost", "127.0.0.1", "10.0.0.1:443", "[::1]", "piaille", "piaille.fr:8080", "a_b.fr").forEach {
+                assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(service.start(it)).refusal, it)
+            }
+            assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(service.start("unknown.example")).refusal)
+
+            val private = selfService(addresses = { listOf(InetAddress.getByName("203.0.113.7"), InetAddress.getByName("192.168.1.2")) })
+            assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(private.start("piaille.fr")).refusal)
+            val unresolved = selfService(addresses = { throw java.net.UnknownHostException(it) })
+            assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(unresolved.start("piaille.fr")).refusal)
+            assertFalse(server.requests.any { it.url.host != "piaille.fr" && it.url.host != "unknown.example" })
+
+            server.version = "4.3.1"
+            assertEquals(SelfService.Refusal.VERSION, assertIs<SelfService.Outcome.Refused>(service.start("piaille.fr")).refusal)
+        }
+
+    @Test
+    fun `a failure of the server is refused as failed`() =
+        runBlocking {
+            server.tokenStatus = HttpStatusCode.InternalServerError
+            val refused = assertIs<SelfService.Outcome.Refused>(selfService().install())
+            assertEquals(SelfService.Refusal.FAILED, refused.refusal)
+            assertEquals(emptyMap(), written)
+        }
+
+    @Test
+    fun `the hosts, versions and addresses accepted`() {
+        val service = selfService()
+        assertEquals("piaille.fr", service.publicHost("@me@Piaille.fr"))
+        assertEquals("piaille.fr", service.publicHost("me@piaille.fr"))
+        assertEquals("xn--bcher-kva.example", service.publicHost("https://xn--bcher-kva.example/"))
+        assertNull(service.publicHost("1.2.3.4"))
+
+        assertTrue(SelfService.supported("4.4.0"))
+        assertTrue(SelfService.supported("4.5.0-beta.1"))
+        assertTrue(SelfService.supported("4.4.3+glitch"))
+        assertTrue(SelfService.supported("5.0.0"))
+        assertFalse(SelfService.supported("4.3.9"))
+        assertFalse(SelfService.supported("3.5.0"))
+        assertFalse(SelfService.supported(""))
+
+        listOf("203.0.113.7", "2001:db8::1", "8.8.8.8").forEach { assertTrue(SelfService.public(InetAddress.getByName(it)), it) }
+        listOf("127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "224.0.0.1", "255.255.255.255")
+            .forEach { assertFalse(SelfService.public(InetAddress.getByName(it)), it) }
+    }
+
+    @Test
+    fun `the values of the installation in memory expire and are taken once`() =
+        runBlocking {
+            val store = InMemoryInstallStore()
+            store.put("a", "1", java.time.Duration.ofMinutes(1))
+            assertEquals("1", store.get("a"))
+            assertEquals("1", store.take("a"))
+            assertNull(store.take("a"))
+            store.put("b", "2", java.time.Duration.ZERO)
+            assertNull(store.get("b"))
+        }
+}

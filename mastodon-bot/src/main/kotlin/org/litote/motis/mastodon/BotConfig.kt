@@ -25,6 +25,8 @@ data class BotConfig(
     val auth: String,
     val serverKey: String,
     val endpoint: String,
+    /** The id of the account of the bot on its server: set by the installation in self-service ([SelfService]). */
+    val account: String? = null,
 ) {
     val sdk: SdkConfiguration get() = SdkConfiguration(server = server, token = token, visibility = "unlisted")
 

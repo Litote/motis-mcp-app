@@ -306,6 +306,10 @@ jobs:
           TF_VAR_mastodon_bot_accounts: ${{ vars.MASTODON_BOT_ACCOUNTS || '[]' }}
           # days after which the accounts of the bots delete their replies (set on Mastodon), told by the web app; 0: not told
           TF_VAR_mastodon_bot_replies_kept_days: ${{ vars.MASTODON_BOT_REPLIES_KEPT_DAYS || 0 }}
+          # installation of the bot on their own account by anyone, from /v/bot-install (docs/MASTODON-BOT.md); off by default
+          TF_VAR_mastodon_bot_self_service: ${{ vars.MASTODON_BOT_SELF_SERVICE || false }}
+          # bots installed in self-service at most
+          TF_VAR_mastodon_bot_self_service_max: ${{ vars.MASTODON_BOT_SELF_SERVICE_MAX || 50 }}
         # read-only role: no state lock. The plan is shown in the summary of the run, to review the infra changes
         # there rather than in the logs (the sensitive values are redacted by Terraform)
         run: |

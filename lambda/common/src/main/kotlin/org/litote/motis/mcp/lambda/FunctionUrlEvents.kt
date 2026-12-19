@@ -28,8 +28,9 @@ data class FunctionUrlEvent(
     val body: String? = null,
     @SerialName("isBase64Encoded") val base64Encoded: Boolean = false,
 ) {
+    /** @property domainName the host of the function URL */
     @Serializable
-    data class RequestContext(val http: Http)
+    data class RequestContext(val http: Http, val domainName: String? = null)
 
     /** @property sourceIp the immediate caller: CloudFront when called through the distribution */
     @Serializable

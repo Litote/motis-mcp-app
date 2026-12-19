@@ -18,7 +18,12 @@ import org.litote.motis.mcp.apps.loadAppView
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.lambda.aws.DynamoDbBotStore
+import org.litote.motis.mcp.lambda.aws.SsmBotConfigWriter
 import org.litote.motis.mcp.lambda.aws.SsmBotConfigs
+import org.litote.motis.mastodon.SelfService
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import java.time.ZoneId
@@ -39,16 +44,17 @@ internal class BotSweepEvent(val sweep: Boolean = false)
 /**
  * The Mastodon bots of the deployment (see docs/MASTODON-BOT.md), answering their mentions with the images of
  * [SharedImages]: the Web Push requests of their servers, through the function URL, and a sweep of their mentions run by
- * EventBridge Scheduler, for the pushes lost.
+ * EventBridge Scheduler, for the pushes lost. With [install], their installation in self-service, through CloudFront.
  */
-class BotLambda(private val bots: MastodonBots) {
+class BotLambda(private val bots: MastodonBots, private val install: BotInstall? = null) {
     /** The bots [bots], fixed. */
     constructor(bots: Map<String, EnrolledBot>) : this(MastodonBots(bots))
 
     fun handle(event: String): String =
         runBlocking {
             if (event.contains("\"requestContext\"")) {
-                lambdaJson.encodeToString(push(lambdaJson.decodeFromString<FunctionUrlEvent>(event)))
+                val request = lambdaJson.decodeFromString<FunctionUrlEvent>(event)
+                lambdaJson.encodeToString(install?.handle(request) ?: push(request))
             } else {
                 require(lambdaJson.decodeFromString<BotSweepEvent>(event).sweep) { "Unknown event of the bot Lambda" }
                 sweep()
@@ -77,17 +83,32 @@ internal class BotSettings(
     val parameterPrefix: String,
     val table: String,
     options: BotOptions,
+    val selfService: SelfServiceSettings? = null,
+    val originSecret: String? = null,
 ) {
     val zone: ZoneId = options.zone
     val limits: MastodonBot.Limits = options.limits
 
+    /** The installation in self-service, enabled by `MOTIS_BOT_SELF_SERVICE=true`: [maxBots] in `MOTIS_BOT_SELF_SERVICE_MAX`. */
+    class SelfServiceSettings(val maxBots: Int)
+
     companion object {
+        /** Bots installed in self-service at most, by default. */
+        const val SELF_SERVICE_MAX: Int = 50
+
         fun of(env: Map<String, String>): BotSettings =
             BotSettings(
                 ids = env["MOTIS_BOTS"].orEmpty().split(',').map(String::trim).filter(String::isNotEmpty),
                 parameterPrefix = env["MOTIS_BOT_PARAMETER_PREFIX"] ?: "/motis/bot/",
                 table = checkNotNull(env["MOTIS_BOT_TABLE"]) { "MOTIS_BOT_TABLE is required by the bots" },
                 options = BotOptions.of(env),
+                selfService =
+                    if (env["MOTIS_BOT_SELF_SERVICE"]?.trim() == "true") {
+                        SelfServiceSettings(env["MOTIS_BOT_SELF_SERVICE_MAX"]?.trim()?.takeIf { it.isNotEmpty() }?.toInt() ?: SELF_SERVICE_MAX)
+                    } else {
+                        null
+                    },
+                originSecret = env["MOTIS_ORIGIN_SECRET"]?.takeIf { it.isNotBlank() },
             )
     }
 }
@@ -110,10 +131,32 @@ fun createBotLambda(): BotLambda {
     val view = loadAppView(config.tiles, config.publicUrl)
     val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, view, stores), Resvg.load(), config)
     val responder = BotResponder(images::attachment, config.publicUrl, settings.zone)
-    val bots =
-        MastodonBots(SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)) { bot ->
-            enrolledBot(bot, responder, store, settings.limits)
-        }
+    val configs = SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)
+    val bots = MastodonBots(configs) { bot -> enrolledBot(bot, responder, store, settings.limits) }
     logger.info { "Bots read from the parameters ${settings.parameterPrefix}<id>, expected: ${settings.ids.joinToString()}" }
-    return BotLambda(bots)
+    val install =
+        settings.selfService?.let { selfService ->
+            val publicUrl = config.publicUrl
+            val secret = settings.originSecret
+            if (publicUrl == null || secret == null) {
+                logger.warn { "Bot installation in self-service disabled: MOTIS_PUBLIC_URL and MOTIS_ORIGIN_SECRET are required" }
+                return@let null
+            }
+            val http =
+                HttpClient(OkHttp) {
+                    // a Mastodon server cannot send the function elsewhere (SelfService.publicHost)
+                    followRedirects = false
+                    install(HttpTimeout) {
+                        requestTimeoutMillis = 10_000
+                        connectTimeoutMillis = 5_000
+                    }
+                }
+            logger.info { "Bot installation in self-service enabled, ${selfService.maxBots} bots at most" }
+            BotInstall(
+                SelfService(http, configs, SsmBotConfigWriter(ssm, settings.parameterPrefix), store, publicUrl, selfService.maxBots, config.identity.title),
+                secret,
+                store,
+            )
+        }
+    return BotLambda(bots, install)
 }

@@ -177,6 +177,34 @@ URL of the profile in the GitHub variable `WEB_ME_LINKS` (`rel="me"` links of th
 To remove a bot, delete its parameter (it stops at the next sweep), revoke the application on its server, and remove its
 id from `mastodon_bots` (or `MASTODON_BOTS`) if it is there.
 
+## Installing on one's own account (self-service)
+
+Anyone can turn their own Mastodon account into a bot of the instance, without the operator: no token copied, no
+parameter written by hand, no deploy. Off by default: the GitHub variable `MASTODON_BOT_SELF_SERVICE` (`true`), else
+`mastodon_bot_self_service` in `terraform.tfvars`, with a bot function (`mastodon_bots`) and the custom domain
+(`domain_name`, the redirect URI of the OAuth applications). At most `MASTODON_BOT_SELF_SERVICE_MAX` bots
+(`mastodon_bot_self_service_max`, 50 by default).
+
+1. The person creates the account on its server (4.4 or later) and ticks *This is an automated account*.
+2. The form of the page `/v/bot-install` posts the name of the server to `/bot/install`. The bot function checks it is
+   a domain name whose addresses are all public (it calls no private network for whoever types its name), that it is
+   Mastodon 4.4 or later (`/api/v2/instance`), registers the OAuth application of the instance on that server the first
+   time (`/api/v1/apps`, the scopes of the bots, kept 30 days in the table of the bot state), and redirects to its
+   authorisation page, with PKCE and `force_login` (the login of the account of the bot asked again: not the personal
+   account open in the browser by mistake).
+3. The server sends back to `/bot/install/callback`. The authorisation (kept 10 minutes, used once) gives the token of
+   the account, which must be marked as a bot (no loop between bots) and not be a bot of the operator (`MOTIS_BOTS`,
+   matched by its account). The account is enrolled as by hand (its keys, its subscription to its mentions on
+   `<function URL>bot/push/<id>`), under an id `s-<20 random characters>` (not derived from the account: the endpoint of
+   another bot cannot be guessed), and its configuration written in the SSM parameter `/<name>/bot/s-…`: the function
+   may write there only. The page tells the outcome (`?installed=@name@server`, or `?error=<code>`).
+4. The bot answers its mentions within a minute, without a deploy ([How it works](#how-it-works)). An account installed
+   again keeps its id, its previous token revoked. A token refused (not a bot, an account of the operator, too many
+   bots) is revoked at once.
+
+Both paths come through CloudFront only (`/bot/install*`, the function URL called directly is refused with 403), a
+client starting 10 installations an hour at most. To uninstall, the person revokes the application on its server.
+
 ## In Docker
 
 The MCP server of the Docker image ([Self-hosting](SELF-HOSTING.md)) runs the bots too, in HTTP mode: their pushes on

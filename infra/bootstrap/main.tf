@@ -334,6 +334,13 @@ data "aws_iam_policy_document" "bot_boundary" {
     resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${var.name}/bot/*"]
   }
 
+  # the configurations of the bots installed in self-service (infra/bot.tf): ids s-<random> only
+  statement {
+    sid       = "WriteSelfServiceBotConfigurations"
+    actions   = ["ssm:PutParameter"]
+    resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${var.name}/bot/s-*"]
+  }
+
   statement {
     sid     = "ListBotConfigurations"
     actions = ["ssm:GetParametersByPath"]

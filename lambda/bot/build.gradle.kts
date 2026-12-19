@@ -11,6 +11,8 @@ dependencies {
     // the MCP server in the process, whose tools draw the images (SharedImages)
     implementation(libs.mcp.server)
     implementation(libs.aws.ssm)
+    // the calls to the Mastodon servers of the installation in self-service (SelfService)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.kotlin.logging)
 
     testImplementation(kotlin("test"))
