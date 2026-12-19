@@ -326,4 +326,24 @@ class MastodonBotTest {
             // the bots without the shared limit not counted
             assertEquals(Outcome.Replied("reply1"), bot(MockMastodon(mutableMapOf("4" to MockMastodon.mention("4", "Lyon"))), store).handleNotification("4"))
         }
+
+    @Test
+    fun `a reply not posted gives back its place in the shared limit`() =
+        runBlocking<Unit> {
+            val store = InMemoryBotStore()
+            val shared = MastodonBot.Limits(requestsPerHour = 10, shared = MastodonBot.Shared("self-service", 1))
+            var mediaDown = true
+            val failing =
+                MockMastodon(mutableMapOf("1" to MockMastodon.mention("1", "Lyon"))) { request ->
+                    if (request.url.encodedPath == "/api/v2/media" && mediaDown) {
+                        respond("""{"error":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "application/json"))
+                    } else {
+                        null
+                    }
+                }
+            val bot = bot(failing, store, limits = shared)
+            assertTrue(bot.handleNotification("1") is Outcome.Failed)
+            mediaDown = false
+            assertEquals(Outcome.Replied("reply1"), bot.handleNotification("1"))
+        }
 }

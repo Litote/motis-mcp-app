@@ -33,6 +33,7 @@ class BotLifecycleTest {
 
     private var status: HttpStatusCode = HttpStatusCode.OK
     private var bot: Boolean = true
+    private var unreachable: Boolean = false
     private val calls: MutableList<String> = mutableListOf()
     private val removed: MutableList<String> = mutableListOf()
     private val notes: MutableList<Parameters> = mutableListOf()
@@ -42,6 +43,7 @@ class BotLifecycleTest {
         HttpClient(
             MockEngine { request ->
                 calls += "${request.method.value} ${request.url.encodedPath}"
+                if (unreachable) error("connection refused")
                 if (request.url.encodedPath == "/api/v1/statuses") {
                     notes += parseQueryString((request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString())
                 }
@@ -117,6 +119,27 @@ class BotLifecycleTest {
             status = HttpStatusCode.ServiceUnavailable
             assertEquals(BotState.ACTIVE, lifecycle.check(config("s-a")))
             assertEquals(emptyList(), removed)
+        }
+
+    @Test
+    fun `a bot paused stays so while its server cannot be reached, without a note`() =
+        runBlocking<Unit> {
+            val config = config("s-a")
+            lifecycle.active("s-a")
+            bot = false
+            assertEquals(BotState.PAUSED, lifecycle.check(config))
+            unreachable = true
+            later(SelfServiceLifecycle.CHECK_INTERVAL)
+            assertEquals(BotState.PAUSED, lifecycle.check(config))
+            assertEquals(1, notes.size)
+            assertEquals(emptyList(), removed)
+        }
+
+    @Test
+    fun `the lifecycle of the operator keeps every bot active`() =
+        runBlocking<Unit> {
+            BotLifecycle.ALWAYS_ACTIVE.active("s-a")
+            assertEquals(BotState.ACTIVE, BotLifecycle.ALWAYS_ACTIVE.check(config("s-a")))
         }
 
     @Test

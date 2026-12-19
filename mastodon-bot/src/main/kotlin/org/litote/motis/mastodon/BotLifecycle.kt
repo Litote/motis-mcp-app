@@ -50,7 +50,9 @@ interface BotLifecycle {
             object : BotLifecycle {
                 override suspend fun check(config: BotConfig): BotState = BotState.ACTIVE
 
-                override suspend fun active(id: String) {}
+                override suspend fun active(id: String) {
+                    // nothing to keep: a bot of the operator is never paused nor purged
+                }
             }
     }
 }
