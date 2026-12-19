@@ -71,6 +71,14 @@ class BotResponderTest {
         }
 
     @Test
+    fun `a time not understood after its semicolon is told, without asking the tools`() =
+        runBlocking {
+            val reply = responder { _, _ -> error("not called") }.reply(BotQuery.UnknownTime("lundi"), fr)
+            assertEquals(BotReply(fr.messages.unknownTime.replace("{time}", "lundi")), reply)
+            assertTrue("« lundi »" in reply.text, reply.text)
+        }
+
+    @Test
     fun `a time is asked again in the time zone of the place when it gives another date there`() =
         runBlocking {
             // 21:00 in Paris, 05:00 the next day in Tokyo: "20h" is the evening of the 10th in Paris, of the 11th in Tokyo

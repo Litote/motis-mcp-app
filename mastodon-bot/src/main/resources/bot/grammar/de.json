@@ -16,7 +16,7 @@
   "towards": ["Richtung", "in Richtung", "nach", "über"],
   "help": ["hilfe", "help", "?"],
   "messages": {
-    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn morgen 8 Uhr“, „Berlin Hbf,A“, „Köln Hbf,D>Bonn“.\nAls Satz: „Köln Hbf Linie 16 Richtung Bonn“ („nach“ allein: eine Verbindung).\nEin Zug: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Eine Angabe pro Zeile: eine Haltestelle für ihre Abfahrten oder zwei Orte für eine Verbindung, dann Tag oder Uhrzeit, und A für Ankünfte:\nKöln\nBonn\nmorgen 8 Uhr\nIn einer Zeile: „Köln.Bonn;morgen 8 Uhr“, „Berlin Hbf,A“, „Köln Hbf,D>Bonn“.\nAls Satz: „Köln Hbf Linie 16 Richtung Bonn“ („nach“ allein: eine Verbindung).\nEin Zug: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Abfahrten · {stop}",
     "arrivals": "Ankünfte · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Gib einen Bahnhof an, an dem der Zug hält, z. B.: /train {train} Bordeaux",
     "trainNotFound": "Keinen Zug {train} in {stop} gefunden.",
     "otherTrains": "Andere Züge {train}: {trains}",
+    "unknownTime": "Ich habe das Datum „{time}“ nicht verstanden. Nach dem Semikolon: eine Uhrzeit (18:00, <18:00 für eine Ankunft davor), ein Tag (morgen, übermorgen, 24/12, 24/12/2027) oder beides.",
     "imagesOff": "Notiert: Ich antworte wieder als Text, ohne Bild. /image, um die Bilder zurückzubekommen.",
     "imagesOn": "Notiert: Ich antworte ab jetzt mit dem Bild der Ergebnisse. /text, um wieder nur Text zu bekommen.",
     "failedJourney": "Keine Verbindung von „{from}“ nach „{to}“ {when} gefunden.",

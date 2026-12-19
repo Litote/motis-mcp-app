@@ -15,7 +15,7 @@
   "help": ["幫助", "說明", "help", "?"],
   "spaced": false,
   "messages": {
-    "help": "每行一項：一個車站查出發，兩個地點查行程，然後是日期或時間，到達加 A：\n台北\n高雄\n明天 8:00\n寫在一行：「台北。高雄 明天 8:00」、「台中,A」「台北,D>高雄」。\n也可以寫：「台北 線路 1 開往 高雄」。\n列車：/train 8414 Bordeaux，/train JILL Austerlitz",
+    "help": "每行一項：一個車站查出發，兩個地點查行程，然後是日期或時間，到達加 A：\n台北\n高雄\n明天 8:00\n寫在一行：「台北。高雄；明天 8:00」、「台中,A」「台北,D>高雄」。\n也可以寫：「台北 線路 1 開往 高雄」。\n列車：/train 8414 Bordeaux，/train JILL Austerlitz",
     "departures": "出發 · {stop}",
     "arrivals": "到達 · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,7 @@
     "trainUsage": "請加上列車停靠的車站，例如：/train {train} Bordeaux",
     "trainNotFound": "在{stop}沒有找到{train}次列車。",
     "otherTrains": "其他{train}次列車：{trains}",
+    "unknownTime": "看不懂日期「{time}」。分號後面寫：時間（18:00，到達用 <18:00）、日期（明天、後天、12/24）或兩者都寫。",
     "imagesOff": "已記下：恢復為文字回覆，不附圖片。傳送 /image 重新取得圖片。",
     "imagesOn": "已記下：今後回覆附上結果圖片。傳送 /text 恢復為純文字。",
     "failedJourney": "找不到從「{from}」到「{to}」的行程（{when}）。",

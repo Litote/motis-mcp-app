@@ -16,7 +16,7 @@
   "towards": ["kierunek", "w kierunku", "do"],
   "help": ["pomoc", "help", "?"],
   "messages": {
-    "help": "Jedna informacja w wierszu: przystanek, aby zobaczyć odjazdy, albo dwa miejsca dla podróży, potem dzień lub godzina, i A dla przyjazdów:\nKraków\nWarszawa\njutro 8:00\nW jednym wierszu: „Kraków.Warszawa jutro 8:00”, „Kraków Główny,A”, „Kraków Główny,D>Warszawa”.\nW zdaniu: „Kraków Główny linia 1 kierunek Warszawa” („do” samo: podróż).\nPociąg: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Jedna informacja w wierszu: przystanek, aby zobaczyć odjazdy, albo dwa miejsca dla podróży, potem dzień lub godzina, i A dla przyjazdów:\nKraków\nWarszawa\njutro 8:00\nW jednym wierszu: „Kraków.Warszawa;jutro 8:00”, „Kraków Główny,A”, „Kraków Główny,D>Warszawa”.\nW zdaniu: „Kraków Główny linia 1 kierunek Warszawa” („do” samo: podróż).\nPociąg: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Odjazdy · {stop}",
     "arrivals": "Przyjazdy · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Dodaj stację, na której zatrzymuje się pociąg, np.: /train {train} Bordeaux",
     "trainNotFound": "Nie znalazłem pociągu {train} na stacji {stop}.",
     "otherTrains": "Inne pociągi {train}: {trains}",
+    "unknownTime": "Nie zrozumiałem daty „{time}”. Po średniku: godzina (18:00, <18:00, by dotrzeć przed nią), dzień (jutro, pojutrze, 24/12, 24/12/2027) lub jedno i drugie.",
     "imagesOff": "Zapisane: znowu odpowiadam tekstem, bez obrazów. /image, aby przywrócić obrazy.",
     "imagesOn": "Zapisane: od teraz odpowiadam z obrazem wyników. /text, aby wrócić do samego tekstu.",
     "failedJourney": "Nie znalazłem połączenia z „{from}” do „{to}” {when}.",

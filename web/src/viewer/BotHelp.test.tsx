@@ -51,11 +51,11 @@ describe("BotHelp", () => {
 
     await screen.findByRole("link", { name: "@errance@mastodon.social" });
     const rows = screen.getAllByRole("row").map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent));
-    expect(rows).toContainEqual(["Paris Gare de Lyon.Avignon tomorrow 8am", "The journeys from that time"]);
+    expect(rows).toContainEqual(["Paris Gare de Lyon.Avignon;tomorrow 8am", "The journeys from that time"]);
     expect(rows).toContainEqual(["Montparnasse,D 4>Gare du Nord", "The departures of line 4 towards Gare du Nord"]);
     expect(rows).toContainEqual(["/image", "From now on, all your replies with an image"]);
-    expect(rows).toContainEqual(["Avignon TGV,I", "The reply with its image"]);
-    expect(rows).toContainEqual(["Paris.Avignon <6pm", "The journeys arriving before that time"]);
+    expect(rows).toContainEqual(["Avignon TGV,DI", "The reply with its image"]);
+    expect(rows).toContainEqual(["Paris.Avignon;<6pm", "The journeys arriving before that time"]);
   });
 
   it("shows a text whose words between two codes repeat, without the error of a duplicate key", async () => {

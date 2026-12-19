@@ -13,7 +13,7 @@
   "towards": ["yönü", "istikameti"],
   "help": ["yardım", "help", "?"],
   "messages": {
-    "help": "Her satıra bir bilgi: kalkışlar için bir durak ya da bir yolculuk için iki yer, ardından gün veya saat, varışlar için A:\nAnkara\nİstanbul\nyarın 8:00\nTek satırda: „Ankara.İstanbul yarın 8:00”, „Söğütlüçeşme,A”, „Ankara,D>İstanbul”.\nTren: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Her satıra bir bilgi: kalkışlar için bir durak ya da bir yolculuk için iki yer, ardından gün veya saat, varışlar için A:\nAnkara\nİstanbul\nyarın 8:00\nTek satırda: „Ankara.İstanbul;yarın 8:00”, „Söğütlüçeşme,A”, „Ankara,D>İstanbul”.\nTren: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Kalkışlar · {stop}",
     "arrivals": "Varışlar · {stop}",
     "journey": "{from} → {to}",
@@ -29,6 +29,7 @@
     "trainUsage": "Trenin durduğu bir istasyon ekleyin, örn.: /train {train} Bordeaux",
     "trainNotFound": "{stop} istasyonunda {train} treni bulunamadı.",
     "otherTrains": "Diğer {train} trenleri: {trains}",
+    "unknownTime": "“{time}” tarihini anlamadım. Noktalı virgülden sonra: bir saat (18:00, öncesinde varmak için <18:00), bir gün (yarın, öbür gün, 24/12, 24/12/2027) ya da ikisi birden.",
     "imagesOff": "Not edildi: yeniden metin olarak, görselsiz yanıt veriyorum. Görselleri geri almak için /image.",
     "imagesOn": "Not edildi: artık sonuçların görseliyle yanıt veriyorum. Yalnızca metne dönmek için /text.",
     "failedJourney": "“{from}” ile “{to}” arasında yolculuk bulamadım ({when}).",

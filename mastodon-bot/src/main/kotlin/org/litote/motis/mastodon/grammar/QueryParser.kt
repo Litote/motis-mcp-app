@@ -3,6 +3,7 @@ package org.litote.motis.mastodon.grammar
 import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.MonthDay
 import java.time.format.DateTimeParseException
 
 /**
@@ -15,21 +16,25 @@ import java.time.format.DateTimeParseException
  *   that also gives a journey, `vers Gare du Nord`, only with a line, `A` or `D`): filters of the departures of a place;
  * - else a place: one for its departures, two (the first and the last) for a journey.
  *
- * On one line, first the short syntax, the same in every language:
- * - `Paris Gare de Lyon.Avignon après-demain`: a journey, its two places separated by a point;
- * - `Avignon TGV`, or `Avignon TGV,D`: the departures of a stop; `Avignon TGV,A`: its arrivals;
- * - `Paris.Avignon 18h,A`: a journey arriving by 18:00;
+ * On one line, first the short syntax, the same in every language, `Place[.Place][;Time][,Flags][ line][>place]`:
+ * - `Paris Gare de Lyon.Avignon;après-demain`: a journey, its two places separated by a point, its time after a
+ *   semicolon (see [extractTime]; after a space, the words of a time are read too: `Paris.Avignon après-demain`);
+ * - `Avignon TGV`, or `Avignon TGV,D`: the departures of a stop; `Avignon TGV,A`: its arrivals; `Avignon TGV;demain 8h`:
+ *   those of that time;
+ * - `Paris.Avignon;18h,A`: a journey arriving by 18:00;
  * - the time at the end, before the `,A` or `,D`;
  * - `Montparnasse,D 4>Gare du Nord`: the departures of line 4 towards Gare du Nord, the line and the place each optional
  *   (`Montparnasse,D 4`, `Avignon TGV,D>Lyon`); `Avignon TGV,A>Paris`: the arrivals coming from Paris;
- * - `,T` or `,I` at the end, before or after the `,A` or `,D`: the reply without image, or with it (see [imageFlag]).
+ * - `,T` or `,I` at the end, before or after the `,A` or `,D`, or with it after a single comma (`Montparnasse,ID 4>Gare du
+ *   Nord`): the reply without image, or with it (see [imageFlag]).
  *
  * The commands `/train <number> <station>` (see [train]), `/image` and `/texte` (the images of the replies to the account,
  * on or off again) are the same in every language.
  *
  * Then, as a fallback, the words of the [Lexicon] of its language, and the syntax that every language shares:
  * - `Lille → Paris` (or `->`, `>`): a journey;
- * - a hour: `8h`, `8h15`, `08:00`, `8.30`, `8am`, and the hour suffixes of the language (`8 Uhr`); a date `2026-12-24`;
+ * - a hour: `8h`, `8h15`, `08:00`, `8.30`, `8am`, and the hour suffixes of the language (`8 Uhr`); a date `2026-12-24`, `24/12`,
+ *   `24/12/2026`;
  * - a place alone: its next departures.
  *
  * In its language: `départs Gare de Lyon`, `de Lille à Paris demain à 8h`, `arrivée avant 9h`, `départs Montparnasse ligne 4
@@ -154,6 +159,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     private fun journeyOf(places: List<String>, whenText: String, arrival: Boolean?, lexicon: Lexicon): BotQuery {
         val first = placeLine(places.first(), lexicon)
         val last = placeLine(places.last(), lexicon)
+        (first.unknown ?: last.unknown)?.let { return BotQuery.UnknownTime(it) }
         val asked = extractTime(Phrase(lexicon.spaced, whenText), lexicon)
         val from = stripLeading(Phrase(lexicon.spaced, first.rest.text), lexicon.from)
         val to = stripLeading(Phrase(lexicon.spaced, last.rest.text), lexicon.to)
@@ -162,7 +168,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     }
 
     /** A line of a place: its own time and "A" or "D" if any ("Avignon demain", "Avignon,A"). */
-    private class PlaceLine(val rest: Phrase, val time: QueryTime?, val arriveBy: Boolean, val arrival: Boolean?, val flagStart: Int)
+    private class PlaceLine(val rest: Phrase, val time: QueryTime?, val arriveBy: Boolean, val arrival: Boolean?, val flagStart: Int, val unknown: String?)
 
     private fun placeLine(line: String, lexicon: Lexicon): PlaceLine {
         val phrase = Phrase(lexicon.spaced, line)
@@ -170,7 +176,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val cleaned = flag?.let { Phrase(lexicon.spaced, trimPunctuation(line.substring(0, it.range.first))) } ?: phrase
         val timed = extractTime(cleaned, lexicon)
         val rest = Phrase(lexicon.spaced, trimPunctuation(timed.rest.text)).takeIf { it.text.isNotEmpty() } ?: cleaned
-        return PlaceLine(rest, timed.time, timed.arriveBy, flag?.let { it.groupValues[1] in ARRIVAL_FLAG }, flag?.range?.first ?: line.length)
+        return PlaceLine(rest, timed.time, timed.arriveBy, flag?.let { it.groupValues[1] in ARRIVAL_FLAG }, flag?.range?.first ?: line.length, timed.unknown)
     }
 
     /** Whether a line asks arrivals (true) or departures (false): `A`, `D`, or a word of the lexicon alone; else null. */
@@ -277,6 +283,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val via = arrow ?: words?.second?.via
         if (line == null && via == null) return null
         val timed = extractTime(Phrase(lexicon.spaced, trimPunctuation(whole.text.substring(0, match.range.first))), lexicon)
+        timed.unknown?.let { return Parsed(BotQuery.UnknownTime(it), structured = false) }
         val stop = trimPunctuation(timed.rest.text.trim())
         if (stop.isEmpty()) return null
         val query = BotQuery.Departures(stop, match.groupValues[1] in ARRIVAL_FLAG, timed.time)
@@ -293,6 +300,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val arrival = flag?.let { it.groupValues[1] in ARRIVAL_FLAG }
         val cleaned = flag?.let { Phrase(lexicon.spaced, trimPunctuation(whole.text.substring(0, it.range.first))) } ?: whole
         val timed = extractTime(cleaned, lexicon)
+        timed.unknown?.let { return Parsed(BotQuery.UnknownTime(it), structured = false) }
         val rest = Phrase(lexicon.spaced, trimPunctuation(timed.rest.text.trim()))
         if (rest.text.isEmpty()) return Parsed(BotQuery.Help, structured = flag != null)
         val parsed =
@@ -304,7 +312,8 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 ?: filtered(rest, lexicon, timed, arrival, explicit = arrival == false || lexicon.line.any { rest.occurrences(fold(it)).any { start -> start > 0 } })
                 ?: wordJourney(rest, lexicon, timed, arrival)
                 ?: filtered(rest, lexicon, timed, arrival, explicit = false)
-                ?: Parsed(BotQuery.Departures(rest.text, arrival == true, timed.time, spaceCuts(rest.text, lexicon)), structured = flag != null)
+                // a time after its semicolon ("Avignon TGV;demain"): read by the words of this language
+                ?: Parsed(BotQuery.Departures(rest.text, arrival == true, timed.time, spaceCuts(rest.text, lexicon)), structured = flag != null || timed.reserved)
         return Parsed(withoutEndings(parsed.query, lexicon), parsed.structured)
     }
 
@@ -323,18 +332,28 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val rest = trimPunctuation((words.subList(1, numberIndex) + words.drop(numberIndex + 1)).joinToString(" ").trim())
         if (rest.isEmpty()) return BotQuery.Train(number, null)
         val timed = lexicons.map { extractTime(Phrase(it.spaced, rest), it) }.let { all -> all.firstOrNull { it.time != null } ?: all.first() }
+        timed.unknown?.let { return BotQuery.UnknownTime(it) }
         val stop = trimPunctuation(timed.rest.text.replace(SPACES, " ").trim())
         return BotQuery.Train(number, stop.ifEmpty { null }, timed.time)
     }
 
     /**
-     * [text] without its `,T` or `,I` (at the end of a line, or before another `,A` or `,D`), and the reply they ask:
+     * [text] without its `,T` or `,I` (at the end of a line, before another `,A` or `,D`, or with it after a single comma:
+     * `,ID`, `,AT`), and the reply they ask:
      * without image (`,T`, which wins over `,I`), with it (`,I`), or null without them (the preference of the account).
      */
     fun imageFlag(text: String): Pair<String, Boolean?> {
-        val flags = IMAGE_FLAG.findAll(text).map { fold(it.groupValues[1]) }.toList()
+        // ",ID", ",AT": the letter of the image taken out of the flag of the kind
+        val combined = mutableListOf<String>()
+        val single =
+            COMBINED_FLAG.replace(text) { match ->
+                fun group(first: String, second: String): String = (match.groups[first] ?: match.groups[second])!!.value
+                combined += fold(group("i1", "i2"))
+                match.groups["comma"]!!.value + group("k1", "k2")
+            }
+        val flags = combined + IMAGE_FLAG.findAll(single).map { fold(it.groupValues[1]) }
         if (flags.isEmpty()) return text to null
-        return text.replace(IMAGE_FLAG, "").lines().joinToString("\n") { it.trimEnd() } to flags.none { it in TEXT_LETTERS }
+        return single.replace(IMAGE_FLAG, "").lines().joinToString("\n") { it.trimEnd() } to flags.none { it in TEXT_LETTERS }
     }
 
     /** The command `/image` (images on) or `/texte` (text again), the same in every language; null for another text. */
@@ -357,7 +376,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             is BotQuery.Departures ->
                 query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct(), via = query.via?.let(::place))
             is BotQuery.Journey -> query.copy(routes = query.routes.map { Route(place(it.from), place(it.to)) }.distinct())
-            is BotQuery.Train, is BotQuery.Images, BotQuery.Help -> query
+            is BotQuery.Train, is BotQuery.Images, is BotQuery.UnknownTime, BotQuery.Help -> query
         }
     }
 
@@ -458,10 +477,29 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             .take(maxRoutes)
     }
 
-    /** The text without its time, and that time. */
-    private class Timed(val rest: Phrase, val time: QueryTime?, val arriveBy: Boolean)
+    /**
+     * The text without its time, and that time; [reserved] when written after its semicolon, [unknown] the text
+     * written there when not read as a time.
+     */
+    private class Timed(val rest: Phrase, val time: QueryTime?, val arriveBy: Boolean, val reserved: Boolean = false, val unknown: String? = null)
 
+    /**
+     * The time of [phrase]: all that follows its semicolon (`Avignon TGV;demain 8h`), never a place, the words before
+     * it left as written; without semicolon, the words of a time anywhere in it (`Avignon TGV demain 8h`).
+     */
     private fun extractTime(phrase: Phrase, lexicon: Lexicon): Timed {
+        val separator = phrase.text.indexOfFirst { it in TIME_SEPARATORS }
+        if (separator < 0) return wordsOfTime(phrase, lexicon)
+        val place = Phrase(lexicon.spaced, trimPunctuation(phrase.text.substring(0, separator).trim()))
+        val written = trimPunctuation(phrase.text.substring(separator + 1).trim())
+        // nothing after it: the question mark of Greek
+        if (written.isEmpty()) return Timed(place, null, arriveBy = false)
+        val timed = wordsOfTime(Phrase(lexicon.spaced, written), lexicon)
+        val understood = timed.time != null && trimPunctuation(timed.rest.text).isEmpty()
+        return Timed(place, timed.time, timed.arriveBy, reserved = true, unknown = written.takeUnless { understood })
+    }
+
+    private fun wordsOfTime(phrase: Phrase, lexicon: Lexicon): Timed {
         var current = phrase
         var dayOffset = 0
         var dayGiven = false
@@ -491,6 +529,15 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 // not a date: left in the text
             }
         }
+        var monthDay: MonthDay? = null
+        if (date == null) {
+            SLASH_DATE.find(current.text)?.let { match ->
+                val written = slashDate(match, lexicon) ?: return@let
+                written.first?.let { date = it }
+                monthDay = written.second
+                current = current.remove(match.range.first, match.range.last + 1)
+            }
+        }
         var time: LocalTime? = null
         var arriveBy = false
         hourMatch(current, lexicon)?.let { (hour, range) ->
@@ -499,8 +546,26 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             arriveBy = isArrival
             current = current.remove(start, range.last + 1)
         }
-        val asked = if (time != null || date != null || dayGiven) QueryTime(dayOffset, date, time) else null
+        val asked = if (time != null || date != null || monthDay != null || dayGiven) QueryTime(dayOffset, date, time, monthDay) else null
         return Timed(current, asked, arriveBy)
+    }
+
+    /**
+     * The date of `24/12/2026` (with its year, the first of the pair), or of `24/12` (without it, the second): the day
+     * and the month in the order of the dates of the language ([Lexicon.Messages.dateFormat]: the month first in
+     * Hungarian, Japanese...), or in the other order when only it gives a date (`12/24`); null for no date (`31/02`).
+     */
+    private fun slashDate(match: MatchResult, lexicon: Lexicon): Pair<LocalDate?, MonthDay?>? {
+        val (first, second) = match.groupValues[1].toInt() to match.groupValues[2].toInt()
+        val format = lexicon.messages.dateFormat
+        val monthFirst = format.indexOf('M').let { it >= 0 && it < format.indexOf('d') }
+        val year = match.groupValues[3].takeIf { it.isNotEmpty() }?.toInt()?.let { if (it < 100) 2000 + it else it }
+        fun of(month: Int, day: Int): Pair<LocalDate?, MonthDay?>? =
+            runCatching {
+                val monthDay = MonthDay.of(month, day)
+                if (year == null) null to monthDay else LocalDate.of(year, month, day) to null
+            }.getOrNull()
+        return if (monthFirst) of(first, second) ?: of(second, first) else of(second, first) ?: of(first, second)
     }
 
     /** The first hour of [phrase] and where it is written. */
@@ -604,6 +669,16 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
          */
         private val IMAGE_FLAG: Regex = Regex("""\s*[,、،]\s*([tTтТτΤiIıİіІιΙ])\s*(?=[,、،]|(?:[.!?。？！]?\s*$))""", RegexOption.MULTILINE)
 
+        /**
+         * The flag of the kind and the one of the image after a single comma, in any order (`,ID`, `,DI`, `,AT`), the
+         * letters right after the comma (`London, at 8am` is not one), followed by the end, a space, an arrow or a comma.
+         */
+        private val COMBINED_FLAG: Regex =
+            Regex(
+                """(?<comma>[,、،])(?:(?<k1>[aAаАαΑdD])(?<i1>[tTтТτΤiIıİіІιΙ])|(?<i2>[tTтТτΤiIıİіІιΙ])(?<k2>[aAаАαΑdD]))(?=[\s>→,、،]|[.!?。？！]?\s*$)""",
+                RegexOption.MULTILINE,
+            )
+
         /** The letters of `,T`, folded. */
         private val TEXT_LETTERS: Set<String> = setOf("t", "т", "τ")
 
@@ -638,6 +713,9 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         private const val ARRIVE_BY = '<'
 
 
+        /** Before the time of a request, never in the name of a place: the semicolon, its full width and Arabic forms. */
+        private val TIME_SEPARATORS: Set<Char> = setOf(';', '；', '؛')
+
         /** The points between the two places of a journey: the one of the Latin keyboards, those of Chinese and Japanese. */
         private val POINTS: Set<Char> = setOf('.', '。', '．')
 
@@ -646,6 +724,9 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
         private val ARROW: Regex = Regex("""\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
         private val ISO_DATE: Regex = Regex("""(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)""")
+
+        /** `24/12`, `24/12/2026`, `24/12/26`: a day and a month, in the order of the language, and a year. */
+        private val SLASH_DATE: Regex = Regex("""(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?(?![\d/])""")
         /** Punctuation around a query or a place: question marks, quotes, commas. */
         private val PUNCTUATION: Regex = Regex("""(?:^[\s,;:!?.«»"“”'…\-–—，、。？！；：「」『』（）؟،؛]+)|(?:[\s,;:!?.«»"“”…\-–—，、。？！；：「」『』（）؟،؛]+$)""")
 

@@ -16,7 +16,7 @@
   "towards": ["retning", "mot", "til"],
   "help": ["hjelp", "help", "?"],
   "messages": {
-    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen i morgen 8:00», «Oslo S,A», «Oslo S,D>Bergen».\nI en setning: «Oslo S linje 5 retning Bergen» («til» alene: en reise).\nEt tog: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Én opplysning per linje: en holdeplass for avgangene eller to steder for en reise, deretter dag eller klokkeslett, og A for ankomster:\nOslo S\nBergen\ni morgen 8:00\nPå én linje: «Oslo S.Bergen;i morgen 8:00», «Oslo S,A», «Oslo S,D>Bergen».\nI en setning: «Oslo S linje 5 retning Bergen» («til» alene: en reise).\nEt tog: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Avganger · {stop}",
     "arrivals": "Ankomster · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Legg til en stasjon der toget stopper, f.eks.: /train {train} Bordeaux",
     "trainNotFound": "Fant ikke tog {train} på {stop}.",
     "otherTrains": "Andre tog {train}: {trains}",
+    "unknownTime": "Jeg forsto ikke datoen «{time}». Etter semikolonet: et klokkeslett (18:00, <18:00 for å komme fram før), en dag (i morgen, i overmorgen, 24/12, 24/12/2027) eller begge.",
     "imagesOff": "Notert: jeg svarer som tekst igjen, uten bilder. /image for å få bildene tilbake.",
     "imagesOn": "Notert: jeg svarer nå med et bilde av resultatene. /text for bare tekst igjen.",
     "failedJourney": "Jeg fant ingen reise fra «{from}» til «{to}» {when}.",

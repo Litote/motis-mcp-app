@@ -3,6 +3,7 @@ package org.litote.motis.mastodon.grammar
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.MonthDay
 
 /** What a mention asks the bot. */
 sealed interface BotQuery {
@@ -38,6 +39,9 @@ sealed interface BotQuery {
      */
     data class Images(val on: Boolean) : BotQuery
 
+    /** The [text] written after the semicolon of a time (`Avignon;lundi`), not read as one: the bot tells it. */
+    data class UnknownTime(val text: String) : BotQuery
+
     /** Nothing understood: the bot answers with its help. */
     data object Help : BotQuery
 }
@@ -46,18 +50,23 @@ sealed interface BotQuery {
 data class Route(val from: String, val to: String)
 
 /**
- * A time of a query: a day ([date], else [dayOffset] days after today) and an hour ([time]), each one optional.
+ * A time of a query: a day ([date], else [monthDay] of this year or of the next one when already past, else
+ * [dayOffset] days after today) and an hour ([time]), each one optional.
  */
-data class QueryTime(val dayOffset: Int = 0, val date: LocalDate? = null, val time: LocalTime? = null) {
+data class QueryTime(val dayOffset: Int = 0, val date: LocalDate? = null, val time: LocalTime? = null, val monthDay: MonthDay? = null) {
     /**
      * The local date-time asked, [now] being the current local time: an hour without day already passed by more than
      * an hour is the one of the next day ("8h" written at 22:00); a day without hour keeps the hour of now.
      */
     fun resolve(now: LocalDateTime): LocalDateTime {
-        val day = date ?: now.toLocalDate().plusDays(dayOffset.toLong())
+        val today = now.toLocalDate()
+        val day =
+            date
+                ?: monthDay?.let { it.atYear(today.year).takeUnless { day -> day.isBefore(today) } ?: it.atYear(today.year + 1) }
+                ?: today.plusDays(dayOffset.toLong())
         val hour = time ?: now.toLocalTime()
         val asked = LocalDateTime.of(day, hour)
-        val explicitDay = date != null || dayOffset != 0
+        val explicitDay = date != null || monthDay != null || dayOffset != 0
         return if (!explicitDay && asked.isBefore(now.minusHours(1))) asked.plusDays(1) else asked
     }
 }

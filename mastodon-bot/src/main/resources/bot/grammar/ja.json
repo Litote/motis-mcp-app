@@ -15,7 +15,7 @@
   "spaced": false,
   "placeEndings": ["まで", "へ"],
   "messages": {
-    "help": "1行に1項目:駅名で発車時刻、二つの場所で経路、続けて日付や時刻、到着は A:\n東京\n大阪\n明日 8:00\n1行なら「東京。大阪 明日 8:00」「京都,A」「東京,D>大阪」。\n列車:/train 8414 Bordeaux、/train JILL Austerlitz",
+    "help": "1行に1項目:駅名で発車時刻、二つの場所で経路、続けて日付や時刻、到着は A:\n東京\n大阪\n明日 8:00\n1行なら「東京。大阪；明日 8:00」「京都,A」「東京,D>大阪」。\n列車:/train 8414 Bordeaux、/train JILL Austerlitz",
     "departures": "発車 · {stop}",
     "arrivals": "到着 · {stop}",
     "journey": "{from} → {to}",
@@ -31,6 +31,7 @@
     "trainUsage": "列車が停まる駅を加えてください。例:/train {train} Bordeaux",
     "trainNotFound": "{stop} に列車 {train} は見つかりませんでした。",
     "otherTrains": "ほかの列車 {train}:{trains}",
+    "unknownTime": "日付「{time}」がわかりませんでした。セミコロンの後に、時刻(18:00、到着は <18:00)、日(明日、明後日、12/24)、またはその両方を書いてください。",
     "imagesOff": "承知しました:再びテキストだけで返信します(画像なし)。/image で画像付きに戻します。",
     "imagesOn": "承知しました:これから結果の画像付きで返信します。/text でテキストだけに戻します。",
     "failedJourney": "「{from}」から「{to}」への経路が見つかりませんでした({when})。",

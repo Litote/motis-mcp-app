@@ -14,7 +14,7 @@
   "towards": ["suunta"],
   "help": ["apua", "ohje", "help", "?"],
   "messages": {
-    "help": "Yksi tieto riviä kohden: pysäkki sen lähtöjä varten tai kaksi paikkaa matkaa varten, sitten päivä tai kellonaika, ja A saapuville:\nHelsinki\nTampere\nhuomenna 8:00\nYhdellä rivillä: ”Helsinki.Tampere huomenna 8:00”, ”Tampere asema,A”, ”Helsinki,D>Tampere”.\nLauseena: ”Helsinki linja 1 suunta Tampere”.\nJuna: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Yksi tieto riviä kohden: pysäkki sen lähtöjä varten tai kaksi paikkaa matkaa varten, sitten päivä tai kellonaika, ja A saapuville:\nHelsinki\nTampere\nhuomenna 8:00\nYhdellä rivillä: ”Helsinki.Tampere;huomenna 8:00”, ”Tampere asema,A”, ”Helsinki,D>Tampere”.\nLauseena: ”Helsinki linja 1 suunta Tampere”.\nJuna: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Lähdöt · {stop}",
     "arrivals": "Saapuvat · {stop}",
     "journey": "{from} → {to}",
@@ -30,6 +30,7 @@
     "trainUsage": "Lisää asema, jolla juna pysähtyy, esim.: /train {train} Bordeaux",
     "trainNotFound": "Junaa {train} ei löytynyt asemalta {stop}.",
     "otherTrains": "Muut junat {train}: {trains}",
+    "unknownTime": "En ymmärtänyt päivämäärää ”{time}”. Puolipisteen jälkeen: kellonaika (18:00, <18:00 perille ennen sitä), päivä (huomenna, ylihuomenna, 24/12, 24/12/2027) tai molemmat.",
     "imagesOff": "Selvä: vastaan taas tekstinä, ilman kuvia. /image palauttaa kuvat.",
     "imagesOn": "Selvä: vastaan nyt tulosten kuvan kanssa. /text palaa pelkkään tekstiin.",
     "failedJourney": "En löytänyt matkaa paikasta ”{from}” paikkaan ”{to}” {when}.",

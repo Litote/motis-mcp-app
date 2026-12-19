@@ -16,7 +16,7 @@
   "towards": ["dirección", "hacia", "con destino a"],
   "help": ["ayuda", "help", "?"],
   "messages": {
-    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo mañana 8:00», «Madrid Atocha,A», «Madrid Atocha,D>Toledo».\nEn una frase: «Madrid Atocha línea C3 dirección Toledo» («hacia» solo: un trayecto).\nUn tren: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "Un dato por línea: una parada para sus salidas, o dos lugares para un trayecto, luego el día o la hora, y A para las llegadas:\nMadrid\nToledo\nmañana 8:00\nEn una línea: «Madrid.Toledo;mañana 8:00», «Madrid Atocha,A», «Madrid Atocha,D>Toledo».\nEn una frase: «Madrid Atocha línea C3 dirección Toledo» («hacia» solo: un trayecto).\nUn tren: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Salidas · {stop}",
     "arrivals": "Llegadas · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Añada una estación donde para el tren, p. ej.: /train {train} Bordeaux",
     "trainNotFound": "No encontré el tren {train} en {stop}.",
     "otherTrains": "Otros trenes {train}: {trains}",
+    "unknownTime": "No he entendido la fecha «{time}». Después del punto y coma: una hora (18:00, <18:00 para llegar antes), un día (mañana, pasado mañana, 24/12, 24/12/2027) o ambos.",
     "imagesOff": "Anotado: vuelvo a responder en texto, sin imagen. /image para recuperar las imágenes.",
     "imagesOn": "Anotado: a partir de ahora respondo con la imagen de los resultados. /text para volver solo al texto.",
     "failedJourney": "No encontré ningún trayecto de «{from}» a «{to}» {when}.",

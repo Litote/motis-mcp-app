@@ -57,13 +57,13 @@ function shortRows(): { request: string; answer: MessageKey }[] {
     { request: "Avignon TGV", answer: "botHelp.short.departures" },
     { request: "Avignon TGV,A", answer: "botHelp.short.arrivals" },
     { request: "Paris Gare de Lyon.Avignon", answer: "botHelp.short.journey" },
-    { request: `Paris Gare de Lyon.Avignon ${t("botHelp.example.tomorrow")}`, answer: "botHelp.short.journeyTime" },
-    { request: `Paris.Avignon <${t("botHelp.example.evening")}`, answer: "botHelp.short.arriveBy" },
+    { request: `Paris Gare de Lyon.Avignon;${t("botHelp.example.tomorrow")}`, answer: "botHelp.short.journeyTime" },
+    { request: `Paris.Avignon;<${t("botHelp.example.evening")}`, answer: "botHelp.short.arriveBy" },
     { request: "Montparnasse,D 4>Gare du Nord", answer: "botHelp.short.line" },
     { request: "Avignon TGV,A>Paris", answer: "botHelp.short.from" },
     { request: "/train 8414 Bordeaux", answer: "botHelp.short.train" },
     { request: "/train JILL Austerlitz", answer: "botHelp.short.mission" },
-    { request: "Avignon TGV,I", answer: "botHelp.short.image" },
+    { request: "Avignon TGV,DI", answer: "botHelp.short.image" },
     { request: "/image", answer: "botHelp.short.imagesAlways" },
     { request: t("botHelp.example.textCommand"), answer: "botHelp.short.textAgain" },
     { request: "Avignon TGV,T", answer: "botHelp.short.text" },
@@ -136,7 +136,7 @@ export function BotHelp() {
         </div>
         <ul>
           <li>{rich("botHelp.note.point", { abbreviation: code("St. Gallen"), hour: code("8.30") })}</li>
-          <li>{rich("botHelp.note.comma", { arrivals: code(",A"), departures: code(",D"), image: code(",I"), text: code(",T"), example: code("Paris, Gare de Lyon") })}</li>
+          <li>{rich("botHelp.note.comma", { arrivals: code(",A"), departures: code(",D"), image: code(",I"), text: code(",T"), combined: code(",DI"), example: code("Paris, Gare de Lyon") })}</li>
           <li>{rich("botHelp.note.line", { short: code("14"), long: code("M14") })}</li>
           <li>{t("botHelp.note.time")}</li>
         </ul>

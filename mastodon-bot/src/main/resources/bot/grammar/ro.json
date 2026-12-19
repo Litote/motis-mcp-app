@@ -16,7 +16,7 @@
   "towards": ["direcția", "spre", "către"],
   "help": ["ajutor", "help", "?"],
   "messages": {
-    "help": "O informație pe rând: o stație pentru plecările ei sau două locuri pentru o călătorie, apoi ziua sau ora, și A pentru sosiri:\nBucurești\nBrașov\nmâine 8:00\nPe un rând: „București.Brașov mâine 8:00”, „București Nord,A”, „București Nord,D>Brașov”.\nÎntr-o frază: „București Nord linia 1 direcția Brașov” („spre” singur: o călătorie).\nUn tren: /train 8414 Bordeaux, /train JILL Austerlitz",
+    "help": "O informație pe rând: o stație pentru plecările ei sau două locuri pentru o călătorie, apoi ziua sau ora, și A pentru sosiri:\nBucurești\nBrașov\nmâine 8:00\nPe un rând: „București.Brașov;mâine 8:00”, „București Nord,A”, „București Nord,D>Brașov”.\nÎntr-o frază: „București Nord linia 1 direcția Brașov” („spre” singur: o călătorie).\nUn tren: /train 8414 Bordeaux, /train JILL Austerlitz",
     "departures": "Plecări · {stop}",
     "arrivals": "Sosiri · {stop}",
     "journey": "{from} → {to}",
@@ -32,6 +32,7 @@
     "trainUsage": "Adăugați o gară unde oprește trenul, de ex.: /train {train} Bordeaux",
     "trainNotFound": "Nu am găsit trenul {train} în {stop}.",
     "otherTrains": "Alte trenuri {train}: {trains}",
+    "unknownTime": "Nu am înțeles data „{time}”. După punct și virgulă: o oră (18:00, <18:00 pentru a ajunge înainte), o zi (mâine, poimâine, 24/12, 24/12/2027) sau amândouă.",
     "imagesOff": "Am notat: răspund din nou ca text, fără imagini. /image pentru a readuce imaginile.",
     "imagesOn": "Am notat: de acum răspund cu imaginea rezultatelor. /text pentru a reveni doar la text.",
     "failedJourney": "Nu am găsit nicio călătorie de la „{from}” la „{to}” {when}.",
