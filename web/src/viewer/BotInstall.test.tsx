@@ -44,7 +44,7 @@ describe("BotInstall", () => {
     expect(screen.getAllByText("Ceci est un compte automatisé", { selector: "q" }).length).toBeGreaterThan(0);
     expect(screen.getByText("Applications autorisées", { selector: "q" })).toBeDefined();
     expect(screen.getByText("Au plus 50 bots", { exact: false })).toBeDefined();
-    expect(screen.getByRole("link", { name: "politique de confidentialité" }).getAttribute("href")).toBe("/privacy.html#bot-fr");
+    expect(screen.getByRole("link", { name: "politique de confidentialité" }).getAttribute("href")).toBe("/bot/privacy.html#install-fr");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     await waitFor(() => expect(document.title).toBe("Votre propre bot — Errance"));
