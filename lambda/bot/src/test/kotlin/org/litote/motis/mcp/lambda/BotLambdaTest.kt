@@ -82,10 +82,11 @@ class BotLambdaTest {
     }
 
     @Test
-    fun `the pushes of an unknown bot, or not posted, are not found`() =
+    fun `the pushes of an unknown bot are sent again later, those to no bot or not posted are not found`() =
         runBlocking {
             val (lambda) = lambda()
-            assertEquals(404, lambda.push(event("POST", "/bot/push/other")).statusCode)
+            assertEquals(503, lambda.push(event("POST", "/bot/push/other")).statusCode)
+            assertEquals(404, lambda.push(event("POST", "/bot/push/Other")).statusCode)
             assertEquals(404, lambda.push(event("GET", "/bot/push/test")).statusCode)
             assertEquals(404, lambda.push(event("POST", "/mcp")).statusCode)
         }

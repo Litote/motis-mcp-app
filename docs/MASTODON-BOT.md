@@ -151,9 +151,12 @@ parameter `/<name>/bot/<id>` and never in the Terraform state.
    aws ssm put-parameter --type SecureString --name /<name>/bot/errance --value file://bot-errance.json --overwrite
    rm bot-errance.json
    ```
-   The function reads the configurations while it runs: the bot answers its next push, and its mentions received
-   meanwhile at the next sweep (within 15 minutes). A configuration enrolled again (new keys) is taken at the next
-   sweep. An id of `mastodon_bots` without parameter is reported (`Bot failure`), and stops only itself.
+   The function reads the configurations while it runs: at each sweep, and for a push to a bot it does not know, once
+   a minute at most whatever the ids pushed to. Until then, such a push is answered 503, which its server sends again
+   (a 4xx would make it drop the subscription): the bot answers within a minute, its mentions received before at the
+   next sweep (within 15 minutes). A configuration enrolled again (new keys) is taken at the next sweep. An id of
+   `mastodon_bots` without parameter is reported (`Bot failure`), and stops only itself. A configuration that cannot be
+   read is reported by its name only, never its content (secret).
 
 To show the bot on the site, with the page telling how to ask it (`/v/bot`, `web/src/viewer/BotHelp.tsx`, linked from the
 home page and from the help of the bot), put the URL of its profile in the GitHub variable `MASTODON_BOT_ACCOUNTS` (a
@@ -185,8 +188,8 @@ The Mastodon server pushes to an HTTPS endpoint only: the origin of the web chat
    docker compose run --rm -e MASTODON_TOKEN=<token> mcp enroll --bot errance --server mastodon.example \
      --endpoint https://<APP_ORIGIN>/bot/push/errance
    ```
-   The server reads the files `bot-<id>.json` of the directory while it runs, without restart: a file at its first
-   push, all of them at each sweep. One whose endpoint is not HTTPS is left out.
+   The server reads the files `bot-<id>.json` of the directory while it runs, without restart, as the Lambda reads its
+   parameters (above). One whose endpoint is not HTTPS, or of another id than its name, is left out.
 3. To show the bot on the home page and on `/v/bot`, set `WEB_BOT` in `.env`
    (`{"accounts": ["https://mastodon.example/@errance"], "requestsPerHour": 30}`).
 

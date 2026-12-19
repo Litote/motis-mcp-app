@@ -31,39 +31,33 @@ internal const val DEFAULT_BOT_CONFIG_DIR: String = "/var/lib/motis-bots"
 /** The directory of the configurations of the bots in [env]: `MOTIS_BOT_CONFIG_DIR`, else [DEFAULT_BOT_CONFIG_DIR]. */
 internal fun botConfigDir(env: Map<String, String>): File = File(env["MOTIS_BOT_CONFIG_DIR"]?.takeIf { it.isNotBlank() } ?: DEFAULT_BOT_CONFIG_DIR)
 
-/** The configuration of the file [file], null when it cannot be read, or when its endpoint is not HTTPS (reported). */
+/**
+ * The configuration of the file [file], `bot-<id>.json`: null, reported, when it cannot be read, is that of another bot,
+ * or when its endpoint is not HTTPS (Mastodon pushes to HTTPS only).
+ */
 private fun botConfig(file: File): BotConfig? {
-    val config =
-        runCatching { BotConfig.parse(file.readText()) }
-            .onFailure { logger.error { "Bot configuration $file not read, bot left out: $it" } }
-            .getOrNull()
-    return when {
-        config == null -> null
-        !config.endpoint.startsWith("https://") -> {
-            logger.warn { "Bot ${config.id} left out: its endpoint ${config.endpoint} is not HTTPS, Mastodon would not push to it" }
-            null
-        }
-        else -> config
+    val id = file.name.removePrefix("bot-").removeSuffix(".json")
+    val text =
+        runCatching { file.readText() }
+            .onFailure { logger.error { "Bot configuration $file not read, bot left out (${it::class.simpleName})" } }
+            .getOrNull() ?: return null
+    val config = BotConfig.parseOrNull(text, file.path, id) ?: return null
+    if (!config.endpoint.startsWith("https://")) {
+        logger.warn { "Bot ${config.id} left out: its endpoint ${config.endpoint} is not HTTPS, Mastodon would not push to it" }
+        return null
     }
+    return config
 }
 
 /**
  * The configurations of the bots in [directory], one file `bot-<id>.json` a bot: none without the directory. A file that
- * cannot be read, or whose endpoint is not HTTPS (Mastodon pushes to HTTPS only), is reported and left out.
+ * cannot be read, of another bot, or whose endpoint is not HTTPS, is reported and left out.
  */
 internal fun botConfigs(directory: File): List<BotConfig> =
     directory.listFiles { file -> file.isFile && file.name.startsWith("bot-") && file.name.endsWith(".json") }
         .orEmpty()
         .sortedBy { it.name }
         .mapNotNull(::botConfig)
-
-/** The configurations of the bots in [directory] ([botConfigs]), read while the bots run: a file added needs no restart. */
-internal class DirectoryBotConfigs(private val directory: File) : BotConfigs {
-    // the id matches BotConfigs.ID (checked by MastodonBots): no path in it
-    override suspend fun config(id: String): BotConfig? = File(directory, "bot-$id.json").takeIf { it.isFile }?.let(::botConfig)
-
-    override suspend fun all(): List<BotConfig> = botConfigs(directory)
-}
 
 /**
  * The Mastodon bots configured in [env] (see docs/MASTODON-BOT.md): those of the files of [botConfigDir], read while
@@ -74,13 +68,13 @@ internal fun mastodonBots(env: Map<String, String>, renderer: Renderer, publicUr
     val options = BotOptions.of(env)
     val responder = BotResponder(renderer, publicUrl, options.zone)
     logger.info { "Mastodon bots read from the files bot-<id>.json of $directory" }
-    return MastodonBots(DirectoryBotConfigs(directory)) { enrolledBot(it, responder, store, options.limits) }
+    return MastodonBots(BotConfigs { botConfigs(directory) }) { enrolledBot(it, responder, store, options.limits) }
 }
 
-/** Serves the Mastodon bots configured in [env] (see [mastodonBots]), their state in memory. */
-internal fun Application.mastodonBots(env: Map<String, String>, renderer: Renderer, publicUrl: String?) {
+/** Serves the Mastodon bots configured in [env] (see [mastodonBots]), their state in memory, swept every [interval]. */
+internal fun Application.mastodonBots(env: Map<String, String>, renderer: Renderer, publicUrl: String?, interval: Duration? = MastodonBots.SWEEP_INTERVAL) {
     val store = InMemoryBotStore()
-    mastodonBots(mastodonBots(env, renderer, publicUrl, store), store)
+    mastodonBots(mastodonBots(env, renderer, publicUrl, store), store, interval)
 }
 
 /**

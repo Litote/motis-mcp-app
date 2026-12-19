@@ -70,12 +70,8 @@ data "aws_iam_policy_document" "bot" {
     resources = [aws_dynamodb_table.bot_state[0].arn]
   }
 
-  statement {
-    actions   = ["ssm:GetParameter"]
-    resources = ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/bot/*"]
-  }
-
-  # The parameters of every bot, read at each sweep: a bot is added by its parameter alone, without a deploy
+  # The parameters of every bot, read at each sweep and for a push to a bot not known (once a minute at most): a bot is
+  # added by its parameter alone, without a deploy
   statement {
     actions = ["ssm:GetParametersByPath"]
     resources = [

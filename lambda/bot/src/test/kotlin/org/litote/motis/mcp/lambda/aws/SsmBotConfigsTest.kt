@@ -19,7 +19,6 @@ import org.litote.motis.mastodon.BotConfig.Companion.toJson
 import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class SsmBotConfigsTest {
     private fun config(id: String): BotConfig = BotConfig(id, "example.social", "token", "private", "p256dh", "auth", "server", "https://bot.example.org/bot/push/$id")
@@ -34,21 +33,9 @@ class SsmBotConfigsTest {
     private val paths: MutableList<String> = mutableListOf()
 
     private val configs: SsmBotConfigs =
-        SsmBotConfigs(
-            prefix = "/x/bot/",
-            expected = listOf("a", "missing"),
-            parameter = parameters::get,
-            parameters = { path ->
-                paths += path
-                parameters.toList()
-            },
-        )
-
-    @Test
-    fun `the configuration of a bot is its parameter, none without it`() =
-        runBlocking {
-            assertEquals(config("a"), configs.config("a"))
-            assertNull(configs.config("missing"))
+        SsmBotConfigs(prefix = "/x/bot/", expected = listOf("a", "missing")) { path ->
+            paths += path
+            parameters.toList()
         }
 
     @Test
@@ -75,14 +62,6 @@ class SsmBotConfigsTest {
             }
             val (status, body) =
                 when (exchange.requestHeaders.getFirst("X-Amz-Target")) {
-                    "AmazonSSM.GetParameter" -> {
-                        val name = request.getValue("Name").jsonPrimitive.content
-                        if (name in stored) {
-                            200 to buildJsonObject { put("Parameter", parameter(name)) }
-                        } else {
-                            400 to buildJsonObject { put("__type", "ParameterNotFound"); put("message", "not found") }
-                        }
-                    }
                     "AmazonSSM.GetParametersByPath" -> {
                         val start = (request["NextToken"] as? JsonPrimitive)?.content?.toInt() ?: 0
                         val page = names.drop(start).take(2)
@@ -113,18 +92,12 @@ class SsmBotConfigsTest {
     }
 
     @Test
-    fun `the parameters are read from SSM, decrypted, those of the path page after page`() {
+    fun `the parameters of the path are read from SSM, decrypted, page after page`() {
         val requests = mutableListOf<JsonObject>()
-        withSsm(requests) { ssm ->
-            assertEquals(config("a"), ssm.config("a"))
-            assertNull(ssm.config("missing"))
-            assertNull(ssm.config("empty"))
-            assertEquals(listOf(config("a")), ssm.all())
-        }
-        assertEquals(listOf("/x/bot/a", "/x/bot/missing", "/x/bot/empty"), requests.take(3).map { it.getValue("Name").jsonPrimitive.content })
+        withSsm(requests) { ssm -> assertEquals(listOf(config("a")), ssm.all()) }
         assertEquals(true, requests.all { it.getValue("WithDecryption").jsonPrimitive.content == "true" })
-        val paths = requests.drop(3)
-        // 4 parameters, 2 a page
+        val paths = requests
+        // 4 parameters (one without value), 2 a page
         assertEquals(2, paths.size)
         assertEquals(listOf("/x/bot"), paths.map { it.getValue("Path").jsonPrimitive.content }.distinct())
         assertEquals(listOf("false"), paths.map { it.getValue("Recursive").jsonPrimitive.content }.distinct())

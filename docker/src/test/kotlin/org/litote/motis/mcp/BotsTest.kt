@@ -104,6 +104,7 @@ class BotsTest {
         File(dir, "bot-b.json").writeText("{not json")
         File(dir, "bot-c.json").writeText(config("c", endpoint = "http://localhost:3001/bot/push/c").toJson())
         File(dir, "other.json").writeText(config("d").toJson())
+        File(dir, "bot-f.json").writeText(config("g").toJson())
         File(dir, "bot-e.json").mkdir()
 
         assertEquals(listOf(valid), botConfigs(dir))
@@ -122,29 +123,19 @@ class BotsTest {
         }
 
     @Test
-    fun `the configuration of a bot is its file, if valid`() =
-        runBlocking {
-            val configs = DirectoryBotConfigs(dir)
-            val valid = config("a")
-            File(dir, "bot-a.json").writeText(valid.toJson())
-            File(dir, "bot-c.json").writeText(config("c", endpoint = "http://localhost:3001/bot/push/c").toJson())
-
-            assertEquals(valid, configs.config("a"))
-            assertNull(configs.config("b"))
-            assertNull(configs.config("c"))
-            assertEquals(listOf(valid), configs.all())
-        }
-
-    @Test
-    fun `the server serves the pushes of the bots of its directory, a file added without restart`() {
+    fun `the server serves the pushes of the bots of its directory, read when pushed to`() {
         val env = mapOf("MOTIS_BOT_CONFIG_DIR" to dir.path)
         val config = config("a")
-        serve({ mastodonBots(env, renderer, null) }) { port ->
-            assertEquals(404, push(port, "/bot/push/b", config))
-
+        serve({ mastodonBots(env, renderer, null, interval = null) }) { port ->
+            // not known: sent again later by its server
+            assertEquals(503, push(port, "/bot/push/a", config))
+            assertEquals(404, push(port, "/bot/push/A", config))
             File(dir, "bot-a.json").writeText(config.toJson())
+        }
+        // a new server: the files read for the first push
+        serve({ mastodonBots(env, renderer, null, interval = null) }) { port ->
             assertEquals(401, push(port, "/bot/push/a", config, "vapid t=a.b.c, k=x"))
-            assertEquals(404, push(port, "/bot/push/other", config))
+            assertEquals(503, push(port, "/bot/push/other", config))
         }
     }
 
@@ -156,7 +147,7 @@ class BotsTest {
         // no sweep: the pushes only
         serve({ mastodonBots(bots(config, mastodon), InMemoryBotStore(), interval = null) }) { port ->
             assertEquals(401, push(port, "/bot/push/test", config, "vapid t=a.b.c, k=x"))
-            assertEquals(404, push(port, "/bot/push/other", config))
+            assertEquals(503, push(port, "/bot/push/other", config))
             assertEquals(201, push(port, "/bot/push/test", config))
         }
         assertEquals(1, mastodon.posted.size)

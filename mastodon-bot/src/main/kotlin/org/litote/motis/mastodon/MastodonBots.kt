@@ -38,9 +38,9 @@ fun enrolledBots(
  * the Web Push requests of their servers on `/bot/push/<id>` ([push]), and the sweep of their mentions that no push
  * brought ([sweep]).
  *
- * The bots are those of [configs], read while they run, each made by [enrol]: a push to a bot not known yet reads its
- * configuration, and each sweep reads them all, so a bot added, changed or removed in [configs] is so without a restart.
- * A bot whose configuration is missing or cannot be read stops only itself.
+ * The bots are those of [configs], read while they run, each made by [enrol]: each sweep reads them all, and a push to a
+ * bot not known yet reads them again, at most once every [READ_INTERVAL] whatever the ids pushed to, so that requests
+ * to made-up ids cost nothing. A bot added, changed or removed in [configs] is so without a restart.
  */
 class MastodonBots(
     private val configs: BotConfigs,
@@ -52,29 +52,33 @@ class MastodonBots(
 
     private val loaded: MutableMap<String, EnrolledBot> = ConcurrentHashMap()
 
-    /** The ids without configuration, until when they are not read again: pushes to made-up ids do not read the store each time. */
-    private val missing: MutableMap<String, Instant> = ConcurrentHashMap()
-
     private val loading: Mutex = Mutex()
+
+    /** When [configs] were last read, under [loading]. */
+    private var lastRead: Instant? = null
 
     /** The bots read so far. */
     val bots: Map<String, EnrolledBot> get() = loaded.toMap()
 
     /**
-     * The HTTP status of the answer to a push to the bot [id]: 404 for an unknown bot, 503 when its configuration cannot
-     * be read (the server sends it again, whereas a 404 would make it drop the subscription), and 201 when its handling
-     * fails, as the sweep answers the mention: the server would only send it again.
+     * The HTTP status of the answer to a push to the bot [id]:
+     * - 404 for an id that cannot be one;
+     * - 503 for a bot not known (yet), or when the configurations cannot be read: its server sends the push again
+     *   later, whereas a 4xx would make it drop the subscription, that of a bot just enrolled, whose configuration is
+     *   stored after its subscription;
+     * - 201 when its handling fails, as the sweep answers the mention: the server would only send it again.
      */
     suspend fun push(id: String, authorization: String?, contentEncoding: String?, body: ByteArray): HttpStatusCode {
+        if (!BotConfigs.ID.matches(id)) return HttpStatusCode.NotFound
         val bot =
             try {
                 bot(id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.errorReported(e) { "Bot failure: configuration of bot $id not read: $e" }
-                return HttpStatusCode.ServiceUnavailable
-            } ?: return HttpStatusCode.NotFound
+                logger.errorReported(e) { "Bot failure: configurations of the bots not read, push to bot $id: $e" }
+                null
+            } ?: return HttpStatusCode.ServiceUnavailable
         return try {
             bot.receiver.receive(authorization, contentEncoding, body)
         } catch (e: CancellationException) {
@@ -85,71 +89,52 @@ class MastodonBots(
         }
     }
 
-    /** The bot [id], read from [configs] the first time: null without configuration. */
-    private suspend fun bot(id: String): EnrolledBot? {
-        loaded[id]?.let { return it }
-        if (!BotConfigs.ID.matches(id)) return null
-        return loading.withLock {
-            loaded[id]?.let { return@withLock it }
-            if (missing[id]?.isAfter(clock.instant()) == true) return@withLock null
-            val config = configs.config(id)
-            when {
-                config == null -> {
-                    missing[id] = clock.instant().plus(MISSING_TTL)
+    /** The bot [id], the configurations read again when unknown and not read for [READ_INTERVAL]: null when unknown. */
+    private suspend fun bot(id: String): EnrolledBot? =
+        loaded[id] ?: loading.withLock {
+            loaded[id] ?: run {
+                val last = lastRead
+                if (last != null && clock.instant().isBefore(last.plus(READ_INTERVAL))) {
                     null
-                }
-                config.id != id -> {
-                    logger.warn { "Bot failure: the configuration of bot $id is the one of bot ${config.id}, bot left out" }
-                    missing[id] = clock.instant().plus(MISSING_TTL)
-                    null
-                }
-                else -> enrol(config).also {
-                    loaded[id] = it
-                    logger.info { "Bot $id loaded" }
+                } else {
+                    read()
+                    loaded[id]
                 }
             }
         }
-    }
 
     /**
-     * Reads the configurations of every bot: the bots added are loaded, those changed (enrolled again) replaced, those
-     * removed forgotten, the ids without configuration expired forgotten. When they cannot be read, the bots already
-     * loaded are kept.
+     * Reads the configurations of every bot, under [loading]: the bots added are loaded, those changed (enrolled again)
+     * replaced, those removed forgotten. Fails when they cannot be read, the bots already loaded kept.
      */
-    private suspend fun refresh() {
-        val all =
-            try {
-                configs.all()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.errorReported(e) { "Bot failure: configurations of the bots not read, the bots already loaded swept: $e" }
-                return
-            }
-        loading.withLock {
-            val now = clock.instant()
-            missing.values.removeIf { !it.isAfter(now) }
-            val byId = all.associateBy { it.id }
-            (loaded.keys - byId.keys).forEach { id ->
-                loaded.remove(id)
-                logger.info { "Bot $id removed: no configuration" }
-            }
-            byId.forEach { (id, config) ->
-                if (loaded[id]?.config != config) {
-                    loaded[id] = enrol(config)
-                    missing.remove(id)
-                    logger.info { "Bot $id loaded" }
-                }
+    private suspend fun read() {
+        lastRead = clock.instant()
+        val byId = configs.all().filter { BotConfigs.ID.matches(it.id) }.associateBy { it.id }
+        (loaded.keys - byId.keys).forEach { id ->
+            loaded.remove(id)
+            logger.info { "Bot $id removed: no configuration" }
+        }
+        byId.forEach { (id, config) ->
+            if (loaded[id]?.config != config) {
+                loaded[id] = enrol(config)
+                logger.info { "Bot $id loaded" }
             }
         }
     }
 
     /**
-     * Reads the configurations of the bots again ([refresh]), then answers the mentions of every bot that no push
-     * answered, a bot failing not stopping the others.
+     * Reads the configurations of the bots again ([read]), then answers the mentions of every bot that no push
+     * answered, a bot failing not stopping the others. When the configurations cannot be read, the bots already loaded
+     * are swept.
      */
     suspend fun sweep() {
-        refresh()
+        try {
+            loading.withLock { read() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.errorReported(e) { "Bot failure: configurations of the bots not read, the bots already loaded swept: $e" }
+        }
         for ((id, bot) in bots) {
             try {
                 bot.bot.sweep().forEach { outcome ->
@@ -174,8 +159,8 @@ class MastodonBots(
         /** Interval of the sweeps of the mentions. */
         val SWEEP_INTERVAL: Duration = Duration.ofMinutes(15)
 
-        /** How long an id without configuration is answered 404 without reading it again (the sweeps read them all). */
-        val MISSING_TTL: Duration = Duration.ofMinutes(15)
+        /** The least time between two reads of the configurations for a push to a bot not known. */
+        val READ_INTERVAL: Duration = Duration.ofMinutes(1)
     }
 }
 

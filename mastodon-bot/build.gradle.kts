@@ -21,6 +21,8 @@ dependencies {
     implementation(libs.kotlin.logging)
 
     testImplementation(kotlin("test"))
+    // the logs of the tests, read by those checking what is logged
+    testImplementation(libs.logback)
     testFixturesApi(libs.ktor.client.mock)
 }
 

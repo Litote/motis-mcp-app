@@ -33,16 +33,11 @@ class MastodonBotsTest {
     /** The configurations of a store changed by the tests, its reads counted, failing while [down]. */
     private class Store : BotConfigs {
         val configs: MutableMap<String, BotConfig> = mutableMapOf()
-        val reads: MutableList<String> = mutableListOf()
+        var reads: Int = 0
         var down: Boolean = false
 
-        override suspend fun config(id: String): BotConfig? {
-            reads += id
-            check(!down) { "store down" }
-            return configs[id]
-        }
-
         override suspend fun all(): List<BotConfig> {
+            reads++
             check(!down) { "store down" }
             return configs.values.toList()
         }
@@ -72,32 +67,32 @@ class MastodonBotsTest {
             val mastodon = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))
             val bots = bots(store, mapOf("a" to mastodon))
             val a = config("a")
-            assertEquals(HttpStatusCode.NotFound, bots.push(a))
+            // not known yet: sent again by its server, which a 404 would make drop the subscription
+            assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(a))
 
             store.configs["a"] = a
-            clock.now = clock.now.plus(MastodonBots.MISSING_TTL)
+            clock.now = clock.now.plus(MastodonBots.READ_INTERVAL)
             assertEquals(HttpStatusCode.Created, bots.push(a))
             assertEquals(1, mastodon.posted.size)
             assertEquals(setOf("a"), bots.bots.keys)
         }
 
     @Test
-    fun `an id without configuration is read again only after a while, an id that cannot be one never`() =
+    fun `pushes to bots not known read the configurations once a minute at most, whatever their ids, never for an id that cannot be one`() =
         runBlocking {
             val store = Store()
             val bots = bots(store)
-            val a = config("a")
 
-            repeat(3) { assertEquals(HttpStatusCode.NotFound, bots.push(a)) }
-            assertEquals(listOf("a"), store.reads)
+            listOf("a", "b", "c", "d").forEach { assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(config(it))) }
+            assertEquals(1, store.reads)
 
             assertEquals(HttpStatusCode.NotFound, bots.push("../a", null, null, ByteArray(0)))
             assertEquals(HttpStatusCode.NotFound, bots.push("A", null, null, ByteArray(0)))
-            assertEquals(listOf("a"), store.reads)
+            assertEquals(1, store.reads)
 
-            clock.now = clock.now.plus(MastodonBots.MISSING_TTL)
-            assertEquals(HttpStatusCode.NotFound, bots.push(a))
-            assertEquals(listOf("a", "a"), store.reads)
+            clock.now = clock.now.plus(MastodonBots.READ_INTERVAL)
+            assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(config("e")))
+            assertEquals(2, store.reads)
         }
 
     @Test
@@ -108,8 +103,11 @@ class MastodonBotsTest {
             store.configs["a"] = a
             val bots = bots(store)
 
-            repeat(3) { assertEquals(HttpStatusCode.Unauthorized, bots.push(a, "vapid t=a.b.c, k=x")) }
-            assertEquals(listOf("a"), store.reads)
+            repeat(3) {
+                assertEquals(HttpStatusCode.Unauthorized, bots.push(a, "vapid t=a.b.c, k=x"))
+                clock.now = clock.now.plus(MastodonBots.READ_INTERVAL)
+            }
+            assertEquals(1, store.reads)
         }
 
     @Test
@@ -123,15 +121,18 @@ class MastodonBotsTest {
 
             assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(a))
             store.down = false
+            clock.now = clock.now.plus(MastodonBots.READ_INTERVAL)
             assertEquals(HttpStatusCode.Unauthorized, bots.push(a, "vapid t=a.b.c, k=x"))
         }
 
     @Test
-    fun `a configuration stored under the id of another bot is left out`() =
+    fun `a configuration whose id cannot be one is left out`() =
         runBlocking {
             val store = Store()
-            store.configs["a"] = config("b")
-            assertEquals(HttpStatusCode.NotFound, bots(store).push(config("a")))
+            store.configs["x"] = config("x").copy(id = "../x")
+            val bots = bots(store)
+            bots.sweep()
+            assertEquals(emptySet(), bots.bots.keys)
         }
 
     @Test
@@ -162,7 +163,7 @@ class MastodonBotsTest {
             bots.sweep()
             assertEquals(setOf("a"), bots.bots.keys)
             assertEquals(again, bots.bots.getValue("a").config)
-            assertEquals(HttpStatusCode.NotFound, bots.push(config("b")))
+            assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(config("b")))
         }
 
     @Test
@@ -188,7 +189,7 @@ class MastodonBotsTest {
             val bot = MastodonBot("a", ReadSdk(MockMastodon().config), SendSdk(MockMastodon().config), responder, InMemoryBotStore())
             val bots = MastodonBots(mapOf("a" to EnrolledBot(a, bot, PushReceiver(a, bot))))
             assertEquals(HttpStatusCode.Unauthorized, bots.push(a, "vapid t=a.b.c, k=x"))
-            assertEquals(HttpStatusCode.NotFound, bots.push(config("b")))
-            assertEquals(Duration.ofMinutes(15), MastodonBots.MISSING_TTL)
+            assertEquals(HttpStatusCode.ServiceUnavailable, bots.push(config("b")))
+            assertEquals(Duration.ofMinutes(1), MastodonBots.READ_INTERVAL)
         }
 }
