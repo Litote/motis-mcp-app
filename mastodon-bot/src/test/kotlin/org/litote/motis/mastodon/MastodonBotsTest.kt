@@ -269,4 +269,23 @@ class MastodonBotsTest {
             assertEquals(HttpStatusCode.Created, bots.push(a))
             assertEquals(1, mastodon.posted.size)
         }
+
+    @Test
+    fun `a bot whose state cannot be checked answers its mentions`() =
+        runBlocking<Unit> {
+            val store = Store()
+            val a = config("a")
+            store.configs += mapOf("a" to a)
+            val mastodon = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))
+            val failing =
+                object : BotLifecycle {
+                    override suspend fun check(config: BotConfig): BotState = error("store down")
+
+                    override suspend fun active(id: String) = error("store down")
+                }
+            val bots = bots(store, mapOf("a" to mastodon), failing)
+            assertEquals(HttpStatusCode.Created, bots.push(a))
+            assertEquals(1, mastodon.posted.size)
+            assertEquals(setOf("a"), bots.bots.keys)
+        }
 }
