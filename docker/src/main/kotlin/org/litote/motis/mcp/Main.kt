@@ -48,7 +48,7 @@ Usage: motis-mcp-app [--stdio | --http [--port <port>] [--host <host>]]
   --host <host>    HTTP bind address (default 127.0.0.1)
   enroll           enrols a Mastodon bot account (docs/MASTODON-BOT.md): subscribes it to its mentions, pushed to
                    <endpoint> (https://<public origin>/bot/push/<id>), and writes its configuration (secret) in
-                   MOTIS_BOT_CONFIG_DIR, read by the server in HTTP mode at its start
+                   MOTIS_BOT_CONFIG_DIR, read by the server in HTTP mode without restart
 
 Environment:
   MOTIS_APP_CONTACT    e-mail address or website URL sent in the User-Agent: required with Transitous (usage policy)
@@ -71,8 +71,8 @@ Environment:
                        without it, no image
   MOTIS_PUBLIC_URL     public origin of the web app, in the links of the pages /v (default: the host of the request, or
                        the X-Forwarded-Host of a proxy)
-  MOTIS_BOT_CONFIG_DIR  configurations of the Mastodon bots, bot-<id>.json (default /var/lib/motis-bots): without
-                       them, no bot
+  MOTIS_BOT_CONFIG_DIR  configurations of the Mastodon bots, bot-<id>.json (default /var/lib/motis-bots), read
+                       while the server runs: without them, no bot
   MOTIS_BOT_REQUESTS_PER_HOUR  answers of a bot to an account in an hour (default 30)
   MOTIS_BOT_IMAGES_PER_30_MINUTES  images of a bot in 30 minutes, beyond which it replies text (default 25)
   MOTIS_BOT_TIME_ZONE  time zone of the times asked to a bot without place (default Europe/Paris)
@@ -137,7 +137,7 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
 
 /** Enrols a Mastodon bot (`enroll` [args]), its configuration written in the directory of the bots of [env]. */
 internal suspend fun enroll(args: List<String>, env: Map<String, String>): Int =
-    enrollCommand(args, env["MASTODON_TOKEN"], directory = botConfigDir(env), next = { id, _ -> "Restart the server for bot $id to answer its mentions." })
+    enrollCommand(args, env["MASTODON_TOKEN"], directory = botConfigDir(env), next = { id, _ -> "Bot $id answers its mentions now, without restart." })
 
 /** Settings of the storage of the AWS Lambda, not read by this server (see `AwsConfig` in lambda/). */
 private val LAMBDA_SETTINGS: List<String> =

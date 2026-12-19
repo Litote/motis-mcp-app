@@ -3,16 +3,27 @@ package org.litote.motis.mastodon
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendSdk
 import org.litote.motis.mcp.reports.errorReported
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.ConcurrentHashMap
 
 private val logger = KotlinLogging.logger {}
 
 /** A bot: its configuration, its pushes, its mentions. */
 class EnrolledBot(val config: BotConfig, val bot: MastodonBot, val receiver: PushReceiver)
+
+/** The bot of [config], answering with [responder], its state in [store]. */
+fun enrolledBot(config: BotConfig, responder: BotResponder, store: BotStore, limits: MastodonBot.Limits): EnrolledBot {
+    val mastodon = MastodonBot(config.id, ReadSdk(config.sdk), SendSdk(config.sdk), responder, store, limits = limits)
+    return EnrolledBot(config, mastodon, PushReceiver(config, mastodon))
+}
 
 /** The bots of [configs], answering with [responder], their state in [store]. */
 fun enrolledBots(
@@ -20,24 +31,54 @@ fun enrolledBots(
     responder: BotResponder,
     store: BotStore,
     limits: MastodonBot.Limits,
-): Map<String, EnrolledBot> =
-    configs.associate { bot ->
-        val mastodon = MastodonBot(bot.id, ReadSdk(bot.sdk), SendSdk(bot.sdk), responder, store, limits = limits)
-        bot.id to EnrolledBot(bot, mastodon, PushReceiver(bot, mastodon))
-    }
+): Map<String, EnrolledBot> = configs.associate { it.id to enrolledBot(it, responder, store, limits) }
 
 /**
  * The Mastodon bots of a deployment (see docs/MASTODON-BOT.md), whatever runs them (the Lambda, the server in Docker):
  * the Web Push requests of their servers on `/bot/push/<id>` ([push]), and the sweep of their mentions that no push
  * brought ([sweep]).
+ *
+ * The bots are those of [configs], read while they run, each made by [enrol]: each sweep reads them all, and a push to a
+ * bot not known yet reads them again, at most once every [READ_INTERVAL] whatever the ids pushed to, so that requests
+ * to made-up ids cost nothing. A bot added, changed or removed in [configs] is so without a restart.
  */
-class MastodonBots(val bots: Map<String, EnrolledBot>) {
+class MastodonBots(
+    private val configs: BotConfigs,
+    private val clock: Clock = Clock.systemUTC(),
+    private val enrol: (BotConfig) -> EnrolledBot,
+) {
+    /** The bots [bots], fixed. */
+    constructor(bots: Map<String, EnrolledBot>) : this(BotConfigs.of(bots.values.map { it.config }), Clock.systemUTC(), { bots.getValue(it.id) })
+
+    private val loaded: MutableMap<String, EnrolledBot> = ConcurrentHashMap()
+
+    private val loading: Mutex = Mutex()
+
+    /** When [configs] were last read, under [loading]. */
+    private var lastRead: Instant? = null
+
+    /** The bots read so far. */
+    val bots: Map<String, EnrolledBot> get() = loaded.toMap()
+
     /**
-     * The HTTP status of the answer to a push to the bot [id]: 404 for an unknown bot, and 201 when its handling fails, as
-     * the sweep answers the mention: the server would only send it again.
+     * The HTTP status of the answer to a push to the bot [id]:
+     * - 404 for an id that cannot be one;
+     * - 503 for a bot not known (yet), or when the configurations cannot be read: its server sends the push again
+     *   later, whereas a 4xx would make it drop the subscription, that of a bot just enrolled, whose configuration is
+     *   stored after its subscription;
+     * - 201 when its handling fails, as the sweep answers the mention: the server would only send it again.
      */
     suspend fun push(id: String, authorization: String?, contentEncoding: String?, body: ByteArray): HttpStatusCode {
-        val bot = bots[id] ?: return HttpStatusCode.NotFound
+        if (!BotConfigs.ID.matches(id)) return HttpStatusCode.NotFound
+        val bot =
+            try {
+                bot(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.errorReported(e) { "Bot failure: configurations of the bots not read, push to bot $id: $e" }
+                null
+            } ?: return HttpStatusCode.ServiceUnavailable
         return try {
             bot.receiver.receive(authorization, contentEncoding, body)
         } catch (e: CancellationException) {
@@ -48,8 +89,52 @@ class MastodonBots(val bots: Map<String, EnrolledBot>) {
         }
     }
 
-    /** Answers the mentions of every bot that no push answered, a bot failing not stopping the others. */
+    /** The bot [id], the configurations read again when unknown and not read for [READ_INTERVAL]: null when unknown. */
+    private suspend fun bot(id: String): EnrolledBot? =
+        loaded[id] ?: loading.withLock {
+            loaded[id] ?: run {
+                val last = lastRead
+                if (last != null && clock.instant().isBefore(last.plus(READ_INTERVAL))) {
+                    null
+                } else {
+                    read()
+                    loaded[id]
+                }
+            }
+        }
+
+    /**
+     * Reads the configurations of every bot, under [loading]: the bots added are loaded, those changed (enrolled again)
+     * replaced, those removed forgotten. Fails when they cannot be read, the bots already loaded kept.
+     */
+    private suspend fun read() {
+        lastRead = clock.instant()
+        val byId = configs.all().filter { BotConfigs.ID.matches(it.id) }.associateBy { it.id }
+        (loaded.keys - byId.keys).forEach { id ->
+            loaded.remove(id)
+            logger.info { "Bot $id removed: no configuration" }
+        }
+        byId.forEach { (id, config) ->
+            if (loaded[id]?.config != config) {
+                loaded[id] = enrol(config)
+                logger.info { "Bot $id loaded" }
+            }
+        }
+    }
+
+    /**
+     * Reads the configurations of the bots again ([read]), then answers the mentions of every bot that no push
+     * answered, a bot failing not stopping the others. When the configurations cannot be read, the bots already loaded
+     * are swept.
+     */
     suspend fun sweep() {
+        try {
+            loading.withLock { read() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.errorReported(e) { "Bot failure: configurations of the bots not read, the bots already loaded swept: $e" }
+        }
         for ((id, bot) in bots) {
             try {
                 bot.bot.sweep().forEach { outcome ->
@@ -73,6 +158,9 @@ class MastodonBots(val bots: Map<String, EnrolledBot>) {
 
         /** Interval of the sweeps of the mentions. */
         val SWEEP_INTERVAL: Duration = Duration.ofMinutes(15)
+
+        /** The least time between two reads of the configurations for a push to a bot not known. */
+        val READ_INTERVAL: Duration = Duration.ofMinutes(1)
     }
 }
 

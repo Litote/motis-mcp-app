@@ -1,10 +1,14 @@
 package org.litote.motis.mastodon
 
+import io.github.oshai.kotlinlogging.KLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.litote.mastodon.ktor.sdk.configuration.SdkConfiguration
 import org.litote.mastodon.ktor.sdk.push.PushKeys
 import org.litote.mastodon.ktor.sdk.push.WebPushKeys
+
+private val logger: KLogger by lazy { KotlinLogging.logger {} }
 
 /**
  * A bot account: its Mastodon server and token, and its Web Push subscription (the keys that decrypt its pushes, the
@@ -36,6 +40,25 @@ data class BotConfig(
         private val json: Json = Json { ignoreUnknownKeys = true }
 
         fun parse(text: String): BotConfig = json.decodeFromString(serializer(), text)
+
+        /**
+         * The configuration of the bot [id] in [text], read from [source]: null, reported, when it is not one, or that of
+         * another bot. The report names the type of the error only: its text may quote [text], the secrets of the bot.
+         */
+        fun parseOrNull(text: String, source: String, id: String): BotConfig? {
+            val config =
+                try {
+                    parse(text)
+                } catch (e: Exception) {
+                    logger.warn { "Bot failure: configuration $source not read, bot left out (${e::class.simpleName})" }
+                    return null
+                }
+            if (config.id != id) {
+                logger.warn { "Bot failure: configuration $source is the one of another bot, bot left out" }
+                return null
+            }
+            return config
+        }
 
         fun BotConfig.toJson(): String = json.encodeToString(serializer(), this)
     }

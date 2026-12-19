@@ -92,7 +92,7 @@ GitHub configuration:
 | variable (optional)          | `BUDGET_ALERT_EMAIL`                            | e-mail address of the budget and abuse alerts        |
 | variable (optional)          | `RATE_LIMIT_PER_MINUTE`                         | tool calls a minute of a client, default 100, `0`: no limit, see [Abuse protection](#abuse-protection) |
 | variable (optional)          | `WEB_ME_LINKS`                                  | profiles of the instance linked with `rel="me"` from the web chat (verified link of a Mastodon profile), e.g. `https://mastodon.social/@errance` |
-| variable (optional)          | `MASTODON_BOTS`                                 | JSON list of the ids of the Mastodon bots, e.g. `["errance"]`, default none, see [MASTODON-BOT.md](MASTODON-BOT.md#adding-a-bot) |
+| variable (optional)          | `MASTODON_BOTS`                                 | JSON list of the ids of the Mastodon bots expected, e.g. `["errance"]`, default none (no bot function); the next bots need only their SSM parameter, see [MASTODON-BOT.md](MASTODON-BOT.md#adding-a-bot) |
 | variable (optional)          | `MASTODON_BOT_REQUESTS_PER_HOUR`                | answers of a Mastodon bot to an account in an hour, default 30, see [MASTODON-BOT.md](MASTODON-BOT.md#asking) |
 | variable (optional)          | `MASTODON_BOT_ACCOUNTS`                         | JSON list of the URLs of the profiles of the bots, e.g. `["https://mastodon.social/@errance"]`, shown by the web app, see [MASTODON-BOT.md](MASTODON-BOT.md#adding-a-bot) |
 | variable (optional)          | `MASTODON_BOT_REPLIES_KEPT_DAYS`                | days after which the accounts of the bots delete their replies (automated post deletion on Mastodon), told by the web app, default 0: not told |
