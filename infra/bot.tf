@@ -72,12 +72,12 @@ data "aws_iam_policy_document" "bot" {
     resources = [aws_dynamodb_table.bot_state[0].arn]
   }
 
-  # The configurations of the bots installed in self-service, written by the function (ids s-<random>): never those of the
-  # bots of the operator
+  # The configurations of the bots installed in self-service, written by the function (ids s-<random>), removed when
+  # uninstalled or idle: never those of the bots of the operator
   dynamic "statement" {
     for_each = local.bot_self_service ? [1] : []
     content {
-      actions   = ["ssm:PutParameter"]
+      actions   = ["ssm:PutParameter", "ssm:DeleteParameter"]
       resources = ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${var.name}/bot/s-*"]
     }
   }
@@ -121,7 +121,8 @@ resource "aws_lambda_function" "bot" {
   memory_size   = var.memory_mb
   timeout       = 60
 
-  reserved_concurrent_executions = 2
+  # the pushes of every bot, the sweep and the installation in self-service; 968 unreserved in the account
+  reserved_concurrent_executions = 4
 
   environment {
     variables = merge({
@@ -145,7 +146,9 @@ resource "aws_lambda_function" "bot" {
       # installation in self-service (BotInstall): through CloudFront only, which sends this secret (web.tf)
       MOTIS_BOT_SELF_SERVICE     = "true"
       MOTIS_BOT_SELF_SERVICE_MAX = tostring(var.mastodon_bot_self_service_max)
-      MOTIS_ORIGIN_SECRET        = random_password.origin_secret.result
+      # answers of the bots installed in self-service together (MastodonBot.Shared)
+      MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR = tostring(var.mastodon_bot_self_service_requests_per_hour)
+      MOTIS_ORIGIN_SECRET                      = random_password.origin_secret.result
     } : {})
   }
 

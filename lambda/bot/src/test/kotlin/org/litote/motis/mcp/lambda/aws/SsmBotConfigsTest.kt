@@ -19,6 +19,7 @@ import org.litote.motis.mastodon.BotConfig.Companion.toJson
 import java.net.InetSocketAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class SsmBotConfigsTest {
     private fun config(id: String): BotConfig = BotConfig(id, "example.social", "token", "private", "p256dh", "auth", "server", "https://bot.example.org/bot/push/$id")
@@ -71,6 +72,12 @@ class SsmBotConfigsTest {
                         }
                     }
                     "AmazonSSM.PutParameter" -> 200 to buildJsonObject { put("Version", 1); put("Tier", "Standard") }
+                    "AmazonSSM.DeleteParameter" ->
+                        if (request.getValue("Name").jsonPrimitive.content.endsWith("gone")) {
+                            400 to buildJsonObject { put("__type", "ParameterNotFound") }
+                        } else {
+                            200 to buildJsonObject {}
+                        }
                     else -> 400 to buildJsonObject { put("__type", "UnknownOperationException") }
                 }
             val bytes = body.toString().encodeToByteArray()
@@ -113,5 +120,18 @@ class SsmBotConfigsTest {
         assertEquals(config("s-abc"), BotConfig.parse(put.getValue("Value").jsonPrimitive.content))
         assertEquals("SecureString", put.getValue("Type").jsonPrimitive.content)
         assertEquals("true", put.getValue("Overwrite").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `the parameter of a bot installed in self-service is removed, once, never that of a bot of the operator`() {
+        val requests = mutableListOf<JsonObject>()
+        withSsm(requests) { ssm ->
+            val writer = SsmBotConfigWriter(ssm, "/x/bot/")
+            writer.remove("s-abc")
+            // removed already by another instance
+            writer.remove("s-gone")
+            assertFailsWith<IllegalArgumentException> { writer.remove("errance") }
+        }
+        assertEquals(listOf("/x/bot/s-abc", "/x/bot/s-gone"), requests.map { it.getValue("Name").jsonPrimitive.content })
     }
 }

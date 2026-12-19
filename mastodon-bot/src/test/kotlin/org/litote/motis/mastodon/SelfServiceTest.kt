@@ -444,4 +444,17 @@ class SelfServiceTest {
             "::1", "fd00::1", "fe80::1", "64:ff9b::a00:1", "64:ff9b:1::1", "2002:a00:1::1", "::a00:1", "2001:0:4136:e378::1",
         ).forEach { assertFalse(public(it), it) }
     }
+
+    @Test
+    fun `beyond the most bots of a server, a new bot of that server is refused`() =
+        runBlocking<Unit> {
+            (1..SelfService.MAX_PER_SERVER).forEach { written["s-$it"] = config("s-$it", "piaille.fr", "t", "e", "other$it") }
+            written["s-x"] = config("s-x", "other.social", "t", "e", "1")
+            val refused = assertIs<SelfService.Outcome.Refused>(selfService().install())
+            assertEquals(SelfService.Refusal.SERVER_FULL, refused.refusal)
+            assertEquals(listOf("token1"), server.revoked)
+            // one of them installed again: no bot more
+            server.accountId = "other1"
+            assertIs<SelfService.Outcome.Installed>(selfService().install())
+        }
 }

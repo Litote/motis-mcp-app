@@ -50,8 +50,8 @@ class MastodonBotsTest {
         }
 
     /** The bots of [store], each answering through the mock server of its id in [servers] (an empty one otherwise). */
-    private fun bots(store: Store, servers: Map<String, MockMastodon> = emptyMap()): MastodonBots =
-        MastodonBots(store, clock) { config ->
+    private fun bots(store: Store, servers: Map<String, MockMastodon> = emptyMap(), lifecycle: BotLifecycle = BotLifecycle.ALWAYS_ACTIVE): MastodonBots =
+        MastodonBots(store, clock, lifecycle) { config ->
             val mastodon = servers[config.id] ?: MockMastodon()
             val bot = MastodonBot(config.id, ReadSdk(mastodon.config), SendSdk(mastodon.config), responder, InMemoryBotStore())
             EnrolledBot(config, bot, PushReceiver(config, bot))
@@ -230,5 +230,43 @@ class MastodonBotsTest {
             clock.now = clock.now.plus(MastodonBots.READ_INTERVAL)
             assertEquals(HttpStatusCode.BadRequest, bots.push(old))
             assertEquals(3, store.reads)
+        }
+
+    /** The states of the bots, as set by the tests, the checks counted. */
+    private class States : BotLifecycle {
+        val states: MutableMap<String, BotState> = mutableMapOf()
+        val checked: MutableList<String> = mutableListOf()
+
+        override suspend fun check(config: BotConfig): BotState {
+            checked += config.id
+            return states[config.id] ?: BotState.ACTIVE
+        }
+
+        override suspend fun active(id: String) {}
+    }
+
+    @Test
+    fun `a bot paused ignores its mentions, a bot removed is forgotten`() =
+        runBlocking {
+            val store = Store()
+            val a = config("a")
+            val b = config("b")
+            store.configs += mapOf("a" to a, "b" to b)
+            val mastodon = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))
+            val states = States()
+            val bots = bots(store, mapOf("a" to mastodon, "b" to mastodon), states)
+            states.states["a"] = BotState.PAUSED
+            states.states["b"] = BotState.REMOVED
+            bots.sweep()
+            assertEquals(listOf("a", "b"), states.checked.sorted())
+            assertEquals(0, mastodon.posted.size)
+            assertEquals(setOf("a"), bots.bots.keys)
+
+            // taken, not answered: a 4xx would make its server drop the subscription
+            assertEquals(HttpStatusCode.Created, bots.push(a))
+            assertEquals(0, mastodon.posted.size)
+            states.states["a"] = BotState.ACTIVE
+            assertEquals(HttpStatusCode.Created, bots.push(a))
+            assertEquals(1, mastodon.posted.size)
         }
 }

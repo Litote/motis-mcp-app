@@ -5,7 +5,11 @@ import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
 import org.litote.mastodon.ktor.sdk.api.model.StatusVisibilityEnum
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendSdk
@@ -25,7 +29,14 @@ class EnrolledBot(val config: BotConfig, val bot: MastodonBot, val receiver: Pus
  * The bot of [config], answering with [responder], its state in [store]: its calls to its server made by [http] when
  * given (a bot installed in self-service, calling only public addresses), otherwise by clients of its own.
  */
-fun enrolledBot(config: BotConfig, responder: BotResponder, store: BotStore, limits: MastodonBot.Limits, http: HttpClient? = null): EnrolledBot {
+fun enrolledBot(
+    config: BotConfig,
+    responder: BotResponder,
+    store: BotStore,
+    limits: MastodonBot.Limits,
+    http: HttpClient? = null,
+    lifecycle: BotLifecycle = BotLifecycle.ALWAYS_ACTIVE,
+): EnrolledBot {
     val read = if (http == null) ReadSdk(config.sdk) else ReadSdk(sdkClient(config.server, config.token, sdkJson, http))
     val send =
         if (http == null) {
@@ -33,7 +44,7 @@ fun enrolledBot(config: BotConfig, responder: BotResponder, store: BotStore, lim
         } else {
             SendSdk(sdkClient(config.server, config.token, sdkJson, http), defaultVisibility = StatusVisibilityEnum.UNLISTED, defaultLanguage = config.sdk.language)
         }
-    val mastodon = MastodonBot(config.id, read, send, responder, store, limits = limits)
+    val mastodon = MastodonBot(config.id, read, send, responder, store, limits = limits, replied = { lifecycle.active(config.id) })
     return EnrolledBot(config, mastodon, PushReceiver(config, mastodon))
 }
 
@@ -57,10 +68,12 @@ fun enrolledBots(
 class MastodonBots(
     private val configs: BotConfigs,
     private val clock: Clock = Clock.systemUTC(),
+    /** The state of each bot: a bot paused ignores its mentions, a bot removed is forgotten. */
+    private val lifecycle: BotLifecycle = BotLifecycle.ALWAYS_ACTIVE,
     private val enrol: (BotConfig) -> EnrolledBot,
 ) {
     /** The bots [bots], fixed. */
-    constructor(bots: Map<String, EnrolledBot>) : this(BotConfigs.of(bots.values.map { it.config }), Clock.systemUTC(), { bots.getValue(it.id) })
+    constructor(bots: Map<String, EnrolledBot>) : this(BotConfigs.of(bots.values.map { it.config }), Clock.systemUTC(), BotLifecycle.ALWAYS_ACTIVE, { bots.getValue(it.id) })
 
     private val loaded: MutableMap<String, EnrolledBot> = ConcurrentHashMap()
 
@@ -91,6 +104,8 @@ class MastodonBots(
                 logger.errorReported(e) { "Bot failure: configurations of the bots not read, push to bot $id: $e" }
                 null
             } ?: return HttpStatusCode.ServiceUnavailable
+        // paused or removed: its mentions ignored, the push taken (a 4xx would make its server drop the subscription)
+        if (state(bot) != BotState.ACTIVE) return HttpStatusCode.Created
         val status = receive(bot, authorization, contentEncoding, body)
         if (status != HttpStatusCode.BadRequest) return status
         // not decrypted: the bot may have been installed again, its keys new, the configuration read by another instance
@@ -187,20 +202,49 @@ class MastodonBots(
         } catch (e: Exception) {
             logger.errorReported(e) { "Bot failure: configurations of the bots not read, the bots already loaded swept: $e" }
         }
-        for ((id, bot) in bots) {
+        val sweeping = Semaphore(PARALLEL_SWEEPS)
+        coroutineScope {
+            for ((id, bot) in bots) {
+                launch { sweeping.withPermit { sweep(id, bot) } }
+            }
+        }
+    }
+
+    /** The state of [bot], forgotten when removed; active when it cannot be told (its failure reported). */
+    private suspend fun state(bot: EnrolledBot): BotState {
+        val id = bot.config.id
+        val state =
             try {
-                bot.bot.sweep().forEach { outcome ->
-                    if (outcome is MastodonBot.Outcome.Failed) {
-                        logger.warn { "Bot failure: sweep of bot $id: ${outcome.message}" }
-                    } else {
-                        logger.info { "Sweep of bot $id: $outcome" }
-                    }
-                }
+                lifecycle.check(bot.config)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.errorReported(e) { "Bot failure: sweep of bot $id: $e" }
+                logger.errorReported(e) { "Bot failure: state of bot $id not checked: $e" }
+                BotState.ACTIVE
             }
+        if (state == BotState.REMOVED) loaded.remove(id, bot)
+        return state
+    }
+
+    /** Answers the mentions of [bot] that no push answered, unless paused or removed. */
+    private suspend fun sweep(id: String, bot: EnrolledBot) {
+        try {
+            val state = state(bot)
+            if (state != BotState.ACTIVE) {
+                logger.info { "Sweep of bot $id: $state" }
+                return
+            }
+            bot.bot.sweep().forEach { outcome ->
+                if (outcome is MastodonBot.Outcome.Failed) {
+                    logger.warn { "Bot failure: sweep of bot $id: ${outcome.message}" }
+                } else {
+                    logger.info { "Sweep of bot $id: $outcome" }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.errorReported(e) { "Bot failure: sweep of bot $id: $e" }
         }
     }
 
@@ -210,6 +254,9 @@ class MastodonBots(
 
         /** Interval of the sweeps of the mentions. */
         val SWEEP_INTERVAL: Duration = Duration.ofMinutes(15)
+
+        /** The bots swept at the same time. */
+        const val PARALLEL_SWEEPS: Int = 8
 
         /** The least time between two reads of the configurations for a push to a bot not known. */
         val READ_INTERVAL: Duration = Duration.ofMinutes(1)

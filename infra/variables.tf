@@ -252,6 +252,17 @@ variable "mastodon_bot_self_service_max" {
   }
 }
 
+variable "mastodon_bot_self_service_requests_per_hour" {
+  description = "Answers in an hour of all the bots installed in self-service together (mastodon_bot_self_service), the MOTIS server being a shared service: beyond, their mentions are ignored until the next hour. The bots of the operator are not counted."
+  type        = number
+  default     = 600
+
+  validation {
+    condition     = var.mastodon_bot_self_service_requests_per_hour >= 1 && floor(var.mastodon_bot_self_service_requests_per_hour) == var.mastodon_bot_self_service_requests_per_hour
+    error_message = "A whole number of answers an hour, at least one."
+  }
+}
+
 variable "mastodon_bot_images_per_30_minutes" {
   description = "Images posted by a Mastodon bot in 30 minutes, all its replies together, beyond which it replies with text: under the limit of media uploads of its server (30 in 30 minutes by default on Mastodon)."
   type        = number

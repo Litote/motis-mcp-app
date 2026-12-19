@@ -98,6 +98,7 @@ GitHub configuration:
 | variable (optional)          | `MASTODON_BOT_REPLIES_KEPT_DAYS`                | days after which the accounts of the bots delete their replies (automated post deletion on Mastodon), told by the web app, default 0: not told |
 | variable (optional)          | `MASTODON_BOT_SELF_SERVICE`                     | `true`: anyone installs the bot on their own Mastodon account from `/v/bot-install`, see [MASTODON-BOT.md](MASTODON-BOT.md#installing-on-ones-own-account-self-service); default off. Needs `WEB_DOMAIN` and `make bootstrap` |
 | variable (optional)          | `MASTODON_BOT_SELF_SERVICE_MAX`                 | bots installed in self-service at most, default 50 |
+| variable (optional)          | `MASTODON_BOT_SELF_SERVICE_REQUESTS_PER_HOUR`   | answers an hour of the bots in self-service together, default 600 |
 | environment                  | `production`                                    | deployment branch policy: `main` only                |
 
 The endpoint uses the **stateless** Streamable HTTP mode: successive requests of a client may reach different Lambda
