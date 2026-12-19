@@ -184,4 +184,33 @@ class BotInstallTest {
         assertEquals(BotSettings.SELF_SERVICE_MAX, BotSettings.of(base + ("MOTIS_BOT_SELF_SERVICE_MAX" to "2.5")).selfService?.maxBots)
         assertEquals(BotSettings.SELF_SERVICE_MAX, BotSettings.of(base + ("MOTIS_BOT_SELF_SERVICE_MAX" to "0")).selfService?.maxBots)
     }
+
+    @Test
+    fun `a request malformed is told as failed, not a failure of the function`() =
+        runBlocking {
+            val response = install.handle(event("POST", "/bot/install", body = "server=%zz"))!!
+            assertEquals(303, response.statusCode)
+            assertEquals("failed", response.location().parameters["error"])
+        }
+
+    @Test
+    fun `the responses of the servers of the bots installed are cut beyond their largest size`() {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            val body = (if (exchange.requestURI.path == "/large") "x".repeat(2048) else "small").encodeToByteArray()
+            // chunked: no length told
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val client = okhttp3.OkHttpClient.Builder().addNetworkInterceptor(BoundedBodies(1024)).build()
+            fun get(path: String): String =
+                client.newCall(okhttp3.Request.Builder().url("http://127.0.0.1:${server.address.port}$path").build()).execute().use { it.body.string() }
+            assertFailsWith<java.io.IOException> { get("/large") }
+            assertEquals("small", get("/small"))
+        } finally {
+            server.stop(0)
+        }
+    }
 }

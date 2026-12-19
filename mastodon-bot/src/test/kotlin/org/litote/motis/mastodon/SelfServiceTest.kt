@@ -37,6 +37,7 @@ class SelfServiceTest {
         var operatorStatus: HttpStatusCode = HttpStatusCode.OK
         var instance: String? = null
         var slow: String? = null
+        var domain: String = "piaille.fr"
         val apps: MutableList<Parameters> = mutableListOf()
         val tokens: MutableList<Parameters> = mutableListOf()
         val revoked: MutableList<String> = mutableListOf()
@@ -56,8 +57,15 @@ class SelfServiceTest {
                 MockEngine { request ->
                     requests += request
                     if (request.url.encodedPath == slow) delay(5_000)
+                    if (request.url.host == "redirected.example" && request.url.encodedPath == "/.well-known/webfinger") {
+                        return@MockEngine respond(
+                            "",
+                            HttpStatusCode.MovedPermanently,
+                            headersOf(HttpHeaders.Location, "https://example.com/.well-known/webfinger?resource=acct:transports@example.com"),
+                        )
+                    }
                     if (request.url.host == "example.com" && request.url.encodedPath == "/.well-known/webfinger") {
-                        return@MockEngine if (request.url.parameters["resource"] == "acct:transports@example.com") {
+                        return@MockEngine if (request.url.parameters["resource"] in setOf("acct:transports@example.com", "acct:transports@redirected.example")) {
                             json("""{"subject":"acct:transports@example.com","links":[{"rel":"self","type":"application/activity+json","href":"https://piaille.fr/users/transports"}]}""")
                         } else {
                             json("{}", HttpStatusCode.NotFound)
@@ -65,7 +73,7 @@ class SelfServiceTest {
                     }
                     if (request.url.host != "piaille.fr") return@MockEngine json("{}", HttpStatusCode.NotFound)
                     when (request.url.encodedPath) {
-                        "/api/v2/instance" -> json(instance ?: """{"domain":"piaille.fr","version":"$version"}""")
+                        "/api/v2/instance" -> json(instance ?: """{"domain":"$domain","version":"$version"}""")
                         "/api/v1/apps" -> {
                             apps += form(request)
                             json("""{"id":"1","name":"Errance","client_id":"cid${apps.size}","client_secret":"csecret${apps.size}"}""")
@@ -285,25 +293,26 @@ class SelfServiceTest {
         }
 
     @Test
-    fun `the hosts, versions and addresses accepted`() {
-        val service = selfService()
-        assertEquals("piaille.fr", service.publicHost("@me@Piaille.fr"))
-        assertEquals("piaille.fr", service.publicHost("me@piaille.fr"))
-        assertEquals("xn--bcher-kva.example", service.publicHost("https://xn--bcher-kva.example/"))
-        assertNull(service.publicHost("1.2.3.4"))
+    fun `the hosts, versions and addresses accepted`() =
+        runBlocking {
+            val service = selfService()
+            assertEquals("piaille.fr", service.publicHost("@me@Piaille.fr"))
+            assertEquals("piaille.fr", service.publicHost("me@piaille.fr"))
+            assertEquals("xn--bcher-kva.example", service.publicHost("https://xn--bcher-kva.example/"))
+            assertNull(service.publicHost("1.2.3.4"))
 
-        assertTrue(SelfService.supported("4.4.0"))
-        assertTrue(SelfService.supported("4.5.0-beta.1"))
-        assertTrue(SelfService.supported("4.4.3+glitch"))
-        assertTrue(SelfService.supported("5.0.0"))
-        assertFalse(SelfService.supported("4.3.9"))
-        assertFalse(SelfService.supported("3.5.0"))
-        assertFalse(SelfService.supported(""))
+            assertTrue(SelfService.supported("4.4.0"))
+            assertTrue(SelfService.supported("4.5.0-beta.1"))
+            assertTrue(SelfService.supported("4.4.3+glitch"))
+            assertTrue(SelfService.supported("5.0.0"))
+            assertFalse(SelfService.supported("4.3.9"))
+            assertFalse(SelfService.supported("3.5.0"))
+            assertFalse(SelfService.supported(""))
 
-        listOf("203.0.113.7", "2001:db8::1", "8.8.8.8").forEach { assertTrue(SelfService.public(InetAddress.getByName(it)), it) }
-        listOf("127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "224.0.0.1", "255.255.255.255")
-            .forEach { assertFalse(SelfService.public(InetAddress.getByName(it)), it) }
-    }
+            listOf("203.0.113.7", "2001:db8::1", "8.8.8.8").forEach { assertTrue(SelfService.public(InetAddress.getByName(it)), it) }
+            listOf("127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.0.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "224.0.0.1", "255.255.255.255")
+                .forEach { assertFalse(SelfService.public(InetAddress.getByName(it)), it) }
+        }
 
     @Test
     fun `the values of the installation in memory expire and are taken once`() =
@@ -394,8 +403,14 @@ class SelfServiceTest {
     @Test
     fun `an account typed on a domain whose Mastodon runs on another is installed there, found by WebFinger`() =
         runBlocking {
+            server.domain = "example.com"
             val authorize = assertIs<SelfService.Outcome.Authorize>(selfService().start("@transports@example.com"))
             assertEquals("piaille.fr", Url(authorize.location).host)
+            // the account told by the domain of its accounts
+            val installed = assertIs<SelfService.Outcome.Installed>(selfService().install("@transports@example.com"))
+            assertEquals("@transports@example.com", installed.account)
+            // WebFinger redirected (the setup Mastodon documents), the host of the redirect checked, not followed
+            assertEquals("piaille.fr", Url(assertIs<SelfService.Outcome.Authorize>(selfService().start("@transports@redirected.example")).location).host)
             assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(selfService().start("@other@example.com")).refusal)
             assertEquals(SelfService.Refusal.SERVER, assertIs<SelfService.Outcome.Refused>(selfService().start("example.com")).refusal)
         }

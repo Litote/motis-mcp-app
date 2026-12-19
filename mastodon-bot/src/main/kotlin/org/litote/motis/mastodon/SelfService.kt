@@ -12,7 +12,13 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.utils.io.readBuffer
 import io.ktor.client.request.parameter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpHeaders
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
@@ -136,8 +142,9 @@ class SelfService(
         data class Refused(val refusal: Refusal, override val location: String) : Outcome
     }
 
+    /** A Mastodon server: its [domain], that of its accounts (`example.com` for `social.example.com`). */
     @Serializable
-    private class Instance(val version: String = "")
+    private class Instance(val domain: String = "", val version: String = "")
 
     @Serializable
     private class Application(
@@ -147,7 +154,7 @@ class SelfService(
 
     /** An authorisation under way, with the application it was asked for (whatever happens to that of the server meanwhile). */
     @Serializable
-    private class Pending(val server: String, val verifier: String, val app: Application)
+    private class Pending(val server: String, val verifier: String, val app: Application, val domain: String = server)
 
     @Serializable
     private class Finger(val links: List<FingerLink> = emptyList())
@@ -174,23 +181,24 @@ class SelfService(
     private fun secret(): String = ByteArray(32).also(random::nextBytes).let(Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)::encode)
 
     /** The JSON of [statement], read up to [MAX_BODY]: a server cannot fill the memory of the function. */
-    private suspend fun <T> read(statement: HttpStatement, serializer: KSerializer<T>): T =
-        statement.execute { response ->
-            check(response.status.isSuccess()) { "HTTP ${response.status.value} for ${response.call.request.url.encodedPath}" }
-            check((response.contentLength() ?: 0) <= MAX_BODY) { "Response too large" }
-            val bytes = response.bodyAsChannel().readBuffer(MAX_BODY + 1L).readByteArray()
-            check(bytes.size <= MAX_BODY) { "Response too large" }
-            json.decodeFromString(serializer, bytes.decodeToString())
-        }
+    private suspend fun <T> read(statement: HttpStatement, serializer: KSerializer<T>): T = statement.execute { parse(it, serializer) }
+
+    private suspend fun <T> parse(response: HttpResponse, serializer: KSerializer<T>): T {
+        check(response.status.isSuccess()) { "HTTP ${response.status.value} for ${response.call.request.url.encodedPath}" }
+        check((response.contentLength() ?: 0) <= MAX_BODY) { "Response too large" }
+        val bytes = response.bodyAsChannel().readBuffer(MAX_BODY + 1L).readByteArray()
+        check(bytes.size <= MAX_BODY) { "Response too large" }
+        return json.decodeFromString(serializer, bytes.decodeToString())
+    }
 
     /** Whether [statement] succeeds, its body not read. */
     private suspend fun succeeds(statement: HttpStatement): Boolean = statement.execute { it.status.isSuccess() }
 
     private suspend fun selfServiceCount(): Int = configs.all().count { it.id.startsWith(PREFIX) }
 
-    /** The version of the Mastodon server [server], null when it cannot be read. */
-    private suspend fun version(server: String): String? =
-        attempt { read(http.prepareGet("https://$server/api/v2/instance"), Instance.serializer()).version }
+    /** The Mastodon server [server], null when it cannot be read. */
+    private suspend fun instance(server: String): Instance? =
+        attempt { read(http.prepareGet("https://$server/api/v2/instance"), Instance.serializer()) }
             ?: null.also { logger.info { "Bot installation: $server not reached as a Mastodon server" } }
 
     /**
@@ -199,12 +207,31 @@ class SelfService(
      */
     private suspend fun webDomain(input: String, host: String): String? {
         val account = input.trim().lowercase().removePrefix("@").takeIf { '@' in it && '/' !in it && ':' !in it } ?: return null
-        val finger =
-            attempt {
-                read(http.prepareGet("https://$host/.well-known/webfinger") { parameter("resource", "acct:$account") }, Finger.serializer())
-            } ?: return null
+        val finger = finger(host, account) ?: return null
         val self = finger.links.firstOrNull { it.rel == "self" }?.href ?: return null
         return publicHost(self)?.takeIf { it != host }
+    }
+
+    /**
+     * The WebFinger of [account] on [host], or on the public host it redirects to ([hops] times at most: the redirect
+     * Mastodon documents for a domain whose server runs on another), null when it cannot be read.
+     */
+    private suspend fun finger(host: String, account: String, hops: Int = 1): Finger? {
+        val statement = http.prepareGet("https://$host/.well-known/webfinger") { parameter("resource", "acct:$account") }
+        val (location, finger) =
+            attempt {
+                statement.execute { response ->
+                    if (response.status.value in 300..399) {
+                        response.headers[HttpHeaders.Location].orEmpty() to null
+                    } else {
+                        null to parse(response, Finger.serializer())
+                    }
+                }
+            } ?: return null
+        if (location == null) return finger
+        // the host of the redirect checked as that typed, not followed by the client
+        if (hops == 0) return null
+        return finger(publicHost(location) ?: return null, account, hops - 1)
     }
 
     /** The first step: the authorisation page of [input], the server of the account as typed (`piaille.fr`, its URL). */
@@ -218,16 +245,16 @@ class SelfService(
         val host = publicHost(input) ?: return refused(Refusal.SERVER)
         // the most bots told at the end only: an account installed again does not add one
         var server = host
-        var version = version(host)
-        if (version == null) {
+        var instance = instance(host)
+        if (instance == null) {
             server = webDomain(input, host) ?: return refused(Refusal.SERVER)
-            version = version(server) ?: return refused(Refusal.SERVER)
+            instance = instance(server) ?: return refused(Refusal.SERVER)
         }
-        if (!supported(version)) return refused(Refusal.VERSION)
+        if (!supported(instance.version)) return refused(Refusal.VERSION)
         val app = application(server)
         val state = secret()
         val verifier = secret()
-        store.put("$STATE_KEY$state", json.encodeToString(Pending.serializer(), Pending(server, verifier, app)), STATE_TTL)
+        store.put("$STATE_KEY$state", json.encodeToString(Pending.serializer(), Pending(server, verifier, app, instance.domain.lowercase().ifBlank { server })), STATE_TTL)
         val challenge = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
         return Outcome.Authorize(
             URLBuilder("https://$server/oauth/authorize").apply {
@@ -245,8 +272,9 @@ class SelfService(
     }
 
     /**
-     * The OAuth application of [server] for [redirectUri], registered the first time, kept [APP_TTL] (in practice for
-     * good: the tokens are revoked with the application that issued them, kept in their configuration).
+     * The OAuth application of [server] for [redirectUri], registered the first time, kept [APP_TTL]: less than a day,
+     * Mastodon deleting after a day an application without token (an installation given up, or refused). A bot keeps the
+     * application of its token in its configuration, to revoke it.
      */
     private suspend fun application(server: String): Application {
         val key = "$APP_KEY$server#$redirectUri"
@@ -267,7 +295,7 @@ class SelfService(
     }
 
     /** An authorisation given: the [token] of [server] issued to [app], for the bot's pushes on `<pushBase><id>`. */
-    private class Grant(val server: String, val app: Application, val token: String, val pushBase: String) {
+    private class Grant(val server: String, val domain: String, val app: Application, val token: String, val pushBase: String) {
         /** Whether the pushes of [token] may have been subscribed. */
         @Volatile var subscribed: Boolean = false
 
@@ -285,10 +313,10 @@ class SelfService(
                 state?.let { store.take("$STATE_KEY$it") }?.let { json.decodeFromString(Pending.serializer(), it) }
                     ?: return@guarded refused(Refusal.EXPIRED)
             val authorization = code?.takeIf { error == null } ?: return@guarded refused(Refusal.DENIED)
-            val token =
-                withTimeoutOrNull(stepTimeout.toMillis()) { exchange(pending, authorization) }
-                    ?: return@guarded refused(Refusal.FAILED).also { logger.warn { "Bot failure: installation, token not exchanged in time" } }
-            val grant = Grant(pending.server, pending.app, token, pushBase)
+            // not bounded by the step: a token issued must be read to be revoked if need be (bounded by the call only, a
+            // token issued but not read in time left valid, unknown: the one known limit)
+            val token = exchange(pending, authorization)
+            val grant = Grant(pending.server, pending.domain, pending.app, token, pushBase)
             // from here, the token is revoked unless the bot is installed: none left valid and unknown
             val outcome =
                 try {
@@ -381,7 +409,7 @@ class SelfService(
         // the configuration written, the installation is done: nothing after stops it
         return withContext(NonCancellable) {
             writer.write(config)
-            val handle = "@${account.username}@$server"
+            val handle = "@${account.username}@${grant.domain}"
             val outcome = Outcome.Installed(handle, page("installed" to handle))
             grant.done = outcome
             attempt { installed(config) } ?: logger.warn { "Bot installation: bot $id not reloaded" }
@@ -460,18 +488,41 @@ class SelfService(
      * The host of the Mastodon server [input] (`piaille.fr`, `https://piaille.fr/@me`, `@me@piaille.fr`), lowercase, if it
      * is a domain name whose addresses are all public: null otherwise.
      */
-    internal fun publicHost(input: String): String? {
+    internal suspend fun publicHost(input: String): String? {
         val host =
             input.trim().lowercase()
                 .removePrefix("https://").removePrefix("http://")
                 .substringBefore('/')
                 .substringAfterLast('@')
         if (!HOST.matches(host)) return null
-        val addresses = runCatching { resolve(host) }.getOrNull()
+        val addresses = resolved(host)
         return host.takeIf { !addresses.isNullOrEmpty() && addresses.all(::public) }
     }
 
+    /**
+     * The addresses of [host], null when not resolved in [RESOLVE_TIMEOUT]: the resolution of the JVM, blocking, is not
+     * cut by the timeout of the step, but no longer holds it.
+     */
+    private suspend fun resolved(host: String): List<InetAddress>? {
+        val lookup = resolving.async { resolve(host) }
+        return try {
+            withTimeoutOrNull(RESOLVE_TIMEOUT.toMillis()) { lookup.await() }.also { if (it == null) lookup.cancel() }
+        } catch (e: CancellationException) {
+            lookup.cancel()
+            throw e
+        } catch (e: Exception) {
+            logger.debug { "Bot installation: $host not resolved (${e::class.simpleName})" }
+            null
+        }
+    }
+
     companion object {
+        /** Where the names are resolved, apart from the requests (their threads may outlive them). */
+        private val resolving: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** The longest time of the resolution of a name. */
+        val RESOLVE_TIMEOUT: Duration = Duration.ofSeconds(3)
+
         /** The prefix of the ids of the bots installed in self-service. */
         const val PREFIX: String = "s-"
 
@@ -491,7 +542,7 @@ class SelfService(
         val STATE_TTL: Duration = Duration.ofMinutes(10)
 
         /** How long the OAuth application of a server is kept before being registered again. */
-        val APP_TTL: Duration = Duration.ofDays(3650)
+        val APP_TTL: Duration = Duration.ofHours(12)
 
         /**
          * The longest time of each step of an installation: a slow server does not hold the function, shared with the

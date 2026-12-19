@@ -234,6 +234,11 @@ variable "mastodon_bot_self_service" {
   description = "Installation of the bot on their own Mastodon account by anyone, from the page /v/bot-install of the web app, without the operator (bot.tf, docs/MASTODON-BOT.md): needs a bot function (mastodon_bots) and the custom domain (domain_name). Off by default."
   type        = bool
   default     = false
+
+  validation {
+    condition     = !var.mastodon_bot_self_service || (length(var.mastodon_bots) > 0 && var.domain_name != "")
+    error_message = "The installation of bots in self-service needs a bot function (mastodon_bots, at least one bot of the operator) and the custom domain (domain_name): the redirect URI of the OAuth applications."
+  }
 }
 
 variable "mastodon_bot_self_service_max" {

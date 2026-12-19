@@ -152,11 +152,6 @@ resource "aws_lambda_function" "bot" {
   # MOTIS_APP_LOG_LEVEL may be set by hand, without deploy: kept by the deploys
   lifecycle {
     ignore_changes = [environment[0].variables["MOTIS_APP_LOG_LEVEL"]]
-
-    precondition {
-      condition     = !var.mastodon_bot_self_service || var.domain_name != ""
-      error_message = "The installation of bots in self-service (mastodon_bot_self_service) needs the custom domain (domain_name): the redirect URI of the OAuth applications."
-    }
   }
 
   depends_on = [aws_cloudwatch_log_group.bot, aws_iam_role_policy.bot, aws_iam_role_policy.bot_errors_write]

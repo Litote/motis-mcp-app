@@ -25,6 +25,13 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import okhttp3.Dns
+import okhttp3.Interceptor
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
+import java.io.IOException
 import java.net.InetAddress
 import java.net.UnknownHostException
 import org.litote.motis.mcp.render.Resvg
@@ -135,11 +142,22 @@ fun createBotLambda(): BotLambda {
     val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, view, stores), Resvg.load(), config)
     val responder = BotResponder(images::attachment, config.publicUrl, settings.zone)
     val configs = SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)
-    // the calls to the servers of the bots installed in self-service: public addresses only, at each connection
+    // the calls to the servers of the bots installed in self-service, chosen by whoever installs them: public addresses
+    // only, at each connection, bounded in time and size, the function shared by every bot
     val public by lazy {
         HttpClient(OkHttp) {
             followRedirects = false
-            engine { config { dns(PublicDns) } }
+            engine {
+                config {
+                    dns(PublicDns)
+                    addNetworkInterceptor(BoundedBodies(PUBLIC_MAX_BODY))
+                }
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 20_000
+                connectTimeoutMillis = 3_000
+                socketTimeoutMillis = 5_000
+            }
         }
     }
     val bots =
@@ -162,6 +180,7 @@ fun createBotLambda(): BotLambda {
                     install(HttpTimeout) {
                         requestTimeoutMillis = 5_000
                         connectTimeoutMillis = 3_000
+                        socketTimeoutMillis = 5_000
                     }
                 }
             logger.info { "Bot installation in self-service enabled, ${selfService.maxBots} bots at most" }
@@ -193,3 +212,30 @@ internal val PublicDns: Dns =
         if (!addresses.all(SelfService::public)) throw UnknownHostException("$hostname: not a public address")
         addresses
     }
+
+/** The largest response read from the server of a bot installed in self-service. */
+internal const val PUBLIC_MAX_BODY: Long = 1024 * 1024
+
+/** The bodies of the responses cut beyond [max] bytes: a server cannot fill the memory of the function. */
+internal class BoundedBodies(private val max: Long) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        val body = response.body
+        if (body.contentLength() > max) {
+            response.close()
+            throw IOException("Response of ${chain.request().url.host} too large")
+        }
+        val source =
+            object : ForwardingSource(body.source()) {
+                private var read: Long = 0
+
+                override fun read(sink: Buffer, byteCount: Long): Long {
+                    val count = super.read(sink, byteCount)
+                    if (count > 0) read += count
+                    if (read > max) throw IOException("Response too large")
+                    return count
+                }
+            }
+        return response.newBuilder().body(source.buffer().asResponseBody(body.contentType(), body.contentLength())).build()
+    }
+}

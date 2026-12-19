@@ -57,7 +57,15 @@ class BotInstall(
         if (event.header(BOT_ORIGIN_SECRET_HEADER)?.let { MessageDigest.isEqual(it.encodeToByteArray(), secret) } != true) {
             return FunctionUrlResponse(HttpStatusCode.Forbidden.value, mapOf("content-type" to "text/plain"), "Forbidden")
         }
-        return step(event)
+        return try {
+            step(event)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // a request malformed (its encoding): its outcome told, not a failure of the function
+            logger.warn { "Bot failure: installation, request not read (${e::class.simpleName})" }
+            redirect(service.refused(SelfService.Refusal.FAILED).location)
+        }
     }
 
     private suspend fun start(event: FunctionUrlEvent): FunctionUrlResponse {
