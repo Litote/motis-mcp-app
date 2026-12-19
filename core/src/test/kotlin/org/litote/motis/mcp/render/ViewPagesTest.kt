@@ -73,6 +73,13 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `the page installing the bot is served in the language of its URL, shared without the outcome of an installation`() {
+        val html = pages.page("bot-install", parameters("lang" to "fr", "error" to "denied"), "https://errance.litote.org").text
+        assertTrue("<title>Votre propre bot — Errance</title>" in html, html)
+        assertEquals("https://errance.litote.org/v/bot-install?lang=fr", meta(html, "og:url"))
+    }
+
+    @Test
     fun `the preview of a board at a local time is the one of now, and a page without argument has no query`() {
         val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00"), "https://example.org").text
         assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-05T13%3A05%3A00Z"), meta(html, "og:image"))

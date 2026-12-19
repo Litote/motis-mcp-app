@@ -7,8 +7,9 @@ import { applyLanguage, loadLanguage, showLanguage } from "../i18n";
 import { CrashBoundary } from "../CrashBoundary";
 import { reportRenderError, trackErrors } from "../errorReport";
 import { applyTheme, showTheme } from "../theme";
-import { BOT_HELP, EMBED_HELP, Viewer } from "./Viewer";
+import { BOT_HELP, BOT_INSTALL, EMBED_HELP, Viewer } from "./Viewer";
 import { BotHelp } from "./BotHelp";
+import { BotInstall } from "./BotInstall";
 import { EmbedHelp } from "./EmbedHelp";
 import { viewName } from "./views";
 import styles from "../styles.css?inline";
@@ -35,6 +36,7 @@ if (!(await showLanguage(params.get("lang") ?? undefined))) await loadLanguage()
 const HELP_PAGES = new Map<string | undefined, ComponentType>([
   [EMBED_HELP, EmbedHelp],
   [BOT_HELP, BotHelp],
+  [BOT_INSTALL, BotInstall],
 ]);
 const Page = HELP_PAGES.get(viewName(window.location)) ?? Viewer;
 // an error of the rendering: reported, and a message rather than a blank page

@@ -140,7 +140,7 @@ export function viewOfTool(toolName: string): string | undefined {
 
 /** The view of [location]: `/v/<view>`, or `?view=<view>` (viewer.html of the dev server). */
 export function viewName(location: { pathname: string; search: string }): string | undefined {
-  const match = /^\/v\/([a-z]+)\/?$/.exec(location.pathname);
+  const match = /^\/v\/([a-z]+(?:-[a-z]+)*)\/?$/.exec(location.pathname);
   return match?.[1] ?? new URLSearchParams(location.search).get("view") ?? undefined;
 }
 

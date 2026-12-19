@@ -234,6 +234,12 @@ Their answers are counted together, `MASTODON_BOT_SELF_SERVICE_REQUESTS_PER_HOUR
 is a shared service. Beyond, their mentions are ignored until the next hour. The sweep runs 8 bots at a time, the
 function 4 at a time (`reserved_concurrent_executions`).
 
+The page `/v/bot-install` (`web/src/viewer/BotInstall.tsx`) tells, in the 25 languages of the site, why a bot on one's
+own server (the mentions and the replies without the trip between two servers), the account to prepare (the labels of
+Mastodon quoted as its interface writes them in that language), what the instance receives, how to uninstall, the
+limits, and the outcome of an installation. Terraform opens it with the installation (`bot.selfService.maxBots` in
+`config.json`), and the page of the bot (`/v/bot`) then links to it; else it shows the page of the bot.
+
 ## In Docker
 
 The MCP server of the Docker image ([Self-hosting](SELF-HOSTING.md)) runs the bots too, in HTTP mode: their pushes on

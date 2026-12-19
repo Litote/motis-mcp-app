@@ -10,9 +10,10 @@ vi.mock("../i18n", async (importOriginal) => ({
   loadLanguage: mocks.loadLanguage,
 }));
 vi.mock("../theme", async (importOriginal) => ({ ...(await importOriginal<typeof import("../theme")>()), showTheme: mocks.showTheme }));
-vi.mock("./Viewer", () => ({ EMBED_HELP: "embed", BOT_HELP: "bot", Viewer: () => "viewer" }));
+vi.mock("./Viewer", () => ({ EMBED_HELP: "embed", BOT_HELP: "bot", BOT_INSTALL: "bot-install", Viewer: () => "viewer" }));
 vi.mock("./EmbedHelp", () => ({ EmbedHelp: () => "embed help" }));
 vi.mock("./BotHelp", () => ({ BotHelp: () => "bot help" }));
+vi.mock("./BotInstall", () => ({ BotInstall: () => "bot install" }));
 
 /** The page rendered, within the fallback of a rendering failing. */
 function page(): { type: () => string } {
@@ -67,5 +68,12 @@ describe("viewer entry", () => {
     await start("/v/bot?lang=fr");
 
     expect(page().type()).toBe("bot help");
+  });
+
+  it("shows the page installing the Mastodon bot on one's own account at /v/bot-install", async () => {
+    mocks.showLanguage.mockResolvedValue(true);
+    await start("/v/bot-install?error=denied");
+
+    expect(page().type()).toBe("bot install");
   });
 });

@@ -90,6 +90,8 @@ class ViewPages(
             "embed" to PageView("viewer.view.embed", { null }),
             // the page telling how to ask the Mastodon bot (web/src/viewer/BotHelp.tsx)
             "bot" to PageView("viewer.view.bot", { null }),
+            // the page of the installation of the bot on one's own account (web/src/viewer/BotInstall.tsx)
+            "bot-install" to PageView("viewer.view.botInstall", { null }),
         )
 
     /** The page of [view] for the URL [parameters], served at [origin] (e.g. `https://errance.litote.org`). */
@@ -101,7 +103,8 @@ class ViewPages(
         val messages = Messages.page(parameters["lang"])
         val subject = page.subject(parameters)?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SUBJECT)
         val heading = listOfNotNull(messages.t(page.titleKey), subject).joinToString(" · ")
-        val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme", "share", "form"))
+        // without the outcome of an installation of the bot (BotInstall.tsx): the page to share is the one of the form
+        val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme", "share", "form", "installed", "error"))
         val image =
             page.imageArguments?.takeIf { drawsImages && page.hasImage(parameters) }?.let { kept ->
                 val arguments = Parameters.build {
