@@ -41,7 +41,7 @@ describe("files for the search engines (vite.config.ts)", () => {
   it("lists the legal pages and the ones of the connector for Claude in the sitemap of an instance with legal pages", () => {
     expect(sitemapXml("https://errance.litote.org")).not.toContain("privacy.html");
     const sitemap = sitemapXml("https://errance.litote.org", true);
-    for (const path of ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/privacy.html", "/terms.html"]) {
+    for (const path of ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/bot/privacy.html", "/bot/terms.html", "/privacy.html", "/terms.html"]) {
       expect(sitemap).toContain(`<loc>https://errance.litote.org${path}</loc>`);
     }
   });

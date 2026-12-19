@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy policy of the Errance Mastodon bot – Errance</title>
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="/">Errance</a>
+        <a href="#en">English</a>
+        <a href="#fr">Français</a>
+        <a href="/bot/terms.html">Terms of use / Conditions d'utilisation</a>
+        <a href="/privacy.html">Web chat / Chat web</a>
+        <a href="/apps/privacy.html">ChatGPT, Claude… app</a>
+      </nav>
+
+      <section id="en" lang="en">
+        <h1>Privacy policy of the Errance Mastodon bot</h1>
+        <p class="updated">Last updated: 20 December 2026</p>
+
+        <p>
+          This policy covers the <a href="/v/bot?lang=en">Mastodon bot</a> of Errance: the account of the site
+          (errance@mastodon.social) that you mention to ask for a journey or departures, and the bot installed on your
+          own account. The web chat of <code>https://errance.litote.org/</code> and the app for AI assistants have
+          <a href="/privacy.html">their own</a> <a href="/apps/privacy.html">policies</a>.
+        </p>
+
+        <h2>In short</h2>
+        <ul>
+          <li>No Errance account, no cookies, no analytics, no advertising. No data is sold.</li>
+          <li>The bot reads the post that mentions it to answer it. It does not store its text.</li>
+          <li>
+            The bot keeps your Mastodon address only to limit your requests (two hours at most), and for a year if you ask
+            for replies with images.
+          </li>
+          <li>
+            If you install it on your account, its access token is kept encrypted while it is installed. You delete it by
+            revoking its access.
+          </li>
+        </ul>
+
+        <h2 id="mention">When you mention the bot</h2>
+        <p>
+          When you mention the bot on Mastodon, the server of the bot sends it the notification of your post. The bot
+          reads its text and looks up what you asked (places, times, lines) in the open data of public transport. Its
+          replies are posted on the server of the bot, with the visibility of your post, under the policy of that
+          server. The bot errance@mastodon.social deletes its replies after <strong>a week</strong>.
+        </p>
+        <ul>
+          <li>
+            <strong>Rate limit</strong>: the bot counts the requests of each account (its Mastodon address) per hour,
+            in a database, to refuse them beyond a limit. The count is deleted after <strong>two hours</strong> at most.
+          </li>
+          <li>
+            <strong>Replies with images</strong>: if you ask for them (<code>/image</code>), the bot keeps your Mastodon
+            address with this choice for <strong>one year</strong>. <code>/text</code> deletes it.
+          </li>
+          <li>
+            <strong>Mentions answered</strong>: the identifier of each notification answered is kept for 7 days, so that
+            it is answered only once. It is not linked to your account.
+          </li>
+          <li>
+            <strong>Logs</strong>: the text of your post is not stored. The logs keep, for <strong>14 days</strong>, the
+            identifiers of the notification and of the reply, and the error message of a request left unanswered (it may
+            contain the places asked). Your Mastodon address is never in them.
+          </li>
+        </ul>
+
+        <h2 id="install">When you install the bot on your account</h2>
+        <ul>
+          <li>
+            <strong>During the installation</strong>: the name of the server you type is not stored. To limit the number
+            of installations, your IP address (for an IPv6 address, only its /64 network) is counted per hour, then
+            deleted after <strong>two hours</strong> at most. The authorization under way (the server and a single-use
+            key) is kept <strong>10 minutes</strong> at most. The application registered on your server is kept
+            <strong>12 hours</strong> at most; it is shared by all the accounts of that server.
+          </li>
+          <li>
+            <strong>While the bot is installed</strong>, the service keeps its configuration, encrypted: the access token
+            of the account, the keys of its subscription to notifications, its server and the identifier of the account.
+            The token allows only what the bot needs: reading the notifications of the account, posting its replies with
+            their images, and being told of its mentions.
+          </li>
+          <li>
+            <strong>Follow-up of the bot</strong>: the service keeps, without the address of the account, the date of its
+            last reply (<strong>six months</strong> at most) and its state (paused, warned). Once an hour, it checks with
+            your server that the token is still valid and that the account is still marked as automated.
+          </li>
+          <li>
+            <strong>Messages to the account</strong>: when the bot pauses, and a month before its removal, it posts on its
+            own account a message seen by it alone.
+          </li>
+          <li>
+            <strong>Removal</strong>: its configuration is deleted and its token revoked within the hour if you revoke its
+            access in the “Authorized apps” of your server, after <strong>six months</strong> without any reply to a
+            mention, or when the publisher removes it.
+          </li>
+          <li>
+            <strong>Replies and people mentioning it</strong>: the replies are posted under your account, on your server,
+            under its policy; their automatic deletion depends on the settings of your account. The people who mention
+            your bot are processed as described in the previous section.
+          </li>
+        </ul>
+
+        <h2>Legal basis</h2>
+        <p>
+          Answering the mentions and securing the service fall under the legitimate interest of the publisher (article
+          6.1.f of the GDPR). Keeping your choice of replies with images, and the token of a bot installed on your
+          account, is necessary for the service you ask for (article 6.1.b of the GDPR).
+        </p>
+
+        <h2>Recipients and transfers</h2>
+        <p>
+          No data is sold or shared for advertising. The service is hosted in the European Union (AWS, Paris region).
+          Your posts and the replies of the bot are also processed by the Mastodon servers involved (yours, the one of
+          the bot), under their own policies.
+        </p>
+
+        <h2>Your rights</h2>
+        <p>
+          You have the rights of access, rectification, erasure, restriction, objection and portability over your data.
+          Write to the contact address of the <a href="/bot/terms.html#en">legal notice</a> for any request; you can
+          also lodge a complaint with the French data protection authority, the <a href="https://www.cnil.fr/">CNIL</a>.
+          Two direct means exist: <code>/text</code> deletes your choice of replies with images, and revoking the access
+          of the bot deletes its configuration.
+        </p>
+
+        <h2>Changes</h2>
+        <p>
+          This policy may change with the service; the date at the top of the page is the date of its last update. The
+          French version below prevails in case of discrepancy.
+        </p>
+      </section>
+
+      <section id="fr" lang="fr">
+        <h1>Politique de confidentialité du bot Mastodon d'Errance</h1>
+        <p class="updated">Dernière mise à jour : 20 décembre 2026</p>
+
+        <p>
+          Cette politique concerne le <a href="/v/bot?lang=fr">bot Mastodon</a> d'Errance : le compte du site
+          (errance@mastodon.social) que vous mentionnez pour demander un trajet ou des départs, et le bot installé sur
+          votre propre compte. Le chat web de <code>https://errance.litote.org/</code> et l'app pour les assistants
+          d'IA ont <a href="/privacy.html#fr">leurs propres</a> <a href="/apps/privacy.html#fr">politiques</a>.
+        </p>
+
+        <h2>En bref</h2>
+        <ul>
+          <li>Pas de compte Errance, pas de cookies, pas de statistiques, pas de publicité. Aucune donnée n'est vendue.</li>
+          <li>Le bot lit le message qui le mentionne pour y répondre. Il n'en conserve pas le texte.</li>
+          <li>
+            Le bot garde votre adresse Mastodon seulement le temps de limiter vos demandes (deux heures au plus), et
+            pendant un an si vous demandez des réponses avec image.
+          </li>
+          <li>
+            Si vous l'installez sur votre compte, son jeton d'accès est gardé chiffré tant qu'il est installé. Vous
+            l'effacez en révoquant son accès.
+          </li>
+        </ul>
+
+        <h2 id="mention-fr">Quand vous mentionnez le bot</h2>
+        <p>
+          Quand vous mentionnez le bot sur Mastodon, le serveur du bot lui envoie la notification de votre message. Le
+          bot en lit le texte et cherche ce que vous avez demandé (lieux, heures, lignes) dans les données ouvertes des
+          transports. Ses réponses sont publiées sur le serveur du bot, avec la visibilité de votre message, selon la
+          politique de ce serveur. Le bot errance@mastodon.social supprime ses réponses au bout d'<strong>une
+          semaine</strong>.
+        </p>
+        <ul>
+          <li>
+            <strong>Limitation</strong> : le bot compte les demandes de chaque compte (son adresse Mastodon) par heure,
+            dans une base de données, pour les refuser au-delà d'une limite. Ce compte est supprimé au plus tard après
+            <strong>deux heures</strong>.
+          </li>
+          <li>
+            <strong>Réponses avec image</strong> : si vous les demandez (<code>/image</code>), le bot garde votre adresse
+            Mastodon avec ce choix pendant <strong>un an</strong>. <code>/texte</code> la supprime.
+          </li>
+          <li>
+            <strong>Mentions traitées</strong> : l'identifiant de chaque notification traitée est gardé 7 jours, pour
+            n'y répondre qu'une fois. Il n'est pas relié à votre compte.
+          </li>
+          <li>
+            <strong>Journaux</strong> : le texte de votre message n'est pas conservé. Les journaux gardent pendant
+            <strong>14 jours</strong> les identifiants de la notification et de la réponse, et le message d'erreur d'une
+            demande restée sans réponse (il peut contenir les lieux demandés). Votre adresse Mastodon n'y figure jamais.
+          </li>
+        </ul>
+
+        <h2 id="install-fr">Quand vous installez le bot sur votre compte</h2>
+        <ul>
+          <li>
+            <strong>Pendant l'installation</strong> : le nom du serveur saisi n'est pas conservé. Pour limiter le nombre
+            d'installations, votre adresse IP (pour une adresse IPv6, seulement son réseau /64) est comptée par heure,
+            puis supprimée au plus tard après <strong>deux heures</strong>. L'autorisation en cours (le serveur et une
+            clé à usage unique) est gardée <strong>10 minutes</strong> au plus. L'application enregistrée sur votre
+            serveur est gardée <strong>12 heures</strong> au plus ; elle est commune à tous les comptes de ce serveur.
+          </li>
+          <li>
+            <strong>Tant que le bot est installé</strong>, le service conserve sa configuration, chiffrée : le jeton
+            d'accès au compte, les clés de son abonnement aux notifications, son serveur et l'identifiant du compte. Le
+            jeton ne permet que ce dont le bot a besoin : lire les notifications du compte, publier ses réponses avec
+            leurs images, et être averti de ses mentions.
+          </li>
+          <li>
+            <strong>Suivi du bot</strong> : le service garde, sans l'adresse du compte, la date de sa dernière réponse
+            (<strong>six mois</strong> au plus) et son état (en pause, averti). Une fois par heure, il vérifie auprès de
+            votre serveur que le jeton est toujours valide et que le compte est toujours marqué comme automatisé.
+          </li>
+          <li>
+            <strong>Messages au compte</strong> : quand le bot se met en pause, et un mois avant son retrait, il publie
+            sur son propre compte un message visible de lui seul.
+          </li>
+          <li>
+            <strong>Retrait</strong> : sa configuration est supprimée et son jeton révoqué dans l'heure si vous révoquez
+            l'accès dans les « Applications autorisées » de votre serveur, après <strong>six mois</strong> sans aucune
+            réponse à une mention, ou quand l'éditeur le retire.
+          </li>
+          <li>
+            <strong>Réponses et personnes qui le mentionnent</strong> : les réponses sont publiées sous votre compte, sur
+            votre serveur, selon sa politique ; leur suppression automatique dépend des réglages de votre compte. Les
+            personnes qui mentionnent votre bot sont traitées comme décrit à la section précédente.
+          </li>
+        </ul>
+
+        <h2>Base légale</h2>
+        <p>
+          Répondre aux mentions et assurer la sécurité du service relèvent de l'intérêt légitime de l'éditeur (article
+          6.1.f du RGPD). Garder votre choix de réponses avec image, et le jeton d'un bot installé sur votre compte, est
+          nécessaire au service que vous demandez (article 6.1.b du RGPD).
+        </p>
+
+        <h2>Destinataires et transferts</h2>
+        <p>
+          Aucune donnée n'est vendue ni partagée à des fins publicitaires. Le service est hébergé dans l'Union
+          européenne (AWS, région de Paris). Vos messages et les réponses du bot sont aussi traités par les serveurs
+          Mastodon concernés (le vôtre, celui du bot), selon leurs propres politiques.
+        </p>
+
+        <h2>Vos droits</h2>
+        <p>
+          Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de
+          portabilité sur vos données. Écrivez à l'adresse de contact des <a href="/bot/terms.html#fr">mentions
+          légales</a> pour toute demande ; vous pouvez aussi adresser une réclamation à la
+          <a href="https://www.cnil.fr/">CNIL</a>. Deux moyens directs existent : <code>/texte</code> efface votre choix
+          de réponses avec image, et révoquer l'accès du bot efface sa configuration.
+        </p>
+
+        <h2>Modifications</h2>
+        <p>
+          Cette politique peut évoluer avec le service ; la date en haut de la page est celle de sa dernière mise à jour.
+          La version française prévaut en cas de divergence.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

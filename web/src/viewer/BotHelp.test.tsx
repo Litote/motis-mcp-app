@@ -44,7 +44,7 @@ describe("BotHelp", () => {
     );
     expect(screen.getByText("30 réponses par heure", { exact: false })).toBeDefined();
     expect(screen.getByText("Ses réponses sont supprimées au bout de 7 jours.", { exact: false })).toBeDefined();
-    expect(screen.getByRole("link", { name: "politique de confidentialité" }).getAttribute("href")).toBe("/privacy.html#bot-fr");
+    expect(screen.getByRole("link", { name: "politique de confidentialité" }).getAttribute("href")).toBe("/bot/privacy.html#fr");
     await waitFor(() => expect(document.title).toBe("Bot Mastodon — Errance"));
   });
 
