@@ -94,9 +94,9 @@ export function BotInstall() {
       <main>
         <h1>{t("botInstall.title", { site })}</h1>
         {result.installed !== undefined && (
-          <p className="bot-install-outcome" role="status">
+          <output className="bot-install-outcome">
             {rich("botInstall.installed", { handle: <bdi>{result.installed}</bdi>, help })}
-          </p>
+          </output>
         )}
         {result.error !== undefined && (
           <p className="bot-install-outcome bot-install-error" role="alert">
