@@ -79,6 +79,15 @@ class MastodonBotTest {
         }
 
     @Test
+    fun `only the text after the mention of the bot is read`() =
+        runBlocking {
+            val mastodon =
+                MockMastodon(mutableMapOf("1" to MockMastodon.mention("1", "prochains départs Gare de Lyon", before = "En train d'arriver à Austerlitz ")))
+            assertEquals(Outcome.Replied("reply1"), bot(mastodon).handleNotification("1"))
+            assertEquals(listOf("departures Gare de Lyon"), rendered)
+        }
+
+    @Test
     fun `a direct message is answered directly, a result without image with its text`() =
         runBlocking {
             val mastodon = MockMastodon(mutableMapOf("2" to MockMastodon.mention("2", "Lille → Paris", visibility = "direct")))

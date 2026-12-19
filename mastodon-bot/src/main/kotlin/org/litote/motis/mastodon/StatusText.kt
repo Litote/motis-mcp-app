@@ -4,6 +4,10 @@ package org.litote.motis.mastodon
  * The text of a status as its author wrote it, from its HTML (`Status.content`): its lines (the line breaks and the
  * paragraphs, each line trimmed, without the empty ones), the entities decoded; without the mentions (`@bot`, `@bot@example.social`), the links, nor the `#` of the
  * hashtags (their word is kept: `#Lyon` → `Lyon`).
+ *
+ * With the [BotAccount] of the bot, only the text after its mention is read (`En train d'arriver @errance départs Gare
+ * de Lyon` → `départs Gare de Lyon`): after its last mention followed by a text, else the whole status (the mention at
+ * the end: `départs Gare de Lyon @errance`).
  */
 object StatusText {
     private val BREAKS: Regex = Regex("""<br\s*/?>|</p>\s*<p[^>]*>""", RegexOption.IGNORE_CASE)
@@ -16,6 +20,29 @@ object StatusText {
     private val NEW_LINES: Regex = Regex("""\r?\n""")
 
     private val NAMED: Map<String, String> = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ")
+
+    /** The account of the bot, to find its mentions in a status: its [url] (the link of a mention), its [username]. */
+    data class BotAccount(val url: String?, val username: String)
+
+    private val ANCHORS: Regex = Regex("""<a\s[^>]*>.*?</a>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val HREF: Regex = Regex("""\shref\s*=\s*"([^"]*)"""", RegexOption.IGNORE_CASE)
+
+    fun of(html: String, bot: BotAccount?): String {
+        if (bot == null) return of(html)
+        return ANCHORS.findAll(html)
+            .filter { isMentionOf(it.value, bot) }
+            .map { of(html.substring(it.range.last + 1)) }
+            .lastOrNull { it.isNotEmpty() }
+            ?: of(html)
+    }
+
+    /** Whether [anchor] links to [bot]: by its URL, else by its text (`@errance`, `@errance@example.social`). */
+    private fun isMentionOf(anchor: String, bot: BotAccount): Boolean {
+        val href = HREF.find(anchor)?.groupValues?.get(1)?.let(::decodeEntities)
+        if (bot.url != null && href == bot.url) return true
+        val text = decodeEntities(anchor.replace(TAGS, "")).trim()
+        return text.equals("@${bot.username}", ignoreCase = true) || text.startsWith("@${bot.username}@", ignoreCase = true)
+    }
 
     fun of(html: String): String {
         // the new lines of the source are spaces in HTML: only its breaks are lines
