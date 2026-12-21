@@ -22,8 +22,8 @@
     },
     "departures": {
       "ok": true,
-      "seconds": 26.7,
-      "date": "2026-12-03"
+      "seconds": 91.9,
+      "date": "2026-12-21"
     },
     "english": {
       "ok": true,
@@ -32,8 +32,8 @@
     },
     "explore_area": {
       "ok": true,
-      "seconds": 141.7,
-      "date": "2026-12-03"
+      "seconds": 516.9,
+      "date": "2026-12-21"
     },
     "fastest_of_day": {
       "ok": false,
@@ -47,13 +47,13 @@
     },
     "plan_journey": {
       "ok": true,
-      "seconds": 36.5,
-      "date": "2026-12-03"
+      "seconds": 58.4,
+      "date": "2026-12-21"
     },
     "reachability": {
       "ok": true,
-      "seconds": 52.8,
-      "date": "2026-12-03"
+      "seconds": 218.4,
+      "date": "2026-12-21"
     },
     "rentals": {
       "ok": false,
@@ -526,8 +526,8 @@
     },
     "fastest_of_day": {
       "ok": true,
-      "seconds": 31.8,
-      "date": "2026-12-06"
+      "seconds": 63,
+      "date": "2026-12-21"
     },
     "local_time": {
       "ok": true,
