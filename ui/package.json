@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@mapbox/polyline": "1.2.1",
-    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/ext-apps": "2.1.0",
     "@protomaps/basemaps": "5.7.2",
     "leaflet": "1.9.4",
     "modern-screenshot": "4.7.0",

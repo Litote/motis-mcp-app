@@ -16,7 +16,7 @@
     "@assistant-ui/react": "0.15.40",
     "@assistant-ui/react-markdown": "0.14.26",
     "@modelcontextprotocol/client": "2.4.0",
-    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/ext-apps": "2.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remark-gfm": "4.0.1",
