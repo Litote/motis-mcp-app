@@ -40,7 +40,7 @@ RUN ~/.cargo/bin/cargo build --release --offline --locked -p resvg-capi --no-def
     && strip target/release/libresvg.so
 
 # ─── Server ───────────────────────────────────────────────────────────────────
-FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS server
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS server
 WORKDIR /build
 COPY gradlew settings.gradle.kts build.gradle.kts gradle.properties ./
 COPY gradle gradle
@@ -80,7 +80,7 @@ RUN chmod -R a+rX docker/build/install/motis-mcp-app
 # ─── Java runtime (jlink) ─────────────────────────────────────────────────────
 # Only the modules of the JDK used by the server (jdeps): a runtime of ~70 MB instead of the full JRE. Temurin ships no
 # jmods, jlink links the runtime it runs on: this stage runs on the target platform.
-FROM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS jre
+FROM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS jre
 # jdk.localedata: the dates of the images in their languages (render/Messages.kt), English only otherwise
 RUN jlink --add-modules java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,jdk.unsupported,jdk.localedata \
     --include-locales=cs,da,de,el,en,es,fi,fr,hu,it,nb,nl,pl,pt,pt-PT,ro,ru,sv,tr,uk \
