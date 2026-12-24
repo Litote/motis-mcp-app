@@ -7,8 +7,8 @@
     },
     "ambiguous": {
       "ok": true,
-      "seconds": 47.7,
-      "date": "2026-12-05"
+      "seconds": 115.9,
+      "date": "2026-12-24"
     },
     "arrive_by": {
       "ok": true,
@@ -27,8 +27,8 @@
     },
     "english": {
       "ok": true,
-      "seconds": 43.7,
-      "date": "2026-12-05"
+      "seconds": 108,
+      "date": "2026-12-24"
     },
     "explore_area": {
       "ok": true,
@@ -77,13 +77,13 @@
     },
     "station board": {
       "ok": true,
-      "seconds": 23.3,
-      "date": "2026-12-05"
+      "seconds": 70.8,
+      "date": "2026-12-24"
     },
     "station line": {
       "ok": true,
-      "seconds": 151.4,
-      "date": "2026-12-05"
+      "seconds": 219.8,
+      "date": "2026-12-24"
     },
     "tram_only": {
       "ok": true,
@@ -92,8 +92,8 @@
     },
     "trip_details": {
       "ok": false,
-      "seconds": 381.6,
-      "date": "2026-12-04"
+      "seconds": 286.3,
+      "date": "2026-12-24"
     },
     "wheelchair": {
       "ok": true,
