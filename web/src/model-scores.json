@@ -511,8 +511,8 @@
     },
     "departures": {
       "ok": true,
-      "seconds": 11.2,
-      "date": "2026-12-10"
+      "seconds": 11.6,
+      "date": "2026-12-25"
     },
     "english": {
       "ok": true,
@@ -521,8 +521,8 @@
     },
     "explore_area": {
       "ok": true,
-      "seconds": 21.8,
-      "date": "2026-12-10"
+      "seconds": 26.7,
+      "date": "2026-12-25"
     },
     "fastest_of_day": {
       "ok": true,
@@ -541,8 +541,8 @@
     },
     "reachability": {
       "ok": true,
-      "seconds": 10.9,
-      "date": "2026-12-10"
+      "seconds": 32.7,
+      "date": "2026-12-25"
     },
     "rentals": {
       "ok": true,
@@ -551,8 +551,8 @@
     },
     "route_details": {
       "ok": true,
-      "seconds": 10.3,
-      "date": "2026-12-10"
+      "seconds": 17.4,
+      "date": "2026-12-25"
     },
     "search_places": {
       "ok": true,
