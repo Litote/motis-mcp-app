@@ -2,83 +2,88 @@
   "~recursive/flint-latest:free": {
     "alerts": {
       "ok": true,
-      "seconds": 57.3,
-      "date": "2026-12-05"
+      "seconds": 25.1,
+      "date": "2026-12-23"
     },
     "ambiguous": {
       "ok": true,
-      "seconds": 47.7,
-      "date": "2026-12-05"
+      "seconds": 115.9,
+      "date": "2026-12-24"
     },
     "arrive_by": {
       "ok": true,
-      "seconds": 109.8,
-      "date": "2026-12-04"
+      "seconds": 105.7,
+      "date": "2026-12-22"
     },
     "data_sources": {
       "ok": true,
-      "seconds": 45.2,
-      "date": "2026-12-04"
+      "seconds": 30.5,
+      "date": "2026-12-22"
     },
     "departures": {
       "ok": true,
-      "seconds": 26.7,
-      "date": "2026-12-03"
+      "seconds": 91.9,
+      "date": "2026-12-21"
     },
     "english": {
       "ok": true,
-      "seconds": 43.7,
-      "date": "2026-12-05"
+      "seconds": 108,
+      "date": "2026-12-24"
     },
     "explore_area": {
       "ok": true,
-      "seconds": 141.7,
-      "date": "2026-12-03"
+      "seconds": 516.9,
+      "date": "2026-12-21"
+    },
+    "fastest_of_day": {
+      "ok": false,
+      "seconds": 210.1,
+      "date": "2026-12-10"
     },
     "local_time": {
       "ok": true,
-      "seconds": 71.6,
-      "date": "2026-12-04"
+      "seconds": 181.4,
+      "date": "2026-12-22"
     },
     "plan_journey": {
       "ok": true,
-      "seconds": 36.5,
-      "date": "2026-12-03"
+      "seconds": 58.4,
+      "date": "2026-12-21"
     },
     "reachability": {
       "ok": true,
-      "seconds": 52.8,
-      "date": "2026-12-03"
+      "seconds": 218.4,
+      "date": "2026-12-21"
     },
     "rentals": {
       "ok": false,
-      "seconds": 41.9,
-      "date": "2026-12-04"
+      "seconds": 47.7,
+      "date": "2026-12-22"
     },
     "route_details": {
       "ok": false,
-      "seconds": 103,
-      "date": "2026-12-03"
+      "seconds": 438.7,
+      "date": "2026-12-22"
     },
     "search_places": {
       "ok": true,
-      "seconds": 59.4,
-      "date": "2026-12-04"
+      "seconds": 47.3,
+      "date": "2026-12-23"
     },
     "server_info": {
       "ok": true,
-      "seconds": 12.8,
-      "date": "2026-12-04"
+      "seconds": 18.9,
+      "date": "2026-12-23"
     },
     "station board": {
       "ok": true,
-      "seconds": 23.3,
-      "date": "2026-12-05"
+      "seconds": 70.8,
+      "date": "2026-12-24"
     },
     "station line": {
       "ok": true,
-      "seconds": 151.4,
-      "date": "2026-12-05"
+      "seconds": 219.8,
+      "date": "2026-12-24"
     },
     "tram_only": {
       "ok": true,
@@ -87,13 +92,30 @@
     },
     "trip_details": {
       "ok": false,
-      "seconds": 381.6,
-      "date": "2026-12-04"
+      "seconds": 286.3,
+      "date": "2026-12-24"
     },
     "wheelchair": {
       "ok": true,
-      "seconds": 75.9,
-      "date": "2026-12-04"
+      "seconds": 44.3,
+      "date": "2026-12-23"
+    }
+  },
+  "~z-ai/glm-latest:free": {
+    "departures": {
+      "ok": true,
+      "seconds": 12.2,
+      "date": "2026-12-17"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 9.8,
+      "date": "2026-12-20"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 9.5,
+      "date": "2026-12-20"
     }
   },
   "baidu/ernie-5.5-flash-preview:free": {
@@ -250,41 +272,143 @@
       "date": "2026-11-29"
     }
   },
-  "nvidia/nemotron-3-ultra-550b-a55b:free": {
+  "meta/muse-ember-1.1:free": {
     "alerts": {
       "ok": true,
-      "seconds": 15.2,
-      "date": "2026-11-28"
+      "seconds": 4.3,
+      "date": "2026-12-09"
     },
     "ambiguous": {
       "ok": true,
-      "seconds": 8.4,
-      "date": "2026-11-24"
+      "seconds": 5.5,
+      "date": "2026-12-09"
     },
     "arrive_by": {
       "ok": true,
-      "seconds": 39.3,
-      "date": "2026-11-28"
+      "seconds": 5.1,
+      "date": "2026-12-09"
     },
     "data_sources": {
       "ok": true,
-      "seconds": 28.2,
-      "date": "2026-11-30"
+      "seconds": 8.1,
+      "date": "2026-12-09"
     },
     "departures": {
       "ok": true,
-      "seconds": 31.4,
-      "date": "2026-11-27"
+      "seconds": 4.8,
+      "date": "2026-12-08"
     },
     "english": {
-      "ok": false,
-      "seconds": 34.2,
-      "date": "2026-11-28"
+      "ok": true,
+      "seconds": 5.9,
+      "date": "2026-12-10"
     },
     "explore_area": {
       "ok": true,
-      "seconds": 33.7,
-      "date": "2026-11-27"
+      "seconds": 13.9,
+      "date": "2026-12-08"
+    },
+    "fastest_of_day": {
+      "ok": false,
+      "seconds": 15.3,
+      "date": "2026-12-09"
+    },
+    "local_time": {
+      "ok": true,
+      "seconds": 5.5,
+      "date": "2026-12-09"
+    },
+    "plan_journey": {
+      "ok": true,
+      "seconds": 5.5,
+      "date": "2026-12-08"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 4,
+      "date": "2026-12-08"
+    },
+    "rentals": {
+      "ok": true,
+      "seconds": 4.2,
+      "date": "2026-12-08"
+    },
+    "route_details": {
+      "ok": true,
+      "seconds": 7.5,
+      "date": "2026-12-08"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 5.9,
+      "date": "2026-12-08"
+    },
+    "server_info": {
+      "ok": true,
+      "seconds": 3.6,
+      "date": "2026-12-09"
+    },
+    "station board": {
+      "ok": true,
+      "seconds": 4.9,
+      "date": "2026-12-09"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 4.2,
+      "date": "2026-12-09"
+    },
+    "tram_only": {
+      "ok": true,
+      "seconds": 4.4,
+      "date": "2026-12-09"
+    },
+    "trip_details": {
+      "ok": true,
+      "seconds": 4.6,
+      "date": "2026-12-08"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 5.9,
+      "date": "2026-12-09"
+    }
+  },
+  "nvidia/nemotron-3-ultra-550b-a55b:free": {
+    "alerts": {
+      "ok": true,
+      "seconds": 18.7,
+      "date": "2026-12-16"
+    },
+    "ambiguous": {
+      "ok": true,
+      "seconds": 6.6,
+      "date": "2026-12-10"
+    },
+    "arrive_by": {
+      "ok": true,
+      "seconds": 24.1,
+      "date": "2026-12-16"
+    },
+    "data_sources": {
+      "ok": false,
+      "seconds": 21.8,
+      "date": "2026-12-16"
+    },
+    "departures": {
+      "ok": false,
+      "seconds": 27.2,
+      "date": "2026-12-14"
+    },
+    "english": {
+      "ok": true,
+      "seconds": 19.5,
+      "date": "2026-12-16"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 39.1,
+      "date": "2026-12-16"
     },
     "fastest_of_day": {
       "ok": true,
@@ -293,63 +417,63 @@
     },
     "local_time": {
       "ok": true,
-      "seconds": 16.6,
-      "date": "2026-11-24"
+      "seconds": 22.2,
+      "date": "2026-12-10"
     },
     "plan_journey": {
       "ok": false,
-      "seconds": 41.9,
-      "date": "2026-11-24"
+      "seconds": 46.6,
+      "date": "2026-12-10"
     },
     "reachability": {
       "ok": true,
-      "seconds": 31.4,
-      "date": "2026-11-28"
+      "seconds": 10.7,
+      "date": "2026-12-16"
     },
     "rentals": {
       "ok": true,
-      "seconds": 21,
-      "date": "2026-11-28"
+      "seconds": 11.7,
+      "date": "2026-12-16"
     },
     "route_details": {
       "ok": true,
-      "seconds": 20.5,
-      "date": "2026-11-27"
+      "seconds": 17.3,
+      "date": "2026-12-16"
     },
     "search_places": {
-      "ok": true,
-      "seconds": 12.4,
-      "date": "2026-11-28"
+      "ok": false,
+      "seconds": 15.7,
+      "date": "2026-12-16"
     },
     "server_info": {
       "ok": true,
       "seconds": 5.3,
-      "date": "2026-11-28"
+      "date": "2026-12-16"
     },
     "station board": {
-      "ok": true,
-      "seconds": 26.8,
-      "date": "2026-11-30"
+      "ok": false,
+      "seconds": 15.1,
+      "date": "2026-12-16"
     },
     "station line": {
       "ok": true,
-      "seconds": 11.1,
-      "date": "2026-12-03"
+      "seconds": 21.4,
+      "date": "2026-12-18"
     },
     "tram_only": {
       "ok": true,
-      "seconds": 10.1,
-      "date": "2026-11-28"
+      "seconds": 7.2,
+      "date": "2026-12-16"
     },
     "trip_details": {
       "ok": true,
-      "seconds": 35.3,
-      "date": "2026-11-28"
+      "seconds": 18,
+      "date": "2026-12-16"
     },
     "wheelchair": {
       "ok": true,
-      "seconds": 51.4,
-      "date": "2026-11-28"
+      "seconds": 19.1,
+      "date": "2026-12-16"
     }
   },
   "nvidia/nemotron-3.5-lightning:free": {
@@ -366,107 +490,236 @@
   },
   "nvidia/nemotron-3.5-super-vl:free": {
     "alerts": {
-      "ok": true,
-      "seconds": 5,
-      "date": "2026-11-27"
+      "ok": false,
+      "seconds": 7.3,
+      "date": "2026-12-14"
     },
     "ambiguous": {
       "ok": true,
-      "seconds": 6.9,
-      "date": "2026-11-29"
+      "seconds": 3.9,
+      "date": "2026-12-14"
     },
     "arrive_by": {
       "ok": true,
-      "seconds": 12.5,
-      "date": "2026-11-27"
+      "seconds": 9.9,
+      "date": "2026-12-14"
     },
     "data_sources": {
       "ok": true,
-      "seconds": 10.1,
-      "date": "2026-11-30"
+      "seconds": 12.8,
+      "date": "2026-12-16"
     },
     "departures": {
       "ok": true,
-      "seconds": 13.6,
-      "date": "2026-11-25"
+      "seconds": 11.6,
+      "date": "2026-12-25"
     },
     "english": {
       "ok": true,
-      "seconds": 9.9,
-      "date": "2026-11-27"
+      "seconds": 7.9,
+      "date": "2026-12-14"
     },
     "explore_area": {
       "ok": true,
-      "seconds": 15.7,
-      "date": "2026-11-25"
+      "seconds": 26.7,
+      "date": "2026-12-25"
     },
     "fastest_of_day": {
       "ok": true,
-      "seconds": 31.8,
-      "date": "2026-12-06"
+      "seconds": 63,
+      "date": "2026-12-21"
     },
     "local_time": {
       "ok": true,
-      "seconds": 10.4,
-      "date": "2026-11-29"
+      "seconds": 9,
+      "date": "2026-12-14"
     },
     "plan_journey": {
       "ok": true,
-      "seconds": 9.7,
-      "date": "2026-11-29"
+      "seconds": 15.4,
+      "date": "2026-12-14"
     },
     "reachability": {
       "ok": true,
-      "seconds": 7.7,
-      "date": "2026-11-25"
+      "seconds": 32.7,
+      "date": "2026-12-25"
     },
     "rentals": {
       "ok": true,
-      "seconds": 31,
-      "date": "2026-11-26"
+      "seconds": 7.8,
+      "date": "2026-12-13"
     },
     "route_details": {
       "ok": true,
-      "seconds": 9.5,
-      "date": "2026-11-25"
+      "seconds": 17.4,
+      "date": "2026-12-25"
     },
     "search_places": {
       "ok": true,
-      "seconds": 19.8,
-      "date": "2026-11-26"
+      "seconds": 6.7,
+      "date": "2026-12-13"
     },
     "server_info": {
       "ok": true,
-      "seconds": 13.7,
-      "date": "2026-11-26"
+      "seconds": 3.4,
+      "date": "2026-12-13"
     },
     "station board": {
       "ok": true,
-      "seconds": 12.2,
-      "date": "2026-11-30"
+      "seconds": 15.5,
+      "date": "2026-12-16"
     },
     "station line": {
       "ok": true,
-      "seconds": 27,
-      "date": "2026-11-30"
+      "seconds": 18.9,
+      "date": "2026-12-16"
     },
     "tram_only": {
       "ok": true,
-      "seconds": 5.6,
-      "date": "2026-11-27"
+      "seconds": 5.5,
+      "date": "2026-12-14"
     },
     "trip_details": {
       "ok": true,
-      "seconds": 63.5,
-      "date": "2026-11-26"
+      "seconds": 29.2,
+      "date": "2026-12-14"
     },
     "wheelchair": {
       "ok": true,
-      "seconds": 16.4,
-      "date": "2026-11-27"
+      "seconds": 7.5,
+      "date": "2026-12-14"
+    }
+  },
+  "prime-intellect/intellect-4:free": {
+    "departures": {
+      "ok": true,
+      "seconds": 7.5,
+      "date": "2026-12-19"
+    }
+  },
+  "recursive/flint-v1.1:free": {
+    "alerts": {
+      "ok": true,
+      "seconds": 52.7,
+      "date": "2026-12-13"
+    },
+    "ambiguous": {
+      "ok": true,
+      "seconds": 280.5,
+      "date": "2026-12-13"
+    },
+    "arrive_by": {
+      "ok": true,
+      "seconds": 156.4,
+      "date": "2026-12-12"
+    },
+    "data_sources": {
+      "ok": false,
+      "seconds": 51.9,
+      "date": "2026-12-12"
+    },
+    "departures": {
+      "ok": true,
+      "seconds": 33.6,
+      "date": "2026-12-10"
+    },
+    "english": {
+      "ok": true,
+      "seconds": 122.9,
+      "date": "2026-12-13"
+    },
+    "explore_area": {
+      "ok": true,
+      "seconds": 59.4,
+      "date": "2026-12-12"
+    },
+    "fastest_of_day": {
+      "ok": true,
+      "seconds": 360.1,
+      "date": "2026-12-13"
+    },
+    "local_time": {
+      "ok": true,
+      "seconds": 556,
+      "date": "2026-12-12"
+    },
+    "plan_journey": {
+      "ok": true,
+      "seconds": 84.9,
+      "date": "2026-12-11"
+    },
+    "reachability": {
+      "ok": true,
+      "seconds": 42.7,
+      "date": "2026-12-11"
+    },
+    "rentals": {
+      "ok": false,
+      "seconds": 36.2,
+      "date": "2026-12-11"
+    },
+    "route_details": {
+      "ok": false,
+      "seconds": 112.2,
+      "date": "2026-12-11"
+    },
+    "search_places": {
+      "ok": true,
+      "seconds": 168.4,
+      "date": "2026-12-11"
+    },
+    "server_info": {
+      "ok": true,
+      "seconds": 11.4,
+      "date": "2026-12-12"
+    },
+    "station board": {
+      "ok": true,
+      "seconds": 88.7,
+      "date": "2026-12-13"
+    },
+    "station line": {
+      "ok": true,
+      "seconds": 201.6,
+      "date": "2026-12-13"
+    },
+    "tram_only": {
+      "ok": true,
+      "seconds": 268.6,
+      "date": "2026-12-12"
+    },
+    "trip_details": {
+      "ok": false,
+      "seconds": 806.3,
+      "date": "2026-12-12"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 91.2,
+      "date": "2026-12-12"
     }
   },
   "stealth/tinsel-alpha": {
+    "alerts": {
+      "ok": true,
+      "seconds": 4.9,
+      "date": "2026-12-07"
+    },
+    "ambiguous": {
+      "ok": true,
+      "seconds": 4.2,
+      "date": "2026-12-07"
+    },
+    "arrive_by": {
+      "ok": true,
+      "seconds": 8.4,
+      "date": "2026-12-07"
+    },
+    "data_sources": {
+      "ok": true,
+      "seconds": 9.7,
+      "date": "2026-12-07"
+    },
     "departures": {
       "ok": true,
       "seconds": 7.4,
@@ -476,6 +729,16 @@
       "ok": true,
       "seconds": 38.2,
       "date": "2026-12-05"
+    },
+    "fastest_of_day": {
+      "ok": false,
+      "seconds": 21.2,
+      "date": "2026-12-07"
+    },
+    "local_time": {
+      "ok": true,
+      "seconds": 6.2,
+      "date": "2026-12-07"
     },
     "plan_journey": {
       "ok": true,
@@ -502,10 +765,25 @@
       "seconds": 8.3,
       "date": "2026-12-06"
     },
+    "server_info": {
+      "ok": true,
+      "seconds": 3.5,
+      "date": "2026-12-07"
+    },
+    "tram_only": {
+      "ok": true,
+      "seconds": 17.6,
+      "date": "2026-12-07"
+    },
     "trip_details": {
       "ok": true,
       "seconds": 22.8,
       "date": "2026-12-06"
+    },
+    "wheelchair": {
+      "ok": true,
+      "seconds": 8.5,
+      "date": "2026-12-07"
     }
   }
 }
