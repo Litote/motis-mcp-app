@@ -155,13 +155,29 @@ class StationNames(tsv: String) {
             val key = normalizeName(prefix)
             val known = byCity[key] ?: byTranslatedCity[key] ?: continue
             val (sameCity, rest) = inCity(known, trimmed.substring(prefix.length), candidates) ?: continue
-            return nameInCity(sameCity, rest, index) ?: name
+            return nameInCity(sameCity, separator(prefix), rest, index) ?: name
         }
+        if (lat != null && lon != null) cityStop(trimmed, words, lat, lon, index)?.let { return it }
         // a station without city part ("Genève")
         val station = (byName[normalizeName(name)] ?: return name).let { all -> if (candidates == null) all else all.filter { it in candidates } }
         val translated = (station.singleOrNull() ?: station.singleOrNull { it.main })?.names?.get(index) ?: return name
         // the feed's spelling is kept ("Lyon-Part-Dieu") unless the station really has another name in the language
         return if (normalizeName(translated) == normalizeName(name)) name else translated
+    }
+
+    /**
+     * The name in [index] of a stop away from the stations but in a city named by its first [words], as written there
+     * ("Köln Neumarkt" -> "Cologne Neumarkt"), as its name without coordinates: only its city is translated. Null for the
+     * other stops, those named after the city only included: which one of its stations is unknown.
+     */
+    private fun cityStop(name: String, words: List<String>, lat: Double, lon: Double, index: Int): String? {
+        for (count in minOf(maxCityWords, words.size - 1) downTo 1) {
+            val prefix = words.take(count).joinToString(" ")
+            val city = byCity[normalizeName(prefix)]?.filter { distance(it, lat, lon) <= CITY_RADIUS_M }?.firstNotNullOfOrNull { it.city(index) } ?: continue
+            // the feed's spelling is kept unless the city has another name in the language
+            return if (normalizeName(city) == normalizeName(prefix)) null else city + separator(prefix) + name.substring(prefix.length)
+        }
+        return null
     }
 
     /**
@@ -179,14 +195,17 @@ class StationNames(tsv: String) {
         return sameCity to if (qualified) rest.substring(qualifier.range.last + 1) else rest
     }
 
-    /** The name in [index] of a stop of the stations of [sameCity] followed by [rest], null to keep the feed's name. */
-    private fun nameInCity(sameCity: List<Station>, rest: String, index: Int): String? {
+    /** What follows the city at the end of a [prefix]: "," for "Bern, Bollwerk", " -" for "Napoli - Via Nazionale". */
+    private fun separator(prefix: String): String = prefix.takeLastWhile { it in " ,-–" }
+
+    /** The name in [index] of a stop of the stations of [sameCity] followed by [separator] and [rest], null to keep the feed's name. */
+    private fun nameInCity(sameCity: List<Station>, separator: String, rest: String, index: Int): String? {
         // named after the city only: the name of the (main) station
         if (rest.isBlank() || normalizeName(rest) in STATION_WORDS) {
             val station = sameCity.singleOrNull() ?: sameCity.singleOrNull { it.main }
             return station?.names?.get(index) ?: sameCity.firstNotNullOfOrNull { it.city(index) }
         }
-        val localized = (sameCity.firstNotNullOfOrNull { it.city(index) } ?: return null) + rest
+        val localized = (sameCity.firstNotNullOfOrNull { it.city(index) } ?: return null) + separator + rest
         // the same station written otherwise ("Frankfurt (Main) Hauptbahnhof" for "Frankfurt (Main) Hbf"): its name,
         // unless it differs only by the spelling ("Lyon Part Dieu")
         val same = sameCity.firstOrNull { stationWords(it.rest) == stationWords(rest) }?.names?.get(index)
@@ -220,6 +239,9 @@ class StationNames(tsv: String) {
 
         /** Distance (m) between a stop and its station: the stops of the same station are not all at the same place. */
         private const val RADIUS_M: Double = 300.0
+
+        /** Distance (m) between a stop of a city and one of its stations. */
+        private const val CITY_RADIUS_M: Double = 15_000.0
 
         /** The stations of the application, empty when the resource is missing. */
         val default: StationNames by lazy {

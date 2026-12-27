@@ -93,6 +93,22 @@ class StationNamesTest {
     }
 
     @Test
+    fun `the city of a stop away from its stations is written in the language`() {
+        assertEquals("Cologne Neumarkt", stations.localize("Köln Neumarkt", 50.9355, 6.9470, "fr"))
+        assertEquals("Cologne, Neumarkt", stations.localize("Köln, Neumarkt", 50.9355, 6.9470, "fr"))
+        assertEquals("Cologne - Neumarkt", stations.localize("Köln - Neumarkt", 50.9355, 6.9470, "fr"))
+        assertEquals("Köln Neumarkt", stations.localize("Köln Neumarkt", 50.9355, 6.9470, "de"))
+        // near a station too
+        assertEquals("Cologne, Breslauer Platz", stations.localize("Köln, Breslauer Platz", 50.9431, 6.9592, "fr"))
+        // which station is unknown
+        assertEquals("Köln", stations.localize("Köln", 50.9355, 6.9470, "fr"))
+        // a street of another city
+        assertEquals("Köln Straße", stations.localize("Köln Straße", 52.52, 13.40, "fr"))
+        // the same city in the language: the spelling of the feed
+        assertEquals("NIMES Arènes", stations.localize("NIMES Arènes", 43.8450, 4.3600, "fr"))
+    }
+
+    @Test
     fun `a stop far from the stations of its city is not renamed`() {
         // a bus stop of Girona somewhere else
         assertEquals("Girona", stations.localize("Girona", 42.5, 3.0, "fr"))
