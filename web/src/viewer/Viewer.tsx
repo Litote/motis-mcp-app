@@ -7,13 +7,14 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { DEFAULT_TITLE, loadConfig } from "../config";
-import { language, t, useLanguage } from "../i18n";
+import { language, resolveLanguage, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
 import { useTheme } from "../theme";
 import { PlaceInput } from "./PlaceInput";
-import { VIEWS, complete, expectsCall, imageUrl, localDateTime, pageTitle, permalink, placeName, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
+import { toolErrorMessage } from "./toolErrors";
+import { VIEWS, carriedArguments, complete, expectsCall, imageUrl, localDateTime, pageTitle, permalink, placeName, query, replacedField, resultTimeZone, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -205,7 +206,7 @@ function UnavailableServer({ value, automatic, onRetry }: Readonly<{ value: Unav
 /** The error of an ambiguous place, in the language of the page: its candidates to choose from. */
 function AmbiguousPlace({ value, onChoose }: Readonly<{ value: Ambiguity; onChoose(argument: string, text: string, place: string): void }>) {
   return (
-    <div className="tool-error viewer-ambiguous">
+    <div className="tool-error viewer-ambiguous" role="alert">
       <p>{t("viewer.ambiguous", { place: value.input })}</p>
       <ul>
         {value.candidates.map((candidate) => (
@@ -230,7 +231,8 @@ function FieldInput({
   onChange,
   mcp,
   replaced,
-}: Readonly<{ field: Field; value: string; onChange(value: string, place?: string): void; mcp: McpServer | null; replaced: boolean }>) {
+  near,
+}: Readonly<{ field: Field; value: string; onChange(value: string, place?: string): void; mcp: McpServer | null; replaced: boolean; near?: string }>) {
   const id = `field-${field.name}`;
   if (field.type === "checkbox") {
     return (
@@ -246,7 +248,7 @@ function FieldInput({
     return (
       <div className="viewer-field">
         <label htmlFor={id}>{t(field.label)}</label>
-        <PlaceInput id={id} name={field.name} required={required} value={value} onChange={onChange} mcp={mcp} types={field.placeTypes} />
+        <PlaceInput id={id} name={field.name} required={required} value={value} onChange={onChange} mcp={mcp} types={field.placeTypes} near={near} />
       </div>
     );
   }
@@ -274,17 +276,34 @@ interface ChosenPlace {
   place: string;
 }
 
+/** Position (`lat,lon`) of a [place] given at its position (`Lyon@45.76,4.83`); undefined for a name. */
+function positionOf(place: string | null | undefined): string | undefined {
+  return /@\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(place ?? "")?.slice(1, 3).join(",");
+}
+
+/**
+ * For the field of the destination of a journey, the position of its origin: the one of the place [chosen] for it while its
+ * text is still the one typed, else the one of the URL. Undefined for the other fields, and the other views.
+ */
+function originPosition(view: string, field: Field, typed: string | undefined, chosen: ChosenPlace | undefined, params: URLSearchParams): string | undefined {
+  if (view !== "journey" || field.name !== "to") return undefined;
+  return positionOf(chosen && chosen.text === typed ? chosen.place : params.get("from"));
+}
+
 /** Text of a place field for the argument [value]: the text of the place chosen for it, else its name (without its position). */
 function placeText(value: string, chosen: ChosenPlace | undefined): string {
   return chosen?.place === value ? chosen.text : placeName(value);
 }
 
-/** Values of the form from the arguments of the URL, the places [chosen] in the fields shown by their text. */
-function formValues(view: ViewDefinition, params: URLSearchParams, chosen: Record<string, ChosenPlace> = {}): Record<string, string> {
+/**
+ * Values of the form from the arguments of the URL, the places [chosen] in the fields shown by their text, a time with its
+ * offset in the time zone [tz] of the place once known.
+ */
+function formValues(view: ViewDefinition, params: URLSearchParams, chosen: Record<string, ChosenPlace> = {}, tz?: string): Record<string, string> {
   return Object.fromEntries(
     view.fields.map((field) => {
       const value = params.get(field.name) ?? "";
-      if (field.type === "datetime") return [field.name, localDateTime(value)];
+      if (field.type === "datetime") return [field.name, localDateTime(value, tz)];
       return [field.name, field.type === "place" ? placeText(value, chosen[field.name]) : value];
     }),
   );
@@ -445,6 +464,9 @@ function useParentResize(embedded: boolean) {
   }, [embedded]);
 }
 
+/** Time zone of the place shown by the [call], undefined without a result. */
+const callTimeZone = (call: Call | null): string | undefined => (call && !call.result.isError ? resultTimeZone(call.result.structuredContent) : undefined);
+
 export function Viewer() {
   const shownLanguage = useLanguage();
   const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
@@ -472,6 +494,8 @@ export function Viewer() {
   const calls = useRef(0);
   // a call of the tool in progress: the view shown is no longer the one of the URL (another call, or a refresh)
   const inFlight = useRef(false);
+  // the last URL of each view left by the navigation: shown again when the user comes back to it
+  const searches = useRef(new Map<string, URLSearchParams>());
   const [lastShown, setLastShown] = useState<Shown | null>(null);
   const shown = lastShown && lastShown.callId === call?.id ? lastShown : null;
   // the URL written for what the view shows: its call is not made again
@@ -541,6 +565,35 @@ export function Viewer() {
   useLayoutEffect(() => {
     if (view && mcp && params.toString() !== followed.current) void run(mcp, name, view, params);
   }, [mcp, name, view, params, run]);
+
+  // a time given with its offset: in the form, the local time of the place of the result, unless it was changed meanwhile
+  const timeZone = callTimeZone(call);
+  useEffect(() => {
+    const time = params.get("time");
+    if (!timeZone || !time) return;
+    setValues((previous) => (previous.time === localDateTime(time) ? { ...previous, time: localDateTime(time, timeZone) } : previous));
+  }, [timeZone, params]);
+
+  // another language chosen: in the URL when it gives one (else it would come back when the page is loaded again), and the
+  // view asked again, its names and the texts of the server being in the language of its call
+  const calledLanguage = useRef(shownLanguage);
+  useEffect(() => {
+    if (calledLanguage.current === shownLanguage) return;
+    calledLanguage.current = shownLanguage;
+    const { name: currentView, params: currentParams, mcp: server } = state.current;
+    let next = currentParams;
+    if (currentParams.has("lang") && resolveLanguage(currentParams.get("lang")!) !== shownLanguage) {
+      next = new URLSearchParams(currentParams);
+      next.set("lang", shownLanguage);
+      window.history.replaceState(null, "", pageUrl(currentView, next));
+      next = new URLSearchParams(window.location.search);
+      followed.current = next.toString();
+      state.current = { ...state.current, params: next };
+      setLocation({ pathname: window.location.pathname, search: window.location.search });
+    }
+    const definition = VIEWS[currentView];
+    if (server && definition) void run(server, currentView, definition, next);
+  }, [shownLanguage, run]);
 
   // the call of the URL made again, after an unavailable server
   const retry = useCallback(() => {
@@ -623,7 +676,14 @@ export function Viewer() {
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const shown = formValues(view, params, chosen);
+    // spaces only: an empty field for the tool, not for the browser, which tells it once emptied
+    const blank = view.fields.find((field) => field.required && !replacedField(field, params) && !values[field.name]?.trim());
+    if (blank) {
+      setValues((previous) => ({ ...previous, [blank.name]: "" }));
+      setTimeout(() => (document.getElementById(`field-${blank.name}`) as HTMLInputElement | null)?.reportValidity());
+      return;
+    }
+    const shown = formValues(view, params, chosen, timeZone);
     const next = submittedParams(view, params, values, shown, chosen);
     next.delete("pageCursor");
     // the same arguments: the view refreshed (a board some minutes later)
@@ -652,7 +712,12 @@ export function Viewer() {
 
   const navigate = (target: string) => {
     followed.current = null;
-    window.history.pushState(null, "", pageUrl(target, new URLSearchParams(params.get("lang") ? { lang: params.get("lang")! } : {})));
+    if (target !== name) searches.current.set(name, params);
+    // the search left in this view before, else the place and the time of this one; the view shown: its empty form
+    const next = target === name ? new URLSearchParams() : new URLSearchParams(searches.current.get(target) ?? carriedArguments(name, target, params));
+    next.delete("lang");
+    if (params.get("lang")) next.set("lang", params.get("lang")!);
+    window.history.pushState(null, "", pageUrl(target, next));
     setLastCall(null);
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
@@ -667,7 +732,7 @@ export function Viewer() {
   const fullPageUrl = pageUrl(name, fullParams);
   const viewPart = (
     <>
-      {error && <p className="message-error">{error}</p>}
+      {error && <p className="message-error" role="alert">{error}</p>}
       {loading && loader}
       {call?.result.isError &&
         (() => {
@@ -678,7 +743,7 @@ export function Viewer() {
             const retried = retries.current.params === call.params ? retries.current.count : 0;
             return <UnavailableServer key={call.id} value={unavailable} automatic={retried < AUTOMATIC_RETRIES} onRetry={retry} />;
           }
-          return <div className="tool-error">{resultText(call.result)}</div>;
+          return <div className="tool-error" role="alert">{toolErrorMessage(resultText(call.result))}</div>;
         })()}
       {call && !call.result.isError && (
         <Suspense fallback={loader}>
@@ -686,6 +751,8 @@ export function Viewer() {
             key={call.id}
             toolCallId={call.id}
             toolName={view.tool}
+            title={heading}
+            loadingLabel={t("viewer.running")}
             args={call.args}
             result={call.result}
             onMessage={() => undefined}
@@ -767,6 +834,8 @@ export function Viewer() {
                 // given by an alternative of the URL (a stop id, the bounds of an area…): can stay empty
                 replaced={replacedField(field, params)}
                 value={values[field.name] ?? ""}
+                // the destination of a journey near its origin: Bluff of New Zealand from Invercargill, not Red Bluff
+                near={originPosition(name, field, values.from, chosen.from, params)}
                 onChange={(value, place) => {
                   setValues((previous) => ({ ...previous, [field.name]: value }));
                   if (place) setChosen((previous) => ({ ...previous, [field.name]: { text: value, place } }));

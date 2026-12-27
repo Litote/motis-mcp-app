@@ -189,4 +189,14 @@ describe("retryingFetch", () => {
     expect(failing).toHaveBeenCalledOnce();
     expect(cancelled).toHaveBeenCalledOnce();
   });
+
+  it("does not ask the notifications of the server, which has none", async () => {
+    const { withoutNotifications } = await import("./mcp");
+    const server = vi.fn<typeof fetch>(async () => new Response("{}"));
+    const fetchImpl = withoutNotifications(server);
+
+    expect((await fetchImpl("https://mcp.example/mcp", { method: "GET" })).status).toBe(405);
+    expect(server).not.toHaveBeenCalled();
+    expect((await fetchImpl("https://mcp.example/mcp", { method: "POST" })).status).toBe(200);
+  });
 });

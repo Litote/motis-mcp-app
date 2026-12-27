@@ -93,7 +93,8 @@ describe("i18n", () => {
 
   it("falls back on English for the other languages", () => {
     setLanguages("tlh");
-    expect(locale()).toBe("tlh");
+    // the dates in the language of the texts
+    expect(locale()).toBe("en");
     expect(language()).toBe("en");
     expect(t("error.openRouter", { status: 500 })).toBe("OpenRouter error (HTTP 500): {detail}");
     expect(t("quota.left", { count: 1, limit: 50 })).toBe("1/50 free request left");

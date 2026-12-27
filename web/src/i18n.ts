@@ -87,11 +87,11 @@ let chosen = storedLanguage();
 
 export const chosenLanguage = (): string | undefined => chosen;
 
-/** The first locale of the browser in a translated language, else its first locale. */
+/** The first locale of the browser in a translated language, else English: its dates are in the language of the texts. */
 function browserLocale(): string {
   const nav = globalThis.navigator;
   const preferred = nav?.languages?.length ? nav.languages : [nav?.language ?? "en"];
-  return preferred.find((l) => resolveLanguage(l)) ?? preferred[0];
+  return preferred.find((l) => resolveLanguage(l)) ?? "en";
 }
 
 /**
