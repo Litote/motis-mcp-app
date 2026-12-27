@@ -41,7 +41,7 @@ class StdioTest {
         val input = Buffer()
         input.write(INITIALIZE.encodeToByteArray())
         val output = Buffer()
-        val env = mapOf("MOTIS_APP_CONTACT" to "test", "MOTIS_BASE_URL" to MOTIS_BASE_URL, "MOTIS_SNCF_REALTIME" to "false")
+        val env = mapOf("MOTIS_APP_CONTACT" to "test", "MOTIS_BASE_URL" to MOTIS_BASE_URL, "MOTIS_SNCF_REALTIME" to "false", "MOTIS_TRENITALIA_REALTIME" to "false", "MOTIS_RENFE_REALTIME" to "false")
         assertTimeoutPreemptively(Duration.ofSeconds(30)) { start(arrayOf("--stdio"), env, input, output) }
         assertContains(output.readString(), "\"id\":1")
     }

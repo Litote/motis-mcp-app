@@ -45,6 +45,7 @@ internal data class TripDescriptor(
     /** Service date, `YYYYMMDD`. */
     @ProtoNumber(3) val startDate: String = "",
     @ProtoNumber(4) val scheduleRelationship: Int = SCHEDULED,
+    @ProtoNumber(5) val routeId: String = "",
 ) {
     companion object {
         const val SCHEDULED: Int = 0

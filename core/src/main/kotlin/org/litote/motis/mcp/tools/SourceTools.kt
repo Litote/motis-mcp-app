@@ -80,6 +80,26 @@ private fun globalSources(config: MotisMcpConfig): List<DataSourceDto> =
                 ),
             )
         }
+        if (config.trenitaliaRealtime) {
+            add(
+                DataSourceDto(
+                    name = "Trenitalia France open data (transport.data.gouv.fr)",
+                    role = "real time of the Trenitalia trains in France missing in MOTIS",
+                    url = "${TRANSPORT_DATA_GOUV}datasets/horaires-des-trains-trenitalia-france",
+                    license = "etalab-2.0",
+                ),
+            )
+        }
+        if (config.renfeRealtime) {
+            add(
+                DataSourceDto(
+                    name = "Renfe Data",
+                    role = "real time of the high speed and long distance trains of Renfe missing in MOTIS",
+                    url = "https://data.renfe.com/dataset/horarios-viaje-alta-velocidad-larga-media-distancia",
+                    license = "CC-BY-4.0",
+                ),
+            )
+        }
         val tiles = config.tiles
         add(DataSourceDto(name = attributionText(if (tiles.vectorUrl != null) tiles.vectorAttribution else tiles.attribution), role = "map background of the views"))
         tiles.railOverlays.forEach { add(DataSourceDto(name = attributionText(it.attribution), role = "railways drawn over the maps")) }

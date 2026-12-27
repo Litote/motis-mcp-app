@@ -67,6 +67,8 @@ Environment:
   MCP_ALLOWED_HOSTS    comma-separated host names accepted in HTTP mode (default: localhost only)
   MOTIS_SNCF_REALTIME  true (default): real time of the SNCF GTFS-RT feed for the SNCF trains without real time in MOTIS,
                        and service alerts of the SNCF trains
+  MOTIS_TRENITALIA_REALTIME  true (default): real time of the Trenitalia trains in France without real time in MOTIS
+  MOTIS_RENFE_REALTIME  true (default): real time of the long distance trains of Renfe without real time in MOTIS
   MOTIS_RESVG_LIBRARY  path of the resvg library rendering the images (default: libresvg.so in the library path);
                        without it, no image
   MOTIS_PUBLIC_URL     public origin of the web app, in the links of the pages /v (default: the host of the request, or
