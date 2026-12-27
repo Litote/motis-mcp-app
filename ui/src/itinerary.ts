@@ -306,6 +306,12 @@ function intermediateStops(leg: LegDto): string {
   return (leg.intermediateStops ?? []).map((stop) => intermediateStop(stop, Boolean(leg.realTime))).join("");
 }
 
+/** Modes without trip number for the riders. */
+const CITY_MODES = new Set(["BUS", "TRAM", "SUBWAY", "METRO", "FERRY", "FUNICULAR"]);
+
+/** The number of a train beside its line; none for the vehicles of a city, where it is an internal one ("91 50551343" of a bus). */
+const riderNumber = (leg: LegDto): string | undefined => (CITY_MODES.has(leg.mode) ? undefined : extraNumber(leg));
+
 /**
  * Train number (or mission code) of a [leg] next to its badge, when the badge does not already show it: in the SNCF
  * badges (logo and number) or in the name of the line ("TER 847459").
@@ -313,7 +319,7 @@ function intermediateStops(leg: LegDto): string {
 function numberOf(leg: LegDto): string {
   const { mission } = legDirection(leg);
   if (mission) return ` <span class="train-number" title="${esc(leg.trainNumber)}">${esc(mission)}</span>`;
-  const number = extraNumber(leg);
+  const number = riderNumber(leg);
   // the SNCF badges show the number with the logo
   return number && !trainLogo(leg.train) ? ` <span class="train-number">${esc(number)}</span>` : "";
 }
@@ -529,7 +535,7 @@ function drawLeg(leg: LegDto, color: string): { line: L.Polyline; weight: number
     lineCap: "round",
     lineJoin: "round",
   })
-    .bindTooltip(transit ? `${esc([leg.line, extraNumber(leg)].filter(Boolean).join(" "))} → ${esc(leg.headsign ?? "")}` : esc(modeLabel(leg.mode)), { sticky: true })
+    .bindTooltip(transit ? `${esc([leg.line, riderNumber(leg)].filter(Boolean).join(" "))} → ${esc(leg.headsign ?? "")}` : esc(modeLabel(leg.mode)), { sticky: true })
     .addTo(layer);
   if (transit) {
     // the boarding stop last, on top of the arrival of the previous leg: its other departures shown when clicked

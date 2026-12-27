@@ -139,6 +139,14 @@ class StationNamesTest {
     }
 
     @Test
+    fun `a city whose homonym is another one is not taken for it`() {
+        val langon =
+            StationNames("8757673\t47.28333\t1.83333\t0\tLangon (Loir-et-Cher)\tLangon (Loir-et-Cher)\t\t\t\t\t\t\n8758277\t44.55545\t-0.25554\t0\tLangon (Gironde)\tLangon (Gironde)\t\t\t\t\t\t")
+        assertEquals("Langon", langon.localize("Langon", null, null, "fr"))
+        assertEquals("Langon (Gironde)", langon.localize("Langon", 44.5554, -0.2555, "fr"))
+    }
+
+    @Test
     fun `the other names are kept`() {
         assertEquals("Lyon Part Dieu", stations.localize("Lyon Part Dieu", null, null, "fr"))
         assertEquals("Girona", stations.localize("Girona", 41.9795, 2.8165, "pt"))

@@ -45,8 +45,41 @@ internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
                 else -> it
             }
         }
-    return kept.withoutTwins().withoutUnnumberedTwins().sortedBy { it.instant() }.firstOfConsecutiveStops().withoutBusTwins()
+    return kept.withoutInternalLines().withoutTwins().withoutUnnumberedTwins().sortedBy { it.instant() }.firstOfConsecutiveStops().withoutBusTwins()
 }
+
+/** An internal id as the name of a line: "458530", the Yamanote line of the national feed of Japan. */
+private val INTERNAL_LINE: Regex = Regex("""\d{5,}""")
+
+/** Prefix of the trips of the feeds of Japan, in their id ("20261228_10:00_jp-japan-rail_732131"). */
+private val JAPANESE_TRIP: Regex = Regex("""^\d+_[\d:]+_(jp-[^_]+)_""")
+
+/**
+ * These stop times without the trains of a Japanese feed whose line is an internal id, when another one has the same train:
+ * the Yamanote line of Tokyo, "JY" in the feed of the city and a number in the national one. Not the other countries: a TER
+ * is named by its number.
+ */
+private fun List<StopTimeDto>.withoutInternalLines(): List<StopTimeDto> {
+    fun StopTimeDto.feed() = JAPANESE_TRIP.find(tripId)?.groupValues?.get(1)
+    val internal = filter { INTERNAL_LINE.matches(it.line.trim()) && it.feed() != null }
+    if (internal.isEmpty()) return this
+    val named = (this - internal.toSet()).filter { it.mode in TRAIN_MODES && it.feed() != null }.groupBy { it.scheduledTime }
+    return this - internal.filter { train -> named[train.scheduledTime].orEmpty().any { it.feed() != train.feed() && it.hasEveryStopOf(train) } }.toSet()
+}
+
+/**
+ * Whether every stop of [other] is one of this train, at the same minute. Not only most of them: the Keihin-Tohoku line runs
+ * beside the Yamanote line, with 6 of its 7 next stops at the same minutes from Tokyo. False when the stops are not known.
+ */
+private fun StopTimeDto.hasEveryStopOf(other: StopTimeDto): Boolean {
+    val calls = stops.orEmpty().mapTo(HashSet()) { stationKey(it.name) to it.schedule() }
+    return !other.stops.isNullOrEmpty() && other.stops.all { (stationKey(it.name) to it.schedule()) in calls }
+}
+
+/** Name of a station of Japan without the prefecture one of the feeds adds: "神田(東京都)" is "神田", "Otsuka" is "Ōtsuka". */
+private fun stationKey(name: String): String = normalizeName(name.replace(PREFECTURE, ""))
+
+private val PREFECTURE: Regex = Regex("""\s*[(（][^)）]*[)）]$""")
 
 /**
  * These stop times without the trains another feed gives with the same number written otherwise ("087410" and "87410"), or a

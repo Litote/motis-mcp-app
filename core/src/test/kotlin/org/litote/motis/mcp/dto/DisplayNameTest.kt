@@ -54,4 +54,27 @@ class DisplayNameTest {
         assertEquals("Metz", displayHeadsign("METZ", "Metz"))
         assertEquals("Lyon Perrache", displayHeadsign("LYON PERRACHE", "Lyon Perrache"))
     }
+
+    @Test
+    fun `the names cut or joined badly by their feed are repaired`() {
+        assertEquals("Moûtiers-Salins-Brides-les-Bains", displayName("Moûtiers-Salins-Brides-les-Bai"))
+        assertEquals("Visakhapatnam", displayName("Visakhapatnam,  -"))
+        assertEquals("Karahia, Zamania", displayName("Karahia,  -Zamania"))
+        assertEquals("Paris, Gare-de-Lyon", displayName("Paris, Gare-de-Lyon"))
+    }
+
+    @Test
+    fun `the codes of the feeds are not shown`() {
+        assertEquals("TransDev", displayAgency("TransDev RAIL_5241"))
+        assertEquals("CAL CIRCUMETNEA", displayAgency("CAL_CIRCUMETNEA"))
+        assertEquals("SNCF VOYAGEURS", displayAgency("SNCF VOYAGEURS"))
+        assertEquals("OUIGO Train Classique 4080", displayLine("OUIGO_TC 4080"))
+        assertEquals("OUIGO Train Classique", displayLine("OUIGO_TC"))
+        assertEquals("205D", displayLine("NULL 205D"))
+        assertEquals("", displayLine("NULL"))
+        assertEquals("NULLE PART", displayLine("NULLE PART"))
+        assertEquals(true, isStopCode("XPB", "BlaBlaCar Bus"))
+        assertEquals(false, isStopCode("XPB", "SNCF"))
+        assertEquals(false, isStopCode("Paris", "BlaBlaCar Bus"))
+    }
 }
