@@ -78,4 +78,23 @@ internal fun StopTimeDto.key(): String {
 internal fun bareTrainNumber(number: String): String =
     CATEGORY_AND_NUMBER.matchEntire(number.trim())?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } } ?: number
 
+/**
+ * [bareTrainNumber] as every feed writes it: without the zeros before it ("087410" of the German feed for the TER 87410) nor
+ * the name of the train after it ("407 Chopin" of the Polish feed for the IC 407).
+ */
+internal fun plainTrainNumber(number: String): String {
+    val bare = bareTrainNumber(number).trim()
+    val digits = NUMBER_AND_NAME.matchEntire(bare)?.groupValues?.get(1) ?: bare
+    return if (digits.all(Char::isDigit)) digits.trimStart('0').ifEmpty { digits } else digits
+}
+
+/** The [plainTrainNumber] of a train, or its line when it is a number: "1040" of the Swedish feed for the Öresundståg 1040. */
+internal fun StopTimeDto.trainDigits(): String? =
+    listOfNotNull(trainNumber, headsign.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }, line.takeIf { it.length >= 3 })
+        .firstOrNull()
+        ?.let(::plainTrainNumber)
+        ?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+
 private val CATEGORY_AND_NUMBER: Regex = Regex("""\p{L}[\p{L}\d]*\s+(?:(\d+)|\((\d+)\))""")
+
+private val NUMBER_AND_NAME: Regex = Regex("""(\d+)\s+\p{L}{2,}.*""")
