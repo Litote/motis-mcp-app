@@ -809,7 +809,7 @@ style.textContent = `
   :root[data-display-mode="fullscreen"] .legs { margin: 0; overflow-y: auto; }
   @media (max-width: 640px) {
     :root[data-display-mode="fullscreen"] .journey { grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 55fr) minmax(0, 45fr); }
+      grid-template-rows: auto minmax(0, 5fr) minmax(0, 2fr); }
     :root[data-display-mode="fullscreen"] #itineraries { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
     :root[data-display-mode="fullscreen"] #itineraries > li { flex: none; }
     :root[data-display-mode="fullscreen"] #itineraries .badges { display: none; }

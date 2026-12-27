@@ -112,11 +112,15 @@ describe("railLayer", () => {
     expect(layer.options.minZoom).toBe(6);
     expect(layer.options.maxZoom).toBe(11);
     expect(layer.options.className).toBe("rail-mono");
-    expect(layer.options.opacity).toBe(0.7);
+    expect(layer.options.opacity).toBe(0.4);
     expect(layer.getAttribution?.()).toBe("IGN");
     expect((layer.options.bounds as L.LatLngBounds).contains(L.latLng(48.8566, 2.3522))).toBe(true);
     expect((layer.options.bounds as L.LatLngBounds).contains(L.latLng(53.0793, 8.8017))).toBe(true); // Bremen
     expect(railLayer([ORM], true)).toBeNull();
+    // Nicosia at zoom 10: no railway in Cyprus, its tile is not asked; Thessaloniki
+    const url = (x: number, y: number) => layer.getTileUrl(Object.assign(L.point(x, y), { z: 10 }) as L.Coords);
+    expect(url(606, 405)).toBe(L.Util.emptyImageUrl);
+    expect(url(577, 384)).toContain("577");
   });
 
   it("draws a single world overlay everywhere", () => {

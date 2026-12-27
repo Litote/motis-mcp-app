@@ -93,6 +93,28 @@ const FRENCH_OVERLAY_BOUNDS: [[number, number], [number, number]] = [
   [71.6, 45],
 ];
 
+/** Islands without railway in this extent, [[south, west], [north, east]]: the IGN answers a 404 for a tile without any. */
+const WITHOUT_RAILWAY: [[number, number], [number, number]][] = [
+  [[34.4, 32], [35.8, 34.7]], // Cyprus
+  [[63, -25], [67, -13]], // Iceland
+  [[35.7, 14], [36.2, 14.8]], // Malta
+  [[34.8, 23.4], [35.8, 26.4]], // Crete
+];
+
+/** True when the web mercator tile [z]/[x]/[y] is entirely in one of the islands [WITHOUT_RAILWAY] (or in the sea around). */
+function withoutRailway({ x, y, z }: { x: number; y: number; z: number }): boolean {
+  const lon = (at: number) => (at / 2 ** z) * 360 - 180;
+  const lat = (at: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * at) / 2 ** z))) * 180) / Math.PI;
+  return WITHOUT_RAILWAY.some(([[south, west], [north, east]]) => lon(x) >= west && lon(x + 1) <= east && lat(y + 1) >= south && lat(y) <= north);
+}
+
+/** The French overlay below the vector maps, its tiles without railway not asked. */
+class EuropeanRailLayer extends L.TileLayer {
+  override getTileUrl(coords: L.Coords): string {
+    return withoutRailway(coords) ? L.Util.emptyImageUrl : super.getTileUrl(coords);
+  }
+}
+
 /** Class of the French overlay tiles: inverted in dark theme, like the map (dark lines). */
 const FRENCH_TILE_CLASS = "rail-france";
 
@@ -138,7 +160,7 @@ export function railLayer(overlays: RailOverlay[], vector = false): L.TileLayer 
   if (vector) {
     const overlay = overlays.find((o) => o.area === "france");
     return overlay
-      ? L.tileLayer(overlay.url, {
+      ? new EuropeanRailLayer(overlay.url, {
           pane: RAIL_PANE,
           attribution: overlay.attribution,
           minZoom: overlay.minZoom,
@@ -146,8 +168,8 @@ export function railLayer(overlays: RailOverlay[], vector = false): L.TileLayer 
           maxNativeZoom: overlay.maxNativeZoom,
           bounds: L.latLngBounds(FRENCH_OVERLAY_BOUNDS),
           className: MONO_TILE_CLASS,
-          // the IGN lines are thicker than the ones of the vector maps
-          opacity: 0.7,
+          // the IGN lines are thicker than the ones of the vector maps: light enough to read the names of the cities below
+          opacity: 0.4,
         })
       : null;
   }
@@ -307,8 +329,11 @@ export function createMap(element: HTMLElement): ThemedMap {
     map.invalidateSize();
     if (shown) show(shown);
   }).observe(element);
-  // once the user moves or zooms the map, it is no longer reset on resize
-  for (const type of ["pointerdown", "wheel"]) element.addEventListener(type, () => (shown = null), { passive: true });
+  // once the user moves or zooms the map, it is no longer reset on resize; the fullscreen button on it does not move it
+  const moved = (e: Event) => {
+    if (!(e.target as Element).closest("#fullscreen")) shown = null;
+  };
+  for (const type of ["pointerdown", "wheel"]) element.addEventListener(type, moved, { passive: true });
   return { map, setTheme, show };
 }
 
