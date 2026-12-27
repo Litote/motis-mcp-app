@@ -2,6 +2,10 @@
 import { vi } from "vitest";
 import { FakeApp } from "./host";
 
+// Leaflet takes a browser with WebKitCSSMatrix for one with CSS 3D, which jsdom is since 31.3 (DOMMatrix): its
+// popups then fade out and stay in the page 200 ms after they close. Without 3D they are removed at once.
+(window as { L_DISABLE_3D?: boolean }).L_DISABLE_3D = true;
+
 vi.mock("@modelcontextprotocol/ext-apps", () => ({
   App: FakeApp,
   applyDocumentTheme: (theme: string) => (document.documentElement.dataset.theme = theme),
