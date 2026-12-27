@@ -42,10 +42,19 @@
 5107465	hu-mav	Sosnowiec Glowny	50.27889	19.12611	
 5107465	pl-Polish-Trains	Sosnowiec Główny	50.27885	19.12646	
 5107465	sk-zsr	Sosnowiec Glowny	50.27989	19.12641	
-5200971	bg-bdz	Ruse Razpredelitelna	43.85780	25.99758	
+5200971	bg-bdz	Русе Разпределителна	43.85780	25.99758	
 5200971	ro-railway	Ruse Triaj	43.85777	25.99757	
-5216043	bg-bdz	Pazardzhik	42.16997	24.32079	
+5214016	bg-bdz	Свиленград	41.77451	26.14417	
+5214016	tr-tcdd	SVILENGRAD	41.77457	26.14422	
+5216043	bg-bdz	Пазарджик	42.16997	24.32079	
 5216043	tr-tcdd	Pazardjik	42.16996	24.32077	
+5218000	bg-bdz	Пловдив	42.13436	24.74140	
+5218000	tr-tcdd	PLOVDIV	42.13445	24.74144	
+5224000	bg-bdz	Горна Оряховица	43.13980	25.68199	
+5224000	tr-tcdd	GORNA ORYAHOVITSA	43.13980	25.68196	
+5249000	bg-bdz	Русе	43.83314	25.95583	
+5249000	ro-railway	Ruse	43.83357	25.95609	
+5249000	tr-tcdd	RUSE	43.83352	25.95611	
 5310017	at-Railway-Current-Reference-Data	București Nord Gara A	44.44730	26.07315	
 5310017	hu-mav	Bucureşti Nord	44.44639	26.07417	
 5310017	ro-railway	București Nord Gr.A	44.44674	26.07384	
@@ -289,9 +298,18 @@
 7074910	gb-national-rail	Limehouse	51.51254	-0.03980	
 7103410	es-Ouigo	Elche Av/Elx Av	38.24551	-0.76675	
 7103410	es-RENFE-Larga-Distancia-y-AVE	Elche/Elx AV	38.24551	-0.76675	
+7104007	es-RENFE-Larga-Distancia-y-AVE	Guadalajara-Yebes	40.58732	-3.12430	
+7104007	fr-horaires-ave-espagne-france	Estación de tren Guadalajara - Yebes	40.58732	-3.12430	
+7104040	es-Cercanías-Renfe	Zaragoza Delicias	41.65866	-0.91127	
+7104040	es-Ouigo	ZARAGOZA-DELICIAS	41.65861	-0.91167	
+7104040	es-RENFE-Larga-Distancia-y-AVE	Zaragoza Delicias	41.65866	-0.91127	
+7104040	fr-horaires-ave-espagne-france	Estación de tren Zaragoza-Delicias	41.65866	-0.91127	
 7104104	es-Ouigo	Camp de Tarragona	41.19194	1.27278	
 7104104	es-RENFE-Larga-Distancia-y-AVE	Camp de Tarragona	41.19207	1.27267	
-7104104	fr-horaires-ave-espagne-france	Camp Tarragona	41.19207	1.27267	
+7104104	fr-horaires-ave-espagne-france	Estación de tren Camp Tarragona	41.19207	1.27267	
+7104307	es-RENFE-Larga-Distancia-y-AVE	Figueres-Vilafant	42.26477	2.94355	
+7104307	fr-horaires-ave-espagne-france	Estación de tren Figueres Vilafant	42.26477	2.94355	
+7104307	fr-horaires-sncf	FIGUERES-VILAFANT	42.26458	2.94303	
 7110600	es-Ouigo	Valladolid	41.64222	-4.72694	
 7110600	es-RENFE-Larga-Distancia-y-AVE	Valladolid-Campo Grande	41.64217	-4.72699	
 7111514	es-Cercanías-Renfe	Herrera	43.31936	-1.93702	
@@ -306,7 +324,7 @@
 7154413	es-RENFE-Larga-Distancia-y-AVE	Málaga María Zambrano	36.71134	-4.43139	
 7160000	es-Ouigo	Madrid-Puerta de Atocha	40.40639	-3.69083	
 7160000	es-RENFE-Larga-Distancia-y-AVE	Madrid-Puerta de Atocha-Almudena Grandes	40.40644	-3.69089	
-7160000	fr-horaires-ave-espagne-france	Madrid Pta.Atocha - Almudena Grandes	40.40644	-3.69089	
+7160000	fr-horaires-ave-espagne-france	Estación de tren Madrid Pta.Atocha - Almudena Grandes	40.40644	-3.69089	
 7160600	es-Ouigo	Albacete	38.99944	-1.84833	
 7160600	es-RENFE-Larga-Distancia-y-AVE	Albacete-Los Llanos	38.99939	-1.84845	
 7160911	es-Cercanías-Renfe	Alicante/Alacant-Terminal	38.34471	-0.49552	
@@ -317,7 +335,7 @@
 7171801	es-Cercanías-Renfe	Barcelona-Sants	41.37986	2.14102	
 7171801	es-Ouigo	Barcelona-Sants	41.37944	2.14055	
 7171801	es-RENFE-Larga-Distancia-y-AVE	Barcelona-Sants	41.37986	2.14102	
-7171801	fr-horaires-ave-espagne-france	Barcelona-Sants	41.37986	2.14102	
+7171801	fr-horaires-ave-espagne-france	Estación de tren Barcelona-Sants	41.37986	2.14102	
 7171801	fr-horaires-sncf	Barcelone-Sants	41.37896	2.13983	
 7178400	es-Cercanías-Renfe	Lleida-Pirineus	41.62013	0.63365	
 7178400	es-Ferrocarriles-de-la-Generalitat-de-Cataluña	Lleida	41.62010	0.63367	
@@ -327,6 +345,10 @@
 7178604	es-Ferrocarriles-de-la-Generalitat-de-Cataluña	Sant Vicenç-Castellgalí	41.66791	1.85961	
 7178805	es-Cercanías-Renfe	Barcelona Plaça de Catalunya	41.38792	2.16970	
 7178805	es-Ferrocarriles-de-la-Generalitat-de-Cataluña	Barcelona - Plaça Catalunya	41.38563	2.16872	
+7179300	es-Cercanías-Renfe	Girona	41.97936	2.81694	
+7179300	es-RENFE-Larga-Distancia-y-AVE	Girona	41.97936	2.81694	
+7179300	fr-horaires-ave-espagne-france	Estación de tren Girona	41.97936	2.81694	
+7179300	fr-horaires-sncf	GIRONA	41.97937	2.81696	
 7400144	de-DELFI	Alvesta station	56.89848	14.55688	
 7400144	dk-rejseplanen	Alvesta St.	56.89861	14.55611	
 7400144	no-Entur	Alvesta station	56.89877	14.55713	
@@ -426,6 +448,13 @@
 7600527	dk-rejseplanen	Sarpsborg	59.28583	11.11806	
 7600527	no-Entur	Sarpsborg stasjon	59.28604	11.11825	
 7600527	se-Trafiklab	Sarpsborg stasjon	59.28602	11.11825	
+7601126	no-Entur	Trondheim S	63.43651	10.40046	
+7601126	no-Entur	Trondheim S Fosenkaia	63.43595	10.39710	
+7601126	se-Trafiklab	Trondheim Sentral	63.43662	10.39953	
+7601207	no-Entur	Hommelvik stasjon	63.41161	10.79406	
+7601207	se-Trafiklab	Hommelvik	63.41165	10.79394	
+7601208	no-Entur	Hell stasjon	63.44604	10.89637	
+7601208	se-Trafiklab	Hell	63.44612	10.89890	
 7872480	at-Railway-Current-Reference-Data	Zagreb Glavni kolodvor	45.80440	15.97906	
 7872480	de-DELFI	Zagreb Glavni kolodvor	45.80444	15.97870	
 7872480	hr-hz	Zagreb Glavni kolodvor	45.80445	15.97881	
@@ -1310,6 +1339,7 @@
 8027316	at-Railway-Current-Reference-Data	Wittenberge	53.00388	11.76258	
 8027316	de-DELFI	Wittenberge, Bahnhof	53.00312	11.76287	
 8027316	de-VBB	Wittenberge, Bahnhof	53.00387	11.76247	
+8027316	hu-mav	Wittenberge	53.00306	11.76278	
 8027316	sk-zsr	Wittenberge	53.00444	11.76278	
 8027326	de-DELFI	Grabow (Meckl) Bahnhof	53.28301	11.56396	
 8027326	de-DELFI	Grabow (Meckl) Gl. 1	53.28301	11.56396	
@@ -1322,6 +1352,7 @@
 8027327	de-DELFI	Ludwigslust Gl. 4	53.33504	11.49421	
 8027327	de-DELFI	Ludwigslust Gl. 5a	53.33514	11.49431	
 8027327	de-VBB	Ludwigslust, Bahnhof	53.33530	11.49356	
+8027327	hu-mav	Ludwigslust	53.33472	11.49444	
 8027327	nl-OpenOV	Ludwigslust	53.33472	11.49459	
 8027327	sk-zsr	Ludwigslust	53.33618	11.49345	
 8027351	de-DELFI	Sülstorf Bahnhof	53.51358	11.38829	
@@ -2157,6 +2188,9 @@
 8711300	fr-horaires-sncf	Paris Est	48.87674	2.35842	
 8711300	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Paris Est	48.87674	2.35842	
 8711300	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Gare de l'Est	48.87879	2.35946	
+8715994	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Ker Lann	48.04299	-1.73983	
+8715994	fr-breizhgo-ter	Gare de Ker Lann	48.04299	-1.73983	
+8715994	fr-horaires-sncf	Ker Lann	48.04299	-1.73983	
 8718213	ch-opentransportdataswiss27	Saint-Louis (Haut-Rhin)	47.59031	7.55538	
 8718213	fr-horaires-sncf	Saint-Louis	47.59061	7.55599	
 8719100	fr-horaires-sncf	Thionville	49.35396	6.16858	
@@ -2189,7 +2223,7 @@
 8728105	fr-horaires-sncf	Croix l'Allumette	50.68680	3.15113	
 8728105	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Croix l'Allumette	50.68680	3.15113	
 8728600	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Lille Flandres	50.63658	3.06987	
-8728600	fr-breizhgo-ter	Lille Flandres	50.63658	3.06987	
+8728600	fr-breizhgo-ter	Gare de Lille Flandres	50.63658	3.06987	
 8728600	fr-horaires-sncf	Lille Flandres	50.63658	3.06987	
 8728600	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Lille Flandres	50.63658	3.06987	
 8728600	be-sncb	Lille Flandres (FR)	50.63333	3.06667	1
@@ -2230,173 +2264,1169 @@
 8729600	eu-european-sleeper	Saint-Quentin	49.83998	3.29704	
 8729600	fr-horaires-sncf	Saint-Quentin	49.84002	3.29696	
 8729600	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Saint-Quentin	49.84003	3.29696	
+8731305	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Corbie	49.91163	2.49995	
+8731305	fr-breizhgo-ter	Gare de Corbie	49.91163	2.49995	
+8731305	fr-horaires-sncf	Corbie	49.91163	2.49995	
+8731305	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Corbie	49.91163	2.49995	
+8731307	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Albert	50.00539	2.64448	
+8731307	fr-breizhgo-ter	Gare de Albert	50.00539	2.64448	
+8731307	fr-horaires-sncf	Albert	50.00540	2.64448	
+8731307	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Albert	50.00539	2.64448	
+8731308	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Roch	49.89346	2.28377	
+8731308	fr-breizhgo-ter	Gare de Saint-Roch	49.89346	2.28377	
+8731308	fr-horaires-sncf	Saint-Roch	49.89345	2.28377	
+8731308	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Saint-Roch	49.89346	2.28377	
+8731339	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Poix-de-Picardie	49.77779	1.98990	
+8731339	fr-breizhgo-ter	Gare de Poix-de-Picardie	49.77779	1.98990	
+8731339	fr-horaires-sncf	Poix-de-Picardie	49.77779	1.98990	
+8731339	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Poix-de-Picardie	49.77779	1.98990	
+8731351	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Beauvais	49.42652	2.08861	
+8731351	fr-breizhgo-ter	Gare de Beauvais	49.42652	2.08861	
+8731351	fr-horaires-sncf	Beauvais	49.42652	2.08861	
+8731351	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Beauvais	49.42652	2.08861	
+8731351	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Beauvais	49.42608	2.08858	
+8731369	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Herchies	49.48806	2.01065	
+8731369	fr-breizhgo-ter	Gare de Herchies	49.48806	2.01065	
+8731369	fr-horaires-sncf	Herchies	49.48806	2.01065	
+8731369	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Herchies	49.48806	2.01065	
+8731370	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Milly-sur-Thérain	49.50385	1.98875	
+8731370	fr-breizhgo-ter	Gare de Milly-sur-Thérain	49.50385	1.98875	
+8731370	fr-horaires-sncf	Milly-sur-Thérain	49.50385	1.98875	
+8731370	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Milly-sur-Thérain	49.50385	1.98875	
+8731371	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Omer-en-Chaussée	49.53104	1.99772	
+8731371	fr-breizhgo-ter	Gare de Saint-Omer-en-Chaussée	49.53104	1.99772	
+8731371	fr-horaires-sncf	Saint-Omer-en-Chaussée	49.53104	1.99772	
+8731371	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Saint-Omer-en-Chaussée	49.53104	1.99772	
+8731372	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Marseille-en-Beauvaisis	49.57103	1.95475	
+8731372	fr-breizhgo-ter	Gare de Marseille-en-Beauvaisis	49.57103	1.95475	
+8731372	fr-horaires-sncf	Marseille-en-Beauvaisis	49.57103	1.95475	
+8731372	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Marseille-en-Beauvaisis	49.57103	1.95475	
+8731373	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Grandvilliers	49.65939	1.93854	
+8731373	fr-breizhgo-ter	Gare de Grandvilliers	49.65939	1.93854	
+8731373	fr-horaires-sncf	Grandvilliers	49.65939	1.93854	
+8731373	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Grandvilliers	49.65939	1.93854	
+8731374	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Feuquieres - Broquiers	49.65434	1.83088	
+8731374	fr-breizhgo-ter	Gare de Feuquières - Broquiers	49.65434	1.83088	
+8731374	fr-horaires-sncf	Feuquières - Broquiers	49.65434	1.83088	
+8731374	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Feuquières - Broquiers	49.65434	1.83088	
+8731375	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Abancourt	49.68562	1.77430	
+8731375	fr-breizhgo-ter	Gare de Abancourt	49.68562	1.77430	
+8731375	fr-horaires-sncf	Abancourt	49.68562	1.77430	
+8731375	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Abancourt	49.68562	1.77430	
+8731376	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Aumale	49.76511	1.75607	
+8731376	fr-breizhgo-ter	Gare de Aumale	49.76511	1.75607	
+8731376	fr-horaires-sncf	Aumale	49.76512	1.75607	
+8731376	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Aumale	49.76511	1.75607	
+8731380	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Blangy-sur-Bresle	49.93236	1.62556	
+8731380	fr-breizhgo-ter	Gare de Blangy-sur-Bresle	49.93236	1.62556	
+8731380	fr-horaires-sncf	Blangy-sur-Bresle	49.93236	1.62556	
+8731380	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Blangy-sur-Bresle	49.93236	1.62556	
+8731381	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Longroy - Gamaches	49.98244	1.55190	
+8731381	fr-breizhgo-ter	Gare de Longroy - Gamaches	49.98244	1.55190	
+8731381	fr-horaires-sncf	Longroy - Gamaches	49.98244	1.55190	
+8731381	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Longroy - Gamaches	49.98244	1.55190	
+8731383	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Formerie	49.65461	1.72358	
+8731383	fr-breizhgo-ter	Gare de Formerie	49.65461	1.72358	
+8731383	fr-horaires-sncf	Formerie	49.65461	1.72358	
+8731383	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Formerie	49.65461	1.72358	
+8731387	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Amiens	49.89058	2.30828	
+8731387	fr-breizhgo-ter	Gare de Amiens	49.89058	2.30828	
+8731387	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Amiens	49.89058	2.30828	
+8731752	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Le Tréport - Mers-les-Bains	50.06272	1.37608	
+8731752	fr-breizhgo-ter	Gare de Le Tréport - Mers-les-Bains	50.06272	1.37608	
+8731752	fr-horaires-sncf	Le Tréport - Mers-les-Bains	50.06272	1.37608	
+8731752	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Le Tréport - Mers-les-Bains	50.06272	1.37608	
+8731753	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Eu	50.05414	1.41709	
+8731753	fr-breizhgo-ter	Gare de Eu	50.05414	1.41709	
+8731753	fr-horaires-sncf	Eu	50.05414	1.41709	
+8731753	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Eu	50.05414	1.41709	
 8731896	es-RENFE-Larga-Distancia-y-AVE	Avignon TGV	43.92194	4.78581	
 8731896	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Avignon TGV	43.92194	4.78614	
-8731896	fr-horaires-ave-espagne-france	Avignon	43.92194	4.78581	
+8731896	fr-horaires-ave-espagne-france	Estación de tren Avignon	43.92194	4.78581	
 8731896	fr-horaires-des-trains-trenitalia-france	Avignon-TGV	43.92189	4.78611	
 8731896	fr-horaires-sncf	Avignon TGV	43.92194	4.78614	
 8731896	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Gare d'Avignon TGV	43.92194	4.78614	
 8731896	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Gare d'Avignon TGV	43.92194	4.78614	
 8731896	it-trenitalia	Avignon TGV	43.92167	4.78556	
 8731901	es-RENFE-Larga-Distancia-y-AVE	Aix en Provence TGV	43.45527	5.31723	
-8731901	fr-horaires-ave-espagne-france	Aix en Provence	43.45527	5.31723	
+8731901	fr-horaires-ave-espagne-france	Estación de tren Aix en Provence	43.45527	5.31723	
 8731901	fr-horaires-des-trains-trenitalia-france	Aix-en-Provence-TGV	43.45524	5.31753	
 8731901	fr-horaires-sncf	Aix-en-Provence TGV	43.45524	5.31753	
 8731901	it-trenitalia	Aix en Provence TGV	43.45500	5.31722	
-8732174	fr-breizhgo-ter	Penhoët	47.28992	-2.20088	
+8732174	fr-breizhgo-ter	Gare de Penhoët	47.28992	-2.20088	
 8732174	fr-horaires-sncf	Penhoët	47.28992	-2.20088	
 8732174	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Penhoët	47.28992	-2.20088	
+8732234	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Traou Nez	48.74855	-3.13497	
+8732234	fr-breizhgo-ter	Gare de Traou Nez	48.74855	-3.13497	
+8732234	fr-horaires-sncf	Traou Nez	48.74855	-3.13497	
+8733449	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Cesson-Sévigné	48.11281	-1.60211	
+8733449	fr-breizhgo-ter	Gare de Cesson-Sévigné	48.11281	-1.60211	
+8733449	fr-horaires-sncf	Cesson-Sévigné	48.11281	-1.60211	
+8733450	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Poterie	48.09235	-1.63077	
+8733450	fr-breizhgo-ter	Gare de La Poterie	48.09235	-1.63077	
+8733450	fr-horaires-sncf	La Poterie	48.09235	-1.63077	
+8734201	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Arras	50.28697	2.78131	
+8734201	fr-breizhgo-ter	Gare de Arras	50.28697	2.78131	
+8734201	fr-horaires-sncf	Arras	50.28697	2.78131	
+8734201	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Arras	50.28697	2.78131	
+8734204	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Achiet	50.13192	2.78011	
+8734204	fr-breizhgo-ter	Gare de Achiet	50.13192	2.78011	
+8734204	fr-horaires-sncf	Achiet	50.13192	2.78011	
+8734204	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Achiet	50.13192	2.78011	
+8734500	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Douai	50.37167	3.08996	
+8734500	fr-breizhgo-ter	Gare de Douai	50.37167	3.08996	
+8734500	fr-horaires-sncf	Douai	50.37167	3.08996	
+8734500	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Douai	50.37167	3.08996	
+8735458	fr-breizhgo-ter	Gare de Saint-Sébastien Pas Enchantés	47.20694	-1.51082	
+8735458	fr-horaires-sncf	Saint-Sébastien Pas Enchantés	47.20694	-1.51082	
+8735459	fr-breizhgo-ter	Gare de Saint-Sébastien Frêne Rond	47.19055	-1.49603	
+8735459	fr-horaires-sncf	Saint-Sébastien Frêne Rond	47.19055	-1.49603	
+8738150	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Mantes-la-Jolie	48.98984	1.70337	
+8738150	fr-breizhgo-ter	Gare de Mantes-la-Jolie	48.98984	1.70337	
+8738150	fr-horaires-sncf	Mantes-la-Jolie	48.98984	1.70337	
+8738162	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bréval	48.94336	1.54191	
+8738162	fr-breizhgo-ter	Gare de Bréval	48.94336	1.54191	
+8738162	fr-horaires-sncf	Bréval	48.94336	1.54191	
+8738162	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Bréval	48.94351	1.54179	
 8738400	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Paris Saint-Lazare	48.87624	2.32533	
-8738400	fr-breizhgo-ter	Paris Saint-Lazare	48.87624	2.32533	
+8738400	fr-breizhgo-ter	Gare de Paris Saint-Lazare	48.87624	2.32533	
 8738400	fr-horaires-sncf	Paris Saint-Lazare	48.87624	2.32533	
 8738400	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Gare Saint-Lazare	48.87778	2.32538	
+8738668	fr-breizhgo-ter	Gare de Les Mureaux	48.99273	1.91303	
+8738668	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Les Mureaux	48.99259	1.91347	
+8738700	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Évreux Normandie	49.01875	1.14963	
+8738700	fr-breizhgo-ter	Gare de Évreux Normandie	49.01875	1.14963	
+8738700	fr-horaires-sncf	Évreux Normandie	49.01875	1.14963	
+8738700	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Évreux Normandie	49.01841	1.14986	
+8738709	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bueil	48.92537	1.44344	
+8738709	fr-breizhgo-ter	Gare de Bueil	48.92537	1.44344	
+8738709	fr-horaires-sncf	Bueil	48.92537	1.44344	
+8738709	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Bueil	48.92545	1.44329	
+8738714	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	La Bonneville-sur-Iton	48.98846	1.03507	
+8738714	fr-breizhgo-ter	Gare de La Bonneville-sur-Iton	48.98846	1.03507	
+8738714	fr-horaires-sncf	La Bonneville-sur-Iton	48.98846	1.03507	
+8738715	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Conches	48.96236	0.93789	
+8738715	fr-breizhgo-ter	Gare de Conches	48.96236	0.93789	
+8738715	fr-horaires-sncf	Conches	48.96236	0.93789	
+8738717	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Romilly-la-Puthenaye	49.00392	0.85486	
+8738717	fr-breizhgo-ter	Gare de Romilly-la-Puthenaye	49.00392	0.85486	
+8738717	fr-horaires-sncf	Romilly-la-Puthenaye	49.00392	0.85486	
+8738718	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Beaumont-le-Roger	49.07420	0.77270	
+8738718	fr-breizhgo-ter	Gare de Beaumont-le-Roger	49.07420	0.77270	
+8738718	fr-horaires-sncf	Beaumont-le-Roger	49.07420	0.77270	
 8739100	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Paris Montparnasse Hall 1 - 2	48.84117	2.32051	
-8739100	fr-breizhgo-ter	Paris Montparnasse Hall 1 - 2	48.84117	2.32051	
+8739100	fr-breizhgo-ter	Gare de Paris Montparnasse Hall 1 - 2	48.84117	2.32051	
 8739100	fr-horaires-sncf	Paris Montparnasse Hall 1 - 2	48.84117	2.32051	
 8739100	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Gare Montparnasse	48.83917	2.31739	
+8739110	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Paris Montparnasse Vaugirard	48.84117	2.32051	
+8739110	fr-breizhgo-ter	Gare de Paris Montparnasse Vaugirard	48.84117	2.32051	
+8739110	fr-horaires-sncf	Paris Montparnasse Vaugirard	48.84117	2.32051	
+8739300	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Versailles Chantiers	48.79583	2.13588	
+8739300	fr-breizhgo-ter	Gare de Versailles Chantiers	48.79583	2.13588	
+8739300	fr-horaires-sncf	Versailles Chantiers	48.79583	2.13588	
+8739300	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Versailles Chantiers	48.79508	2.13445	
+8739331	fr-breizhgo-ter	Gare de Rambouillet	48.64377	1.83154	
+8739331	fr-horaires-sncf	Rambouillet	48.64377	1.83154	
+8739331	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Rambouillet	48.64444	1.83305	
+8739334	fr-breizhgo-ter	Gare de Gazeran	48.62582	1.77183	
+8739334	fr-horaires-sncf	Gazeran	48.62582	1.77183	
+8739334	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Gazeran	48.62601	1.77367	
+8739348	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Dreux	48.73149	1.37016	
+8739348	fr-breizhgo-ter	Gare de Dreux	48.73149	1.37016	
+8739348	fr-horaires-sncf	Dreux	48.73149	1.37016	
+8739348	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Dreux	48.73111	1.37043	
+8739355	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Nonancourt	48.77576	1.19284	
+8739355	fr-breizhgo-ter	Gare de Nonancourt	48.77576	1.19284	
+8739355	fr-horaires-sncf	Nonancourt	48.77576	1.19284	
+8739359	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Verneuil-sur-Avre	48.74249	0.92919	
+8739359	fr-breizhgo-ter	Gare de Verneuil-sur-Avre	48.74249	0.92919	
+8739359	fr-horaires-sncf	Verneuil-sur-Avre	48.74249	0.92919	
 8739384	fr-horaires-sncf	Saint-Quentin en Yvelines	48.78657	2.04523	
 8739384	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Saint-Quentin en Yvelines - Montigny-le-Bretonneux	48.78723	2.04453	
+8739400	fr-breizhgo-ter	Gare de Chartres	48.44820	1.48131	
+8739400	fr-horaires-sncf	Chartres	48.44820	1.48131	
+8739400	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Chartres	48.44826	1.48069	
+8739411	fr-breizhgo-ter	Gare de Épernon	48.60521	1.68136	
+8739411	fr-horaires-sncf	Épernon	48.60520	1.68136	
+8739411	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Épernon	48.60506	1.68161	
+8739413	fr-breizhgo-ter	Gare de Maintenon	48.58548	1.59207	
+8739413	fr-horaires-sncf	Maintenon	48.58548	1.59207	
+8739413	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Maintenon	48.58694	1.59276	
+8739414	fr-breizhgo-ter	Gare de Saint-Piat	48.54295	1.59049	
+8739414	fr-horaires-sncf	Saint-Piat	48.54295	1.59049	
+8739414	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Saint-Piat	48.54267	1.59004	
+8739415	fr-breizhgo-ter	Gare de Jouy	48.51025	1.55746	
+8739415	fr-horaires-sncf	Jouy	48.51025	1.55746	
+8739415	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Jouy	48.51007	1.55755	
+8739417	fr-breizhgo-ter	Gare de La Villette Saint-Prest	48.48275	1.52290	
+8739417	fr-horaires-sncf	La Villette Saint-Prest	48.48275	1.52290	
+8739417	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	La Villette Saint-Prest	48.48254	1.52424	
+8739420	fr-breizhgo-ter	Gare de Amilly - Ouerray	48.43829	1.38940	
+8739420	fr-horaires-sncf	Amilly - Ouerray	48.43829	1.38940	
+8739421	fr-breizhgo-ter	Gare de Saint-Aubin - Saint-Luperce	48.44764	1.33184	
+8739421	fr-horaires-sncf	Saint-Aubin - Saint-Luperce	48.44764	1.33184	
+8739422	fr-breizhgo-ter	Gare de Courville-sur-Eure	48.45134	1.23490	
+8739422	fr-horaires-sncf	Courville-sur-Eure	48.45134	1.23490	
+8739424	fr-breizhgo-ter	Gare de Pontgouin	48.47788	1.14144	
+8739424	fr-horaires-sncf	Pontgouin	48.47788	1.14144	
+8739425	fr-breizhgo-ter	Gare de La Loupe	48.47383	1.01090	
+8739425	fr-horaires-sncf	La Loupe	48.47383	1.01090	
+8739427	fr-breizhgo-ter	Gare de Bretoncelles	48.43273	0.89236	
+8739427	fr-horaires-sncf	Bretoncelles	48.43273	0.89236	
+8739428	fr-breizhgo-ter	Gare de Condé-sur-Huisne	48.38337	0.84888	
+8739428	fr-horaires-sncf	Condé-sur-Huisne	48.38337	0.84888	
+8739429	fr-breizhgo-ter	Gare de Nogent-le-Rotrou	48.32576	0.81031	
+8739429	fr-horaires-sncf	Nogent-le-Rotrou	48.32577	0.81031	
 8739600	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Le Mans	47.99561	0.19261	
 8739600	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Le Mans	47.99561	0.19261	
-8739600	fr-breizhgo-ter	Le Mans	47.99561	0.19261	
+8739600	fr-breizhgo-ter	Gare de Le Mans	47.99561	0.19261	
 8739600	fr-horaires-sncf	Le Mans	47.99562	0.19261	
 8739600	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare SNCF et Routière Le Mans	47.99561	0.19261	
-8739636	fr-breizhgo-ter	La Suze	47.89224	0.02657	
+8739602	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Neuville	48.07048	0.19960	
+8739602	fr-breizhgo-ter	Gare de Neuville	48.07048	0.19960	
+8739602	fr-horaires-sncf	Neuville	48.07048	0.19960	
+8739603	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	La Guierche	48.11394	0.19311	
+8739603	fr-breizhgo-ter	Gare de La Guierche	48.11394	0.19311	
+8739603	fr-horaires-sncf	La Guierche	48.11394	0.19311	
+8739604	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Montbizot	48.15132	0.19082	
+8739604	fr-breizhgo-ter	Gare de Montbizot	48.15132	0.19082	
+8739604	fr-horaires-sncf	Montbizot	48.15132	0.19082	
+8739605	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Teillé	48.18134	0.19144	
+8739605	fr-breizhgo-ter	Gare de Teillé	48.18134	0.19144	
+8739605	fr-horaires-sncf	Teillé	48.18134	0.19144	
+8739607	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Vivoin - Beaumont	48.23019	0.14485	
+8739607	fr-breizhgo-ter	Gare de Vivoin - Beaumont	48.23019	0.14485	
+8739607	fr-horaires-sncf	Vivoin - Beaumont	48.23019	0.14485	
+8739609	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	La Hutte Coulombiers	48.30326	0.10545	
+8739609	fr-breizhgo-ter	Gare de La Hutte Coulombiers	48.30326	0.10545	
+8739609	fr-horaires-sncf	La Hutte Coulombiers	48.30326	0.10545	
+8739620	fr-breizhgo-ter	Gare de Domfront	48.10777	0.02626	
+8739620	fr-horaires-sncf	Domfront	48.10777	0.02626	
+8739621	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Conlie	48.12722	-0.01162	
+8739621	fr-breizhgo-ter	Gare de Conlie	48.12722	-0.01162	
+8739621	fr-horaires-sncf	Conlie	48.12722	-0.01162	
+8739623	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Sillé-le-Guillaume	48.18179	-0.12889	
+8739623	fr-breizhgo-ter	Gare de Sillé-le-Guillaume	48.18179	-0.12889	
+8739623	fr-horaires-sncf	Sillé-le-Guillaume	48.18180	-0.12889	
+8739627	fr-breizhgo-ter	Gare de Champagné	48.01975	0.33567	
+8739627	fr-horaires-sncf	Champagné	48.01975	0.33567	
+8739628	fr-breizhgo-ter	Gare de Saint-Mars-la-Brière	48.02853	0.36570	
+8739628	fr-horaires-sncf	Saint-Mars-la-Brière	48.02853	0.36570	
+8739629	fr-breizhgo-ter	Gare de Montfort-le-Gesnois	48.04058	0.40623	
+8739629	fr-horaires-sncf	Montfort-le-Gesnois	48.04058	0.40623	
+8739630	fr-breizhgo-ter	Gare de Connerré - Beillé	48.07371	0.48690	
+8739630	fr-horaires-sncf	Connerré - Beillé	48.07371	0.48690	
+8739631	fr-breizhgo-ter	Gare de Sceaux - Boëssé	48.12223	0.57223	
+8739631	fr-horaires-sncf	Sceaux - Boëssé	48.12223	0.57223	
+8739632	fr-breizhgo-ter	Gare de La Ferté-Bernard	48.18653	0.63938	
+8739632	fr-horaires-sncf	La Ferté-Bernard	48.18653	0.63938	
+8739633	fr-breizhgo-ter	Gare de Le Theil - La Rouge	48.26729	0.69438	
+8739633	fr-horaires-sncf	Le Theil - La Rouge	48.26729	0.69438	
+8739635	fr-breizhgo-ter	Gare de Voivres	47.93050	0.08528	
+8739635	fr-horaires-sncf	Voivres	47.93050	0.08528	
+8739636	fr-breizhgo-ter	Gare de La Suze	47.89224	0.02657	
 8739636	fr-horaires-sncf	La Suze	47.89224	0.02657	
 8739636	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de La Suze	47.89224	0.02657	
+8739637	fr-breizhgo-ter	Gare de Noyen	47.87439	-0.09825	
+8739637	fr-horaires-sncf	Noyen	47.87439	-0.09825	
 8739640	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Sablé-sur-Sarthe	47.84176	-0.34200	
-8739640	fr-breizhgo-ter	Sablé-sur-Sarthe	47.84176	-0.34200	
+8739640	fr-breizhgo-ter	Gare de Sablé-sur-Sarthe	47.84176	-0.34200	
 8739640	fr-horaires-sncf	Sablé-sur-Sarthe	47.84176	-0.34200	
 8739640	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare Routière et SNCF	47.84176	-0.34200	
+8739654	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Arnage	47.92854	0.18988	
+8739654	fr-breizhgo-ter	Gare de Arnage	47.92854	0.18988	
+8739654	fr-horaires-sncf	Arnage	47.92854	0.18988	
+8739655	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Laigné - Saint-Gervais	47.87405	0.21713	
+8739655	fr-breizhgo-ter	Gare de Laigné - Saint-Gervais	47.87405	0.21713	
+8739655	fr-horaires-sncf	Laigné - Saint-Gervais	47.87405	0.21713	
+8739656	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Écommoy	47.82455	0.26907	
+8739656	fr-breizhgo-ter	Gare de Écommoy	47.82455	0.26907	
+8739656	fr-horaires-sncf	Écommoy	47.82455	0.26907	
+8739657	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Aubigné-Racan	47.68702	0.26587	
+8739657	fr-breizhgo-ter	Gare de Aubigné-Racan	47.68702	0.26587	
+8739657	fr-horaires-sncf	Aubigné-Racan	47.68701	0.26587	
+8739658	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Mayet	47.76012	0.26599	
+8739658	fr-breizhgo-ter	Gare de Mayet	47.76012	0.26599	
+8739658	fr-horaires-sncf	Mayet	47.76012	0.26599	
+8739659	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Vaas	47.67071	0.31645	
+8739659	fr-breizhgo-ter	Gare de Vaas	47.67071	0.31645	
+8739659	fr-horaires-sncf	Vaas	47.67071	0.31645	
+8739660	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Château-du-Loir	47.68333	0.41496	
+8739660	fr-breizhgo-ter	Gare de Château-du-Loir	47.68333	0.41496	
+8739660	fr-horaires-sncf	Château-du-Loir	47.68333	0.41496	
+8741101	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Rouen Rive Droite	49.44866	1.09410	
+8741101	fr-breizhgo-ter	Gare de Rouen Rive Droite	49.44866	1.09410	
+8741101	fr-horaires-sncf	Rouen Rive Droite	49.44866	1.09410	
+8741101	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Rouen Rive Droite	49.44866	1.09410	
+8741117	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Elbeuf - Saint-Aubin	49.30277	1.00993	
+8741117	fr-breizhgo-ter	Gare de Elbeuf - Saint-Aubin	49.30277	1.00993	
+8741117	fr-horaires-sncf	Elbeuf - Saint-Aubin	49.30277	1.00993	
+8741118	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Tourville	49.32442	1.09858	
+8741118	fr-breizhgo-ter	Gare de Tourville	49.32442	1.09858	
+8741118	fr-horaires-sncf	Tourville	49.32442	1.09858	
+8741120	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Oissel	49.34309	1.10194	
+8741120	fr-breizhgo-ter	Gare de Oissel	49.34309	1.10194	
+8741120	fr-horaires-sncf	Oissel	49.34308	1.10194	
+8741121	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Étienne-du-Rouvray	49.37715	1.10947	
+8741121	fr-breizhgo-ter	Gare de Saint-Étienne-du-Rouvray	49.37715	1.10947	
+8741121	fr-horaires-sncf	Saint-Étienne-du-Rouvray	49.37715	1.10947	
+8741122	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Sotteville	49.41260	1.10196	
+8741122	fr-breizhgo-ter	Gare de Sotteville	49.41260	1.10196	
+8741122	fr-horaires-sncf	Sotteville	49.41261	1.10196	
+8741124	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Maromme	49.47990	1.05056	
+8741124	fr-breizhgo-ter	Gare de Maromme	49.47990	1.05056	
+8741124	fr-horaires-sncf	Maromme	49.47990	1.05056	
+8741125	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Malaunay - Le Houlme	49.51333	1.03952	
+8741125	fr-breizhgo-ter	Gare de Malaunay - Le Houlme	49.51333	1.03952	
+8741125	fr-horaires-sncf	Malaunay - Le Houlme	49.51333	1.03952	
+8741126	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Barentin	49.54912	0.95352	
+8741126	fr-breizhgo-ter	Gare de Barentin	49.54912	0.95352	
+8741126	fr-horaires-sncf	Barentin	49.54912	0.95352	
+8741127	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Pavilly	49.56390	0.95064	
+8741127	fr-breizhgo-ter	Gare de Pavilly	49.56390	0.95064	
+8741127	fr-horaires-sncf	Pavilly	49.56390	0.95064	
+8741128	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Motteville	49.63685	0.84963	
+8741128	fr-breizhgo-ter	Gare de Motteville	49.63685	0.84963	
+8741128	fr-horaires-sncf	Motteville	49.63685	0.84963	
+8741143	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Morgny	49.52287	1.24736	
+8741143	fr-breizhgo-ter	Gare de Morgny	49.52287	1.24736	
+8741143	fr-horaires-sncf	Morgny	49.52287	1.24736	
+8741143	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Morgny	49.52287	1.24736	
+8741144	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Longuerue - Vieux-Manoir	49.55668	1.27623	
+8741144	fr-breizhgo-ter	Gare de Longuerue - Vieux-Manoir	49.55668	1.27623	
+8741144	fr-horaires-sncf	Longuerue - Vieux-Manoir	49.55668	1.27623	
+8741144	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Longuerue - Vieux-Manoir	49.55668	1.27623	
+8741145	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Montérolier - Buchy	49.60317	1.33472	
+8741145	fr-breizhgo-ter	Gare de Montérolier - Buchy	49.60317	1.33472	
+8741145	fr-horaires-sncf	Montérolier - Buchy	49.60317	1.33472	
+8741145	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Montérolier - Buchy	49.60317	1.33472	
+8741146	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Sommery	49.62967	1.43530	
+8741146	fr-breizhgo-ter	Gare de Sommery	49.62967	1.43530	
+8741146	fr-horaires-sncf	Sommery	49.62966	1.43530	
+8741146	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Sommery	49.62967	1.43530	
+8741147	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Serqueux	49.63155	1.53940	
+8741147	fr-breizhgo-ter	Gare de Serqueux	49.63155	1.53940	
+8741147	fr-horaires-sncf	Serqueux	49.63155	1.53940	
+8741147	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Serqueux	49.63155	1.53940	
+8741180	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Montville	49.55128	1.07005	
+8741180	fr-breizhgo-ter	Gare de Montville	49.55128	1.07005	
+8741180	fr-horaires-sncf	Montville	49.55128	1.07005	
+8741181	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Cleres	49.59911	1.10618	
+8741181	fr-breizhgo-ter	Gare de Clères	49.59911	1.10618	
+8741181	fr-horaires-sncf	Clères	49.59911	1.10618	
+8741301	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Le Havre	49.49262	0.12464	
+8741301	fr-breizhgo-ter	Gare de Le Havre	49.49262	0.12464	
+8741301	fr-horaires-sncf	Le Havre	49.49262	0.12464	
+8741330	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Harfleur	49.51362	0.19909	
+8741330	fr-breizhgo-ter	Gare de Harfleur	49.51362	0.19909	
+8741330	fr-horaires-sncf	Harfleur	49.51362	0.19909	
+8741331	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Laurent - Gainneville	49.52856	0.25230	
+8741331	fr-breizhgo-ter	Gare de Saint-Laurent - Gainneville	49.52856	0.25230	
+8741331	fr-horaires-sncf	Saint-Laurent - Gainneville	49.52857	0.25230	
+8741332	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Étainhus - Saint-Romain	49.56049	0.33049	
+8741332	fr-breizhgo-ter	Gare de Étainhus - Saint-Romain	49.56049	0.33049	
+8741332	fr-horaires-sncf	Étainhus - Saint-Romain	49.56049	0.33049	
+8741334	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bréauté - Beuzeville	49.60340	0.41749	
+8741334	fr-breizhgo-ter	Gare de Bréauté - Beuzeville	49.60340	0.41749	
+8741334	fr-horaires-sncf	Bréauté - Beuzeville	49.60340	0.41749	
+8741337	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Foucart - Alvimare	49.60833	0.59699	
+8741337	fr-breizhgo-ter	Gare de Foucart - Alvimare	49.60833	0.59699	
+8741337	fr-horaires-sncf	Foucart - Alvimare	49.60833	0.59699	
+8741338	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Yvetot	49.62212	0.75014	
+8741338	fr-breizhgo-ter	Gare de Yvetot	49.62212	0.75014	
+8741338	fr-horaires-sncf	Yvetot	49.62212	0.75014	
+8741354	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Fécamp	49.75928	0.37529	
+8741354	fr-breizhgo-ter	Gare de Fécamp	49.75928	0.37529	
+8741354	fr-horaires-sncf	Fécamp	49.75928	0.37529	
+8741501	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Dieppe	49.92179	1.08113	
+8741501	fr-breizhgo-ter	Gare de Dieppe	49.92179	1.08113	
+8741501	fr-horaires-sncf	Dieppe	49.92179	1.08113	
+8741512	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Aubin-sur-Scie	49.87175	1.06666	
+8741512	fr-breizhgo-ter	Gare de Saint-Aubin-sur-Scie	49.87175	1.06666	
+8741512	fr-horaires-sncf	Saint-Aubin-sur-Scie	49.87175	1.06666	
+8741514	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Longueville-sur-Scie	49.79182	1.11045	
+8741514	fr-breizhgo-ter	Gare de Longueville-sur-Scie	49.79182	1.11045	
+8741514	fr-horaires-sncf	Longueville-sur-Scie	49.79182	1.11045	
+8741515	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Auffay	49.71609	1.09842	
+8741515	fr-breizhgo-ter	Gare de Auffay	49.71609	1.09842	
+8741515	fr-horaires-sncf	Auffay	49.71609	1.09842	
+8741516	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Victor-l'Abbaye	49.67703	1.10958	
+8741516	fr-breizhgo-ter	Gare de Saint-Victor-l'Abbaye	49.67703	1.10958	
+8741516	fr-horaires-sncf	Saint-Victor-l'Abbaye	49.67703	1.10958	
+8741532	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bourgtheroulde - Thuit-Hébert	49.31744	0.83832	
+8741532	fr-breizhgo-ter	Gare de Bourgtheroulde - Thuit-Hébert	49.31744	0.83832	
+8741532	fr-horaires-sncf	Bourgtheroulde - Thuit-Hébert	49.31744	0.83832	
+8741536	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Brionne	49.19642	0.71178	
+8741536	fr-breizhgo-ter	Gare de Brionne	49.19642	0.71178	
+8741536	fr-horaires-sncf	Brionne	49.19642	0.71178	
+8741560	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Vernon - Giverny	49.09157	1.47830	
+8741560	fr-breizhgo-ter	Gare de Vernon - Giverny	49.09157	1.47830	
+8741560	fr-horaires-sncf	Vernon - Giverny	49.09157	1.47830	
+8741560	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Vernon - Giverny	49.09177	1.47759	
+8741562	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Gaillon - Aubevoye	49.17466	1.35261	
+8741562	fr-breizhgo-ter	Gare de Gaillon - Aubevoye	49.17466	1.35261	
+8741562	fr-horaires-sncf	Gaillon - Aubevoye	49.17466	1.35261	
+8741566	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Pont-de-l'Arche	49.31714	1.15967	
+8741566	fr-breizhgo-ter	Gare de Pont-de-l'Arche	49.31714	1.15967	
+8741566	fr-horaires-sncf	Pont-de-l'Arche	49.31714	1.15967	
+8741587	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Val-de-Reuil	49.27544	1.22415	
+8741587	fr-breizhgo-ter	Gare de Val-de-Reuil	49.27544	1.22415	
+8741587	fr-horaires-sncf	Val-de-Reuil	49.27544	1.22415	
+8741588	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Rosny-sur-Seine	48.99731	1.63012	
+8741588	fr-breizhgo-ter	Gare de Rosny-sur-Seine	48.99731	1.63012	
+8741588	fr-horaires-sncf	Rosny-sur-Seine	48.99731	1.63012	
+8741588	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Rosny-sur-Seine	48.99732	1.63057	
+8741589	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bonnieres	49.03865	1.58163	
+8741589	fr-breizhgo-ter	Gare de Bonnières	49.03865	1.58163	
+8741589	fr-horaires-sncf	Bonnières	49.03865	1.58163	
+8741589	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Bonnières	49.03879	1.58208	
+8744400	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Caen	49.17635	-0.34761	
+8744400	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Caen	49.17635	-0.34761	
+8744400	fr-breizhgo-ter	Gare de Caen	49.17635	-0.34761	
+8744400	fr-horaires-sncf	Caen	49.17635	-0.34761	
+8744404	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bretteville - Norrey	49.20341	-0.51274	
+8744404	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Bretteville - Norrey	49.20341	-0.51274	
+8744404	fr-breizhgo-ter	Gare de Bretteville - Norrey	49.20341	-0.51274	
+8744404	fr-horaires-sncf	Bretteville - Norrey	49.20341	-0.51274	
+8744405	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Audrieu	49.21613	-0.59601	
+8744405	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Audrieu	49.21613	-0.59601	
+8744405	fr-breizhgo-ter	Gare de Audrieu	49.21613	-0.59601	
+8744405	fr-horaires-sncf	Audrieu	49.21613	-0.59601	
+8744406	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bayeux	49.26973	-0.69810	
+8744406	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Bayeux	49.26973	-0.69810	
+8744406	fr-breizhgo-ter	Gare de Bayeux	49.26973	-0.69810	
+8744406	fr-horaires-sncf	Bayeux	49.26973	-0.69810	
+8744408	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Le Molay-Littry	49.24933	-0.88097	
+8744408	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Le Molay-Littry	49.24933	-0.88097	
+8744408	fr-breizhgo-ter	Gare de Le Molay-Littry	49.24933	-0.88097	
+8744408	fr-horaires-sncf	Le Molay-Littry	49.24933	-0.88097	
+8744418	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Frénouville - Cagny	49.14116	-0.26041	
+8744418	fr-breizhgo-ter	Gare de Frénouville - Cagny	49.14116	-0.26041	
+8744418	fr-horaires-sncf	Frénouville - Cagny	49.14116	-0.26041	
+8744419	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Moult - Argences	49.11118	-0.18644	
+8744419	fr-breizhgo-ter	Gare de Moult - Argences	49.11118	-0.18644	
+8744419	fr-horaires-sncf	Moult - Argences	49.11118	-0.18644	
+8744420	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Mézidon - Canon	49.07092	-0.07491	
+8744420	fr-breizhgo-ter	Gare de Mézidon - Canon	49.07092	-0.07491	
+8744420	fr-horaires-sncf	Mézidon - Canon	49.07091	-0.07491	
+8744421	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Pierre-sur-Dives	49.02311	-0.04059	
+8744421	fr-breizhgo-ter	Gare de Saint-Pierre-sur-Dives	49.02311	-0.04059	
+8744421	fr-horaires-sncf	Saint-Pierre-sur-Dives	49.02311	-0.04059	
+8744426	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Lisieux	49.13830	0.23114	
+8744426	fr-breizhgo-ter	Gare de Lisieux	49.13830	0.23114	
+8744426	fr-horaires-sncf	Lisieux	49.13830	0.23114	
+8744429	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Bernay	49.08712	0.59569	
+8744429	fr-breizhgo-ter	Gare de Bernay	49.08712	0.59569	
+8744429	fr-horaires-sncf	Bernay	49.08712	0.59569	
+8744431	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Serquigny	49.10775	0.71929	
+8744431	fr-breizhgo-ter	Gare de Serquigny	49.10775	0.71929	
+8744431	fr-horaires-sncf	Serquigny	49.10775	0.71929	
+8744432	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Le Grand Jardin	49.15032	0.22721	
+8744432	fr-breizhgo-ter	Gare de Le Grand Jardin	49.15032	0.22721	
+8744432	fr-horaires-sncf	Le Grand Jardin	49.15032	0.22721	
+8744434	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Pont-l'Éveque	49.28704	0.19197	
+8744434	fr-breizhgo-ter	Gare de Pont-l'Évêque	49.28704	0.19197	
+8744434	fr-horaires-sncf	Pont-l'Évêque	49.28704	0.19197	
+8744437	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Trouville - Deauville	49.36000	0.08417	
+8744437	fr-breizhgo-ter	Gare de Trouville - Deauville	49.36000	0.08417	
+8744437	fr-horaires-sncf	Trouville - Deauville	49.36001	0.08417	
+8744453	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Argentan	48.73854	-0.02529	
+8744453	fr-breizhgo-ter	Gare de Argentan	48.73854	-0.02529	
+8744453	fr-horaires-sncf	Argentan	48.73855	-0.02529	
+8744456	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Surdon	48.66477	0.13441	
+8744456	fr-breizhgo-ter	Gare de Surdon	48.66477	0.13441	
+8744456	fr-horaires-sncf	Surdon	48.66477	0.13441	
+8744460	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Sainte-Gauburge	48.71728	0.42816	
+8744460	fr-breizhgo-ter	Gare de Sainte-Gauburge	48.71728	0.42816	
+8744460	fr-horaires-sncf	Sainte-Gauburge	48.71728	0.42816	
+8744463	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	L'Aigle	48.76623	0.62001	
+8744463	fr-breizhgo-ter	Gare de L'Aigle	48.76623	0.62001	
+8744463	fr-horaires-sncf	L'Aigle	48.76623	0.62001	
+8744469	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Sées	48.59996	0.16641	
+8744469	fr-breizhgo-ter	Gare de Sées	48.59996	0.16641	
+8744469	fr-horaires-sncf	Sées	48.59997	0.16641	
+8744471	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Alençon	48.43388	0.09853	
+8744471	fr-breizhgo-ter	Gare de Alençon	48.43388	0.09853	
+8744471	fr-horaires-sncf	Alençon	48.43388	0.09853	
+8744487	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Cherbourg	49.63352	-1.62149	
+8744487	fr-breizhgo-ter	Gare de Cherbourg	49.63352	-1.62149	
+8744487	fr-horaires-sncf	Cherbourg	49.63352	-1.62149	
+8744700	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Lô	49.11697	-1.09952	
+8744700	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Lô	49.11697	-1.09952	
+8744700	fr-breizhgo-ter	Gare de Saint-Lô	49.11697	-1.09952	
+8744700	fr-horaires-sncf	Saint-Lô	49.11698	-1.09952	
+8744711	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Coutances	49.04293	-1.44173	
+8744711	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Coutances	49.04293	-1.44173	
+8744711	fr-breizhgo-ter	Gare de Coutances	49.04293	-1.44173	
+8744711	fr-horaires-sncf	Coutances	49.04293	-1.44173	
+8744721	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Lison	49.22683	-1.05034	
+8744721	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Lison	49.22683	-1.05034	
+8744721	fr-breizhgo-ter	Gare de Lison	49.22683	-1.05034	
+8744721	fr-horaires-sncf	Lison	49.22683	-1.05034	
+8744724	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Carentan	49.30248	-1.24494	
+8744724	fr-breizhgo-ter	Gare de Carentan	49.30248	-1.24494	
+8744724	fr-horaires-sncf	Carentan	49.30248	-1.24494	
+8744728	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Valognes	49.50546	-1.47986	
+8744728	fr-breizhgo-ter	Gare de Valognes	49.50546	-1.47986	
+8744728	fr-horaires-sncf	Valognes	49.50545	-1.47986	
+8744764	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Folligny	48.82995	-1.40722	
+8744764	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Folligny	48.82995	-1.40722	
+8744764	fr-breizhgo-ter	Gare de Folligny	48.82995	-1.40722	
+8744764	fr-horaires-sncf	Folligny	48.82995	-1.40722	
+8744768	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Granville	48.83832	-1.58755	
+8744768	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Granville	48.83832	-1.58755	
+8744768	fr-breizhgo-ter	Gare de Granville	48.83832	-1.58755	
+8744768	fr-horaires-sncf	Granville	48.83832	-1.58755	
+8744769	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Villedieu-les-Poeles	48.83415	-1.22542	
+8744769	fr-breizhgo-ter	Gare de Villedieu-les-Poêles	48.83415	-1.22542	
+8744769	fr-horaires-sncf	Villedieu-les-Poêles	48.83415	-1.22542	
+8744800	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Flers	48.74479	-0.57322	
+8744800	fr-breizhgo-ter	Gare de Flers	48.74479	-0.57322	
+8744800	fr-horaires-sncf	Flers	48.74479	-0.57322	
+8744808	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Briouze	48.70186	-0.36820	
+8744808	fr-breizhgo-ter	Gare de Briouze	48.70186	-0.36820	
+8744808	fr-horaires-sncf	Briouze	48.70186	-0.36820	
+8744815	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Vire	48.84633	-0.88288	
+8744815	fr-breizhgo-ter	Gare de Vire	48.84633	-0.88288	
+8744815	fr-horaires-sncf	Vire	48.84633	-0.88288	
+8744851	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Avranches	48.69004	-1.36961	
+8744851	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Avranches	48.69004	-1.36961	
+8744851	fr-breizhgo-ter	Gare de Avranches	48.69004	-1.36961	
+8744851	fr-horaires-sncf	Avranches	48.69004	-1.36961	
+8747100	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Rennes	48.10352	-1.67274	
+8747100	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Rennes	48.10352	-1.67274	
+8747100	fr-breizhgo-ter	Gare de Rennes	48.10352	-1.67274	
+8747100	fr-horaires-sncf	Rennes	48.10352	-1.67274	
+8747102	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Vern	48.04685	-1.59653	
+8747102	fr-breizhgo-ter	Gare de Vern	48.04685	-1.59653	
+8747102	fr-horaires-sncf	Vern	48.04685	-1.59653	
+8747103	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Bruz	48.02858	-1.75159	
+8747103	fr-breizhgo-ter	Gare de Bruz	48.02858	-1.75159	
+8747103	fr-horaires-sncf	Bruz	48.02858	-1.75159	
+8747104	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Betton	48.18148	-1.63448	
+8747104	fr-breizhgo-ter	Gare de Betton	48.18148	-1.63448	
+8747104	fr-horaires-sncf	Betton	48.18148	-1.63448	
+8747105	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Jacques-de-la-Lande	48.06710	-1.71424	
+8747105	fr-breizhgo-ter	Gare de Saint-Jacques-de-la-Lande	48.06710	-1.71424	
+8747105	fr-horaires-sncf	Saint-Jacques-de-la-Lande	48.06710	-1.71424	
+8747106	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	L'Hermitage - Mordelles	48.12328	-1.81921	
+8747106	fr-breizhgo-ter	Gare de L'Hermitage - Mordelles	48.12328	-1.81921	
+8747106	fr-horaires-sncf	L'Hermitage - Mordelles	48.12328	-1.81921	
+8747107	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Montfort-sur-Meu	48.13888	-1.94914	
+8747107	fr-breizhgo-ter	Gare de Montfort-sur-Meu	48.13888	-1.94914	
+8747107	fr-horaires-sncf	Montfort-sur-Meu	48.13888	-1.94914	
+8747108	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Montauban-de-Bretagne	48.19024	-2.05267	
+8747108	fr-breizhgo-ter	Gare de Montauban-de-Bretagne	48.19024	-2.05267	
+8747108	fr-horaires-sncf	Montauban-de-Bretagne	48.19024	-2.05267	
+8747109	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Brohinière	48.21347	-2.11045	
+8747109	fr-breizhgo-ter	Gare de La Brohinière	48.21347	-2.11045	
+8747109	fr-horaires-sncf	La Brohinière	48.21347	-2.11045	
+8747110	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Breteil	48.14054	-1.89755	
+8747110	fr-breizhgo-ter	Gare de Breteil	48.14054	-1.89755	
+8747110	fr-horaires-sncf	Breteil	48.14054	-1.89755	
+8747114	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Laillé	47.97107	-1.74925	
+8747114	fr-breizhgo-ter	Gare de Laillé	47.97107	-1.74925	
+8747114	fr-horaires-sncf	Laillé	47.97107	-1.74925	
+8747115	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Guichen - Bourg-des-Comptes	47.93510	-1.76019	
+8747115	fr-breizhgo-ter	Gare de Guichen - Bourg-des-Comptes	47.93510	-1.76019	
+8747115	fr-horaires-sncf	Guichen - Bourg-des-Comptes	47.93510	-1.76019	
+8747116	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Senoux - Pléchâtel	47.89784	-1.76614	
+8747116	fr-breizhgo-ter	Gare de Saint-Senoux - Pléchâtel	47.89784	-1.76614	
+8747116	fr-horaires-sncf	Saint-Senoux - Pléchâtel	47.89784	-1.76614	
+8747117	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pléchâtel	47.87186	-1.77635	
+8747117	fr-breizhgo-ter	Gare de Pléchâtel	47.87186	-1.77635	
+8747117	fr-horaires-sncf	Pléchâtel	47.87186	-1.77635	
+8747118	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Messac - Guipry	47.82225	-1.81822	
+8747118	fr-breizhgo-ter	Gare de Messac - Guipry	47.82225	-1.81822	
+8747118	fr-horaires-sncf	Messac - Guipry	47.82225	-1.81822	
+8747120	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Fougeray - Langon	47.72987	-1.85132	
+8747120	fr-breizhgo-ter	Gare de Fougeray - Langon	47.72987	-1.85132	
+8747120	fr-horaires-sncf	Fougeray - Langon	47.72987	-1.85132	
+8747121	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Beslé	47.69888	-1.87064	
+8747121	fr-breizhgo-ter	Gare de Beslé	47.69888	-1.87064	
+8747121	fr-horaires-sncf	Beslé	47.69888	-1.87064	
+8747122	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Massérac	47.67460	-1.91437	
+8747122	fr-breizhgo-ter	Gare de Massérac	47.67460	-1.91437	
+8747122	fr-horaires-sncf	Massérac	47.67460	-1.91437	
+8747130	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Redon	47.65200	-2.08777	
+8747130	fr-breizhgo-ter	Gare de Redon	47.65200	-2.08777	
+8747130	fr-horaires-sncf	Redon	47.65200	-2.08777	
+8747131	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Armel	48.01434	-1.59477	
+8747131	fr-breizhgo-ter	Gare de Saint-Armel	48.01434	-1.59477	
+8747131	fr-horaires-sncf	Saint-Armel	48.01434	-1.59477	
+8747132	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Corps-Nuds	47.98517	-1.57547	
+8747132	fr-breizhgo-ter	Gare de Corps-Nuds	47.98517	-1.57547	
+8747132	fr-horaires-sncf	Corps-Nuds	47.98517	-1.57547	
+8747133	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Janzé	47.95531	-1.49763	
+8747133	fr-breizhgo-ter	Gare de Janzé	47.95531	-1.49763	
+8747133	fr-horaires-sncf	Janzé	47.95531	-1.49763	
+8747134	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Le Theil-de-Bretagne	47.91874	-1.43199	
+8747134	fr-breizhgo-ter	Gare de Le Theil-de-Bretagne	47.91874	-1.43199	
+8747134	fr-horaires-sncf	Le Theil-de-Bretagne	47.91874	-1.43199	
+8747135	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Retiers	47.91326	-1.38963	
+8747135	fr-breizhgo-ter	Gare de Retiers	47.91326	-1.38963	
+8747135	fr-horaires-sncf	Retiers	47.91326	-1.38963	
+8747136	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Martigné-Ferchaud	47.83204	-1.31381	
+8747136	fr-breizhgo-ter	Gare de Martigné-Ferchaud	47.83204	-1.31381	
+8747136	fr-horaires-sncf	Martigné-Ferchaud	47.83204	-1.31381	
+8747139	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Pontchaillou	48.11864	-1.69112	
+8747139	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pontchaillou	48.11864	-1.69112	
+8747139	fr-breizhgo-ter	Gare de Pontchaillou	48.11864	-1.69112	
+8747139	fr-horaires-sncf	Pontchaillou	48.11864	-1.69112	
+8747145	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Chevaigné	48.20858	-1.63036	
+8747145	fr-breizhgo-ter	Gare de Chevaigné	48.20858	-1.63036	
+8747145	fr-horaires-sncf	Chevaigné	48.20858	-1.63036	
+8747150	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Vitré	48.12267	-1.21175	
+8747150	fr-breizhgo-ter	Gare de Vitré	48.12267	-1.21175	
+8747150	fr-horaires-sncf	Vitré	48.12267	-1.21175	
+8747151	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Les Lacs	48.10889	-1.32227	
+8747151	fr-breizhgo-ter	Gare de Les Lacs	48.10889	-1.32227	
+8747151	fr-horaires-sncf	Les Lacs	48.10889	-1.32227	
+8747152	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Châteaubourg	48.10636	-1.40516	
+8747152	fr-breizhgo-ter	Gare de Châteaubourg	48.10636	-1.40516	
+8747152	fr-horaires-sncf	Châteaubourg	48.10636	-1.40516	
+8747153	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Servon	48.11221	-1.46521	
+8747153	fr-breizhgo-ter	Gare de Servon	48.11221	-1.46521	
+8747153	fr-horaires-sncf	Servon	48.11221	-1.46521	
+8747154	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Noyal - Acigné	48.11879	-1.52776	
+8747154	fr-breizhgo-ter	Gare de Noyal - Acigné	48.11879	-1.52776	
+8747154	fr-horaires-sncf	Noyal - Acigné	48.11879	-1.52776	
+8747300	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Brieuc	48.50758	-2.76500	
+8747300	fr-breizhgo-ter	Gare de Saint-Brieuc	48.50758	-2.76500	
+8747300	fr-horaires-sncf	Saint-Brieuc	48.50758	-2.76500	
+8747305	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Quédillac	48.24848	-2.14522	
+8747305	fr-breizhgo-ter	Gare de Quédillac	48.24848	-2.14522	
+8747305	fr-horaires-sncf	Quédillac	48.24848	-2.14522	
+8747306	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Caulnes	48.28443	-2.15559	
+8747306	fr-breizhgo-ter	Gare de Caulnes	48.28443	-2.15559	
+8747306	fr-horaires-sncf	Caulnes	48.28443	-2.15559	
+8747307	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Broons	48.33340	-2.23575	
+8747307	fr-breizhgo-ter	Gare de Broons	48.33340	-2.23575	
+8747307	fr-horaires-sncf	Broons	48.33340	-2.23575	
+8747308	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plénée-Jugon	48.37666	-2.35461	
+8747308	fr-breizhgo-ter	Gare de Plénée-Jugon	48.37666	-2.35461	
+8747308	fr-horaires-sncf	Plénée-Jugon	48.37666	-2.35461	
+8747309	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plestan	48.42571	-2.44248	
+8747309	fr-breizhgo-ter	Gare de Plestan	48.42571	-2.44248	
+8747309	fr-horaires-sncf	Plestan	48.42571	-2.44248	
+8747310	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Lamballe	48.46606	-2.51155	
+8747310	fr-breizhgo-ter	Gare de Lamballe	48.46606	-2.51155	
+8747310	fr-horaires-sncf	Lamballe	48.46606	-2.51155	
+8747311	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Yffiniac	48.47008	-2.65245	
+8747311	fr-breizhgo-ter	Gare de Yffiniac	48.47008	-2.65245	
+8747311	fr-horaires-sncf	Yffiniac	48.47008	-2.65245	
+8747312	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Méaugon	48.50006	-2.84489	
+8747312	fr-breizhgo-ter	Gare de La Méaugon	48.50006	-2.84489	
+8747312	fr-horaires-sncf	La Méaugon	48.50006	-2.84489	
+8747313	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plouvara - Plerneuf	48.50859	-2.89251	
+8747313	fr-breizhgo-ter	Gare de Plouvara - Plerneuf	48.50859	-2.89251	
+8747313	fr-horaires-sncf	Plouvara - Plerneuf	48.50859	-2.89251	
+8747314	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Châtelaudren - Plouagat	48.53322	-2.97468	
+8747314	fr-breizhgo-ter	Gare de Châtelaudren - Plouagat	48.53322	-2.97468	
+8747314	fr-horaires-sncf	Châtelaudren - Plouagat	48.53322	-2.97468	
+8747316	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Belle-Isle - Bégard	48.59357	-3.32295	
+8747316	fr-breizhgo-ter	Gare de Belle-Isle - Bégard	48.59357	-3.32295	
+8747316	fr-horaires-sncf	Belle-Isle - Bégard	48.59357	-3.32295	
+8747318	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plouaret Trégor	48.60642	-3.46698	
+8747318	fr-breizhgo-ter	Gare de Plouaret Trégor	48.60642	-3.46698	
+8747318	fr-horaires-sncf	Plouaret Trégor	48.60642	-3.46698	
+8747319	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plounérin	48.58170	-3.56733	
+8747319	fr-breizhgo-ter	Gare de Plounérin	48.58170	-3.56733	
+8747319	fr-horaires-sncf	Plounérin	48.58170	-3.56733	
+8747320	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Guingamp	48.55566	-3.14334	
+8747320	fr-breizhgo-ter	Gare de Guingamp	48.55566	-3.14334	
+8747320	fr-horaires-sncf	Guingamp	48.55566	-3.14334	
+8747322	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Lannion	48.72764	-3.46035	
+8747322	fr-breizhgo-ter	Gare de Lannion	48.72764	-3.46035	
+8747322	fr-horaires-sncf	Lannion	48.72764	-3.46035	
+8747326	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Landébia	48.50742	-2.33137	
+8747326	fr-breizhgo-ter	Gare de Landébia	48.50742	-2.33137	
+8747326	fr-horaires-sncf	Landébia	48.50742	-2.33137	
+8747327	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plancoët	48.52168	-2.22892	
+8747327	fr-breizhgo-ter	Gare de Plancoët	48.52168	-2.22892	
+8747327	fr-horaires-sncf	Plancoët	48.52168	-2.22892	
+8747350	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Carhaix	48.27800	-3.56222	
+8747350	fr-breizhgo-ter	Gare de Carhaix	48.27800	-3.56222	
+8747350	fr-horaires-sncf	Carhaix	48.27800	-3.56222	
+8747351	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Moustéru	48.50745	-3.24351	
+8747351	fr-breizhgo-ter	Gare de Moustéru	48.50745	-3.24351	
+8747351	fr-horaires-sncf	Moustéru	48.50745	-3.24351	
+8747352	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pont-Melvez	48.47022	-3.31144	
+8747352	fr-breizhgo-ter	Gare de Pont-Melvez	48.47022	-3.31144	
+8747352	fr-horaires-sncf	Pont-Melvez	48.47022	-3.31144	
+8747353	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plougonver	48.45841	-3.37046	
+8747353	fr-breizhgo-ter	Gare de Plougonver	48.45841	-3.37046	
+8747353	fr-horaires-sncf	Plougonver	48.45841	-3.37046	
+8747354	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Callac	48.40638	-3.41985	
+8747354	fr-breizhgo-ter	Gare de Callac	48.40638	-3.41985	
+8747354	fr-horaires-sncf	Callac	48.40638	-3.41985	
+8747355	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Le Pénity	48.36463	-3.47638	
+8747355	fr-breizhgo-ter	Gare de Le Pénity	48.36463	-3.47638	
+8747355	fr-horaires-sncf	Le Pénity	48.36463	-3.47638	
+8747356	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Carnoët - Locarn	48.34061	-3.49067	
+8747356	fr-breizhgo-ter	Gare de Carnoët - Locarn	48.34061	-3.49067	
+8747356	fr-horaires-sncf	Carnoët - Locarn	48.34061	-3.49067	
+8747357	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Coat Guégan	48.48043	-3.27368	
+8747357	fr-breizhgo-ter	Gare de Coat Guégan	48.48043	-3.27368	
+8747357	fr-horaires-sncf	Coat Guégan	48.48043	-3.27368	
+8747358	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Les Mais	48.42640	-3.38266	
+8747358	fr-breizhgo-ter	Gare de Les Mais	48.42640	-3.38266	
+8747358	fr-horaires-sncf	Les Mais	48.42640	-3.38266	
+8747380	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Gourland	48.56100	-3.16682	
+8747380	fr-breizhgo-ter	Gare de Gourland	48.56100	-3.16682	
+8747380	fr-horaires-sncf	Gourland	48.56100	-3.16682	
+8747381	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Trégonneau - Squiffiec	48.62436	-3.17425	
+8747381	fr-breizhgo-ter	Gare de Trégonneau - Squiffiec	48.62436	-3.17425	
+8747381	fr-horaires-sncf	Trégonneau - Squiffiec	48.62436	-3.17425	
+8747382	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Brélidy - Plouec	48.66916	-3.19621	
+8747382	fr-breizhgo-ter	Gare de Brélidy - Plouec	48.66916	-3.19621	
+8747382	fr-horaires-sncf	Brélidy - Plouec	48.66916	-3.19621	
+8747383	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pontrieux Halte	48.69802	-3.16438	
+8747383	fr-breizhgo-ter	Gare de Pontrieux Halte	48.69802	-3.16438	
+8747383	fr-horaires-sncf	Pontrieux Halte	48.69802	-3.16438	
+8747384	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pontrieux	48.70564	-3.15743	
+8747384	fr-breizhgo-ter	Gare de Pontrieux	48.70564	-3.15743	
+8747384	fr-horaires-sncf	Pontrieux	48.70564	-3.15743	
+8747385	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Lancerf	48.76188	-3.11783	
+8747385	fr-breizhgo-ter	Gare de Lancerf	48.76188	-3.11783	
+8747385	fr-horaires-sncf	Lancerf	48.76188	-3.11783	
+8747386	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Paimpol	48.77694	-3.04610	
+8747386	fr-breizhgo-ter	Gare de Paimpol	48.77694	-3.04610	
+8747386	fr-horaires-sncf	Paimpol	48.77694	-3.04610	
+8747387	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Frynaudour	48.72759	-3.12845	
+8747387	fr-breizhgo-ter	Gare de Frynaudour	48.72759	-3.12845	
+8747387	fr-horaires-sncf	Frynaudour	48.72759	-3.12845	
+8747400	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Brest	48.38762	-4.48031	
+8747400	fr-breizhgo-ter	Gare de Brest	48.38762	-4.48031	
+8747400	fr-horaires-sncf	Brest	48.38762	-4.48031	
+8747401	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Dirinon	48.39267	-4.28536	
+8747401	fr-breizhgo-ter	Gare de Dirinon	48.39267	-4.28536	
+8747401	fr-horaires-sncf	Dirinon	48.39267	-4.28536	
+8747405	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pont-de-Buis	48.25440	-4.08612	
+8747405	fr-breizhgo-ter	Gare de Pont-de-Buis	48.25440	-4.08612	
+8747405	fr-horaires-sncf	Pont-de-Buis	48.25440	-4.08612	
+8747406	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Châteaulin	48.20160	-4.09431	
+8747406	fr-breizhgo-ter	Gare de Châteaulin	48.20160	-4.09431	
+8747406	fr-horaires-sncf	Châteaulin	48.20160	-4.09431	
+8747409	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Quimper	47.99445	-4.09210	
+8747409	fr-breizhgo-ter	Gare de Quimper	47.99445	-4.09210	
+8747409	fr-horaires-sncf	Quimper	47.99446	-4.09210	
+8747415	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Rosporden	47.96022	-3.83270	
+8747415	fr-breizhgo-ter	Gare de Rosporden	47.96022	-3.83270	
+8747415	fr-horaires-sncf	Rosporden	47.96022	-3.83270	
+8747418	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Bannalec	47.92687	-3.70642	
+8747418	fr-breizhgo-ter	Gare de Bannalec	47.92687	-3.70642	
+8747418	fr-horaires-sncf	Bannalec	47.92687	-3.70642	
+8747421	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Kerhuon	48.40954	-4.38831	
+8747421	fr-breizhgo-ter	Gare de Kerhuon	48.40954	-4.38831	
+8747421	fr-horaires-sncf	Kerhuon	48.40954	-4.38831	
+8747422	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Forest-Landerneau	48.42637	-4.30715	
+8747422	fr-breizhgo-ter	Gare de La Forest-Landerneau	48.42637	-4.30715	
+8747422	fr-horaires-sncf	La Forest-Landerneau	48.42637	-4.30715	
+8747423	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Landerneau	48.45357	-4.25653	
+8747423	fr-breizhgo-ter	Gare de Landerneau	48.45357	-4.25653	
+8747423	fr-horaires-sncf	Landerneau	48.45357	-4.25653	
+8747426	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Roche-Maurice	48.47398	-4.20536	
+8747426	fr-breizhgo-ter	Gare de La Roche-Maurice	48.47398	-4.20536	
+8747426	fr-horaires-sncf	La Roche-Maurice	48.47398	-4.20536	
+8747427	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Landivisiau	48.49600	-4.08218	
+8747427	fr-breizhgo-ter	Gare de Landivisiau	48.49600	-4.08218	
+8747427	fr-horaires-sncf	Landivisiau	48.49600	-4.08218	
+8747429	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Guimiliau	48.48527	-3.99962	
+8747429	fr-breizhgo-ter	Gare de Guimiliau	48.48527	-3.99962	
+8747429	fr-horaires-sncf	Guimiliau	48.48527	-3.99962	
+8747431	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Thégonnec	48.49421	-3.94813	
+8747431	fr-breizhgo-ter	Gare de Saint-Thégonnec	48.49421	-3.94813	
+8747431	fr-horaires-sncf	Saint-Thégonnec	48.49421	-3.94813	
+8747432	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pleyber-Christ	48.50783	-3.88255	
+8747432	fr-breizhgo-ter	Gare de Pleyber-Christ	48.50783	-3.88255	
+8747432	fr-horaires-sncf	Pleyber-Christ	48.50783	-3.88255	
+8747433	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Morlaix	48.57797	-3.83251	
+8747433	fr-breizhgo-ter	Gare de Morlaix	48.57797	-3.83251	
+8747433	fr-horaires-sncf	Morlaix	48.57797	-3.83251	
+8747441	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plouigneau	48.56490	-3.71073	
+8747441	fr-breizhgo-ter	Gare de Plouigneau	48.56490	-3.71073	
+8747441	fr-horaires-sncf	Plouigneau	48.56490	-3.71073	
+8747600	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Lorient	47.75560	-3.36622	
+8747600	fr-breizhgo-ter	Gare de Lorient	47.75560	-3.36622	
+8747600	fr-horaires-sncf	Lorient	47.75560	-3.36622	
+8747620	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Auray	47.68008	-2.99936	
+8747620	fr-breizhgo-ter	Gare de Auray	47.68008	-2.99936	
+8747620	fr-horaires-sncf	Auray	47.68008	-2.99936	
+8747622	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Landaul - Mendon	47.73599	-3.08602	
+8747622	fr-breizhgo-ter	Gare de Landaul - Mendon	47.73599	-3.08602	
+8747622	fr-horaires-sncf	Landaul - Mendon	47.73599	-3.08602	
+8747623	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Landévant	47.75958	-3.12513	
+8747623	fr-breizhgo-ter	Gare de Landévant	47.75958	-3.12513	
+8747623	fr-horaires-sncf	Landévant	47.75958	-3.12513	
+8747624	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Brandérion	47.78232	-3.19404	
+8747624	fr-breizhgo-ter	Gare de Brandérion	47.78232	-3.19404	
+8747624	fr-horaires-sncf	Brandérion	47.78232	-3.19404	
+8747625	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Hennebont	47.79913	-3.28580	
+8747625	fr-breizhgo-ter	Gare de Hennebont	47.79913	-3.28580	
+8747625	fr-horaires-sncf	Hennebont	47.79913	-3.28580	
+8747630	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Gestel	47.80299	-3.44313	
+8747630	fr-breizhgo-ter	Gare de Gestel	47.80299	-3.44313	
+8747630	fr-horaires-sncf	Gestel	47.80299	-3.44313	
+8747631	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Quimperlé	47.86937	-3.55269	
+8747631	fr-breizhgo-ter	Gare de Quimperlé	47.86937	-3.55269	
+8747631	fr-horaires-sncf	Quimperlé	47.86938	-3.55269	
+8747660	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Vannes	47.66517	-2.75245	
+8747660	fr-breizhgo-ter	Gare de Vannes	47.66517	-2.75245	
+8747660	fr-horaires-sncf	Vannes	47.66517	-2.75245	
+8747664	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Sainte-Anne	47.67855	-2.96061	
+8747664	fr-breizhgo-ter	Gare de Sainte-Anne	47.67855	-2.96061	
+8747664	fr-horaires-sncf	Sainte-Anne	47.67855	-2.96061	
+8747667	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Questembert	47.68302	-2.44962	
+8747667	fr-breizhgo-ter	Gare de Questembert	47.68302	-2.44962	
+8747667	fr-horaires-sncf	Questembert	47.68302	-2.44962	
+8747668	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Malansac	47.67556	-2.29587	
+8747668	fr-breizhgo-ter	Gare de Malansac	47.67556	-2.29587	
+8747668	fr-horaires-sncf	Malansac	47.67556	-2.29587	
+8747675	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Sévérac	47.54981	-2.07273	
+8747675	fr-breizhgo-ter	Gare de Sévérac	47.54981	-2.07273	
+8747675	fr-horaires-sncf	Sévérac	47.54981	-2.07273	
+8747676	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Gildas-des-bois	47.51665	-2.04394	
+8747676	fr-breizhgo-ter	Gare de Saint-Gildas-des-bois	47.51665	-2.04394	
+8747676	fr-horaires-sncf	Saint-Gildas-des-bois	47.51665	-2.04394	
+8747677	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Drefféac	47.48236	-2.05015	
+8747677	fr-breizhgo-ter	Gare de Drefféac	47.48236	-2.05015	
+8747677	fr-horaires-sncf	Drefféac	47.48236	-2.05015	
+8747801	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Germain-sur-Ille	48.23966	-1.65389	
+8747801	fr-breizhgo-ter	Gare de Saint-Germain-sur-Ille	48.23966	-1.65389	
+8747801	fr-horaires-sncf	Saint-Germain-sur-Ille	48.23966	-1.65389	
+8747802	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Médard-sur-Ille	48.27422	-1.66749	
+8747802	fr-breizhgo-ter	Gare de Saint-Médard-sur-Ille	48.27422	-1.66749	
+8747802	fr-horaires-sncf	Saint-Médard-sur-Ille	48.27422	-1.66749	
+8747803	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Montreuil-sur-Ille	48.30729	-1.67416	
+8747803	fr-breizhgo-ter	Gare de Montreuil-sur-Ille	48.30729	-1.67416	
+8747803	fr-horaires-sncf	Montreuil-sur-Ille	48.30729	-1.67416	
+8747804	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Dingé	48.35074	-1.68597	
+8747804	fr-breizhgo-ter	Gare de Dingé	48.35074	-1.68597	
+8747804	fr-horaires-sncf	Dingé	48.35074	-1.68597	
+8747805	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Combourg	48.41609	-1.72792	
+8747805	fr-breizhgo-ter	Gare de Combourg	48.41609	-1.72792	
+8747805	fr-horaires-sncf	Combourg	48.41609	-1.72792	
+8747806	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Bonnemain	48.47641	-1.76541	
+8747806	fr-breizhgo-ter	Gare de Bonnemain	48.47641	-1.76541	
+8747806	fr-horaires-sncf	Bonnemain	48.47640	-1.76541	
+8747807	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Dol-de-Bretagne	48.54425	-1.75054	
+8747807	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Dol-de-Bretagne	48.54425	-1.75054	
+8747807	fr-breizhgo-ter	Gare de Dol-de-Bretagne	48.54425	-1.75054	
+8747807	fr-horaires-sncf	Dol-de-Bretagne	48.54425	-1.75054	
+8747808	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Fresnais	48.59365	-1.84311	
+8747808	fr-breizhgo-ter	Gare de La Fresnais	48.59365	-1.84311	
+8747808	fr-horaires-sncf	La Fresnais	48.59365	-1.84311	
+8747809	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Gouesnière - Cancale	48.61446	-1.90569	
+8747809	fr-breizhgo-ter	Gare de La Gouesnière - Cancale	48.61446	-1.90569	
+8747809	fr-horaires-sncf	La Gouesnière - Cancale	48.61446	-1.90569	
+8747810	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Malo	48.64686	-2.00416	
+8747810	fr-breizhgo-ter	Gare de Saint-Malo	48.64686	-2.00416	
+8747810	fr-horaires-sncf	Saint-Malo	48.64686	-2.00416	
+8747812	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Plerguer	48.53160	-1.85026	
+8747812	fr-breizhgo-ter	Gare de Plerguer	48.53160	-1.85026	
+8747812	fr-horaires-sncf	Plerguer	48.53160	-1.85026	
+8747813	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Miniac	48.53151	-1.91479	
+8747813	fr-breizhgo-ter	Gare de Miniac	48.53151	-1.91479	
+8747813	fr-horaires-sncf	Miniac	48.53151	-1.91479	
+8747814	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pleudihen	48.49935	-1.96168	
+8747814	fr-breizhgo-ter	Gare de Pleudihen	48.49935	-1.96168	
+8747814	fr-horaires-sncf	Pleudihen	48.49935	-1.96168	
+8747815	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Hisse	48.49612	-2.00366	
+8747815	fr-breizhgo-ter	Gare de La Hisse	48.49612	-2.00366	
+8747815	fr-horaires-sncf	La Hisse	48.49613	-2.00366	
+8747816	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Dinan	48.45672	-2.05342	
+8747816	fr-breizhgo-ter	Gare de Dinan	48.45672	-2.05342	
+8747816	fr-horaires-sncf	Dinan	48.45672	-2.05342	
+8747818	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Corseul - Languenan	48.49619	-2.14173	
+8747818	fr-breizhgo-ter	Gare de Corseul - Languenan	48.49619	-2.14173	
+8747818	fr-horaires-sncf	Corseul - Languenan	48.49619	-2.14173	
 8747826	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Le Mont-Saint-Michel	48.55276	-1.50565	
 8747826	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Pontorson - Mont-Saint-Michel	48.55273	-1.50493	
 8747826	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pontorson - Mont-Saint-Michel	48.55273	-1.50493	
-8747826	fr-breizhgo-ter	Le Mont-Saint-Michel	48.55276	-1.50565	
-8747826	fr-breizhgo-ter	Pontorson - Mont-Saint-Michel	48.55273	-1.50493	
+8747826	fr-breizhgo-ter	Gare de Le Mont-Saint-Michel	48.55276	-1.50565	
+8747826	fr-breizhgo-ter	Gare de Pontorson - Mont-Saint-Michel	48.55273	-1.50493	
 8747826	fr-horaires-sncf	Pontorson - Mont-Saint-Michel	48.55273	-1.50493	
+8747840	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Laval	48.07626	-0.76093	
+8747840	fr-breizhgo-ter	Gare de Laval	48.07626	-0.76093	
+8747840	fr-horaires-sncf	Laval	48.07626	-0.76093	
+8747853	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Montsûrs	48.14149	-0.55064	
+8747853	fr-breizhgo-ter	Gare de Montsûrs	48.14149	-0.55064	
+8747853	fr-horaires-sncf	Montsûrs	48.14149	-0.55064	
+8747854	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Neau	48.15752	-0.47657	
+8747854	fr-breizhgo-ter	Gare de Neau	48.15752	-0.47657	
+8747854	fr-horaires-sncf	Neau	48.15753	-0.47657	
+8747855	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Évron	48.15552	-0.39716	
+8747855	fr-breizhgo-ter	Gare de Évron	48.15552	-0.39716	
+8747855	fr-horaires-sncf	Évron	48.15552	-0.39716	
+8747856	fr-breizhgo-ter	Gare de Voutré	48.13416	-0.29222	
+8747856	fr-horaires-sncf	Voutré	48.13416	-0.29222	
+8747874	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Le Genest	48.09674	-0.88562	
+8747874	fr-breizhgo-ter	Gare de Le Genest	48.09674	-0.88562	
+8747874	fr-horaires-sncf	Le Genest	48.09674	-0.88562	
+8747875	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Port-Brillet	48.11071	-0.97405	
+8747875	fr-breizhgo-ter	Gare de Port-Brillet	48.11071	-0.97405	
+8747875	fr-horaires-sncf	Port-Brillet	48.11071	-0.97405	
+8747876	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Pierre-la-Cour	48.11365	-1.02558	
+8747876	fr-breizhgo-ter	Gare de Saint-Pierre-la-Cour	48.11365	-1.02558	
+8747876	fr-horaires-sncf	Saint-Pierre-la-Cour	48.11365	-1.02558	
 8748100	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Nantes	47.21749	-1.54208	
-8748100	fr-breizhgo-ter	Nantes	47.21749	-1.54208	
+8748100	fr-breizhgo-ter	Gare de Nantes	47.21749	-1.54208	
 8748100	fr-horaires-sncf	Nantes	47.21749	-1.54208	
 8748100	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare Routière	47.21749	-1.54208	
+8748103	fr-breizhgo-ter	Gare de Rezé Pont-Rousseau	47.19328	-1.54939	
+8748103	fr-horaires-sncf	Rezé Pont-Rousseau	47.19328	-1.54939	
 8748105	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Chantenay	47.19720	-1.59433	
-8748105	fr-breizhgo-ter	Chantenay	47.19720	-1.59433	
+8748105	fr-breizhgo-ter	Gare de Chantenay	47.19720	-1.59433	
 8748105	fr-horaires-sncf	Chantenay	47.19720	-1.59433	
 8748105	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Chantenay	47.19720	-1.59433	
 8748106	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	La Basse Indre - Saint-Herblain	47.20412	-1.66053	
-8748106	fr-breizhgo-ter	La Basse Indre - Saint-Herblain	47.20412	-1.66053	
+8748106	fr-breizhgo-ter	Gare de La Basse Indre - Saint-Herblain	47.20412	-1.66053	
 8748106	fr-horaires-sncf	La Basse Indre - Saint-Herblain	47.20412	-1.66053	
 8748106	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de La Basse Indre - Saint-Herblain	47.20412	-1.66053	
+8748114	fr-breizhgo-ter	Gare de Thouaré	47.26513	-1.44088	
+8748114	fr-horaires-sncf	Thouaré	47.26513	-1.44088	
+8748115	fr-breizhgo-ter	Gare de Mauves-sur-Loire	47.29303	-1.38930	
+8748115	fr-horaires-sncf	Mauves-sur-Loire	47.29303	-1.38930	
+8748116	fr-breizhgo-ter	Gare de Le Cellier	47.31342	-1.35079	
+8748116	fr-horaires-sncf	Le Cellier	47.31342	-1.35079	
+8748117	fr-breizhgo-ter	Gare de Boussay - La Bruffière	47.05045	-1.18262	
+8748117	fr-horaires-sncf	Boussay - La Bruffière	47.05045	-1.18262	
+8748118	fr-breizhgo-ter	Gare de Oudon	47.34337	-1.29201	
+8748118	fr-horaires-sncf	Oudon	47.34337	-1.29201	
 8748119	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Ancenis	47.36934	-1.17776	
-8748119	fr-breizhgo-ter	Ancenis	47.36934	-1.17776	
+8748119	fr-breizhgo-ter	Gare de Ancenis	47.36934	-1.17776	
 8748119	fr-horaires-sncf	Ancenis	47.36933	-1.17776	
 8748119	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Ancenis-Saint-Géréon	47.36934	-1.17776	
-8748168	fr-breizhgo-ter	La Croix de Méan	47.30061	-2.19294	
+8748120	fr-breizhgo-ter	Gare de Bouaye	47.13815	-1.68107	
+8748120	fr-horaires-sncf	Bouaye	47.13815	-1.68107	
+8748121	fr-breizhgo-ter	Gare de Port-Saint-Père - Saint-Mars	47.11653	-1.73948	
+8748121	fr-horaires-sncf	Port-Saint-Père - Saint-Mars	47.11653	-1.73948	
+8748122	fr-breizhgo-ter	Gare de Sainte-Pazanne	47.10539	-1.81368	
+8748122	fr-horaires-sncf	Sainte-Pazanne	47.10539	-1.81368	
+8748123	fr-breizhgo-ter	Gare de Saint-Hilaire-de-Chaléons	47.10574	-1.86502	
+8748123	fr-horaires-sncf	Saint-Hilaire-de-Chaléons	47.10574	-1.86502	
+8748124	fr-breizhgo-ter	Gare de Bourgneuf-en-Retz	47.04690	-1.95523	
+8748124	fr-horaires-sncf	Bourgneuf-en-Retz	47.04690	-1.95523	
+8748125	fr-breizhgo-ter	Gare de Les Moutiers-en-Retz	47.06190	-2.00113	
+8748125	fr-horaires-sncf	Les Moutiers-en-Retz	47.06190	-2.00113	
+8748126	fr-breizhgo-ter	Gare de La Bernerie-en-Retz	47.08316	-2.03377	
+8748126	fr-horaires-sncf	La Bernerie-en-Retz	47.08316	-2.03377	
+8748128	fr-breizhgo-ter	Gare de Pornic	47.11441	-2.09802	
+8748128	fr-horaires-sncf	Pornic	47.11441	-2.09802	
+8748136	fr-breizhgo-ter	Gare de Machecoul	46.99059	-1.82265	
+8748136	fr-horaires-sncf	Machecoul	46.99059	-1.82265	
+8748139	fr-breizhgo-ter	Gare de Challans	46.84415	-1.87181	
+8748139	fr-horaires-sncf	Challans	46.84415	-1.87181	
+8748140	fr-breizhgo-ter	Gare de Vertou	47.18615	-1.47796	
+8748140	fr-horaires-sncf	Vertou	47.18615	-1.47796	
+8748141	fr-breizhgo-ter	Gare de La Haie-Fouassière	47.16162	-1.39217	
+8748141	fr-horaires-sncf	La Haie-Fouassière	47.16162	-1.39217	
+8748142	fr-breizhgo-ter	Gare de Le Pallet	47.14382	-1.34682	
+8748142	fr-horaires-sncf	Le Pallet	47.14382	-1.34682	
+8748143	fr-breizhgo-ter	Gare de Gorges	47.10019	-1.30591	
+8748143	fr-horaires-sncf	Gorges	47.10019	-1.30591	
+8748144	fr-breizhgo-ter	Gare de Clisson	47.08601	-1.28629	
+8748144	fr-horaires-sncf	Clisson	47.08602	-1.28629	
+8748145	fr-breizhgo-ter	Gare de Cugand	47.05837	-1.25331	
+8748145	fr-horaires-sncf	Cugand	47.05837	-1.25331	
+8748146	fr-breizhgo-ter	Gare de Montaigu	46.98372	-1.31619	
+8748146	fr-horaires-sncf	Montaigu	46.98372	-1.31619	
+8748164	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Châteaubriant	47.71752	-1.37152	
+8748164	fr-breizhgo-ter	Gare de Châteaubriant	47.71752	-1.37152	
+8748164	fr-horaires-sncf	Châteaubriant	47.71752	-1.37152	
+8748168	fr-breizhgo-ter	Gare de La Croix de Méan	47.30061	-2.19294	
 8748168	fr-horaires-sncf	La Croix de Méan	47.30060	-2.19294	
 8748168	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de La Croix de Méan	47.30061	-2.19294	
-8748169	fr-breizhgo-ter	La Baule les Pins	47.28345	-2.36488	
+8748169	fr-breizhgo-ter	Gare de La Baule les Pins	47.28345	-2.36488	
 8748169	fr-horaires-sncf	La Baule les Pins	47.28345	-2.36488	
 8748169	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de La Baule les Pins	47.28345	-2.36488	
-8748170	fr-breizhgo-ter	Saint-Nazaire	47.28649	-2.21108	
+8748170	fr-breizhgo-ter	Gare de Saint-Nazaire	47.28649	-2.21108	
 8748170	fr-horaires-sncf	Saint-Nazaire	47.28649	-2.21108	
 8748170	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Saint-Nazaire	47.28649	-2.21108	
-8748171	fr-breizhgo-ter	Montoir-de-Bretagne	47.32101	-2.16170	
+8748171	fr-breizhgo-ter	Gare de Montoir-de-Bretagne	47.32101	-2.16170	
 8748171	fr-horaires-sncf	Montoir-de-Bretagne	47.32101	-2.16170	
 8748171	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Montoir-de-Bretagne	47.32101	-2.16170	
-8748172	fr-breizhgo-ter	Donges	47.31514	-2.07425	
+8748172	fr-breizhgo-ter	Gare de Donges	47.31514	-2.07425	
 8748172	fr-horaires-sncf	Donges	47.31514	-2.07425	
 8748172	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Donges	47.31514	-2.07425	
-8748174	fr-breizhgo-ter	Pornichet	47.27043	-2.34486	
+8748174	fr-breizhgo-ter	Gare de Pornichet	47.27043	-2.34486	
 8748174	fr-horaires-sncf	Pornichet	47.27043	-2.34486	
 8748174	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Pornichet	47.27043	-2.34486	
-8748175	fr-breizhgo-ter	La Baule-Escoublac	47.28846	-2.38921	
+8748175	fr-breizhgo-ter	Gare de La Baule-Escoublac	47.28846	-2.38921	
 8748175	fr-horaires-sncf	La Baule-Escoublac	47.28846	-2.38921	
 8748175	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de La Baule-Escoublac	47.28846	-2.38921	
-8748176	fr-breizhgo-ter	Le Pouliguen	47.28251	-2.43313	
+8748176	fr-breizhgo-ter	Gare de Le Pouliguen	47.28251	-2.43313	
 8748176	fr-horaires-sncf	Le Pouliguen	47.28250	-2.43313	
 8748176	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Le Pouliguen	47.28251	-2.43313	
-8748177	fr-breizhgo-ter	Batz-sur-Mer	47.28085	-2.47887	
+8748177	fr-breizhgo-ter	Gare de Batz-sur-Mer	47.28085	-2.47887	
 8748177	fr-horaires-sncf	Batz-sur-Mer	47.28086	-2.47887	
 8748177	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Batz-sur-Mer	47.28085	-2.47887	
-8748178	fr-breizhgo-ter	Le Croisic	47.28989	-2.50734	
+8748178	fr-breizhgo-ter	Gare de Le Croisic	47.28989	-2.50734	
 8748178	fr-horaires-sncf	Le Croisic	47.28989	-2.50734	
 8748178	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Le Croisic	47.28989	-2.50734	
 8748180	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Couëron	47.22192	-1.72360	
-8748180	fr-breizhgo-ter	Couëron	47.22192	-1.72360	
+8748180	fr-breizhgo-ter	Gare de Couëron	47.22192	-1.72360	
 8748180	fr-horaires-sncf	Couëron	47.22192	-1.72360	
 8748180	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Couëron	47.22192	-1.72360	
 8748181	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Saint-Étienne-de-Montluc	47.27478	-1.78565	
-8748181	fr-breizhgo-ter	Saint-Étienne-de-Montluc	47.27478	-1.78565	
+8748181	fr-breizhgo-ter	Gare de Saint-Étienne-de-Montluc	47.27478	-1.78565	
 8748181	fr-horaires-sncf	Saint-Étienne-de-Montluc	47.27479	-1.78565	
 8748181	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Saint-Étienne-de-Montluc	47.27478	-1.78565	
 8748182	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Cordemais	47.30220	-1.84664	
-8748182	fr-breizhgo-ter	Cordemais	47.30220	-1.84664	
+8748182	fr-breizhgo-ter	Gare de Cordemais	47.30220	-1.84664	
 8748182	fr-horaires-sncf	Cordemais	47.30220	-1.84664	
 8748182	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Cordemais	47.30220	-1.84664	
 8748183	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Savenay	47.35860	-1.95101	
-8748183	fr-breizhgo-ter	Savenay	47.35860	-1.95101	
+8748183	fr-breizhgo-ter	Gare de Savenay	47.35860	-1.95101	
 8748183	fr-horaires-sncf	Savenay	47.35860	-1.95101	
 8748183	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Savenay	47.35860	-1.95101	
+8748184	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Pontchâteau	47.43533	-2.08853	
+8748184	fr-breizhgo-ter	Gare de Pontchâteau	47.43533	-2.08853	
+8748184	fr-horaires-sncf	Pontchâteau	47.43533	-2.08853	
 8748400	fr-base-de-donnees-multimodale-transports-publics-en-bretagne-korrigo-gtfs	Angers Saint-Laud	47.46465	-0.55677	
-8748400	fr-breizhgo-ter	Angers Saint-Laud	47.46465	-0.55677	
+8748400	fr-breizhgo-ter	Gare de Angers Saint-Laud	47.46465	-0.55677	
 8748400	fr-horaires-sncf	Angers Saint-Laud	47.46465	-0.55677	
 8748400	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Angers	47.46465	-0.55677	
-8748404	fr-breizhgo-ter	Angers Maître École	47.46695	-0.53244	
+8748404	fr-breizhgo-ter	Gare de Angers Maître École	47.46695	-0.53244	
 8748404	fr-horaires-sncf	Angers Maître École	47.46695	-0.53244	
 8748404	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Angers Maître École	47.46695	-0.53244	
-8748413	fr-breizhgo-ter	Le Vieux Briollay	47.57369	-0.48301	
+8748413	fr-breizhgo-ter	Gare de Le Vieux Briollay	47.57369	-0.48301	
 8748413	fr-horaires-sncf	Le Vieux Briollay	47.57369	-0.48301	
 8748413	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Le Vieux Briollay	47.57369	-0.48301	
-8748414	fr-breizhgo-ter	Tiercé	47.61753	-0.46941	
+8748414	fr-breizhgo-ter	Gare de Tiercé	47.61753	-0.46941	
 8748414	fr-horaires-sncf	Tiercé	47.61753	-0.46941	
 8748414	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Tiercé	47.61753	-0.46941	
-8748415	fr-breizhgo-ter	Étriché - Châteauneuf	47.65673	-0.46087	
+8748415	fr-breizhgo-ter	Gare de Étriché - Châteauneuf	47.65673	-0.46087	
 8748415	fr-horaires-sncf	Étriché - Châteauneuf	47.65673	-0.46087	
 8748415	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Etriché	47.65673	-0.46087	
-8748417	fr-breizhgo-ter	Morannes	47.73900	-0.41815	
+8748417	fr-breizhgo-ter	Gare de Morannes	47.73900	-0.41815	
 8748417	fr-horaires-sncf	Morannes	47.73900	-0.41815	
 8748417	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Morannes sur Sarthe-Daumeray	47.73900	-0.41815	
-8748760	fr-breizhgo-ter	Saumur	47.26899	-0.07140	
+8748420	fr-breizhgo-ter	Gare de Chalonnes	47.34300	-0.74380	
+8748420	fr-horaires-sncf	Chalonnes	47.34300	-0.74380	
+8748424	fr-breizhgo-ter	Gare de Chemillé	47.21775	-0.73199	
+8748424	fr-horaires-sncf	Chemillé	47.21775	-0.73199	
+8748430	fr-breizhgo-ter	Gare de Cholet	47.06570	-0.86990	
+8748430	fr-horaires-sncf	Cholet	47.06570	-0.86990	
+8748432	fr-breizhgo-ter	Gare de Savennières - Béhuard	47.38133	-0.65512	
+8748432	fr-horaires-sncf	Savennières - Béhuard	47.38133	-0.65512	
+8748433	fr-breizhgo-ter	Gare de La Possonnière	47.37149	-0.69174	
+8748433	fr-horaires-sncf	La Possonnière	47.37149	-0.69174	
+8748435	fr-breizhgo-ter	Gare de Champtocé-sur-Loire	47.41031	-0.86867	
+8748435	fr-horaires-sncf	Champtocé-sur-Loire	47.41031	-0.86867	
+8748436	fr-breizhgo-ter	Gare de Ingrandes	47.40593	-0.92083	
+8748436	fr-horaires-sncf	Ingrandes	47.40593	-0.92083	
+8748438	fr-breizhgo-ter	Gare de Varades - Saint-Florent-le-Vieil	47.37456	-1.01982	
+8748438	fr-horaires-sncf	Varades - Saint-Florent-le-Vieil	47.37456	-1.01982	
+8748500	fr-breizhgo-ter	Gare de La Rochelle	46.15271	-1.14585	
+8748500	fr-horaires-sncf	La Rochelle	46.15271	-1.14585	
+8748601	fr-breizhgo-ter	Gare de La Roche-sur-Yon	46.67207	-1.43566	
+8748601	fr-horaires-sncf	La Roche-sur-Yon	46.67208	-1.43566	
+8748612	fr-breizhgo-ter	Gare de L'Herbergement - Les Brouzils	46.90694	-1.37128	
+8748612	fr-horaires-sncf	L'Herbergement - Les Brouzils	46.90695	-1.37128	
+8748614	fr-breizhgo-ter	Gare de Belleville-Vendée	46.78833	-1.43451	
+8748614	fr-horaires-sncf	Belleville-Vendée	46.78833	-1.43451	
+8748625	fr-breizhgo-ter	Gare de Luçon	46.46363	-1.16742	
+8748625	fr-horaires-sncf	Luçon	46.46363	-1.16742	
+8748630	fr-breizhgo-ter	Gare de La Chaize-le-Vicomte	46.67684	-1.28360	
+8748630	fr-horaires-sncf	La Chaize-le-Vicomte	46.67684	-1.28360	
+8748631	fr-breizhgo-ter	Gare de Fougeré	46.66536	-1.23210	
+8748631	fr-horaires-sncf	Fougeré	46.66536	-1.23210	
+8748632	fr-breizhgo-ter	Gare de Bournezeau	46.65152	-1.17840	
+8748632	fr-horaires-sncf	Bournezeau	46.65152	-1.17840	
+8748633	fr-breizhgo-ter	Gare de Chantonnay	46.69007	-1.05432	
+8748633	fr-horaires-sncf	Chantonnay	46.69007	-1.05432	
+8748642	fr-breizhgo-ter	Gare de La Mothe-Achard	46.60697	-1.65951	
+8748642	fr-horaires-sncf	La Mothe-Achard	46.60697	-1.65951	
+8748643	fr-breizhgo-ter	Gare de Olonne-sur-Mer	46.54865	-1.76730	
+8748643	fr-horaires-sncf	Olonne-sur-Mer	46.54865	-1.76730	
+8748644	fr-breizhgo-ter	Gare de Les Sables-d'Olonne	46.50003	-1.78112	
+8748644	fr-horaires-sncf	Les Sables-d'Olonne	46.50003	-1.78112	
+8748656	fr-breizhgo-ter	Gare de Saint-Hilaire-de-Riez	46.71663	-1.94962	
+8748656	fr-horaires-sncf	Saint-Hilaire-de-Riez	46.71663	-1.94962	
+8748657	fr-breizhgo-ter	Gare de Saint-Gilles-Croix-de-Vie	46.69635	-1.94125	
+8748657	fr-horaires-sncf	Saint-Gilles-Croix-de-Vie	46.69635	-1.94125	
+8748689	fr-breizhgo-ter	Gare de Torfou	47.03264	-1.09357	
+8748689	fr-horaires-sncf	Torfou	47.03263	-1.09357	
+8748700	fr-breizhgo-ter	Gare de Thouars	46.98504	-0.21002	
+8748700	fr-horaires-sncf	Thouars	46.98504	-0.21002	
+8748724	fr-breizhgo-ter	Gare de Bressuire	46.83840	-0.49614	
+8748724	fr-horaires-sncf	Bressuire	46.83840	-0.49614	
+8748731	fr-breizhgo-ter	Gare de Pouzauges	46.75242	-0.81460	
+8748731	fr-horaires-sncf	Pouzauges	46.75242	-0.81460	
+8748760	fr-breizhgo-ter	Gare de Saumur	47.26899	-0.07140	
 8748760	fr-horaires-sncf	Saumur	47.26899	-0.07140	
 8748760	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Saumur	47.26899	-0.07140	
-8754300	fr-breizhgo-ter	Orléans	47.90789	1.90424	
+8748763	fr-breizhgo-ter	Gare de Montreuil-Bellay	47.12542	-0.14828	
+8748763	fr-horaires-sncf	Montreuil-Bellay	47.12542	-0.14828	
+8748784	fr-breizhgo-ter	Gare de La Bohalle	47.43423	-0.40012	
+8748784	fr-horaires-sncf	La Bohalle	47.43423	-0.40012	
+8748787	fr-breizhgo-ter	Gare de Les Rosiers-sur-Loire	47.36186	-0.21937	
+8748787	fr-horaires-sncf	Les Rosiers-sur-Loire	47.36186	-0.21937	
+8748788	fr-breizhgo-ter	Gare de La Ménitré	47.39738	-0.27584	
+8748788	fr-horaires-sncf	La Ménitré	47.39738	-0.27584	
+8748789	fr-breizhgo-ter	Gare de Saint-Mathurin	47.41207	-0.31810	
+8748789	fr-horaires-sncf	Saint-Mathurin	47.41207	-0.31810	
+8754300	fr-breizhgo-ter	Gare de Orléans	47.90789	1.90424	
 8754300	fr-horaires-sncf	Orléans	47.90789	1.90424	
 8754300	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Orléans	47.90789	1.90424	
 8756514	fr-horaires-sncf	Halte de Fontanil - Lycée de Drap	43.76415	7.33885	
 8756514	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Lycée-Goscinny	43.76415	7.33885	
 8756514	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Lycée-Goscinny	43.76415	7.33885	
 8757100	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Tours	47.38987	0.69283	
-8757100	fr-breizhgo-ter	Tours	47.38987	0.69283	
+8757100	fr-breizhgo-ter	Gare de Tours	47.38987	0.69283	
 8757100	fr-horaires-sncf	Tours	47.38987	0.69283	
 8757100	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Tours	47.38987	0.69283	
 8757124	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Pierre-des-Corps	47.38614	0.72354	
-8757124	fr-breizhgo-ter	Saint-Pierre-des-Corps	47.38614	0.72354	
+8757124	fr-breizhgo-ter	Gare de Saint-Pierre-des-Corps	47.38614	0.72354	
 8757124	fr-horaires-sncf	Saint-Pierre-des-Corps	47.38614	0.72354	
 8757124	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Saint-Pierre-des-Corps	47.38614	0.72354	
-8757179	fr-breizhgo-ter	Port Boulet	47.24884	0.15565	
+8757151	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	La Membrolle-sur-Choisille	47.43134	0.64074	
+8757151	fr-breizhgo-ter	Gare de La Membrolle-sur-Choisille	47.43134	0.64074	
+8757151	fr-horaires-sncf	La Membrolle-sur-Choisille	47.43134	0.64074	
+8757153	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Antoine-du-Rocher	47.50370	0.61635	
+8757153	fr-breizhgo-ter	Gare de Saint-Antoine-du-Rocher	47.50370	0.61635	
+8757153	fr-horaires-sncf	Saint-Antoine-du-Rocher	47.50370	0.61635	
+8757154	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Neuillé-Pont-Pierre	47.55790	0.56477	
+8757154	fr-breizhgo-ter	Gare de Neuillé-Pont-Pierre	47.55790	0.56477	
+8757154	fr-horaires-sncf	Neuillé-Pont-Pierre	47.55790	0.56477	
+8757155	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Saint-Paterne	47.60399	0.47846	
+8757155	fr-breizhgo-ter	Gare de Saint-Paterne	47.60399	0.47846	
+8757155	fr-horaires-sncf	Saint-Paterne	47.60399	0.47846	
+8757179	fr-breizhgo-ter	Gare de Port Boulet	47.24884	0.15565	
 8757179	fr-horaires-sncf	Port Boulet	47.24884	0.15565	
 8757179	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Port Boulet	47.24884	0.15565	
-8757182	fr-breizhgo-ter	Langeais	47.32406	0.41010	
+8757180	fr-breizhgo-ter	Gare de La Chapelle-sur-Loire	47.25123	0.21848	
+8757180	fr-horaires-sncf	La Chapelle-sur-Loire	47.25123	0.21848	
+8757181	fr-breizhgo-ter	Gare de Saint-Patrice	47.28566	0.30965	
+8757181	fr-horaires-sncf	Saint-Patrice	47.28566	0.30965	
+8757182	fr-breizhgo-ter	Gare de Langeais	47.32406	0.41010	
 8757182	fr-horaires-sncf	Langeais	47.32406	0.41010	
 8757182	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Langeais	47.32406	0.41010	
-8757183	fr-breizhgo-ter	Cinq-Mars-la-Pile	47.34511	0.45939	
+8757183	fr-breizhgo-ter	Gare de Cinq-Mars-la-Pile	47.34511	0.45939	
 8757183	fr-horaires-sncf	Cinq-Mars-la-Pile	47.34511	0.45939	
 8757183	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Cinq-Mars-la-Pile	47.34511	0.45939	
-8757400	fr-breizhgo-ter	Blois - Chambord	47.58545	1.32376	
+8757184	fr-breizhgo-ter	Gare de Savonnières	47.36058	0.54418	
+8757184	fr-horaires-sncf	Savonnières	47.36058	0.54418	
+8757185	fr-breizhgo-ter	Gare de Saint-Genouph	47.37106	0.59691	
+8757185	fr-horaires-sncf	Saint-Genouph	47.37106	0.59691	
+8757400	fr-breizhgo-ter	Gare de Blois - Chambord	47.58545	1.32376	
 8757400	fr-horaires-sncf	Blois - Chambord	47.58545	1.32376	
 8757400	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Blois - Chambord	47.58545	1.32376	
-8757413	fr-breizhgo-ter	Meung-sur-Loire	47.82995	1.69192	
+8757413	fr-breizhgo-ter	Gare de Meung-sur-Loire	47.82995	1.69192	
 8757413	fr-horaires-sncf	Meung-sur-Loire	47.82995	1.69192	
 8757413	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Meung-sur-Loire	47.82995	1.69192	
-8757416	fr-breizhgo-ter	Beaugency	47.77840	1.62594	
+8757416	fr-breizhgo-ter	Gare de Beaugency	47.77840	1.62594	
 8757416	fr-horaires-sncf	Beaugency	47.77840	1.62594	
 8757416	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Beaugency	47.77840	1.62594	
-8757419	fr-breizhgo-ter	Mer	47.70589	1.50636	
+8757419	fr-breizhgo-ter	Gare de Mer	47.70589	1.50636	
 8757419	fr-horaires-sncf	Mer	47.70589	1.50636	
 8757419	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Mer	47.70589	1.50636	
-8757431	fr-breizhgo-ter	Onzain - Chaumont-sur-Loire	47.49200	1.18595	
+8757431	fr-breizhgo-ter	Gare de Onzain - Chaumont-sur-Loire	47.49200	1.18595	
 8757431	fr-horaires-sncf	Onzain - Chaumont-sur-Loire	47.49200	1.18595	
 8757431	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Onzain - Chaumont-sur-Loire	47.49200	1.18595	
-8757434	fr-breizhgo-ter	Amboise	47.42147	0.98127	
+8757434	fr-breizhgo-ter	Gare de Amboise	47.42147	0.98127	
 8757434	fr-horaires-sncf	Amboise	47.42147	0.98127	
 8757434	fr-yceo-arrets-horaires-et-lignes-urbaines-et-scolaires-gtfs-1	Gare de Amboise	47.42147	0.98127	
 8759029	fr-horaires-sncf	Nice Pont Michel	43.72269	7.29167	
@@ -2404,6 +3434,8 @@
 8759029	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Pont Michel	43.72269	7.29167	
 8761148	es-Cercanías-Renfe	La Tor de Querol-Enveig	42.45903	1.90438	
 8761148	fr-horaires-sncf	Latour-de-Carol - Enveitg	42.45899	1.90443	
+8767700	es-Euskotren	Hendaia	43.35248	-1.78227	
+8767700	fr-horaires-sncf	Hendaye	43.35313	-1.78172	
 8768312	fr-horaires-sncf	Champigny	48.32374	3.13057	
 8768312	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Champigny-sur-Yonne	48.32428	3.12947	
 8768600	ch-opentransportdataswiss27	Paris Gare de Lyon	48.84484	2.37407	
@@ -2411,11 +3443,21 @@
 8768600	fr-horaires-sncf	Paris Gare de Lyon Hall 1 - 2	48.84494	2.37348	
 8768666	fr-horaires-sncf	Paris Bercy Bourg. Pays d'Auv.	48.83922	2.38279	
 8768666	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Bercy	48.83859	2.38421	
+8770153	fr-breizhgo-ter	Gare de Trélazé	47.45285	-0.46967	
+8770153	fr-horaires-sncf	Trélazé	47.45284	-0.46967	
 8772202	fr-horaires-des-trains-trenitalia-france	Lyon-Perrache-Voyageurs	45.74833	4.82556	
 8772202	fr-horaires-sncf	Lyon Perrache	45.74851	4.82578	
 8772202	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Lyon Perrache	45.74851	4.82578	
 8772202	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Lyon Perrache	45.74851	4.82578	
 8772202	it-trenitalia	Lyon Perrache	45.74861	4.82556	
+8772319	es-RENFE-Larga-Distancia-y-AVE	Lyon Part Dieu	45.76028	4.85980	
+8772319	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Lyon Part Dieu	45.76060	4.85941	
+8772319	fr-horaires-ave-espagne-france	Estación de tren Lyon Part Dieu	45.76028	4.85980	
+8772319	fr-horaires-des-trains-trenitalia-france	Lyon-Part-Dieu	45.76000	4.85972	
+8772319	fr-horaires-sncf	Lyon Part Dieu	45.76060	4.85941	
+8772319	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Lyon Part Dieu	45.76060	4.85941	
+8772319	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Lyon Part Dieu	45.76060	4.85941	
+8772319	it-trenitalia	LYON-PART-DIEU	45.76028	4.86028	
 8774100	fr-eurostar-gtfs-plan-de-transport-et-temps-reel	Chambéry-Challes-les-Eaux	45.57190	5.91965	
 8774100	fr-horaires-des-trains-trenitalia-france	Chambéry-Challes-les-Eaux	45.57139	5.91944	
 8774100	fr-horaires-sncf	Chambéry - Challes-les-Eaux	45.57130	5.91955	
@@ -2444,6 +3486,9 @@
 8774232	fr-horaires-des-trains-trenitalia-france	St-Jean-de-Maurienne-Arvan	45.27778	6.35472	
 8774232	fr-horaires-sncf	Saint-Jean-de-Maurienne Arvan	45.27754	6.35472	
 8774232	it-trenitalia	St-Jean-de-Maurienne-Arvan	45.27778	6.35444	
+8774387	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Le Mans Hôpital-Université	48.01345	0.17489	
+8774387	fr-breizhgo-ter	Gare de Le Mans Hôpital-Université	48.01345	0.17489	
+8774387	fr-horaires-sncf	Le Mans Hôpital-Université	48.01345	0.17489	
 8774666	ch-opentransportdataswiss27	Vernayaz MC	46.13045	7.04459	
 8774666	fr-horaires-sncf	Vernayaz MC	46.13041	7.04461	
 8774666	ch-opentransportdataswiss27	Vernayaz	46.13853	7.03845	
@@ -2454,7 +3499,7 @@
 8774700	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Gare Routière	45.19149	5.71455	
 8775100	es-RENFE-Larga-Distancia-y-AVE	Marseille St Charles	43.30349	5.38224	
 8775100	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Marseille Saint-Charles	43.30267	5.38041	
-8775100	fr-horaires-ave-espagne-france	Marseille St Charles	43.30349	5.38224	
+8775100	fr-horaires-ave-espagne-france	Estación de tren Marseille St Charles	43.30349	5.38224	
 8775100	fr-horaires-des-trains-trenitalia-france	Marseille-St-Charles	43.30328	5.38084	
 8775100	fr-horaires-sncf	Marseille Saint-Charles	43.30267	5.38041	
 8775100	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Marseille-Saint-Charles	43.30267	5.38041	
@@ -2600,7 +3645,7 @@
 8776300	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Gare de Gap	44.56371	6.08567	
 8776302	es-RENFE-Larga-Distancia-y-AVE	Valence TGV	44.99155	4.97870	
 8776302	fr-base-de-donnees-multimodale-des-reseaux-de-transport-public-normands	Valence TGV Rhône-Alpes Sud	44.99191	4.97865	
-8776302	fr-horaires-ave-espagne-france	Valence	44.99155	4.97870	
+8776302	fr-horaires-ave-espagne-france	Estación de tren Valence	44.99155	4.97870	
 8776302	fr-horaires-sncf	Valence TGV Rhône-Alpes Sud	44.99191	4.97865	
 8776302	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Valence TGV Rhône-Alpes Sud	44.99191	4.97865	
 8776302	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Valence TGV Rhône-Alpes Sud	44.99191	4.97865	
@@ -2644,15 +3689,23 @@
 8776573	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	PEM Gare Routière	44.04848	5.04444	
 8776573	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	PEM Gare Routière	44.04848	5.04444	
 8777300	es-RENFE-Larga-Distancia-y-AVE	Montpellier Saint-Roch	43.60485	3.88049	
-8777300	fr-horaires-ave-espagne-france	Montpellier	43.60485	3.88049	
+8777300	fr-horaires-ave-espagne-france	Estación de tren Montpellier	43.60485	3.88049	
 8777300	fr-horaires-sncf	Montpellier Saint-Roch	43.60474	3.88067	
 8777300	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Montpellier Saint-Roch	43.60474	3.88067	
 8777300	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Montpellier Saint-Roch	43.60474	3.88067	
 8777500	es-RENFE-Larga-Distancia-y-AVE	Nimes	43.83229	4.36584	
-8777500	fr-horaires-ave-espagne-france	Nimes	43.83229	4.36584	
+8777500	fr-horaires-ave-espagne-france	Estación de tren NIMES	43.83229	4.36584	
 8777500	fr-horaires-sncf	Nîmes Centre	43.83231	4.36587	
 8777500	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Nîmes Centre	43.83231	4.36587	
 8777500	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Nîmes Centre	43.83231	4.36587	
+8778110	es-RENFE-Larga-Distancia-y-AVE	Narbonne	43.19025	3.00572	
+8778110	fr-horaires-ave-espagne-france	Estación de tren Narbonne	43.19025	3.00572	
+8778110	fr-horaires-sncf	Narbonne	43.19062	3.00567	
+8778110	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Narbonne	43.19062	3.00567	
+8778110	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Narbonne	43.19062	3.00567	
+8778400	es-RENFE-Larga-Distancia-y-AVE	Perpignan	42.69642	2.88038	
+8778400	fr-horaires-ave-espagne-france	Estación de tren Perpignan	42.69642	2.88038	
+8778400	fr-horaires-sncf	Perpignan	42.69610	2.87935	
 8811007	be-sncb	Schaarbeek	50.87851	4.37864	
 8811007	be-sncb	Schaarbeek / Schaerbeek	50.87851	4.37864	
 8811007	be-sncb	Schaerbeek	50.87851	4.37864	
