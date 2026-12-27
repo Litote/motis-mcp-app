@@ -53,6 +53,15 @@ class LocalizedNames(private val language: String, private val stations: Station
             direct = result.direct.map(::itinerary),
         )
 
+    /** The stops of an area or of a line; the names of its lines are kept. */
+    fun area(result: AreaResult) = result.copy(stops = result.stops.map(::place))
+
+    fun reachability(result: ReachabilityResult) =
+        result.copy(
+            origin = place(result.origin),
+            places = result.places.map { it.copy(name = stations.localize(it.name, it.lat, it.lon, language)) },
+        )
+
     companion object {
         /** The names of a result in the first language of [languages] with names of stations, else null (unchanged names). */
         fun of(languages: List<String>?): LocalizedNames? = languages.stationLanguage()?.let(::LocalizedNames)

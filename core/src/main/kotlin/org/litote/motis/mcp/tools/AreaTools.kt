@@ -8,6 +8,7 @@ import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.ResolvedPlace
 import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.AreaResult
+import org.litote.motis.mcp.dto.LocalizedNames
 import org.litote.motis.mcp.dto.PlaceDto
 import org.litote.motis.mcp.dto.ReachabilityResult
 import org.litote.motis.mcp.dto.latLon
@@ -40,7 +41,8 @@ internal suspend fun Args.area(gateway: MotisGateway): Pair<String, BoundingBox>
     val place = string("place") ?: throw MotisToolException("Invalid argument: 'place' or the four bounds are required")
     val radius = (double("radiusKm") ?: DEFAULT_RADIUS_KM).coerceIn(0.1, MAX_RADIUS_KM)
     val resolved = gateway.resolvePlace(place, "place", language = stringList("language"))
-    return "${resolved.name} (${(radius * 10).roundToInt() / 10.0} km)" to BoundingBox.around(resolved.lat, resolved.lon, radius)
+    val name = (LocalizedNames.of(stringList("language"))?.place(resolved.toDto()) ?: resolved.toDto()).name
+    return "$name (${(radius * 10).roundToInt() / 10.0} km)" to BoundingBox.around(resolved.lat, resolved.lon, radius)
 }
 
 internal fun SchemaBuilder.areaArguments() {
@@ -96,7 +98,8 @@ fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
         val modes = args.modes("modes", railIsTrains = false)
         val (stops, routes) = gateway.area(bbox, zoom, modes, language)
         // filtered here as well: the routes of MOTIS have no filter on the modes
-        val result = routes.toAreaResult(title, bbox, zoom, stops, modes)
+        val area = routes.toAreaResult(title, bbox, zoom, stops, modes)
+        val result = LocalizedNames.of(language)?.area(area) ?: area
         result.output(result.summary())
     }
 
@@ -116,10 +119,12 @@ fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
         },
     ) { args ->
         val routeIdx = args.long("routeIdx") ?: throw MotisToolException("Invalid argument: 'routeIdx' is required")
-        val details = gateway.routeDetails(routeIdx, args.stringList("language"))
+        val language = args.stringList("language")
+        val details = gateway.routeDetails(routeIdx, language)
         val route = details.routes.firstOrNull { it.routeIdx == routeIdx } ?: details.routes.firstOrNull()
         val name = route?.let { r -> "${r.mode.serialName()} ${r.transitRoutes.joinToString(", ") { routeName(it.shortName, it.longName) }}" }
-        val result = details.toAreaResult(name ?: "Route $routeIdx")
+        val line = details.toAreaResult(name ?: "Route $routeIdx")
+        val result = LocalizedNames.of(language)?.area(line) ?: line
         result.output("${result.title}: ${result.stops.size} stop(s): ${result.stops.joinToString(" → ") { it.name }}")
     }
 
@@ -142,11 +147,12 @@ fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
             boolean("arriveBy", "true: places from which 'place' can be reached.")
             integer("maxTransfers", "Maximum number of transfers.", minimum = 0, maximum = 10)
             stringArray("modes", "Allowed transit modes (default: all).", TRANSIT_MODES)
-            // MOTIS one-to-all has no language: the reachable stops keep the names of the timetable
-            string("language", "Preferred language of the origin name, as ISO 639-1 code (e.g. fr, de).")
+            // MOTIS one-to-all has no language: only the names of the cities are translated in the reachable stops
+            string("language", LANGUAGE_DESCRIPTION)
         },
     ) { args ->
-        val origin = gateway.resolvePlace(args.requireString("place"), "place", language = args.stringList("language"))
+        val language = args.stringList("language")
+        val origin = gateway.resolvePlace(args.requireString("place"), "place", language = language)
         val maxTravelTime = args.int("maxTravelTimeMinutes") ?: 30
         val reachable =
             gateway.oneToAll(
@@ -157,10 +163,12 @@ fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
                 maxTransfers = args.int("maxTransfers"),
                 transitModes = args.modes("modes"),
             )
-        val result = reachable.toDto(origin.toDto(), maxTravelTime)
+        val reached = reachable.toDto(origin.toDto(), maxTravelTime)
+        val result = LocalizedNames.of(language)?.reachability(reached) ?: reached
+        val from = (LocalizedNames.of(language)?.place(origin.toDto()) ?: origin.toDto()).name
         val summary =
             buildString {
-                appendLine("${result.totalPlaces} stop(s) reachable from ${origin.name} within $maxTravelTime min.")
+                appendLine("${result.totalPlaces} stop(s) reachable from $from within $maxTravelTime min.")
                 result.places.groupBy { ((it.durationMinutes ?: 0) / 10) * 10 }.toSortedMap().forEach { (bucket, places) ->
                     appendLine("- $bucket–${bucket + 9} min: ${places.size} stop(s), e.g. ${places.map { it.name }.distinct().take(5).joinToString(", ")}")
                 }

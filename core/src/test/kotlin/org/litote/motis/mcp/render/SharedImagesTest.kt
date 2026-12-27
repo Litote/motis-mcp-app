@@ -341,7 +341,7 @@ class SharedImagesTest {
             assertTrue(attachment is SharedImages.Attachment.Text, attachment.text)
             // the number and terminus of the train, then its stops
             assertEquals(
-                "6633 Lyon Perrache\n21:00 Paris Gare de Lyon Hall 1 - 2\n22:23 Le Creusot-TGV\n22:44 Mâcon Loché TGV\n23:16 Lyon Part Dieu\n23:24 Lyon Perrache",
+                "6633 Lyon Perrache\n21:00 Paris Gare de Lyon Hall 1 - 2\n22:23 Le Creusot-TGV\n22:44 Mâcon - Loché TGV\n23:16 Lyon Part Dieu\n23:24 Lyon Perrache",
                 attachment.text,
             )
             // shorter: from the station where it was asked (Lyon Part Dieu), where the train goes
