@@ -66,7 +66,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
 /** Column labels, in Italian as on the monitors of the stations. */
 const header = (arriveBy: boolean) => `
   <li class="intestazione" aria-hidden="true">
-    <span class="impresa">Impresa</span><span>Categoria</span><span>Treno</span><span>${arriveBy ? "Da" : "Per"}</span>
+    <span class="impresa">Impresa</span><span class="categoria">Categoria</span><span class="treno">Treno</span><span>${arriveBy ? "Da" : "Per"}</span>
     <span>Orario</span><span>Ritardo</span><span>Binario</span>
   </li>`;
 
@@ -97,6 +97,18 @@ const css = `
   @media (max-width: 560px) {
     ol.rfi-board > li { grid-template-columns: 4.4rem 3rem minmax(0, 1fr) 2.9rem 3.2rem 3.2rem; }
     ol.rfi-board .impresa { display: none; }
+  }
+  /* a phone: the category above the number, the destination on several lines rather than cut */
+  @media (max-width: 440px) {
+    ol.rfi-board > li { grid-template-columns: 3.1rem minmax(0, 1fr) 2.9rem 3rem 2.8rem; column-gap: 5px; row-gap: 0; }
+    ol.rfi-board > li > * { grid-row: 1 / span 2; }
+    ol.rfi-board > li > .categoria { grid-area: 1 / 1; }
+    ol.rfi-board > li > .treno { grid-area: 2 / 1; }
+    ol.rfi-board .intestazione > span { font-size: 0.7rem; }
+    ol.rfi-board .nome { flex-wrap: wrap; font-size: 0.9rem; }
+    /* the day of a train of tomorrow under its time */
+    ol.rfi-board .orario .day-shift { display: block; line-height: 1; }
+    ol.rfi-board .nome > span:first-child { white-space: normal; overflow-wrap: anywhere; }
   }
   :root[data-display-mode="fullscreen"] ol.rfi-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.rfi-board > li { grid-template-columns: 9rem 4.5rem 4rem minmax(0, 1fr) 3.6rem 4rem 4.2rem; padding: 8px 10px; }

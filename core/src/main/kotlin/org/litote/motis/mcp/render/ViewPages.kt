@@ -57,6 +57,8 @@ class ViewPages(
         val hasImage: (Parameters) -> Boolean = { false },
         /** True when its image reads a local `time` (without offset) in the time zone of the place, as the tool. */
         val localTime: Boolean = false,
+        /** Title of the page of the arrivals (`arriveBy=true`), when it is not [titleKey]. */
+        val arrivalsTitleKey: String = titleKey,
     )
 
     private val views: Map<String, PageView> =
@@ -68,6 +70,8 @@ class ViewPages(
                     imageArguments = setOf("stop", "stopId", "arriveBy", "station", "lines", "modes", "via"),
                     // a stop, whose name the fonts of the images can draw (else the image is refused)
                     hasImage = { p -> !p["stopId"].isNullOrBlank() || p["stop"]?.takeIf { it.isNotBlank() }?.let(DeparturesImage::drawable) == true },
+                    localTime = true,
+                    arrivalsTitleKey = "viewer.field.arrivals",
                 ),
             "trip" to PageView("viewer.view.trip", { null }),
             "journey" to
@@ -102,7 +106,8 @@ class ViewPages(
         // the texts of the page in the language of the viewer, its image in one of the languages of the images
         val messages = Messages.page(parameters["lang"])
         val subject = page.subject(parameters)?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SUBJECT)
-        val heading = listOfNotNull(messages.t(page.titleKey), subject).joinToString(" · ")
+        val titleKey = if (parameters["arriveBy"] == "true") page.arrivalsTitleKey else page.titleKey
+        val heading = listOfNotNull(messages.t(titleKey), subject).joinToString(" · ")
         // without the outcome of an installation of the bot (BotInstall.tsx): the page to share is the one of the form
         val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme", "share", "form", "installed", "error"))
         val image =
@@ -116,7 +121,7 @@ class ViewPages(
                     append("lang", Messages.of(parameters["lang"]).language)
                     val time = parameters["time"]?.trim()?.takeIf { it.isNotEmpty() }
                     val instant = time?.let(::instantOrNull)
-                    // a local time: the one of the shared journey, read by the image in the time zone of its origin
+                    // a local time: the one of the shared page, read by the image in the time zone of its stop or origin
                     if (instant == null && time != null && page.localTime && isLocalTime(time)) append("time", time) else append("at", (instant ?: now()).toString())
                 }
                 Preview("$origin$IMAGES_PATH/$view.png?${arguments.formUrlEncode()}", 1200, 630, heading)

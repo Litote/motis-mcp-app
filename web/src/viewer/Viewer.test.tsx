@@ -93,7 +93,7 @@ describe("Viewer", () => {
     expect(await screen.findByText(/view of departures/)).toBeDefined();
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon", arriveBy: true, language: "en" }, expect.any(AbortSignal));
     expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
-    expect(document.title).toBe("Departures · Lyon — Errance");
+    expect(document.title).toBe("Arrivals · Lyon — Errance");
     // the form and the view in the main landmark, the header out of it
     expect(screen.getByRole("main").textContent).toContain("view of departures");
     expect(screen.getByRole("main").contains(screen.getByRole("navigation"))).toBe(false);
@@ -107,6 +107,7 @@ describe("Viewer", () => {
       `${window.location.origin}/img/departures.txt?stop=Lyon&arriveBy=true&lang=en&layout=full`,
     );
     expect(screen.getByLabelText<HTMLTextAreaElement>("Embed code").value).toContain("embed=1");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Embed code").value).toContain('title="Arrivals"');
     // no suggestion for the place of the URL: only for a typed one
     expect(mocks.callTool).not.toHaveBeenCalledWith(expect.anything(), "search_places", expect.anything());
   });
@@ -533,6 +534,47 @@ describe("Viewer", () => {
 
     await waitFor(() => expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon@45.75781,4.83201", language: "en" }, expect.any(AbortSignal)));
     expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Stop or station" }).value).toBe("Lyon");
+  });
+
+  it("leaves the destination of a board out of the search of another stop, not of another time", async () => {
+    mocks.callTool.mockResolvedValue(result("departures"));
+    open("/v/departures?stop=Lille&via=Dunkerque");
+    await screen.findByText(/view of departures/);
+
+    fireEvent.change(screen.getByLabelText("Date and time"), { target: { value: "2026-12-24T14:00" } });
+    fireEvent.click(screen.getByText("Show"));
+    await waitFor(() => expect(window.location.search).toBe("?stop=Lille&via=Dunkerque&time=2026-12-24T14%3A00"));
+
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Marseille" } });
+    fireEvent.click(screen.getByText("Show"));
+    await waitFor(() => expect(window.location.search).toBe("?stop=Marseille&time=2026-12-24T14%3A00"));
+  });
+
+  it("closes the suggestions when the typed text is submitted by Enter", async () => {
+    mocks.callTool.mockImplementation((_mcp: unknown, name: string) =>
+      Promise.resolve(name === "search_places" ? { content: [], structuredContent: { matches: [{ name: "Nice-Ville" }] } } : result("departures")),
+    );
+    open("/v/departures");
+    const input = screen.getByLabelText<HTMLInputElement>("Stop or station");
+    await waitFor(() => expect(mocks.connectMcp).toHaveBeenCalled());
+    fireEvent.change(input, { target: { value: "Nice" } });
+    await waitFor(() => expect(suggested()).toHaveLength(1), { timeout: 2000 });
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(suggested()).toHaveLength(0);
+    expect(document.querySelector<HTMLElement>("#field-stop-list")!.hidden).toBe(true);
+  });
+
+  it("suggests the places of a name of two ideograms, not of two Latin letters", async () => {
+    mocks.callTool.mockResolvedValue({ content: [], structuredContent: { matches: [{ name: "東京" }] } });
+    open("/v/departures");
+    const input = screen.getByLabelText<HTMLInputElement>("Stop or station");
+    await waitFor(() => expect(mocks.connectMcp).toHaveBeenCalled());
+    fireEvent.change(input, { target: { value: "東京" } });
+    await waitFor(() => expect(suggested()).toHaveLength(1), { timeout: 2000 });
+
+    fireEvent.change(input, { target: { value: "To" } });
+    await waitFor(() => expect(suggested()).toHaveLength(0));
   });
 
   it("chooses a suggested place by the keyboard, not submitting the form", async () => {

@@ -63,6 +63,12 @@ export function placeAt(name: string, lat: number | undefined, lon: number | und
   return lat === undefined || lon === undefined ? undefined : `${name}@${Number(lat.toFixed(5))},${Number(lon.toFixed(5))}`;
 }
 
+/** Letters of a word each (kanji, kana, hangul): 東京 or 서울 is a whole name. */
+const WORD_LETTERS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+/** True when [text] is long enough to be searched: from 3 letters, from 2 in the scripts of [WORD_LETTERS]. */
+const searchable = (text: string): boolean => text.length >= (WORD_LETTERS.test(text) ? 2 : 3);
+
 /** Suggestions already searched, by text: each search is a tool call, counted by the rate limit of the server. */
 const suggestionCache = new Map<string, Suggestion[]>();
 
@@ -75,7 +81,7 @@ function usePlaceSuggestions(mcp: McpServer | null, text: string | null, types: 
   const typesKey = types?.join(",") ?? "";
   useEffect(() => {
     const key = `${language()}:${typesKey}:${text?.trim().toLowerCase()}`;
-    if (!mcp || text === null || text.trim().length < 3) {
+    if (!mcp || text === null || !searchable(text.trim())) {
       setFound([]);
       return;
     }
@@ -226,6 +232,10 @@ export function PlaceInput({
             // the place chosen, not the form submitted
             event.preventDefault();
             choose(found[active]);
+          } else if (event.key === "Enter") {
+            // the form submitted with the text typed: the suggestions, even those still searched, would hide its result
+            setTyped(null);
+            setOpen(false);
           } else if (event.key === "Escape" && shown) {
             event.preventDefault();
             setOpen(false);

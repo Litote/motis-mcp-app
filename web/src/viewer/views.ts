@@ -39,6 +39,8 @@ export interface ViewDefinition {
    * rank), given to the view with the arguments of the tool, and to its images.
    */
   viewArguments?: string[];
+  /** Arguments chosen among the results of the place of the view, which mean nothing for another place (a destination of a board). */
+  placeArguments?: string[];
 }
 
 const TIME: Field = { name: "time", type: "datetime", label: "viewer.field.time" };
@@ -58,6 +60,8 @@ export const VIEWS: Record<string, ViewDefinition> = {
     title: "viewer.view.departures",
     fields: [{ name: "stop", type: "place", label: "viewer.field.stop", required: true, alternatives: [["stopId"]], placeTypes: ["STOP"] }, TIME, { name: "arriveBy", type: "checkbox", label: "viewer.field.arrivals" }],
     image: true,
+    imageLocalTime: true,
+    placeArguments: ["via"],
     maxImageRows: 30,
     listed: true,
   },
@@ -284,6 +288,11 @@ export function subject(view: string, params: URLSearchParams): string | undefin
     default:
       return undefined;
   }
+}
+
+/** Title of a page of [view] with the arguments [params]: a board of arrivals is not one of departures. As the server (ViewPages.kt). */
+export function pageTitle(view: string, params: URLSearchParams): MessageKey {
+  return view === "departures" && params.get("arriveBy") === "true" ? "viewer.field.arrivals" : VIEWS[view].title;
 }
 
 /** Text of an argument in a URL: a list comma-separated, an object (not given by the forms) in JSON. */

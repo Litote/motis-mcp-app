@@ -55,6 +55,16 @@ class ViewPagesTest {
         assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-24T18%3A00%3A00Z"), meta(html, "og:image"))
         assertTrue("<html lang=\"en\">" in html)
         assertTrue("<title>Departures — Errance</title>" in html, "no stop name for a stop id")
+        // a local time, as the form of the page writes it: read by the image in the time zone of the stop
+        val local = pages.page("departures", parameters("stop" to "Nantes", "time" to "2026-12-24T14:00"), "https://example.org").text
+        assertTrue(meta(local, "og:image")!!.endsWith("time=2026-12-24T14%3A00"), meta(local, "og:image"))
+    }
+
+    @Test
+    fun `the page of the arrivals has their title`() {
+        val html = pages.page("departures", parameters("stop" to "Toulouse", "arriveBy" to "true", "lang" to "fr"), "https://example.org").text
+        assertTrue("<title>Arrivées · Toulouse — Errance</title>" in html, html)
+        assertEquals("Arrivées · Toulouse", meta(html, "og:title"))
     }
 
     @Test
@@ -80,8 +90,8 @@ class ViewPagesTest {
     }
 
     @Test
-    fun `the preview of a board at a local time is the one of now, and a page without argument has no query`() {
-        val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "2026-12-24T18:00"), "https://example.org").text
+    fun `the preview of a board at a time that is not one is the one of now, and a page without argument has no query`() {
+        val html = pages.page("departures", parameters("stop" to "Lyon", "time" to "tomorrow"), "https://example.org").text
         assertTrue(meta(html, "og:image")!!.endsWith("at=2026-12-05T13%3A05%3A00Z"), meta(html, "og:image"))
         val empty = pages.page("rentals", parameters(), "https://example.org").text
         assertEquals("https://example.org/v/rentals", meta(empty, "og:url"))

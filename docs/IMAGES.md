@@ -36,6 +36,7 @@ The other stops (and a station without trains among its departures) have the gen
 | `stop`     | —       | Stop name, resolved by geocoding as in the `departures` tool. |
 | `stopId`   | —       | Exact stop id, instead of `stop`. |
 | `at`       | now     | Time of the board, an ISO-8601 instant (`2026-12-05T13:05:00Z`). A URL with `at` gives the same image for an hour, a minute when `at` is close to now (see [Answers](#answers)). |
+| `time`     | —       | Instead of `at`, a local date-time without offset (`2026-12-24T18:00`), read in the time zone of the stop as the tool does. |
 | `arriveBy` | `false` | `true`: the arrivals instead of the departures. |
 | `layout`   | `card`  | `card`: 1200×630, the first 5 departures in big type, for a link preview. `full`: 1280 wide, all the departures asked, to attach to a post. |
 | `count`    | 10      | Departures of a `full` image (1 to 30). |

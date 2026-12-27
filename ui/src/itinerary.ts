@@ -173,11 +173,20 @@ let reference: string | undefined;
 const timeOfDay = (iso: string | null | undefined, tz?: string | null) =>
   `${time(iso, tz)}${dayShiftMark(iso, reference, tz)}`;
 
+/**
+ * Time zones of the ends of [it]: those of the places of the journey, else of its own first and last stops. An address or
+ * a city has no time zone: without the one of the stop, its time would be shown in the time zone of the browser.
+ */
+function endTimeZones(data: JourneyResult, it: ItineraryDto | undefined): { from?: string; to?: string } {
+  const zones = (it?.legs ?? []).flatMap((leg) => [leg.from.tz, leg.to.tz]).filter(Boolean);
+  return { from: data.from.tz ?? zones[0], to: data.to.tz ?? zones.at(-1) };
+}
+
 function render(data: JourneyResult): void {
   journey = data;
-  const tz = data.from.tz;
   title.textContent = route(endName(data.from), endName(data.to));
   const first = data.itineraries[0] ?? data.direct[0];
+  const tz = endTimeZones(data, first).from;
   reference = askedDay(planArgs.time, tz);
   subtitle.textContent = first ? day(first.startTime, tz) : "";
   earlier.disabled = !data.previousPageCursor;
@@ -191,10 +200,11 @@ function render(data: JourneyResult): void {
           const badges = (transit.length ? transit : it.legs)
             .map((l) => lineBadge(l.mode, l.line ?? modeLabel(l.mode), l.routeColor, l.routeTextColor, l.train))
             .join(" ");
+          const zones = endTimeZones(data, it);
           const alerts = alertsOf(data.alerts, [...new Set(it.legs.flatMap((l) => l.alerts ?? []))]);
           return `
           <li class="clickable" data-index="${i}">
-            <div class="trip-head"><strong>${route(timeOfDay(it.startTime, tz), timeOfDay(it.endTime, data.to.tz))}</strong>
+            <div class="trip-head"><strong>${route(timeOfDay(it.startTime, zones.from), timeOfDay(it.endTime, zones.to))}</strong>
               <span class="muted">${duration(it.durationSeconds)} · ${i >= data.itineraries.length ? t("itinerary.direct") : transfers(it.transfers)}</span></div>
             <div class="badges">${badges}${alertMark(alerts)}</div>
           </li>`;
