@@ -208,8 +208,51 @@ class StationLinesTest {
         val swedish = fed("se-Trafiklab", "09:57", "1040", null, "Kalmar Centralstation", "13:20")
 
         assertEquals(1, feedsOf(danish, swedish).size)
-        // a line of two digits is not a train
-        assertEquals(2, feedsOf(danish.copy(trainNumber = "40"), swedish.copy(line = "40")).size)
+        // a line of two digits is not the number of a train, a minute apart
+        assertEquals(2, feedsOf(danish.copy(trainNumber = "40"), swedish.copy(line = "40", scheduledTime = at("09:59"))).size)
+    }
+
+    /** The Öresundståg of Malmö in [feed], with its next [stops] every ten minutes. */
+    private fun oresund(feed: String, line: String, number: String?, vararg stops: String) =
+        fed(feed, "08:12", line, number, "", "08:12").copy(stops = stops.mapIndexed { i, name -> StopCallDto(name, at("08:${20 + 10 * i}"), at("08:${20 + 10 * i}")) })
+
+    @Test
+    fun `keeps once a train without number in a feed, by its stops`() {
+        val danish = oresund("dk-rejseplanen", "1026", "1026", "Lund C", "Helsingborg C", "Göteborg C")
+        val norwegian = oresund("no-Entur", "Göteborg-Malmö-Købe", null, "Lund Centralstation", "Helsingborg Centralstation", "Göteborg Centralstation")
+
+        assertEquals(listOf("dk-rejseplanen"), feedsOf(norwegian, danish))
+        val late = page(norwegian.copy(time = at("08:15"), realTime = true), danish).distinctTrains().stopTimes.single()
+        assertEquals("1026" to at("08:15"), late.trainNumber to late.time)
+        assertEquals(2, feedsOf(norwegian, danish.copy(scheduledTime = at("08:13"))).size, "another minute")
+        assertEquals(2, feedsOf(norwegian, danish.copy(tripId = "20261016_08:12_no-Entur_2")).size, "one feed")
+        assertEquals(2, feedsOf(norwegian, oresund("dk-rejseplanen", "1040", "1040", "Hyllie", "Triangeln", "Kastrup")).size, "other stops")
+        assertEquals(3, feedsOf(norwegian, danish, danish.copy(tripId = "20261016_08:12_dk-rejseplanen_2", trainNumber = "1126", line = "1126")).size, "two parts")
+    }
+
+    @Test
+    fun `compares the number written in the line of a train without number`() {
+        val austrian = oresund("at-OBB", "EC 206", "EC 206", "Břeclav", "Ostrava")
+
+        assertEquals(1, feedsOf(austrian, oresund("pl-PKP", "IC 206 Porta Moravica (P56)", null, "Břeclav", "Ostrava")).size)
+        assertEquals(2, feedsOf(austrian, oresund("pl-PKP", "IC 306 Porta Moravica (P56)", null, "Břeclav", "Ostrava")).size)
+    }
+
+    @Test
+    fun `keeps the train that goes further than the border, with its number`() {
+        val german = oresund("de-DELFI", "IC 45", "IC 45", "Frankfurt (Oder)", "Rzepin")
+        val polish = oresund("pl-PKP", "EIC 45 Berlin-Warszawa-Express", null, "Frankfurt (Oder)", "Rzepin", "Poznań Główny", "Warszawa Centralna")
+
+        val kept = page(german, polish).distinctTrains().stopTimes.single()
+
+        assertEquals(listOf("pl-PKP", "IC 45"), listOf(kept.agency, kept.trainNumber))
+    }
+
+    @Test
+    fun `knows by its code a station named otherwise by another feed`() {
+        val danish = oresund("dk-rejseplanen", "1031", "1031", "København H")
+        assertEquals(1, feedsOf(danish, oresund("se-Trafiklab", "Öresundståg", null, "Köpenhamn H")).size)
+        assertEquals(2, feedsOf(danish, oresund("se-Trafiklab", "Öresundståg", null, "Lund Centralstation")).size)
     }
 
     @Test
