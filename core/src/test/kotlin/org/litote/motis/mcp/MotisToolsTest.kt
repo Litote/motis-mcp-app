@@ -703,6 +703,23 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `more pages are read for an empty tab of a station, not for a line asked by the model`() {
+        fun pages(modes: List<String>?): Int {
+            val motis = transitous()
+            withMcpClient(motis) { client ->
+                val args = mapOf("stopId" to "es-RENFE-Larga-Distancia-y-AVE_87303", "station" to true, "lines" to listOf("Eurostar"), "count" to 5)
+                val result = client.callTool("departures", if (modes == null) args else args + ("modes" to modes))
+                assertEquals(emptyList(), result.data(DeparturesResult.serializer()).stopTimes)
+            }
+            return motis.requests.count { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["pageCursor"] != null }
+        }
+
+        // after the first page
+        assertEquals(11, pages(listOf("HIGHSPEED_RAIL")))
+        assertEquals(3, pages(null))
+    }
+
+    @Test
     fun `departures of lines of a station asked without modes read the pages of their modes`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
