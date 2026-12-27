@@ -13,9 +13,10 @@ import kotlin.time.TimeSource
  * Real time of the Trenitalia trains in France (Paris - Lyon - Marseille, Paris - Milan), from the open
  * [GTFS-RT trip updates of Trenitalia France](https://transport.data.gouv.fr/datasets/horaires-des-trains-trenitalia-france).
  *
- * Transitous has this feed, but MOTIS merges its trips into those of the Italian feed, which has no real time in France:
- * their real time has been lost since December 2026. A trip is matched by its train number (the route of the French feed) and
- * its service date, its stops by scheduled time: the stop ids of the two feeds are not the same.
+ * Transitous has this feed, but MOTIS does not find the trips it merged with those of the Italian feed, which has no real
+ * time in France: the trip updates give their start in UTC, the merged trips have it in local time. A trip is matched by
+ * its train number (the route of the French feed) and its service date, its stops by scheduled time: the stop ids of the
+ * two feeds are not the same.
  *
  * The `time` of the events of this feed is the scheduled one, the delay only in `delay`, against the specification (the
  * estimated time): both are accepted.
