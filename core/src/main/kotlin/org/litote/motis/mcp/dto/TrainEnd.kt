@@ -18,6 +18,18 @@ internal fun <T> List<T>.untilHeadsign(headsign: String?, name: (T) -> String): 
 
 private fun nameKey(name: String): String = name.lowercase().filter(Char::isLetterOrDigit)
 
+/**
+ * The legs of [following], the next trips of the same vehicle, this train goes on with to its announced destination: none when
+ * it stops there already, or when none of them does. A headsign may tell the two parts of a train ("Vallorbe | Le Brassus").
+ */
+internal fun Leg.untilDestination(following: List<Leg>): List<Leg> {
+    val destinations = headsign.orEmpty().split('|').map(::nameKey).filter { it.isNotEmpty() }.toSet()
+    fun Leg.reaches() = (intermediateStops.orEmpty() + to).any { nameKey(it.name) in destinations }
+    if (reaches()) return emptyList()
+    val last = following.indexOfFirst { it.reaches() }
+    return following.subList(0, last + 1)
+}
+
 /** The legs of trains of this trip ending at their announced destination (see [untilHeadsign]). */
 internal fun Itinerary.endingAtHeadsigns(): Itinerary {
     val ended = legs.map { it.endingAtHeadsign() }
