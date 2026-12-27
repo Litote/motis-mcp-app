@@ -269,10 +269,11 @@ describe("Viewer", () => {
     expect(screen.getByText("Share").closest("details")?.open).toBe(true);
     expect(mocks.callTool).toHaveBeenCalledOnce();
 
-    // a trip opened from the board: shared, the page stays the board
+    // a trip opened from the board: shared, at its own address, the form of the page left as it is
     act(() => mocks.onShared!("trip_details", { tripId: "t1", language: "en" }, false));
     await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/trip?tripId=t1&lang=en`));
-    expect(window.location.search).toBe("?stop=Lyon&via=Grenoble&lang=en");
+    expect(window.location.pathname + window.location.search).toBe("/v/trip?tripId=t1&lang=en");
+    expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
     // a tool without page: nothing shared
     act(() => mocks.onShared!("search_places", { text: "Lyon" }, false));
     expect(screen.getByLabelText<HTMLInputElement>("Link").value).toBe(`${window.location.origin}/v/trip?tripId=t1&lang=en`);
@@ -287,6 +288,30 @@ describe("Viewer", () => {
     fireEvent.submit(screen.getByText("Show").closest("form")!);
     await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
     expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "departures", { stop: "Lyon", via: "Grenoble", language: "en" }, expect.any(AbortSignal));
+  });
+
+  it("gives a train opened from a board its address: Back shows the board, as the button of the view", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
+    const entries = window.history.length;
+
+    // the button of the view: the board shown already, not asked again
+    act(() => mocks.onShared!("trip_details", { tripId: "t1" }, false));
+    expect(window.location.pathname + window.location.search).toBe("/v/trip?tripId=t1&lang=en");
+    expect(window.history.length).toBe(entries + 1);
+    act(() => mocks.onShared!("departures", { stop: "Lyon" }, false));
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/v/departures?stop=Lyon&lang=en"));
+    expect(mocks.callTool).toHaveBeenCalledOnce();
+
+    // another train, then Back in the browser: the board asked again
+    act(() => mocks.onShared!("trip_details", { tripId: "t2" }, false));
+    expect(window.location.search).toBe("?tripId=t2&lang=en");
+    act(() => window.history.back());
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
+    expect(window.location.pathname + window.location.search).toBe("/v/departures?stop=Lyon&lang=en");
+    expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "departures", { stop: "Lyon", language: "en" }, expect.any(AbortSignal));
   });
 
   it("shares a view opened from the view without the position of the user, and the page when nothing is left", async () => {
