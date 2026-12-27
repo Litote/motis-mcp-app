@@ -132,6 +132,12 @@ private const val STATION_PROBE: Int = 40
 /** Pages of MOTIS read to find [n] stop times of the requested lines, or through the requested station. */
 private const val LINE_PAGES: Int = 4
 
+/**
+ * Pages read while none is found for a tab of the view, whose lines and modes are those of the station: its trains of the
+ * morning come after a night of RER ("no departure" would be wrong).
+ */
+private const val TAB_PAGES: Int = 12
+
 /** Destinations and lines listed when none matches the request (see [DeparturesResult.unmatched]). */
 private const val UNMATCHED_NAMES: Int = 15
 
@@ -170,7 +176,7 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 
     private suspend fun departures(stop: ResolvedPlace): DeparturesResult {
         // a time without offset is in the time zone of the stop
-        val board = Board(args.instant("time") { stop.tz ?: gateway.stop(stop.id)?.tz })
+        val board = Board(args.instant("time") { gateway.timeZone(stop) })
         val result = if (station) board.stationStopTimes(stop.id) else board.stopStopTimes(stop.id)
         return with(board) { result.withCountry() }
     }
@@ -231,8 +237,8 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 
         /**
          * The stop times of this page [kept], followed by the ones of the [next] pages (read from their cursor in the
-         * paging direction) until n stop times, [LINE_PAGES] pages at most. When none is kept, those kept by the loose
-         * matching of the names (the second argument of [kept]: see [via], [onLines]), else none with the
+         * paging direction) until n stop times, [LINE_PAGES] pages at most ([TAB_PAGES] while a tab is empty). When none is
+         * kept, those kept by the loose matching of the names (the second argument of [kept]: see [via], [onLines]), else none with the
          * destinations and lines of the pages read, for the user to correct the request ([DeparturesResult.unmatched]).
          */
         private suspend fun DeparturesResult.until(
@@ -242,7 +248,10 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
         ): DeparturesResult {
             val pages = mutableListOf(this)
             var result = kept(this, false)
-            for (i in 1 until LINE_PAGES) {
+            // the lines and modes of a tab run here; those asked by the model may not exist
+            val maxPages = if (modes != null && lines != null && via == null) TAB_PAGES else LINE_PAGES
+            for (i in 1 until maxPages) {
+                if (i >= LINE_PAGES && result.stopTimes.isNotEmpty()) break
                 val page = pages.last()
                 val cursor = (if (earlier) page.previousPageCursor else page.nextPageCursor) ?: break
                 if (result.stopTimes.size >= n) break
@@ -455,7 +464,7 @@ private suspend fun findTrain(gateway: MotisGateway, args: Args, language: List<
             ?: args.string("stop")?.let { gateway.resolvePlace(it, "stop", stopArgument = "stopId", stopsOnly = true, language = language) }
             ?: throw MotisToolException("Invalid argument: 'stop' (a station where the train stops) is required with 'train'")
     // a time without offset is in the time zone of the stop
-    val time = args.instant("time") { stop.tz ?: gateway.stop(stop.id)?.tz }
+    val time = args.instant("time") { gateway.timeZone(stop) }
     return findTrain(gateway, number, stop, time, language)
 }
 
