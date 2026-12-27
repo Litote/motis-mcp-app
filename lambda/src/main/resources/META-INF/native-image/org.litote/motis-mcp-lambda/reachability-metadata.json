@@ -266,6 +266,23 @@
       ]
     },
     {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.DiscoverResult",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.DiscoverResult$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "io.modelcontextprotocol.kotlin.sdk.types.EmptyResult",
       "fields": [
         {
@@ -453,6 +470,23 @@
       ]
     },
     {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.WireResult",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.WireResult$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "java.io.Serializable"
     },
     {
@@ -631,6 +665,9 @@
       "type": "kotlinx.coroutines.JobSupport$Finishing"
     },
     {
+      "type": "kotlinx.coroutines.channels.BufferedChannel"
+    },
+    {
       "type": "kotlinx.coroutines.internal.ConcurrentLinkedListNode"
     },
     {
@@ -662,6 +699,9 @@
     },
     {
       "type": "kotlinx.coroutines.scheduling.WorkQueue"
+    },
+    {
+      "type": "kotlinx.coroutines.selects.SelectImplementation"
     },
     {
       "type": "kotlinx.coroutines.sync.MutexImpl"

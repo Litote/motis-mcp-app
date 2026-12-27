@@ -6,6 +6,7 @@ import org.litote.motis.mcp.dto.SearchResult
 import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.dto.TrainDto
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.types.ResultMeta
 import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -52,7 +53,7 @@ class ToolSupportTest {
         val output = ToolOutput.of("text", DeparturesResult.serializer(), result)
         val structured = output.structured!!.toString()
         assertFalse(structured.contains("\"train\"") || structured.contains("\"board\""), structured)
-        val viewData = ToolOutput.viewData(CallToolResult(content = emptyList(), structuredContent = output.structured, meta = output.meta))!!
+        val viewData = ToolOutput.viewData(CallToolResult(content = emptyList(), structuredContent = output.structured, meta = output.meta?.let(::ResultMeta)))!!
         assertEquals(result, dtoJson.decodeFromJsonElement(DeparturesResult.serializer(), viewData))
         // nor in the schema of the result given to the model
         val schema = OutputSchema(DeparturesResult.serializer()).schema.toString()

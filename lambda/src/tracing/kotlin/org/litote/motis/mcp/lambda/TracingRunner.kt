@@ -23,7 +23,7 @@ fun main() {
     val lambda = createMcpLambda()
     var id = 0
 
-    fun request(method: String, params: JsonObject = JsonObject(emptyMap()), path: String = "/mcp"): JsonObject {
+    fun request(method: String, params: JsonObject = JsonObject(emptyMap()), path: String = "/mcp", protocol: String = "2025-11-25"): JsonObject {
         val rpc =
             buildJsonObject {
                 put("jsonrpc", "2.0")
@@ -39,8 +39,10 @@ fun main() {
                         "host" to "example.lambda-url.eu-west-3.on.aws",
                         "content-type" to "application/json",
                         "accept" to "application/json, text/event-stream",
-                        "mcp-protocol-version" to "2025-11-25",
-                    ),
+                        "mcp-protocol-version" to protocol,
+                        "mcp-method" to method,
+                        "mcp-name" to ((params["uri"] ?: params["name"]) as? JsonPrimitive)?.content.orEmpty(),
+                    ).filterValues { it.isNotEmpty() },
                 body = rpc.toString(),
             )
         val response = lambdaJson.decodeFromString<FunctionUrlResponse>(lambda.handle(lambdaJson.encodeToString(event)))
@@ -91,6 +93,32 @@ fun main() {
     // JSON-RPC errors: unknown resource, unknown method
     request("resources/read", buildJsonObject { put("uri", "ui://motis/unknown.html") })
     request("prompts/list")
+    // the stateless protocol: no initialize, its version and client in each request
+    fun modern(method: String, vararg params: Pair<String, JsonElement>) =
+        request(
+            method,
+            buildJsonObject {
+                params.forEach { (key, value) -> put(key, value) }
+                putJsonObject("_meta") {
+                    put("io.modelcontextprotocol/protocolVersion", "2026-07-28")
+                    putJsonObject("io.modelcontextprotocol/clientCapabilities") {}
+                    putJsonObject("io.modelcontextprotocol/clientInfo") {
+                        put("name", "tracing")
+                        put("version", "1.0")
+                    }
+                }
+            },
+            path = "/mcp/chatgpt",
+            protocol = "2026-07-28",
+        )
+    modern("server/discover")
+    modern("tools/list")
+    modern("resources/list")
+    modern("resources/templates/list")
+    modern("resources/read", "uri" to JsonPrimitive("ui://motis/app.html"))
+    modern("resources/read", "uri" to JsonPrimitive("ui://motis/unknown.html"))
+    modern("prompts/list")
+    modern("tools/call", "name" to JsonPrimitive("data_sources"), "arguments" to JsonObject(emptyMap()))
 
     callTool("server_info")
     callTool("search_places", "text" to PLACE)

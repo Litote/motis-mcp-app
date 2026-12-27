@@ -29,6 +29,20 @@ class RequestLogTest {
     }
 
     @Test
+    fun `the client software and protocol version of any request of the stateless protocol`() {
+        val body =
+            """{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"ui://motis/app.html","_meta":{
+               "io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"openai-mcp","version":"1"}}}}"""
+        assertEquals(
+            "POST /mcp/chatgpt resources/read 200 in 35 ms client=openai-mcp protocol=2026-07-28",
+            requestLine(event(path = "/mcp/chatgpt", body = body), 200, 35),
+        )
+        // another _meta (progress token) tells nothing of the client
+        val other = """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"progressToken":1}}}"""
+        assertEquals("POST /mcp tools/list 200 in 1 ms", requestLine(event(body = other), 200, 1))
+    }
+
+    @Test
     fun `a client name in one word and cut, a missing one as a dash`() {
         val long = "My Client " + "x".repeat(50)
         val body = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"$long"}}}"""

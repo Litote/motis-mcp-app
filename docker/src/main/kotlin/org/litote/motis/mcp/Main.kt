@@ -193,6 +193,9 @@ internal fun serve(
                 allowHeader(HttpHeaders.ContentType)
                 allowHeader(HttpHeaders.Authorization)
                 allowHeader("Mcp-Protocol-Version")
+                // sent with each request of the stateless protocol (2026-07-28)
+                allowHeader("Mcp-Method")
+                allowHeader("Mcp-Name")
                 // sent by some clients on the SSE GET (Ktor SSE, as the MCP Kotlin SDK in a browser)
                 allowHeader(HttpHeaders.CacheControl)
             }

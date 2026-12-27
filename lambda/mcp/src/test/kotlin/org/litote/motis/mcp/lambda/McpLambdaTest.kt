@@ -39,7 +39,7 @@ class McpLambdaTest {
 
     private val lambda: McpLambda = newLambda()
 
-    private fun event(method: String, body: String? = null, path: String = "/mcp"): String =
+    private fun event(method: String, body: String? = null, path: String = "/mcp", headers: Map<String, String> = emptyMap()): String =
         lambdaJson.encodeToString(
             FunctionUrlEvent(
                 requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http(method, path)),
@@ -49,7 +49,7 @@ class McpLambdaTest {
                         "content-type" to "application/json",
                         "accept" to "application/json, text/event-stream",
                         "mcp-protocol-version" to "2025-11-25",
-                    ),
+                    ) + headers,
                 body = body,
             ),
         )
@@ -156,6 +156,31 @@ class McpLambdaTest {
         val uri = { path: String -> rpc("resources/list", path = path, lambda = lambda).getValue("resources").jsonArray.single().jsonObject.getValue("uri").jsonPrimitive.content }
         assertEquals(uri("/mcp"), uri("/mcp/chatgpt"))
         assertNotEquals(uri("/mcp"), uri("/mcp/claude"))
+    }
+
+    /** Result of a request of the stateless protocol: no `initialize`, its version and client in the request. */
+    private fun statelessRpc(method: String, params: String = "", name: String? = null): JsonObject {
+        val meta =
+            """"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},"io.modelcontextprotocol/clientInfo":{"name":"test","version":"1.0"}}"""
+        val body = """{"jsonrpc":"2.0","id":1,"method":"$method","params":{$params$meta}}"""
+        val headers = mapOf("mcp-protocol-version" to "2026-07-28", "mcp-method" to method) + listOfNotNull(name?.let { "mcp-name" to it })
+        val response = lambdaJson.decodeFromString<FunctionUrlResponse>(lambda.handle(event("POST", body, "/mcp/chatgpt", headers)))
+        assertEquals(200, response.statusCode, response.body)
+        return lambdaJson.parseToJsonElement(response.body!!).jsonObject.getValue("result").jsonObject
+    }
+
+    @Test
+    fun `the stateless protocol is served, its answers kept by the clients when they do not change`() {
+        val discovered = statelessRpc("server/discover")
+        assertTrue(discovered.getValue("supportedVersions").jsonArray.any { it.jsonPrimitive.content == "2026-07-28" })
+        assertEquals("3600000", discovered.getValue("ttlMs").jsonPrimitive.content)
+        assertEquals("public", discovered.getValue("cacheScope").jsonPrimitive.content)
+
+        val uri = statelessRpc("resources/list").getValue("resources").jsonArray.single().jsonObject.getValue("uri").jsonPrimitive.content
+        val read = { read: String -> statelessRpc("resources/read", """"uri":"$read",""", read) }
+        assertEquals("86400000", read(uri).getValue("ttlMs").jsonPrimitive.content)
+        // without version: the current HTML, which changes with the deployments
+        assertEquals("0", read("ui://motis/app.html").getValue("ttlMs").jsonPrimitive.content)
     }
 
     @Test

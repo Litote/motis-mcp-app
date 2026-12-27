@@ -8,6 +8,7 @@ import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
+import io.modelcontextprotocol.kotlin.sdk.types.ResultMeta
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
@@ -413,12 +414,12 @@ fun Server.motisTool(
             outcome = "ok"
             // one line per call, to see what the models ask (e.g. the arguments they make up)
             logger.info { "Tool $name(${arguments.forLog()}) in ${start.elapsedNow().inWholeMilliseconds} ms: ${output.text.lineSequence().first().take(LOGGED_LENGTH)}" }
-            CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = output.meta)
+            CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = output.meta?.let(::ResultMeta))
         } catch (e: MotisToolException) {
             outcome = "error"
             currentCoroutineContext()[ToolErrorRecorder]?.kind = e.kind
             logger.info { "Tool $name(${arguments.forLog()}) failed in ${start.elapsedNow().inWholeMilliseconds} ms: ${e.message}" }
-            CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true, meta = e.errorMeta())
+            CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true, meta = e.errorMeta()?.let(::ResultMeta))
         } catch (e: CancellationException) {
             outcome = "cancelled"
             throw e
