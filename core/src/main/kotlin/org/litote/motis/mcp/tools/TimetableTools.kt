@@ -176,8 +176,11 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 
     private suspend fun departures(stop: ResolvedPlace): DeparturesResult {
         // a time without offset is in the time zone of the stop
-        val board = Board(args.instant("time") { gateway.timeZone(stop) })
+        val time = args.instant("time") { gateway.timeZone(stop) }
+        val board = Board(time)
         val result = if (station) board.stationStopTimes(stop.id) else board.stopStopTimes(stop.id)
+        // nothing at all, not only for the station or the lines asked: maybe a time without timetables
+        if (time != null && pageCursor == null && result.stopTimes.isEmpty() && result.unmatched == null) gateway.checkTimetable(stop.id, time)
         return with(board) { result.withCountry() }
     }
 

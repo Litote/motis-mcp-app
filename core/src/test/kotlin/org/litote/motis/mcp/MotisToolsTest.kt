@@ -1,5 +1,7 @@
 package org.litote.motis.mcp
 
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpStatusCode
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
@@ -449,6 +451,60 @@ class MotisToolsTest {
             client.callTool("reachability", mapOf("place" to "Lyon Part-Dieu", "language" to "fr"))
 
             assertEquals("fr", motis.request("/api/v1/geocode").url.parameters["language"])
+        }
+    }
+
+    /** A MOTIS server without any vehicle at the time asked, whose `plan` answers [plan]. */
+    private fun withoutVehicles(plan: suspend MockRequestHandleScope.() -> HttpResponseData) =
+        MockMotis { request ->
+            when (request.url.encodedPath) {
+                "/api/v6/plan" -> plan()
+                "/api/v6/stoptimes" -> respondJson("""{"stopTimes": [], "place": {"name": "Lyon", "lat": 45.7605, "lon": 4.8597}, "previousPageCursor": "", "nextPageCursor": ""}""")
+                "/api/v6/one-to-all" -> respondJson(fixture("onetoall").replace("\"k\": 1", "\"k\": 0"))
+                else -> respondJson(fixture(FIXTURES.getValue(request.url.encodedPath)))
+            }
+        }
+
+    @Test
+    fun `a time outside of the timetables is an error of the departures and of the reachable places`() {
+        val error = "query time 2027-03-20 09:00 is outside of loaded timetable window [2026-11-22 00:00, 2027-03-13 00:00["
+        val motis = withoutVehicles { respondJson("""{"error": "$error"}""", HttpStatusCode.BadRequest) }
+        withMcpClient(motis) { client ->
+            val time = "2027-03-20T10:00:00+01:00"
+            listOf(
+                client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to time)),
+                client.callTool("departures", mapOf("stopId" to "stop", "time" to time)),
+                client.callTool("departures", mapOf("stopId" to "stop", "time" to time, "station" to true, "lines" to listOf("T4"))),
+            ).forEach { result ->
+                assertEquals(true, result.isError)
+                assertEquals("MOTIS error: $error", result.text())
+            }
+            val checks = motis.requests.filter { it.url.encodedPath == "/api/v6/plan" }.map { it.url.parameters }
+            assertEquals(listOf("45.7605,4.8597", "stop", "stop"), checks.map { it["fromPlace"] })
+            assertEquals(checks.map { it["fromPlace"] }, checks.map { it["toPlace"] })
+            assertEquals(setOf<String?>("2027-03-20T09:00:00Z"), checks.map { it["time"] }.toSet())
+
+            // now, or another page: a time known by MOTIS
+            motis.requests.clear()
+            assertNull(client.callTool("reachability", mapOf("place" to "45.7605,4.8597")).isError)
+            assertNull(client.callTool("departures", mapOf("stopId" to "stop")).isError)
+            assertNull(client.callTool("departures", mapOf("stopId" to "stop", "time" to time, "pageCursor" to "LATER|1")).isError)
+            assertTrue(motis.requests.none { it.url.encodedPath == "/api/v6/plan" })
+        }
+    }
+
+    @Test
+    fun `a time without vehicles is not an error within the timetables or when they are not known`() {
+        listOf<suspend MockRequestHandleScope.() -> HttpResponseData>(
+            { respondJson(fixture("plan")) },
+            { respondJson("""{"error": "another error"}""", HttpStatusCode.BadRequest) },
+            { respondJson("", HttpStatusCode.TooManyRequests) },
+        ).forEach { plan ->
+            withMcpClient(withoutVehicles(plan)) { client ->
+                val reachability = client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T03:00:00Z"))
+                assertEquals(56, reachability.data(ReachabilityResult.serializer()).totalPlaces)
+                assertNull(client.callTool("departures", mapOf("stopId" to "stop", "time" to "2026-10-12T03:00:00Z")).isError)
+            }
         }
     }
 

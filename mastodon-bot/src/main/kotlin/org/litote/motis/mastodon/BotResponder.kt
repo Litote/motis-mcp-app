@@ -372,8 +372,8 @@ class BotResponder(
             BotReply(messages.format(messages.error, "request" to request.lines().map(String::trim).filter(String::isNotEmpty).joinToString(" ").take(MAX_PLACE)))
 
         /**
-         * The statuses of a request refused: invalid (400), something asked not found (404), or refused by the server of
-         * the timetables (502, its error: e.g. a day out of its timetables).
+         * The statuses of a request refused: invalid (400, e.g. a day out of the timetables), something asked not found
+         * (404), or refused by the server of the timetables (502, its error).
          */
         private val REFUSED: Set<HttpStatusCode> = setOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.BadGateway)
 

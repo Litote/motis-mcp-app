@@ -154,15 +154,18 @@ fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
         val language = args.stringList("language")
         val origin = gateway.resolvePlace(args.requireString("place"), "place", language = language)
         val maxTravelTime = args.int("maxTravelTimeMinutes") ?: 30
+        val time = args.instant("time") { gateway.timeZone(origin) }
         val reachable =
             gateway.oneToAll(
                 one = origin.id,
                 maxTravelTimeMinutes = maxTravelTime,
-                time = args.instant("time") { gateway.timeZone(origin) },
+                time = time,
                 arriveBy = args.boolean("arriveBy") ?: false,
                 maxTransfers = args.int("maxTransfers"),
                 transitModes = args.modes("modes"),
             )
+        // only the stops within a walk (no ride): no vehicle at this time, or a time without timetables
+        if (time != null && reachable.all.orEmpty().none { (it.k ?: 0) > 0 }) gateway.checkTimetable(origin.id, time)
         val reached = reachable.toDto(origin.toDto(), maxTravelTime)
         val result = LocalizedNames.of(language)?.reachability(reached) ?: reached
         val from = (LocalizedNames.of(language)?.place(origin.toDto()) ?: origin.toDto()).name
