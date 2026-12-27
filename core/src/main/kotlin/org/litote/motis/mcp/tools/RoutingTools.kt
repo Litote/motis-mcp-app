@@ -188,8 +188,9 @@ private suspend fun searchJourneys(
     to: ResolvedPlace,
     query: PlanQuery,
 ): JourneyResult {
-    // from station to station (a bike is ridden from the coordinates of the city)
-    if (from.isCity && to.isCity && query.bike == BikeOption.NONE) return cityJourneys.plan(from, to, query)
+    // from station to station (a bike is ridden from the coordinates of the city): between two cities, or a city and a station
+    val byStations = (from.isCity || to.isCity) && (from.isCity || from.isStop) && (to.isCity || to.isStop)
+    if (byStations && query.bike == BikeOption.NONE) return cityJourneys.plan(from, to, query)
     if (query.pageCursor?.let(StationPairsCursor::isStationPairs) == true) {
         throw MotisToolException(
             "Invalid argument: 'pageCursor' was returned for the journeys between two cities: call again with " +

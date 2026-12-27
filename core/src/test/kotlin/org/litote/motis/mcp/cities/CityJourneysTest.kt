@@ -151,13 +151,11 @@ class CityJourneysTest {
         withMcpClient(paris.motis, store) { client ->
             val journey = client.callTool("plan_journey", PARIS_NANTES).journey()
 
-            // cut at the stations
             assertEquals(listOf(listOf("tgv-a"), listOf("tgv-b")), listOf(journey).trips())
-            val request = paris.motis.plans().single()
-            assertEquals("48.853,2.348", request.url.parameters["fromPlace"])
-            assertEquals("${CityJourneys.DISCOVERY_ITINERARIES}", request.url.parameters["numItineraries"])
-            // a cursor of MOTIS: the next journeys between the centers
-            assertEquals("center-next", journey.nextPageCursor)
+            // the centers, then the stations found: the first journeys are those of the next times
+            assertEquals(listOf("48.853,2.348", MASSY, MONTPARNASSE), paris.motis.plans().map { it.url.parameters["fromPlace"]!! }.sorted())
+            assertEquals("${CityJourneys.DISCOVERY_ITINERARIES}", paris.motis.plans().first().url.parameters["numItineraries"])
+            assertTrue(journey.nextPageCursor!!.startsWith("stations:"), journey.nextPageCursor)
 
             val stations = assertNotNull(store.get("48.853,2.348>47.218,-1.554"))
             assertEquals(listOf(MONTPARNASSE, MASSY), stations.from)
@@ -169,7 +167,8 @@ class CityJourneysTest {
     fun `the journeys between two known cities are searched from station to station and merged`() {
         val paris = ParisNantes()
         withMcpClient(paris.motis) { client ->
-            client.callTool("plan_journey", PARIS_NANTES)
+            // at another time: the journeys of the first search are in the cache
+            client.callTool("plan_journey", PARIS_NANTES + ("time" to "2026-11-03T06:00:00+01:00"))
             paris.motis.requests.clear()
 
             val result = client.callTool("plan_journey", PARIS_NANTES)
@@ -209,18 +208,38 @@ class CityJourneysTest {
     }
 
     @Test
-    fun `the next journeys of a discovery are those between the centers`() {
+    fun `the journeys between the centers are given the first time when those from the stations fail`() {
+        val paris = ParisNantes(failingPairs = setOf(MONTPARNASSE, MASSY))
+        withMcpClient(paris.motis) { client ->
+            val journey = client.callTool("plan_journey", PARIS_NANTES).journey()
+
+            assertEquals(listOf(listOf("tgv-a"), listOf("tgv-b")), listOf(journey).trips())
+            assertEquals("center-next", journey.nextPageCursor)
+        }
+    }
+
+    @Test
+    fun `a direct train is found the first time, though the center is a metro away from its station`() {
         val paris = ParisNantes()
         withMcpClient(paris.motis) { client ->
-            val discovery = client.callTool("plan_journey", PARIS_NANTES).journey()
-            paris.motis.requests.clear()
+            val journey = client.callTool("plan_journey", PARIS_NANTES + ("maxTransfers" to 0)).journey()
 
-            val next = client.callTool("plan_journey", PARIS_NANTES + ("pageCursor" to discovery.nextPageCursor!!)).journey()
+            assertEquals(listOf(listOf("tgv-a"), listOf("tgv-b")), listOf(journey).trips())
+            val (center, stations) = paris.motis.plans().partition { it.url.parameters["fromPlace"] == "48.853,2.348" }
+            assertNull(center.single().url.parameters["maxTransfers"])
+            assertEquals(setOf("0"), stations.map { it.url.parameters["maxTransfers"] }.toSet())
+        }
+    }
+
+    @Test
+    fun `the next journeys between the centers are given with their cursor`() {
+        val paris = ParisNantes(onlyCoaches = true)
+        withMcpClient(paris.motis) { client ->
+            client.callTool("plan_journey", PARIS_NANTES + ("pageCursor" to "center-next")).journey()
 
             val request = paris.motis.plans().single()
             assertEquals("48.853,2.348", request.url.parameters["fromPlace"])
             assertEquals("center-next", request.url.parameters["pageCursor"])
-            assertEquals(listOf(listOf("tgv-a"), listOf("tgv-b")), listOf(next).trips())
         }
     }
 
@@ -271,7 +290,7 @@ class CityJourneysTest {
 
             client.callTool("plan_journey", PARIS_NANTES).journey()
 
-            assertEquals("48.853,2.348", paris.motis.plans().single().url.parameters["fromPlace"])
+            assertEquals("48.853,2.348", paris.motis.plans().first().url.parameters["fromPlace"])
             val stations = store.get(PAIR)!!
             assertEquals(listOf(MONTPARNASSE, MASSY, "old"), stations.from)
             assertTrue(stations.discoveredAt > Instant.fromEpochSeconds(0))

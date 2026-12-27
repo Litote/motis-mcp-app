@@ -30,7 +30,8 @@ import kotlin.time.Duration.Companion.days
 private val logger: KLogger = KotlinLogging.logger {}
 
 /**
- * Journeys between two cities asked by name (e.g. Paris to Nantes), from station to station.
+ * Journeys between two cities asked by name (e.g. Paris to Nantes), from station to station; also between a station and a
+ * city (Bordeaux Saint-Jean to Strasbourg), the station being then the only one of its end.
  *
  * The stations of a pair of cities are found once from the journeys between the city centers ([discover]: the first
  * station of each long-distance itinerary in the city of departure, the last one in the city of arrival), then kept in
@@ -41,6 +42,10 @@ private val logger: KLogger = KotlinLogging.logger {}
  * A discovery at one time of day only sees the stations of its trains, so the stations found are added to the known
  * ones, never replacing them: the stations gone sink in the list, as only the first ones are used. [rediscover] tells
  * the journeys of known cities which also search between the centers, to add stations sooner ([addStations]).
+ *
+ * The journeys between the centers only tell the stations: those answered are always searched from station to station, the
+ * first time too. Between the centers, the trains leaving before the end of the walk to the station are missing, and those
+ * arriving just before the latest arrival asked, though this walk is then left out of the journeys.
  *
  * The cursor of the merged journeys gathers the cursors of every pair of stations ([StationPairsCursor]).
  */
@@ -53,8 +58,8 @@ class CityJourneys(
 ) {
     /** Journeys of [query] (between the centers of [from] and [to]) from station to station. */
     suspend fun plan(from: ResolvedPlace, to: ResolvedPlace, query: PlanQuery): JourneyResult {
-        val fromCity = from.center()
-        val toCity = to.center()
+        val fromCity = from.cityCenter()
+        val toCity = to.cityCenter()
         val cursor = query.pageCursor
         if (cursor != null) {
             // a cursor of the journeys between the centers (discovery), else of the pairs of stations
@@ -64,44 +69,63 @@ class CityJourneys(
         val key = "${from.id}>${to.id}"
         val known = load(key)
         if (known == null || now() - known.discoveredAt >= refreshAfter) {
-            return discover(key, known, fromCity, toCity, query)
+            return discover(key, known, from, to, query)
         }
-        val pairs = stationPairs(known.from, known.to).map { (f, t) -> StationPair(f, t) }
-        if (!rediscover()) return planPairs(from, to, query, pairs)
+        if (!rediscover()) return planPairs(from, to, query, known.pairs())
         // awaited: a Lambda is frozen once it has answered
         return coroutineScope {
-            launch { addStations(key, known, fromCity, toCity, query) }
-            planPairs(from, to, query, pairs)
+            launch { addStations(key, known, from, to, query) }
+            planPairs(from, to, query, known.pairs())
         }
     }
 
+    private fun CityStations.pairs(): List<StationPair> = stationPairs(from, to).map { (f, t) -> StationPair(f, t) }
+
     /**
-     * Journeys between the city centers, cut at the stations; their stations are added to the [known] ones for the next
-     * journeys. Nothing is kept without station: no long-distance train at this time does not tell there are none (e.g.
-     * only coaches at night).
+     * Journeys from the stations found by the journeys between the centers, added to the [known] ones for the next journeys.
+     * Without station (no long-distance train at this time, e.g. only coaches at night), the journeys between the centers:
+     * nothing is kept, it does not tell there are none.
      */
     private suspend fun discover(
         key: String,
         known: CityStations?,
-        fromCity: Coordinates,
-        toCity: Coordinates,
+        from: ResolvedPlace,
+        to: ResolvedPlace,
         query: PlanQuery,
     ): JourneyResult {
-        val journeys = centerJourneys(fromCity, toCity, query)
-        val (fromStations, toStations) = journeys.cityStations(fromCity, toCity)
-        if (fromStations.isNotEmpty() && toStations.isNotEmpty()) {
-            save(key, CityStations(added(fromStations, known?.from), added(toStations, known?.to), now()))
+        val journeys = centerJourneys(from, to, query)
+        val (fromStations, toStations) = journeys.stations(from, to)
+        if (fromStations.isEmpty() || toStations.isEmpty()) {
+            // the transfers asked were left out of the discovery (see centerJourneys)
+            return if (query.maxTransfers == null) journeys else gateway.plan(query).toDto().fromMainLineStations(from.cityCenter(), to.cityCenter())
         }
-        return journeys
+        val stations = CityStations(added(fromStations, known?.from), added(toStations, known?.to), now())
+        save(key, stations)
+        return try {
+            planPairs(from, to, query, stations.pairs())
+        } catch (e: MotisToolException) {
+            // the journeys between the centers are known, unless they are not those asked
+            if (query.maxTransfers != null) throw e
+            logger.warn { "Journeys between the centers instead of those from the stations found: ${e.message}" }
+            journeys
+        }
+    }
+
+    /** The stations of the two ends used by the journeys (see [cityStations]): an end asked as a station is its only one. */
+    private fun JourneyResult.stations(from: ResolvedPlace, to: ResolvedPlace): Pair<List<String>, List<String>> {
+        val (fromStations, toStations) = cityStations(Coordinates(from.lat, from.lon), Coordinates(to.lat, to.lon))
+        // no train at an end: none at the other one either
+        if (fromStations.isEmpty() && toStations.isEmpty()) return fromStations to toStations
+        return (if (from.isCity) fromStations else listOf(from.id)) to (if (to.isCity) toStations else listOf(to.id))
     }
 
     /**
      * Adds to the [known] stations those of the journeys between the centers. [CityStations.discoveredAt] does not
      * change: the discovery still comes after [refreshAfter]. A failure only leaves the stations as they are.
      */
-    private suspend fun addStations(key: String, known: CityStations, fromCity: Coordinates, toCity: Coordinates, query: PlanQuery) {
+    private suspend fun addStations(key: String, known: CityStations, from: ResolvedPlace, to: ResolvedPlace, query: PlanQuery) {
         try {
-            val (fromStations, toStations) = centerJourneys(fromCity, toCity, query).cityStations(fromCity, toCity)
+            val (fromStations, toStations) = centerJourneys(from, to, query).stations(from, to)
             val stations = known.copy(from = added(fromStations, known.from), to = added(toStations, known.to))
             if (stations != known) save(key, stations)
         } catch (e: MotisToolException) {
@@ -113,15 +137,19 @@ class CityJourneys(
     private fun added(found: List<String>, known: List<String>?): List<String> =
         (found + known.orEmpty()).distinct().take(MAX_KNOWN_STATIONS)
 
-    private suspend fun centerJourneys(fromCity: Coordinates, toCity: Coordinates, query: PlanQuery): JourneyResult =
+    /**
+     * The journeys between the centers. Whatever the transfers asked: a bus or a metro to the station is one, a direct train
+     * asked (0 transfer) would not be found, nor its stations.
+     */
+    private suspend fun centerJourneys(from: ResolvedPlace, to: ResolvedPlace, query: PlanQuery): JourneyResult =
         gateway
-            .plan(query.copy(numItineraries = maxOf(query.numItineraries ?: 0, DISCOVERY_ITINERARIES)))
+            .plan(query.copy(numItineraries = maxOf(query.numItineraries ?: 0, DISCOVERY_ITINERARIES), maxTransfers = null))
             .toDto()
-            .fromMainLineStations(fromCity, toCity)
+            .fromMainLineStations(from.cityCenter(), to.cityCenter())
 
     private suspend fun planPairs(from: ResolvedPlace, to: ResolvedPlace, query: PlanQuery, pairs: List<StationPair>): JourneyResult {
-        val fromCity = from.center()
-        val toCity = to.center()
+        val fromCity = from.cityCenter()
+        val toCity = to.cityCenter()
         // sent a few at once by the gateway: Transitous answers more with a 429
         val results =
             coroutineScope {
@@ -210,7 +238,8 @@ class CityJourneys(
             return fromStations.flatMap { f -> toStations.map { t -> f to t } }
         }
 
-        private fun ResolvedPlace.center() = Coordinates(lat, lon)
+        /** The center of a city, whose journeys are cut at its stations; null for a station. */
+        private fun ResolvedPlace.cityCenter(): Coordinates? = Coordinates(lat, lon).takeIf { isCity }
     }
 }
 
