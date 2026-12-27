@@ -2,6 +2,7 @@
  * OpenRouter, called from the browser (CORS allowed): the user brings their own key, through the OAuth PKCE flow or
  * pasted. The key is kept in sessionStorage (cleared with the tab), never sent elsewhere than openrouter.ai.
  */
+import { DEFAULT_TITLE, instanceTitle } from "./config";
 import { t } from "./i18n";
 import { rankModels } from "./modelScores";
 
@@ -80,7 +81,7 @@ export async function startLogin(): Promise<void> {
   url.searchParams.set("callback_url", callback);
   url.searchParams.set("code_challenge", challenge);
   url.searchParams.set("code_challenge_method", "S256");
-  url.searchParams.set("key_label", "MOTIS explorer");
+  url.searchParams.set("key_label", await instanceTitle());
   window.location.assign(url.href);
 }
 
@@ -258,6 +259,11 @@ export interface ChatRequest {
   tools: ChatTool[];
 }
 
+/** [title] as the value of a header, which fetch refuses beyond Latin-1 (e.g. a name in Cyrillic): the default one then. */
+function headerTitle(title: string): string {
+  return [title, DEFAULT_TITLE].find((value) => /^[\x20-\x7e\xa0-\xff]+$/.test(value)) ?? "MOTIS explorer";
+}
+
 /** Streams the chat completion of [request]; [onDelta] receives the cumulative text and tool calls. */
 export async function streamChat(
   key: string,
@@ -265,6 +271,7 @@ export async function streamChat(
   signal: AbortSignal,
   onDelta: (delta: ChatDelta) => void,
 ): Promise<ChatDelta> {
+  const title = await instanceTitle();
   const response = await fetch(`${API}/chat/completions`, {
     method: "POST",
     signal,
@@ -272,7 +279,7 @@ export async function streamChat(
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
       "HTTP-Referer": window.location.origin,
-      "X-Title": "MOTIS explorer",
+      "X-Title": headerTitle(title),
     },
     body: JSON.stringify({
       model,

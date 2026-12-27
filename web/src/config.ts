@@ -55,3 +55,9 @@ export function loadConfig(): Promise<AppConfig> {
   config.catch(() => (config = undefined));
   return config;
 }
+
+/** Name of the instance, given to the services it calls: the one of config.json, else {@link DEFAULT_TITLE}. Never fails. */
+export async function instanceTitle(): Promise<string> {
+  const title = await loadConfig().then((loaded) => loaded.title, () => undefined);
+  return title?.trim() || DEFAULT_TITLE;
+}

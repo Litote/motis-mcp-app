@@ -42,7 +42,7 @@ vi.mock("@modelcontextprotocol/ext-apps/app-bridge", () => ({
   PostMessageTransport: vi.fn(function () {}),
   buildAllowAttribute: (permissions?: { geolocation?: object }) => (permissions?.geolocation ? "geolocation" : ""),
 }));
-vi.mock("./mcp", () => ({ IMPLEMENTATION: { name: "test", version: "1" }, connectMcp: mocks.connectMcp, toolView: mocks.toolView }));
+vi.mock("./mcp", () => ({ connectMcp: mocks.connectMcp, toolView: mocks.toolView }));
 vi.mock("./viewContext", () => ({ setViewContext: mocks.setViewContext }));
 vi.mock("./config", () => ({ loadConfig: async () => ({ sandboxUrl: "https://sandbox.example/sandbox.html" }) }));
 
@@ -50,7 +50,7 @@ const { McpAppView } = await import("./McpAppView");
 const { chooseLanguage } = await import("./i18n");
 
 const RESULT = { content: [{ type: "text" as const, text: "12:04" }] };
-const server = { client: { getServerCapabilities: () => ({ tools: {}, resources: {} }) } };
+const server = { implementation: { name: "Errance", version: "1" }, client: { getServerCapabilities: () => ({ tools: {}, resources: {} }) } };
 
 function frame(): HTMLIFrameElement {
   return screen.getByTitle("departures") as HTMLIFrameElement;

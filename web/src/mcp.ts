@@ -7,17 +7,18 @@ import {
   Client,
   StreamableHTTPClientTransport,
   type CallToolResult,
+  type Implementation,
   type Resource,
   type Tool,
 } from "@modelcontextprotocol/client";
-import { loadConfig } from "./config";
+import { instanceTitle, loadConfig } from "./config";
 import { RESOURCE_MIME_TYPE, isAppOnlyTool, toolUiResourceUri } from "./mcp-apps";
 import type { ChatTool } from "./openrouter";
 
-export const IMPLEMENTATION = { name: "MOTIS explorer", version: "1.0.0" };
-
 export interface McpServer {
   client: Client;
+  /** What the app says it is, to the server and to the views: the name of the instance. */
+  implementation: Implementation;
   /** Instructions of the server, for the system prompt. */
   instructions: string;
   tools: Map<string, Tool>;
@@ -74,11 +75,13 @@ export function withoutNotifications(fetchImpl: typeof fetch): typeof fetch {
 export function connectMcp(): Promise<McpServer> {
   server ??= (async () => {
     const { mcpUrl } = await loadConfig();
-    const client = new Client(IMPLEMENTATION);
+    const implementation: Implementation = { name: await instanceTitle(), version: "1.0.0" };
+    const client = new Client(implementation);
     await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl), { fetch: withoutNotifications(retryingFetch()) }));
     const [{ tools }, { resources }] = await Promise.all([client.listTools(), client.listResources()]);
     return {
       client,
+      implementation,
       instructions: client.getInstructions() ?? "",
       tools: new Map(tools.map((tool) => [tool.name, tool])),
       resources: new Map(resources.map((resource) => [resource.uri, resource])),

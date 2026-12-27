@@ -15,6 +15,9 @@ import {
   type ChatDelta,
 } from "./openrouter";
 
+const mocks = vi.hoisted(() => ({ instanceTitle: vi.fn() }));
+vi.mock("./config", () => ({ DEFAULT_TITLE: "MOTIS explorer", instanceTitle: mocks.instanceTitle }));
+
 const KEY = "sk-or-v1-0123abcd";
 
 function sse(lines: string[]): Response {
@@ -32,6 +35,7 @@ const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
+  mocks.instanceTitle.mockResolvedValue("Errance");
   sessionStorage.clear();
   localStorage.clear();
 });
@@ -60,6 +64,13 @@ describe("login", () => {
   it("keeps a PKCE verifier before leaving for OpenRouter", async () => {
     await startLogin();
     expect(sessionStorage.getItem("openrouter-pkce-verifier")).toMatch(/^[\w-]{43}$/);
+  });
+
+  it("proposes the name of the instance for the key", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { origin: "https://app.example", pathname: "/", assign });
+    await startLogin();
+    expect(new URL(assign.mock.calls[0][0]).searchParams.get("key_label")).toBe("Errance");
   });
 
   it("is not completed without a code in the URL", async () => {
@@ -165,6 +176,17 @@ describe("streamChat", () => {
     expect(deltas).toEqual(["Let me check.", "Let me check."]);
     const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
     expect(body).toMatchObject({ model: "m1", models: ["m1", "m2"], messages, stream: true, provider: { require_parameters: true } });
+  });
+
+  it.each([
+    ["Errance", "Errance"],
+    // not a value of a header: fetch would refuse the request
+    ["Странствие", "MOTIS explorer"],
+  ])("gives the name of the instance %s to OpenRouter as %s", async (title, header) => {
+    mocks.instanceTitle.mockResolvedValue(title);
+    fetchMock.mockResolvedValue(sse(["data: [DONE]"]));
+    await streamChat(KEY, { model: "m1", fallbackModels: [], messages, tools: [] }, signal, () => undefined);
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get("X-Title")).toBe(header);
   });
 
   it("sends no fallback list without fallback models", async () => {
