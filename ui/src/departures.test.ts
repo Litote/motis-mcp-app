@@ -349,6 +349,27 @@ describe("departures view", () => {
     expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
   });
 
+  it("shows the time asked in place of the current one, until the refresh", async () => {
+    const app = await loadView("departures");
+    // the first departure is the next day: the header has the day asked, as the "+1d" of the departure
+    await app.toolResult({ stopId: "S1", time: "2026-10-11T22:05" }, board());
+    expect($("#subtitle").textContent).toBe("Departures · Sun 11 Oct · 22:05");
+    expect($(".clock").hidden).toBe(true);
+
+    // the next page starts at another time
+    app.answer(board());
+    $("button[data-action=next]").click();
+    await flush();
+    expect($("#subtitle").textContent).toBe("Departures · Mon 12 Oct");
+    expect($(".clock").hidden).toBe(true);
+
+    app.answer(board());
+    $("#refresh").click();
+    await flush();
+    expect($("#subtitle").textContent).toBe("Departures · Mon 12 Oct");
+    expect($(".clock").hidden).toBe(false);
+  });
+
   it("shows the board with delays, tracks and cancellations", async () => {
     const app = await loadView("departures");
     await app.toolResult({ stop: "Lyon Part-Dieu", count: 3 }, board());
