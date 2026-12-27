@@ -9,12 +9,12 @@ import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.claudeViewDomain
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.apps.AppView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.ServerStores
+import org.litote.motis.mcp.createEndpointServer
 import org.litote.motis.mcp.createMotisMcpServer
-import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
-import org.litote.motis.mcp.viewDomain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,13 +27,11 @@ class McpLambdaTest {
             viewDomains = mapOf(McpHost.CHATGPT to "https://motis.example.org"),
         ).let { config ->
             McpLambda(guard, null) {
-                createMotisMcpServer(
+                createEndpointServer(
                     MotisGateway(config.clientConfiguration()),
                     config,
-                    AppView("<html><head></head><body>VIEW</body></html>"),
+                    AppViews(config) { file -> "<html><head></head><body>VIEW $file</body></html>" },
                     ServerStores(),
-                    viewDomain(config),
-                    host = mcpHost(),
                 )
             }
         }
@@ -137,6 +135,18 @@ class McpLambdaTest {
     fun `view resources are served`() {
         val contents = rpc("resources/read", """{"uri":"ui://motis/departures.html"}""").getValue("contents").jsonArray
         assertTrue(contents.single().jsonObject.getValue("text").jsonPrimitive.content.contains("VIEW"))
+    }
+
+    @Test
+    fun `only the endpoint of Claude serves the view not minified`() {
+        val view = { path: String ->
+            rpc("resources/read", """{"uri":"ui://motis/app.html"}""", path).getValue("contents").jsonArray
+                .single().jsonObject.getValue("text").jsonPrimitive.content
+                .substringAfter("VIEW ").substringBefore("<")
+        }
+        assertEquals("app.html", view("/mcp"))
+        assertEquals("app.html", view("/mcp/chatgpt"))
+        assertEquals("app-readable.html", view("/mcp/claude"))
     }
 
     @Test

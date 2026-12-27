@@ -178,7 +178,8 @@ internal fun serve(
     // the connection to the shared cache opened before the first tool call
     gateway.warmUp()
     val views = AppViews(config)
-    val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, views[host], stores, viewDomain, host = host) }
+    // of no endpoint: stdio, and the images
+    val create = { createMotisMcpServer(gateway, config, views[null], stores) }
 
     if (options.http) {
         val (_, port, host) = options
@@ -205,15 +206,15 @@ internal fun serve(
             // stateless, as the Lambda: the tools keep no state, and the SDK never expires the idle sessions of the
             // stateful mode (a long-running server would keep those of every client in memory)
             mcpStatelessStreamableHttp(path = MCP_ROUTE, allowedHosts = config.allowedHosts?.plus(listOf("localhost", "127.0.0.1"))) {
-                create(viewDomain(config), mcpHost())
+                createEndpointServer(gateway, config, views, stores)
             }
-            val images = SharedImages.of(create(null, null), Resvg.load(), config)
+            val images = SharedImages.of(create(), Resvg.load(), config)
             sharedImages(images)
             mastodonBots(env, images::attachment, config.publicUrl)
             viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl))
         }.start(wait = true)
     } else {
-        runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }
+        runBlocking { serveStdio(create(), config.baseUrl, input, output) }
     }
 }
 

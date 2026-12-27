@@ -1,11 +1,13 @@
 package org.litote.motis.mcp
 
+import io.ktor.server.routing.RoutingContext
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.types.Icon
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import org.litote.motis.mcp.apps.AppView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.apps.addAppResources
 import org.litote.motis.mcp.cities.CityJourneys
 import org.litote.motis.mcp.tools.addAreaTools
@@ -103,3 +105,9 @@ fun createMotisMcpServer(
         addReportTools(stores.problemReports, config.baseUrl)
         addErrorReportTool()
     }
+
+/** The MCP server of the endpoint of the request (`/mcp`, `/mcp/<host>`): the view, its origin and the tools of its host. */
+fun RoutingContext.createEndpointServer(gateway: MotisGateway, config: MotisMcpConfig, views: AppViews, stores: ServerStores): Server {
+    val host = mcpHost()
+    return createMotisMcpServer(gateway, config, views[host], stores, viewDomain(config), host = host)
+}

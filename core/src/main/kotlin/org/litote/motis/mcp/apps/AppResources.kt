@@ -52,7 +52,7 @@ private const val APP_VIEW_FILE: String = "app.html"
  * The same view, not minified: served to Claude only, whose directory review must read the code of the pages (no
  * "scrambled" code). A file of the classpath only: its URI is the one of [APP_VIEW_FILE], with its own version.
  */
-private const val READABLE_VIEW_FILE: String = "app-readable.html"
+internal const val READABLE_VIEW_FILE: String = "app-readable.html"
 
 /**
  * Files of the views before they were merged into [APP_VIEW_FILE]: the conversations of the hosts keep the URIs given by
@@ -144,27 +144,25 @@ internal fun injectShare(html: String, publicUrl: String?): String =
         html.replaceFirst("<head>", """<head><script type="application/json" id="motis-share">$config</script>""")
     }
 
-/** Reads the bundled HTML of the view from the classpath: minified, or [readable]. */
-fun loadView(readable: Boolean = false): String {
-    val file = if (readable) READABLE_VIEW_FILE else APP_VIEW_FILE
-    return AppView::class.java.getResource("/ui/$file")?.readText()
+/** Reads the bundled HTML of the view from the classpath: [APP_VIEW_FILE] or [READABLE_VIEW_FILE]. */
+internal fun loadView(file: String): String =
+    AppView::class.java.getResource("/ui/$file")?.readText()
         ?: error("UI view $file not found in the classpath: run ./gradlew :core:buildUi")
-}
 
 /**
  * HTML of the view, with the configuration of the [tiles] and the public origin of the web app ([publicUrl], for its
  * share button): prepared once, as a server is created for each request in stateless mode (1 to 2 MB of HTML).
  */
-fun loadAppView(tiles: MapTiles, publicUrl: String? = null, load: () -> String = { loadView() }): AppView =
+fun loadAppView(tiles: MapTiles, publicUrl: String? = null, load: () -> String = { loadView(APP_VIEW_FILE) }): AppView =
     AppView(injectShare(injectTiles(load(), tiles), publicUrl))
 
 /**
  * The view served to each host: minified, except for Claude ([READABLE_VIEW_FILE]). Each one is prepared at its first
  * use, then shared by the servers created for the requests: an instance keeps in memory only those it serves.
  */
-class AppViews(config: MotisMcpConfig, load: (readable: Boolean) -> String = ::loadView) {
-    private val minified: AppView by lazy { loadAppView(config.tiles, config.publicUrl) { load(false) } }
-    private val readable: AppView by lazy { loadAppView(config.tiles, config.publicUrl) { load(true) } }
+class AppViews(config: MotisMcpConfig, load: (file: String) -> String = ::loadView) {
+    private val minified: AppView by lazy { loadAppView(config.tiles, config.publicUrl) { load(APP_VIEW_FILE) } }
+    private val readable: AppView by lazy { loadAppView(config.tiles, config.publicUrl) { load(READABLE_VIEW_FILE) } }
 
     /** The view of the endpoint of [host], null for the generic one. */
     operator fun get(host: McpHost?): AppView = if (host == McpHost.CLAUDE) readable else minified

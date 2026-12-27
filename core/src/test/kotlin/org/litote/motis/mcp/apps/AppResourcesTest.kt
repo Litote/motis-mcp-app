@@ -11,6 +11,7 @@ import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.RailOverlay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -33,15 +34,22 @@ class AppResourcesTest {
             // Claude: 2 MB for all the views of an app
             assertTrue(view.html.toByteArray().size < 2_000_000, "${view.html.toByteArray().size} bytes")
         }
+        assertEquals(loadAppView(MapTiles()).uri, views[null].uri)
         // minified, except for Claude
         assertTrue(views[null].html.length < views[McpHost.CLAUDE].html.length * 3 / 4)
     }
 
     @Test
+    fun `a view not bundled is reported with the task that builds it`() {
+        val error = assertFailsWith<IllegalStateException> { loadView("unknown.html") }
+        assertEquals("UI view unknown.html not found in the classpath: run ./gradlew :core:buildUi", error.message)
+    }
+
+    @Test
     fun `only Claude gets the view not minified, at its own URI`() {
         val views =
-            AppViews(MotisMcpConfig(contact = "https://example.org/tests")) { readable ->
-                "<html><head></head><body>${if (readable) "READABLE" else "MINIFIED"}</body></html>"
+            AppViews(MotisMcpConfig(contact = "https://example.org/tests")) { file ->
+                "<html><head></head><body>${if (file == READABLE_VIEW_FILE) "READABLE" else "MINIFIED"}</body></html>"
             }
 
         assertTrue("READABLE" in views[McpHost.CLAUDE].html)
