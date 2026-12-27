@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { exampleLanguages, homeExamples } from "./homeExamples";
 import { homeJsonLd, meLinks, robotsTxt, sitemapXml, staticHome } from "../vite.config";
 
 describe("files for the search engines (vite.config.ts)", () => {
@@ -26,7 +27,7 @@ describe("files for the search engines (vite.config.ts)", () => {
   it("lists the home page, the pages of the listed views and the help pages in the sitemap", () => {
     const sitemap = sitemapXml("https://errance.litote.org");
     const urls = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
-    expect(urls).toEqual([
+    expect(urls.slice(0, 8)).toEqual([
       "https://errance.litote.org/",
       "https://errance.litote.org/v/departures",
       "https://errance.litote.org/v/journey",
@@ -36,6 +37,20 @@ describe("files for the search engines (vite.config.ts)", () => {
       "https://errance.litote.org/v/embed",
       "https://errance.litote.org/v/bot",
     ]);
+  });
+
+  it("lists the examples of the home page in each language in the sitemap, at their canonical URL", () => {
+    const sitemap = sitemapXml("https://errance.litote.org");
+    // as the server writes it (ViewPages.kt): without language in English
+    expect(sitemap).toContain("<loc>https://errance.litote.org/v/journey?from=London+Kings+Cross&amp;to=Edinburgh</loc>");
+    expect(sitemap).toContain("<loc>https://errance.litote.org/v/journey?from=Paris+Gare+de+Lyon&amp;to=Avignon+TGV&amp;lang=fr</loc>");
+    expect(sitemap).toContain("<loc>https://errance.litote.org/v/reach?place=Lyon+Part-Dieu&amp;maxTravelTimeMinutes=30&amp;lang=fr</loc>");
+    expect(sitemap).toContain("<loc>https://errance.litote.org/v/departures?stop=%E6%96%B0%E5%AE%BF%E9%A7%85&amp;lang=ja</loc>");
+    expect(sitemap).not.toContain("lang=en");
+    const urls = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]);
+    const examples = exampleLanguages().flatMap((language) => Object.keys(homeExamples(language)));
+    expect(urls).toHaveLength(8 + examples.length);
+    expect(new Set(urls).size).toBe(urls.length);
   });
 
   it("lists the legal pages and the ones of the connector for Claude in the sitemap of an instance with legal pages", () => {

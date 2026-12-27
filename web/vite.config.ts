@@ -3,7 +3,8 @@ import type { Connect, Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import en from "./src/locales/en.json" with { type: "json" };
-import { VIEWS } from "./src/viewer/views";
+import { exampleLanguages, homeExamples } from "./src/homeExamples";
+import { VIEWS, permalink } from "./src/viewer/views";
 
 const { buildSandboxCsp } = createRequire(import.meta.url)("./sandbox-csp.cjs") as {
   buildSandboxCsp: (cspJson: string) => string;
@@ -76,8 +77,17 @@ export function robotsTxt(siteUrl: string | undefined): string {
 }
 
 /**
- * sitemap.xml: the home page, the pages of the views shown in the navigation (their empty form), those telling how to
- * embed them and how to ask the bot and, with the legal pages of the instance (SITE_LEGAL_PAGES), those pages and the ones
+ * The pages of the examples of the home page, in each language. As their canonical URL, written by the server
+ * (ViewPages.kt): without language in English.
+ */
+const exampleUrls = (siteUrl: string): string[] =>
+  exampleLanguages().flatMap((language) =>
+    Object.entries(homeExamples(language)).map(([view, { args }]) => permalink(siteUrl, view, args, language === "en" ? undefined : language)),
+  );
+
+/**
+ * sitemap.xml: the home page, the pages of the views shown in the navigation (their empty form), the results of the
+ * examples of the home page ([exampleUrls]), the pages telling how to embed the views and how to ask the bot and, with the legal pages of the instance (SITE_LEGAL_PAGES), those pages and the ones
  * of the connector for Claude and of the Mastodon bot (web/public/apps/, web/public/bot/, written for errance.litote.org
  * as the legal pages).
  */
@@ -86,8 +96,9 @@ export function sitemapXml(siteUrl: string, legalPages = false): string {
     .filter(([, view]) => view.listed)
     .map(([name]) => `/v/${name}`);
   const legal = legalPages ? ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/bot/privacy.html", "/bot/terms.html", "/privacy.html", "/terms.html"] : [];
-  const urls = ["/", ...views, "/v/embed", "/v/bot", ...legal]
-    .map((path) => `  <url><loc>${escapeAttribute(siteUrl + path)}</loc></url>`)
+  const pages = ["/", ...views, "/v/embed", "/v/bot", ...legal].map((path) => siteUrl + path);
+  const urls = [...pages, ...exampleUrls(siteUrl)]
+    .map((url) => `  <url><loc>${escapeAttribute(url)}</loc></url>`)
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
