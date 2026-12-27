@@ -63,6 +63,18 @@ export function askedDay(asked: unknown, tz?: string | null): string {
   return /(Z|[+-]\d{2}:?\d{2})$/.test(asked) ? localDate(asked, tz) : date;
 }
 
+/**
+ * Day and time asked by the [asked] time of a search, e.g. "Sat 26 Dec · 08:28": in the time zone [tz] of the place when it
+ * has an offset, else as written, a local time of the place. Undefined without a time: the search is from now.
+ */
+export function askedMoment(asked: unknown, tz?: string | null): string | undefined {
+  const local = typeof asked === "string" ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(asked) : null;
+  if (typeof asked !== "string" || !local || Number.isNaN(Date.parse(asked))) return undefined;
+  const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/.test(asked);
+  const [iso, zone] = hasOffset ? [asked, tz] : [`${local[1]}T${local[2]}:00Z`, "UTC"];
+  return `${day(iso, zone)} · ${time(iso, zone)}`;
+}
+
 /** Day of an ISO date, e.g. "Fri 9 Oct". */
 export function day(iso: string | null | undefined, tz?: string | null): string {
   if (!iso) return "";

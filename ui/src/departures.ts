@@ -1,6 +1,6 @@
 // Departures board (departures) and trip timeline (trip_details).
 import { callTool, isFullscreen, setShared, startView, type Args } from "./shared/app";
-import { askedDay, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
+import { askedDay, askedMoment, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
@@ -370,6 +370,8 @@ function tickClock(): void {
   if (current?.kind === "departures") clockStop = current.stop;
   clock.textContent = time(new Date().toISOString(), clockStop?.tz);
   clock.title = clockStop ? t("localTime", { stop: clockStop.name }) : "";
+  // a board of another time than now: the time asked in its subtitle, not the current one, which would be taken for it
+  clock.hidden = askedMoment(boardArgs.time) !== undefined;
 }
 
 /**
@@ -558,11 +560,12 @@ function renderBoard(data: DeparturesResult): void {
   const tz = data.stop.tz;
   title.textContent = data.stop.name;
   const first = data.stopTimes[0]?.time;
-  const firstDay = first ? ` · ${day(first, tz)}` : "";
+  // the time asked, but on the next pages: they start at another one
+  const start = (boardPage === undefined ? askedMoment(boardArgs.time, tz) : undefined) ?? (first ? day(first, tz) : "");
   const boards = sideBySide(data);
   const direction = (b: DeparturesResult) => t(b.arriveBy ? "departures.arrivals" : "departures.departures");
   const directions = boards.map(direction).join(" · ");
-  subtitle.textContent = `${directions}${firstDay}`;
+  subtitle.textContent = [directions, start].filter(Boolean).join(" · ");
   tickClock();
   if (!isFullscreen()) {
     renderToolbarAnd(data, boards, `<div data-board="0">${boardHtml(data)}</div>`);

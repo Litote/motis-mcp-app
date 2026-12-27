@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardTime, day, distance, legColors, lineColor, shade, time } from "./format";
+import { askedMoment, boardTime, day, distance, legColors, lineColor, shade, time } from "./format";
 import { setLocale } from "./i18n";
 import { SNCF_BOARD_BLUE } from "./sncf";
 
@@ -40,6 +40,14 @@ describe("colors of the lines", () => {
 });
 
 describe("times", () => {
+  it("gives the day and the time asked, at the place", () => {
+    expect(askedMoment("2026-12-26T08:28", "Asia/Tokyo")).toBe("Sat, Dec 26 · 08:28 AM");
+    expect(askedMoment("2026-12-26T23:30:00Z", "Europe/Paris")).toBe("Sun, Dec 27 · 12:30 AM");
+    expect(askedMoment(undefined, "Europe/Paris")).toBeUndefined();
+    expect(askedMoment("2026-12-26")).toBeUndefined();
+    expect(askedMoment("2026-99-99T08:28")).toBeUndefined();
+  });
+
   it("shows the boards in the style of an operator with the 24-hour clock, whatever the language", () => {
     setLocale("en-US");
     try {
