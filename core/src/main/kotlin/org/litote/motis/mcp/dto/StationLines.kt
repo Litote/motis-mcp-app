@@ -45,7 +45,7 @@ internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
                 else -> it
             }
         }
-    return kept.withoutTwins().sortedBy { it.instant() }.firstOfConsecutiveStops()
+    return kept.withoutTwins().withoutUnnumberedTwins().sortedBy { it.instant() }.firstOfConsecutiveStops()
 }
 
 /**
@@ -77,6 +77,63 @@ private fun List<StopTimeDto>.twinsOnce(): List<StopTimeDto> {
     return kept
 }
 
+/**
+ * These stop times without the trains a feed gives without number and another one at the same minute with the same stops: the
+ * Öresundståg of Malmö in the Norwegian feed. One is kept, see [mergedWith].
+ */
+private fun List<StopTimeDto>.withoutUnnumberedTwins(): List<StopTimeDto> {
+    val replaced = HashMap<StopTimeDto, StopTimeDto?>()
+    for (same in filter { it.mode in TRAIN_MODES }.groupBy { it.scheduledTime }.values) {
+        val kept = same.filterTo(mutableListOf()) { it.trainDigits() != null }
+        val origins = kept.toMutableList()
+        for (train in same.filter { it.trainDigits() == null }.sortedWith(compareByDescending<StopTimeDto> { it.isNamed() }.then(MOST_COMPLETE.reversed()))) {
+            // two trains with these stops, as the two parts of one: which one it is is not known
+            val index = kept.indices.singleOrNull { kept[it].hasStopsOf(train) }
+            if (index == null) {
+                kept += train
+                origins += train
+            } else {
+                kept[index] = kept[index].mergedWith(train)
+                replaced[train] = null
+                replaced[origins[index]] = kept[index]
+            }
+        }
+    }
+    return if (replaced.isEmpty()) this else mapNotNull { if (it in replaced) replaced[it] else it }
+}
+
+/**
+ * This train with the real time of [twin], the same one without number; or the twin with the number, when its line tells it
+ * and it is more complete: the "EIC 45" of the Polish feed goes to Warsaw, the IC 45 of the German one to the border.
+ */
+private fun StopTimeDto.mergedWith(twin: StopTimeDto): StopTimeDto {
+    val number = trainDigits()
+    return if (number != null && MOST_COMPLETE.compare(twin, this) > 0 && number in twin.line.split(' ')) {
+        twin.copy(trainNumber = trainNumber).withRealTimeOf(listOf(this))
+    } else {
+        withRealTimeOf(listOf(twin))
+    }
+}
+
+/**
+ * Whether [other], of the same minute, is this train in another feed, one of them without number: half of their stops in
+ * common at the same minute, at least two of them, or their terminus.
+ */
+private fun StopTimeDto.hasStopsOf(other: StopTimeDto): Boolean {
+    val feed = feedOfTrip(tripId)
+    if (feed == null || feed == feedOfTrip(other.tripId) || !mayBeTwinOf(other)) return false
+    val (number, otherNumber) = longNumber() to other.longNumber()
+    if (number != null && otherNumber != null && number != otherNumber) return false
+    val common = commonStops(other, gap = 1.minutes)
+    val sameTerminus = other.stops?.lastOrNull()?.let { last -> stops?.lastOrNull()?.let { isSameStop(tripId, it.name, other.tripId, last.name) } } == true
+    return isHalfOfStops(other, common) && (common >= 2 || sameTerminus)
+}
+
+/** The number written in the number or the line of the train among other words: 306 of "IC 306 Porta Moravica (P56)". */
+private fun StopTimeDto.longNumber(): String? = LONG_NUMBER.find("${trainNumber.orEmpty()} $line")?.value?.trimStart('0')
+
+private val LONG_NUMBER: Regex = Regex("""(?<!\d)\d{3,}(?!\d)""")
+
 /** Whether the line is a name or the number of the train, not an internal code: "NJ 236" rather than the "62N" of the German feed. */
 private fun StopTimeDto.isNamed(): Boolean = line.firstOrNull()?.isDigit() == false || line == trainDigits()
 
@@ -86,26 +143,41 @@ private fun StopTimeDto.isNamed(): Boolean = line.firstOrNull()?.isDigit() == fa
  * another one runs it, both are kept, unless only one of them has real time.
  */
 private fun StopTimeDto.isTwinOf(other: StopTimeDto): Boolean {
-    if ((mode == SUBURBAN) != (other.mode == SUBURBAN)) return false
-    if (realTime == other.realTime && cancelled != other.cancelled) return false
+    if (!mayBeTwinOf(other)) return false
     if (scheduledTime != other.scheduledTime) {
         val feed = feedOfTrip(tripId)
-        if (feed == null || feed == feedOfTrip(other.tripId) || !isClose(scheduledTime, other.scheduledTime)) return false
+        if (feed == null || feed == feedOfTrip(other.tripId) || !isClose(scheduledTime, other.scheduledTime, TWIN_GAP)) return false
     }
-    val (few, many) = listOf(stops.orEmpty(), other.stops.orEmpty()).sortedBy { it.size }
-    val common = few.count { stop -> many.any { isClose(stop.schedule(), it.schedule()) && isSameStop(stop.name, it.name) } }
-    return common > 0 && common * 2 >= few.size
+    return isHalfOfStops(other, commonStops(other, TWIN_GAP))
 }
+
+/** Whether both are a S-Bahn, or none; and not cancelled by one of their feeds only, unless only one has real time. */
+private fun StopTimeDto.mayBeTwinOf(other: StopTimeDto): Boolean =
+    (mode == SUBURBAN) == (other.mode == SUBURBAN) && (realTime != other.realTime || cancelled == other.cancelled)
+
+/** The number of stops of this train that are also stops of [other], at most [gap] apart. */
+private fun StopTimeDto.commonStops(other: StopTimeDto, gap: Duration): Int =
+    stops.orEmpty().count { stop ->
+        other.stops.orEmpty().any { isClose(stop.schedule(), it.schedule(), gap) && isSameStop(tripId, stop.name, other.tripId, it.name) }
+    }
+
+private fun StopTimeDto.isHalfOfStops(other: StopTimeDto, common: Int): Boolean =
+    common > 0 && common * 2 >= minOf(stops.orEmpty().size, other.stops.orEmpty().size)
 
 private const val SUBURBAN: String = "SUBURBAN"
 
 private fun StopCallDto.schedule(): String? = scheduledTime ?: time
 
-private fun isClose(a: String?, b: String?): Boolean = delay(a, b)?.let { it.absoluteValue <= TWIN_GAP } == true
+private fun isClose(a: String?, b: String?, gap: Duration): Boolean = delay(a, b)?.let { it.absoluteValue <= gap } == true
 
-/** Whether two feeds name one stop: the proper words of a name are in the other, "Kalmar C" and "Kalmar Centralstation". */
-private fun isSameStop(a: String, b: String): Boolean {
-    val (words, others) = properWords(a) to properWords(b)
+/**
+ * Whether the feeds of two trips name one stop: it has the same code in [StationCodes] ("Østerport" and "Köpenhamn
+ * Österport"), else the proper words of a name are in the other, "Kalmar C" and "Kalmar Centralstation".
+ */
+private fun isSameStop(tripId: String, name: String, otherTripId: String, otherName: String): Boolean {
+    val code = StationCodes.default.codeInTrip(tripId, name)
+    if (code != null && code == StationCodes.default.codeInTrip(otherTripId, otherName)) return true
+    val (words, others) = properWords(name) to properWords(otherName)
     return words.isNotEmpty() && others.isNotEmpty() && (others.containsAll(words) || words.containsAll(others))
 }
 
