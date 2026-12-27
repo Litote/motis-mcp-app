@@ -78,6 +78,21 @@ class StationLinesTest {
     }
 
     @Test
+    fun `a train of two feeds kept once has the alerts of both`() {
+        val strike = AlertDto(header = "Mouvement social")
+        val works = AlertDto(header = "Travaux")
+        val result =
+            page(
+                st("d1", "17:32", "REGIONAL_RAIL", "D", number = "ZUMO83").copy(pendingAlerts = listOf(works)),
+                st("de", "17:40", "REGIONAL_RAIL", "RS4 (87406)", "SWEG", number = "87406"),
+                st("sncf-d1", "17:32", "REGIONAL_RAIL", "D", "SNCF", number = "ZUMO83").copy(pendingAlerts = listOf(works, strike)),
+                st("sncf-de", "17:40", "REGIONAL_RAIL", "TER 87406", "SNCF", number = "87406").copy(pendingAlerts = listOf(strike)),
+            )
+
+        assertEquals(listOf(listOf(works, strike), listOf(strike)), result.distinctTrains().stopTimes.map { it.pendingAlerts })
+    }
+
+    @Test
     fun `keeps a train without number once when another feed numbers it`() {
         val result =
             page(
