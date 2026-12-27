@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Intet sted fundet for »{place}«.",
   "viewer.error.noStop": "Intet stoppested med afgange her.",
   "viewer.error.outsideTimetable": "Køreplanerne kendes kun fra {from} til {to}.",
-  "viewer.error.time": "Datoen og tidspunktet er ikke gyldige.",
+  "viewer.error.time": "Datoen eller tidspunktet er ikke gyldigt.",
   "viewer.error.unreachable": "Serveren kan ikke nås: kontrollér netværksforbindelsen",
   "viewer.unknown": "Ukendt visning: {view}",
   "viewer.share": "Del",

@@ -93,7 +93,7 @@ function renderArea(data: AreaResult): void {
   const line = data.kind === "routeDetails" ? data.routes[0] : undefined;
   title.textContent = line ? `${modeLabel(line.mode)} ${line.names.join(" / ")}` : data.title;
   subtitle.textContent =
-    `${t("explorer.stops", { count: data.totalStops })} · ${t("explorer.routes", { count: data.totalRoutes })}` +
+    `${t("explorer.stops", { count: data.totalStops })} · ${routesCount(data)}` +
     (data.stops.length < data.totalStops ? ` ${t("explorer.stopsShown", { count: data.stops.length })}` : "") +
     (data.zoomFiltered ? ` · ${t("explorer.zoomFiltered")}` : "");
 
@@ -116,6 +116,12 @@ function renderArea(data: AreaResult): void {
   // an area is shown as requested (the clipped route shapes extend beyond it), a route entirely
   if (data.kind === "area") themedMap.show(bounds(data.bbox));
   else fit(themedMap, layer, data.bbox);
+}
+
+/** "473 lines", or "300/473 lines" when the list has only the first ones. */
+function routesCount(data: AreaResult): string {
+  const text = t("explorer.routes", { count: data.totalRoutes });
+  return data.routes.length < data.totalRoutes ? text.replace(String(data.totalRoutes), `${data.routes.length}/${data.totalRoutes}`) : text;
 }
 
 function drawRoutes(data: AreaResult): void {

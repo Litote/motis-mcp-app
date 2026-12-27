@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Nem található hely: „{place}”.",
   "viewer.error.noStop": "Ezen a helyen nincs megálló indulásokkal.",
   "viewer.error.outsideTimetable": "A menetrendek csak {from} és {to} között ismertek.",
-  "viewer.error.time": "A dátum és az időpont érvénytelen.",
+  "viewer.error.time": "A dátum vagy az időpont érvénytelen.",
   "viewer.error.unreachable": "A szerver nem érhető el: ellenőrizze a hálózati kapcsolatot",
   "viewer.unknown": "Ismeretlen nézet: {view}",
   "viewer.share": "Megosztás",

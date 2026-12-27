@@ -140,7 +140,7 @@
   "viewer.error.placeNotFound": "Место «{place}» не найдено.",
   "viewer.error.noStop": "Здесь нет остановки с отправлениями.",
   "viewer.error.outsideTimetable": "Расписание известно только с {from} по {to}.",
-  "viewer.error.time": "Дата и время указаны неверно.",
+  "viewer.error.time": "Дата или время указаны неверно.",
   "viewer.error.unreachable": "Сервер недоступен: проверьте подключение к сети",
   "viewer.unknown": "Неизвестное представление: {view}",
   "viewer.share": "Поделиться",

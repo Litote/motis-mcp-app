@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Ingen plats hittades för ”{place}”.",
   "viewer.error.noStop": "Ingen hållplats med avgångar här.",
   "viewer.error.outsideTimetable": "Tidtabellerna är bara kända från {from} till {to}.",
-  "viewer.error.time": "Datumet och tiden är inte giltiga.",
+  "viewer.error.time": "Datumet eller tiden är inte giltig.",
   "viewer.error.unreachable": "Servern kan inte nås: kontrollera nätverksanslutningen",
   "viewer.unknown": "Okänd vy: {view}",
   "viewer.share": "Dela",

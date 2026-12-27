@@ -137,7 +137,7 @@
   "viewer.error.placeNotFound": "未找到“{place}”。",
   "viewer.error.noStop": "此处没有可乘车的站点。",
   "viewer.error.outsideTimetable": "仅有 {from} 至 {to} 的时刻表。",
-  "viewer.error.time": "日期和时间无效。",
+  "viewer.error.time": "日期或时间无效。",
   "viewer.error.unreachable": "无法连接服务器：请检查网络连接",
   "viewer.unknown": "未知视图：{view}",
   "viewer.share": "分享",

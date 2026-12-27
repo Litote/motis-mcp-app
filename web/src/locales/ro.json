@@ -139,7 +139,7 @@
   "viewer.error.placeNotFound": "Niciun loc găsit pentru „{place}”.",
   "viewer.error.noStop": "Nicio stație cu plecări în acest loc.",
   "viewer.error.outsideTimetable": "Orarele sunt cunoscute doar din {from} până în {to}.",
-  "viewer.error.time": "Data și ora nu sunt valide.",
+  "viewer.error.time": "Data sau ora nu este validă.",
   "viewer.error.unreachable": "Server inaccesibil: verificați conexiunea la rețea",
   "viewer.unknown": "Vizualizare necunoscută: {view}",
   "viewer.share": "Partajează",

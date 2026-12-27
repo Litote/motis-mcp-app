@@ -1,7 +1,7 @@
 // Journey planner: itineraries (plan_journey) as a list, the selected one on a map.
 import L from "leaflet";
 import { callTool, callToolResult, setShared, setStatus, startView, updateModelContext, type Args } from "./shared/app";
-import { askedDay, clickedByKeyboard, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
+import { askedDay, askedMoment, clickedByKeyboard, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, otherDayNotice, shownSeconds, stopTimeHtml, time, zoneMark } from "./shared/format";
 import { language, route, t, transfers, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
@@ -79,6 +79,7 @@ content.innerHTML = `
     </div>
     <div class="options-footer"><button type="submit" class="primary" data-i18n="options.search">${t("options.search")}</button></div>
   </form>
+  <div id="notice"></div>
   <div class="journey">
     <ul id="itineraries" class="list"></ul>
     <div class="route">
@@ -87,6 +88,7 @@ content.innerHTML = `
     </div>
   </div>`;
 
+const notice = document.getElementById("notice")!;
 const list = document.getElementById("itineraries")!;
 const legsList = document.getElementById("legs")!;
 const earlier = document.getElementById("earlier") as HTMLButtonElement;
@@ -182,13 +184,25 @@ function endTimeZones(data: JourneyResult, it: ItineraryDto | undefined): { from
   return { from: data.from.tz ?? zones[0], to: data.to.tz ?? zones.at(-1) };
 }
 
+/** The start and the end are the same place: only a walk of no distance is found. */
+function samePlaceNotice(data: JourneyResult): string {
+  const [walk] = data.direct;
+  const same = !data.itineraries.length && walk?.legs.every((leg) => !leg.tripId && (leg.distanceMeters ?? 0) < 1);
+  return same ? `<p class="other-day" role="status">${esc(t("itinerary.samePlace"))}</p>` : "";
+}
+
+/** Time of [it] compared to the one asked: its arrival for a search by arrival, else its departure. */
+const askedEnd = (it: ItineraryDto | undefined): string | undefined => (planArgs.arriveBy === true ? it?.endTime : it?.startTime);
+
 function render(data: JourneyResult): void {
   journey = data;
   title.textContent = route(endName(data.from), endName(data.to));
   const first = data.itineraries[0] ?? data.direct[0];
   const tz = endTimeZones(data, first).from;
   reference = askedDay(planArgs.time, tz);
-  subtitle.textContent = first ? day(first.startTime, tz) : "";
+  // the time asked, but on the next pages: a first train after midnight is then on another day than the header
+  subtitle.textContent = (otherPage ? undefined : askedMoment(planArgs.time, tz)) ?? (first ? day(first.startTime, tz) : "");
+  notice.innerHTML = otherPage ? "" : samePlaceNotice(data) || otherDayNotice(planArgs.time, askedEnd(first), tz);
   earlier.disabled = !data.previousPageCursor;
   later.disabled = !data.nextPageCursor;
 
@@ -204,8 +218,8 @@ function render(data: JourneyResult): void {
           const alerts = alertsOf(data.alerts, [...new Set(it.legs.flatMap((l) => l.alerts ?? []))]);
           return `
           <li class="clickable" data-index="${i}" tabindex="0">
-            <div class="trip-head"><strong>${route(timeOfDay(it.startTime, zones.from), timeOfDay(it.endTime, zones.to))}</strong>
-              <span class="muted">${duration(it.durationSeconds)} · ${i >= data.itineraries.length ? t("itinerary.direct") : transfers(it.transfers)}</span></div>
+            <div class="trip-head"><strong>${route(timeOfDay(it.startTime, zones.from), timeOfDay(it.endTime, zones.to) + zoneMark(it.endTime, zones.to, { iso: it.startTime, tz: zones.from }))}</strong>
+              <span class="muted">${duration(shownSeconds(it.startTime, it.endTime))} · ${i >= data.itineraries.length ? t("itinerary.direct") : transfers(it.transfers)}</span></div>
             <div class="badges">${badges}${alertMark(alerts)}</div>
           </li>`;
         })
@@ -425,8 +439,21 @@ function boardArgs(leg: LegDto): Args {
   return { stop: leg.from.name, stopId: leg.from.stopId, time: tz ? localDateTime(from, tz) : from };
 }
 
+/** Start of the itinerary shown and its time zone: the times of the places of another one are marked (see [zoneMark]). */
+function startOfShown(): { iso: string; tz?: string } {
+  const it = journey && selected >= 0 ? allItineraries(journey)[selected] : undefined;
+  return { iso: it?.startTime ?? "", tz: it?.legs.map((leg) => leg.from.tz ?? leg.to.tz).find(Boolean) };
+}
+
 /** Leg [index] of the itinerary shown. */
 const shownLeg = (index: number): LegDto | undefined => (journey && selected >= 0 ? allItineraries(journey)[selected]?.legs[index] : undefined);
+
+/** A leg in the street: its mode, distance and duration; a change in the same station, between two vehicles, with its wait. */
+function streetDescription(leg: LegDto, index: number): string {
+  const [before, after] = [shownLeg(index - 1), shownLeg(index + 1)];
+  if ((leg.distanceMeters ?? 0) < 1 && before?.tripId && after?.tripId) return `${esc(t("itinerary.transfer"))} · ${duration(shownSeconds(before.endTime, after.startTime))}`;
+  return `${esc(modeLabel(leg.mode))} ${distance(leg.distanceMeters)} (${duration(shownSeconds(leg.startTime, leg.endTime))})`;
+}
 
 function legDescription(leg: LegDto, index: number, color: string): string {
   const transit = Boolean(leg.tripId);
@@ -434,7 +461,7 @@ function legDescription(leg: LegDto, index: number, color: string): string {
   const delayText = leg.realTime ? delayBadge(delay) : "";
   const what = transit
     ? transitDescription(leg, index)
-    : `<div class="what">${esc(modeLabel(leg.mode))} ${distance(leg.distanceMeters)} (${duration(leg.durationSeconds)})</div>`;
+    : `<div class="what">${streetDescription(leg, index)}</div>`;
   return legRow(leg.startTime, leg.from, transit ? "" : "street", color, what, delayText, index);
 }
 
@@ -446,7 +473,7 @@ function legRow(at: string, place: PlaceDto, kind: string, color = "", what = ""
   const leg = index === undefined ? "" : ` data-leg="${index}" tabindex="0"`;
   return `
     <li class="${kind}" style="--leg:${esc(color)}"${leg}>
-      <span class="time">${timeOfDay(at, place.tz)}${delayText}</span>
+      <span class="time">${timeOfDay(at, place.tz)}${zoneMark(at, place.tz, startOfShown())}${delayText}</span>
       <span class="rail"></span>
       <div class="body"><div class="place">${esc(placeName(place))}</div> ${what}</div>
     </li>`;
@@ -598,9 +625,10 @@ async function page(pageCursor?: string): Promise<void> {
   // the cursor goes on from the itineraries shown, whatever their departure window ('until', refused with a cursor)
   const { until: _until, ...args } = planArgs;
   try {
-    render(await callTool<JourneyResult>(app, "plan_journey", { ...args, pageCursor }));
+    const data = await callTool<JourneyResult>(app, "plan_journey", { ...args, pageCursor });
     // another page, not the one of the link: no itinerary chosen any more
     otherPage = true;
+    render(data);
     setShared("plan_journey", planArgs);
   } catch {
     // reported in the status bar

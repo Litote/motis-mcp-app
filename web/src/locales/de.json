@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Kein Ort für „{place}“ gefunden.",
   "viewer.error.noStop": "Keine Haltestelle mit Abfahrten an diesem Ort.",
   "viewer.error.outsideTimetable": "Die Fahrpläne sind nur vom {from} bis {to} bekannt.",
-  "viewer.error.time": "Datum und Uhrzeit sind ungültig.",
+  "viewer.error.time": "Datum oder Uhrzeit ist ungültig.",
   "viewer.error.unreachable": "Server nicht erreichbar: Netzwerkverbindung prüfen",
   "viewer.unknown": "Unbekannte Ansicht: {view}",
   "viewer.share": "Teilen",

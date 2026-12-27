@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Δεν βρέθηκε μέρος για «{place}».",
   "viewer.error.noStop": "Δεν υπάρχει στάση με αναχωρήσεις σε αυτό το σημείο.",
   "viewer.error.outsideTimetable": "Τα δρομολόγια είναι γνωστά μόνο από {from} έως {to}.",
-  "viewer.error.time": "Η ημερομηνία και η ώρα δεν είναι έγκυρες.",
+  "viewer.error.time": "Η ημερομηνία ή η ώρα δεν είναι έγκυρη.",
   "viewer.error.unreachable": "Ο διακομιστής δεν είναι προσβάσιμος: ελέγξτε τη σύνδεση δικτύου",
   "viewer.unknown": "Άγνωστη προβολή: {view}",
   "viewer.share": "Κοινοποίηση",
