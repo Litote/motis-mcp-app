@@ -29,7 +29,16 @@ The cases it cannot settle are written in `tools/station-names/build/station-cod
 The server uses it to list such a station once, to show the board of the well placed one, and to find the trains to a
 station whatever its name in their feed.
 
+## Cities
+
+`cities.tsv` gives the name in the same languages of cities that have no translation in `stations.tsv`: "Praha", "Lisboa" or
+"København", in the countries out of its scope, and some of the others ("Luzern", "Padova"). A stop beginning with one of
+them is translated the same way: "Praha hl.n." is "Prague hl.n." in French. Unlike `stations.tsv`, it is written by hand:
+add a line for another city, with all its columns (`CityNamesTest` checks them).
+
+The cities of the English-speaking countries are left out: "London Road" or "London Bridge" would be translated too.
+
 ## License
 
-These files are derived databases: they are published under the **ODbL 1.0**, and credit Trainline stations
+`stations.tsv` and `station-codes.tsv` are derived databases: they are published under the **ODbL 1.0**, and credit Trainline stations
 (© their contributors). Do not edit them by hand: change the generators and run them again.

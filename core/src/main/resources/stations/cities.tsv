@@ -1,0 +1,57 @@
+# Cities whose name differs in one of the languages and without translation in stations.tsv. Written by hand, see README.md.
+# lat	lon	local names (separated by |)	fr	es	en	nl	de	it
+50.088	14.421	Praha	Prague	Praga	Prague	Praag	Prag	Praga
+49.747	13.378	Plzeň	Plzeň	Pilsen	Pilsen	Pilsen	Pilsen	Plzeň
+52.230	21.012	Warszawa	Varsovie	Varsovia	Warsaw	Warschau	Warschau	Varsavia
+50.061	19.937	Kraków	Cracovie	Cracovia	Krakow	Krakau	Krakau	Cracovia
+55.676	12.566	København	Copenhague	Copenhague	Copenhagen	Kopenhagen	Kopenhagen	Copenaghen
+38.725	-9.150	Lisboa	Lisbonne	Lisboa	Lisbon	Lissabon	Lissabon	Lisbona
+57.707	11.967	Göteborg	Göteborg	Gotemburgo	Gothenburg	Göteborg	Göteborg	Göteborg
+59.329	18.069	Stockholm	Stockholm	Estocolmo	Stockholm	Stockholm	Stockholm	Stoccolma
+60.170	24.935	Helsinki|Helsingfors	Helsinki	Helsinki	Helsinki	Helsinki	Helsinki	Helsinki
+60.451	22.269	Turku|Åbo	Turku	Turku	Turku	Turku	Turku	Turku
+47.498	19.040	Budapest	Budapest	Budapest	Budapest	Boedapest	Budapest	Budapest
+44.432	26.106	București|Bucuresti	Bucarest	Bucarest	Bucharest	Boekarest	Bukarest	Bucarest
+44.804	20.465	Beograd	Belgrade	Belgrado	Belgrade	Belgrado	Belgrad	Belgrado
+45.814	15.978	Zagreb	Zagreb	Zagreb	Zagreb	Zagreb	Zagreb	Zagabria
+46.051	14.505	Ljubljana	Ljubljana	Liubliana	Ljubljana	Ljubljana	Ljubljana	Lubiana
+37.984	23.728	Athina	Athènes	Atenas	Athens	Athene	Athen	Atene
+40.641	22.935	Thessaloniki	Thessalonique	Tesalónica	Thessaloniki	Thessaloniki	Thessaloniki	Salonicco
+54.689	25.280	Vilnius	Vilnius	Vilna	Vilnius	Vilnius	Vilnius	Vilnius
+50.455	30.524	Kyiv|Kyjiw	Kiev	Kiev	Kyiv	Kiev	Kiew	Kiev
+47.009	28.859	Chișinău|Chisinau	Chisinau	Chisináu	Chisinau	Chisinau	Chisinau	Chisinau
+47.050	8.306	Luzern	Lucerne	Lucerna	Lucerne	Luzern	Luzern	Lucerna
+47.208	7.537	Solothurn	Soleure	Soleura	Solothurn	Solothurn	Solothurn	Soletta
+47.697	8.635	Schaffhausen	Schaffhouse	Schaffhausen	Schaffhausen	Schaffhausen	Schaffhausen	Sciaffusa
+46.850	9.533	Chur	Coire	Coira	Chur	Chur	Chur	Coira
+50.880	4.701	Leuven	Louvain	Lovaina	Leuven	Leuven	Löwen	Lovanio
+51.026	4.478	Mechelen	Malines	Malinas	Mechelen	Mechelen	Mecheln	Malines
+50.828	3.265	Kortrijk	Courtrai	Cortrique	Kortrijk	Kortrijk	Kortrijk	Courtrai
+51.216	2.927	Oostende	Ostende	Ostende	Ostend	Oostende	Ostende	Ostenda
+45.160	10.798	Mantova	Mantoue	Mantua	Mantua	Mantua	Mantua	Mantova
+45.408	11.886	Padova	Padoue	Padua	Padua	Padua	Padua	Padova
+44.838	11.621	Ferrara	Ferrare	Ferrara	Ferrara	Ferrara	Ferrara	Ferrara
+44.648	10.925	Modena	Modène	Módena	Modena	Modena	Modena	Modena
+43.112	12.389	Perugia	Pérouse	Perugia	Perugia	Perugia	Perugia	Perugia
+43.318	11.331	Siena	Sienne	Siena	Siena	Siena	Siena	Siena
+45.547	11.547	Vicenza	Vicence	Vicenza	Vicenza	Vicenza	Vicenza	Vicenza
+46.068	11.121	Trento	Trente	Trento	Trento	Trente	Trient	Trento
+37.075	15.287	Siracusa	Syracuse	Siracusa	Syracuse	Syracuse	Syrakus	Siracusa
+45.696	9.667	Bergamo	Bergame	Bérgamo	Bergamo	Bergamo	Bergamo	Bergamo
+45.133	10.021	Cremona	Crémone	Cremona	Cremona	Cremona	Cremona	Cremona
+44.413	12.201	Ravenna	Ravenne	Rávena	Ravenna	Ravenna	Ravenna	Ravenna
+43.844	10.504	Lucca	Lucques	Lucca	Lucca	Lucca	Lucca	Lucca
+40.464	17.247	Taranto	Tarente	Tarento	Taranto	Tarente	Tarent	Taranto
+50.354	7.579	Koblenz	Coblence	Coblenza	Koblenz	Koblenz	Koblenz	Coblenza
+47.660	9.176	Konstanz	Constance	Constanza	Konstanz	Konstanz	Konstanz	Costanza
+53.219	6.567	Groningen	Groningue	Groninga	Groningen	Groningen	Groningen	Groninga
+51.843	5.853	Nijmegen	Nimègue	Nimega	Nijmegen	Nijmegen	Nimwegen	Nimega
+19.428	-99.128	Ciudad de México	Mexico	Ciudad de México	Mexico City	Mexico-Stad	Mexiko-Stadt	Città del Messico
+-23.547	-46.636	São Paulo|Sao Paulo	São Paulo	São Paulo	São Paulo	São Paulo	São Paulo	San Paolo
+23.133	-82.383	La Habana	La Havane	La Habana	Havana	Havana	Havanna	L'Avana
+35.767	-5.800	Tanger	Tanger	Tánger	Tangier	Tanger	Tanger	Tangeri
+1.290	103.850	Singapore	Singapour	Singapur	Singapore	Singapore	Singapur	Singapore
+37.566	126.978	Seoul	Séoul	Seúl	Seoul	Seoul	Seoul	Seul
+35.690	139.692	Tokyo	Tokyo	Tokio	Tokyo	Tokio	Tokio	Tokyo
+35.021	135.754	Kyoto	Kyoto	Kioto	Kyoto	Kyoto	Kyoto	Kyoto
+39.907	116.397	Beijing	Pékin	Pekín	Beijing	Peking	Peking	Pechino
