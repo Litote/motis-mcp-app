@@ -79,11 +79,11 @@ fun Place.toDto(train: Boolean = false): PlaceDto =
 fun Match.toDto(): PlaceMatchDto =
     PlaceMatchDto(
         id = id,
-        name = if (type == LocationType.STOP) displayName(name, id) else name,
+        name = if (type == LocationType.STOP) displayName(name, id) else withoutEmptyParts(name),
         type = type.serialName(),
         lat = lat,
         lon = lon,
-        area = areaName(),
+        area = areaName()?.let(::withoutEmptyParts),
         modes = modes?.map { it.label() }?.ifEmpty { null },
     )
 
@@ -140,10 +140,12 @@ private val STATION_CODES_NAME: Regex = Regex("""^[A-Z]{5}\s*(->|→|-|/)\s*[A-Z
  * Displayed name of a line: the first of [names] neither blank nor made of station codes, else [longName], else the
  * first of [names] not blank (station codes rather than nothing).
  */
-fun lineName(names: List<String?>, longName: String?): String? =
-    names.firstOrNull { !it.isNullOrBlank() && !STATION_CODES_NAME.matches(it.trim()) }
-        ?: longName?.takeIf { it.isNotBlank() }
-        ?: names.firstOrNull { !it.isNullOrBlank() }
+fun lineName(names: List<String?>, longName: String?): String? {
+    val shown = names.mapNotNull { name -> name?.let(::displayLine)?.ifEmpty { null } }
+    return shown.firstOrNull { !STATION_CODES_NAME.matches(it) }
+        ?: longName?.let(::displayLine)?.ifEmpty { null }
+        ?: shown.firstOrNull()
+}
 
 /** Displayed name of a route: its short name, unless blank or made of station codes (see [lineName]). */
 fun routeName(shortName: String, longName: String): String = lineName(listOf(shortName), longName) ?: ""
@@ -328,11 +330,12 @@ private fun StopTime.endsHere(): Boolean = nextStops?.let { stops -> stops.isNot
 
 /**
  * The number of a trip shown to the riders, from its trip short name: not an internal reference of the feed, e.g.
- * "REF~250426~181226~Itinéraire nominal complet" of the metro B of the TCL (Lyon), with a `~` or longer than
- * [MAX_TRIP_NUMBER] characters. The numbers are short: "6607", "POIN", "147238-147239", "RB51 (15540)".
+ * "REF~250426~181226~Itinéraire nominal complet" of the metro B of the TCL (Lyon), with a `~`, several `_`
+ * ("BOUCLE_DE_LYS" of the N153 bus, not "RE_2 - 2229") or longer than [MAX_TRIP_NUMBER] characters. The numbers are short:
+ * "6607", "POIN", "147238-147239", "RB51 (15540)".
  */
 private fun tripNumber(tripShortName: String?): String? =
-    tripShortName?.trim()?.takeIf { it.isNotEmpty() && '~' !in it && it.length <= MAX_TRIP_NUMBER }
+    tripShortName?.trim()?.takeIf { it.isNotEmpty() && '~' !in it && it.count { c -> c == '_' } < 2 && it.length <= MAX_TRIP_NUMBER }
 
 private const val MAX_TRIP_NUMBER: Int = 20
 
@@ -349,11 +352,11 @@ fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeD
         cancelled = cancelled || tripCancelled || (!arriveBy && endsHere()),
         mode = mode.label(),
         line = lineName(listOf(displayName, routeShortName), routeLongName) ?: "",
-        headsign = displayHeadsign(if (numberAsHeadsign) tripTo.name else headsign.ifBlank { tripTo.name }, tripTo.name, tripTo.stopId),
+        headsign = displayHeadsign(if (numberAsHeadsign || isStopCode(headsign, agencyName)) tripTo.name else headsign.ifBlank { tripTo.name }, tripTo.name, tripTo.stopId),
         routeColor = color(routeColor),
         routeTextColor = color(routeTextColor),
         track = place.track ?: place.scheduledTrack,
-        agency = agencyName,
+        agency = displayAgency(agencyName),
         tripId = tripId,
         trainNumber = if (numberAsHeadsign) headsign else tripNumber(tripShortName),
         stops =
@@ -391,8 +394,9 @@ fun Leg.toDto(): LegDto {
     val train = mode in TRAINS
     // the SNCF regional trains of some feeds have their number as headsign (see StopTime.toDto)
     val numberAsHeadsign = tripShortName.isNullOrBlank() && headsign.orEmpty().let { it.isNotEmpty() && it.all(Char::isDigit) }
+    val coded = isStopCode(headsign.orEmpty(), agencyName.orEmpty())
     val start = if (train && startTime < scheduledStartTime) scheduledStartTime else startTime
-    val headsign = ((if (numberAsHeadsign) null else headsign?.ifBlank { null }) ?: tripTo?.name.takeIf { tripId != null })
+    val headsign = ((if (numberAsHeadsign || coded) null else headsign?.ifBlank { null }) ?: tripTo?.name.takeIf { tripId != null })
         ?.let { displayHeadsign(it, tripTo?.name, tripTo?.stopId) }
     return LegDto(
         mode = mode.label(),
@@ -410,7 +414,7 @@ fun Leg.toDto(): LegDto {
         terminus = tripTo?.name?.takeIf { tripId != null }?.let(::displayName)?.takeIf { it != headsign },
         routeColor = color(routeColor),
         routeTextColor = color(routeTextColor),
-        agency = agencyName,
+        agency = agencyName?.let(::displayAgency),
         tripId = tripId,
         trainNumber = if (numberAsHeadsign) this.headsign else tripNumber(tripShortName),
         intermediateStops = intermediateStops?.map { it.toDto(train) },

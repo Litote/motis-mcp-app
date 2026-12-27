@@ -205,6 +205,8 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames("")) {
         // named after the city only: the name of the (main) station
         if (rest.isBlank() || normalizeName(rest) in STATION_WORDS) {
             val station = sameCity.singleOrNull() ?: sameCity.singleOrNull { it.main }
+            // several cities of that name, told apart by their qualifier: "Langon" is not "Langon (Loir-et-Cher)"
+            if (station == null && sameCity.map { it.qualifier }.distinct().size > 1) return null
             return station?.names?.get(index) ?: sameCity.firstNotNullOfOrNull { it.city(index) }
         }
         val localized = (sameCity.firstNotNullOfOrNull { it.city(index) } ?: return null) + separator + rest

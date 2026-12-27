@@ -26,6 +26,47 @@ private val GARE_PREFIX_FEEDS: List<String> = listOf("fr-breizhgo-ter_")
 /** "Gare de " or "Gare d'" at the start of a name: "Gare de La Baule-Escoublac" is "La Baule-Escoublac". */
 private val GARE_PREFIX: Regex = Regex("""^Gare\s+(?:de\s+|d['’]\s*)(?=\S)""", RegexOption.IGNORE_CASE)
 
+/** Names cut by their feed at 30 characters, and entire. */
+private val CUT_NAMES: Map<String, String> =
+    mapOf(
+        "Moûtiers-Salins-Brides-les-Bai" to "Moûtiers-Salins-Brides-les-Bains",
+        "Moûtiers-Salins-Brides-les-B." to "Moûtiers-Salins-Brides-les-Bains",
+    )
+
+/** An empty part of a name, between a comma and a hyphen: "Visakhapatnam,  -", "Karahia,  -Zamania" of FlixBus in India. */
+private val EMPTY_PART: Regex = Regex("""\s*,\s*-\s*""")
+
+/** [name] without its empty parts, those of the feeds that join the parts of an address without checking them. */
+internal fun withoutEmptyParts(name: String): String {
+    if (!EMPTY_PART.containsMatchIn(name)) return name
+    return name.split(EMPTY_PART).filter { it.isNotBlank() }.joinToString(", ") { it.trim() }.ifEmpty { name }
+}
+
+/** An internal code at the end of a name: "RAIL_5241" of "TransDev RAIL_5241". */
+private val TRAILING_CODE: Regex = Regex("""\s+\p{Lu}+_\d+$""")
+
+/** Name of an operator as displayed: without the internal code of its feed ("TransDev RAIL_5241", "CAL_CIRCUMETNEA"). */
+fun displayAgency(name: String): String = name.replace(TRAILING_CODE, "").replace('_', ' ').trim()
+
+/** Names of lines that are codes, by their raw name: the slow Ouigo of the SNCF. */
+private val LINE_CODES: Map<String, String> = mapOf("OUIGO_TC" to "OUIGO Train Classique")
+
+/** A missing name written by a feed: "NULL" of "NULL 205D". */
+private val NULL_NAME: Regex = Regex("""^NULL(\s+|$)""")
+
+/** Raw name of a line of a feed as displayed (see [LINE_CODES], [NULL_NAME]), its number kept: "OUIGO_TC 4080". */
+internal fun displayLine(name: String): String {
+    val line = name.trim().replace(NULL_NAME, "")
+    val code = LINE_CODES.entries.firstOrNull { line == it.key || line.startsWith("${it.key} ") } ?: return line
+    return code.value + line.removePrefix(code.key)
+}
+
+/** Codes of the stops given as headsigns by a feed, with its operator: "XPB", a coach of BlaBlaCar to Paris Bercy. */
+private val STOP_CODE: Regex = Regex("""\p{Lu}{3}""")
+
+/** Whether the [headsign] of a trip of [agency] is the code of its terminus, not a name. */
+fun isStopCode(headsign: String, agency: String): Boolean = STOP_CODE.matches(headsign.trim()) && agency.contains("blablacar", ignoreCase = true)
+
 /**
  * Name of a stop or of a destination as displayed: some feeds write them in capitals ("LYON PERRACHE" of Trenitalia),
  * the others in mixed case ("Lyon Perrache"). A name in capitals gets the mixed case, except its acronyms (words without
@@ -35,8 +76,9 @@ private val GARE_PREFIX: Regex = Regex("""^Gare\s+(?:de\s+|d['’]\s*)(?=\S)""",
  */
 fun displayName(rawName: String, stopId: String? = null): String {
     val gare = stopId != null && GARE_PREFIX_FEEDS.any { stopId.startsWith(it) }
+    CUT_NAMES[rawName]?.let { return it }
     val name =
-        rawName
+        withoutEmptyParts(rawName)
             .replace(SPANISH_STATION_PREFIX, "")
             .let { if (gare) it.replace(GARE_PREFIX, "").replaceFirstChar(Char::titlecase) else it }
             .ifBlank { rawName }

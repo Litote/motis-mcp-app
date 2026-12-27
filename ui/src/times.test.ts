@@ -73,6 +73,16 @@ describe("times and notices of the views", () => {
     expect(texts("#legs > li")[0]).not.toContain("UTC");
   });
 
+  it("does not show the internal number of a bus", async () => {
+    const app = await loadView("itinerary");
+    const journey = fixture<JourneyResult>("journey");
+    const transit = journey.itineraries[0].legs.find((leg) => leg.tripId)!;
+    Object.assign(transit, { mode: "BUS", line: "91", trainNumber: "50551343" });
+    await app.toolResult({}, journey);
+    expect($("#legs").textContent).toContain("91");
+    expect($("#legs").textContent).not.toContain("50551343");
+  });
+
   it("tells a journey to the same place", async () => {
     const app = await loadView("itinerary");
     const journey = fixture<JourneyResult>("journey");

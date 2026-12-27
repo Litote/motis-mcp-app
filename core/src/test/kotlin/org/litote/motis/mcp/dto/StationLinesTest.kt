@@ -34,6 +34,35 @@ class StationLinesTest {
     }
 
     @Test
+    fun `a train named by an internal id in the national feed of Japan is left out when the city has it`() {
+        fun train(feed: String, line: String, vararg stops: Pair<String, String>) =
+            st("20261228_10:00_$feed", "17:30", "REGIONAL_RAIL", line, "JR").copy(stops = stops.map { (name, hhmm) -> StopCallDto(name, at(hhmm), at(hhmm)) })
+        val yamanote = train("jp-tokyo-rail_JR-East.Yamanote.901G", "JY", "Shinagawa" to "17:43", "Ōsaki" to "17:46", "Gotanda" to "17:48")
+        // beside it until Shinagawa
+        val keihinTohoku = train("jp-tokyo-rail_JR-East.KeihinTohokuNegishi.973C", "JK", "Shinagawa" to "17:43", "Ōimachi" to "17:46")
+        val national = train("jp-japan-rail_727501", "727501", "Shinagawa" to "17:43", "Osaki" to "17:46")
+
+        fun lines(vararg trains: StopTimeDto) = page(*trains).distinctTrains().stopTimes.map { it.line }
+        assertEquals(listOf("JY", "JK"), lines(national, yamanote, keihinTohoku))
+        // another train at the same minute is not it, nor the same stops at other minutes
+        assertEquals(listOf("727501", "JK"), lines(national, keihinTohoku))
+        val nextOne = train("jp-tokyo-rail_JR-East.Yamanote.903G", "JY", "Shinagawa" to "17:47", "Ōsaki" to "17:50")
+        assertEquals(listOf("727501", "JY"), lines(national, nextOne))
+        // stops not known
+        assertEquals(listOf("727501", "JY"), lines(national.copy(stops = null), yamanote))
+        // in Japanese, with the prefecture in one of the feeds
+        assertEquals(
+            listOf("JY"),
+            lines(
+                train("jp-japan-rail_735741", "735741", "神田(東京都)" to "17:32", "大崎" to "17:46"),
+                train("jp-tokyo-rail_JR-East.Yamanote.916G", "JY", "神田" to "17:32", "大崎" to "17:46"),
+            ),
+        )
+        // a TER named by its number
+        assertEquals(listOf("JY", "847459"), lines(yamanote, st("20261228_10:00_fr-sncf_1", "17:30", "REGIONAL_RAIL", "847459", "SNCF")))
+    }
+
+    @Test
     fun `filters the lines and keeps a train of two feeds once`() {
         val result =
             page(
