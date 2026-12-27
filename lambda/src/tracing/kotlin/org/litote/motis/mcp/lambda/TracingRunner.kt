@@ -23,11 +23,19 @@ fun main() {
     val lambda = createMcpLambda()
     var id = 0
 
-    fun request(method: String, params: JsonObject = JsonObject(emptyMap()), path: String = "/mcp", protocol: String = "2025-11-25"): JsonObject {
+    // the id of a JSON-RPC request is a number or a string (ChatGPT: "openai-mcp-discover"), two types of the SDK
+    fun request(
+        method: String,
+        params: JsonObject = JsonObject(emptyMap()),
+        path: String = "/mcp",
+        protocol: String = "2025-11-25",
+        stringId: Boolean = false,
+    ): JsonObject {
         val rpc =
             buildJsonObject {
                 put("jsonrpc", "2.0")
-                put("id", ++id)
+                id++
+                if (stringId) put("id", "trace-$id") else put("id", id)
                 put("method", method)
                 put("params", params)
             }
@@ -81,6 +89,7 @@ fun main() {
         },
     )
     request("ping")
+    request("ping", stringId = true)
     request("tools/list")
     request("resources/list")
     request("resources/templates/list")
@@ -93,6 +102,7 @@ fun main() {
     // JSON-RPC errors: unknown resource, unknown method
     request("resources/read", buildJsonObject { put("uri", "ui://motis/unknown.html") })
     request("prompts/list")
+    request("prompts/list", stringId = true)
     // the stateless protocol: no initialize, its version and client in each request
     fun modern(method: String, vararg params: Pair<String, JsonElement>) =
         request(
@@ -110,6 +120,7 @@ fun main() {
             },
             path = "/mcp/chatgpt",
             protocol = "2026-07-28",
+            stringId = true,
         )
     modern("server/discover")
     modern("tools/list")
