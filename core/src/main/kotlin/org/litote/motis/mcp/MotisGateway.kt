@@ -129,6 +129,9 @@ class AmbiguousPlaceException(message: String, val input: String, val argument: 
 /** No place found for [input], the value of [argument]. */
 class PlaceNotFoundException(val input: String, val argument: String) : MotisToolException("No place found for \"$input\"", ToolErrorKind.NOT_FOUND)
 
+/** A time before or after the timetables loaded by MOTIS, with its [message], which gives their period. */
+class OutsideTimetableException(message: String) : MotisToolException(message, ToolErrorKind.INVALID)
+
 /** Id of an address or point of interest of the geocoder (OpenStreetMap), e.g. `node/26692491`: no lookup in MOTIS. */
 private val GEOCODER_ID: Regex = Regex("""(node|way|relation)/\d+""")
 
@@ -1168,6 +1171,24 @@ class MotisGateway(
                 ).bodyOrFail()
         }
 
+    /**
+     * Fails when [time] is outside of the timetables loaded by MOTIS, called with a [place] (an id or 'lat,lon') where
+     * nothing runs then: `stoptimes` and `one-to-all` do not tell it, they answer without any vehicle. Only `plan` checks
+     * the time, before its search: a journey from the place to itself is asked, as short as possible. Its other failures
+     * are ignored: the answer without vehicles is right as far as known.
+     */
+    suspend fun checkTimetable(place: String, time: Instant) {
+        try {
+            routingPermits.withPermit {
+                routingClient.plan(fromPlace = place, toPlace = place, time = time, maxTravelTime = 1, numItineraries = 1, searchWindow = 60).bodyOrFail()
+            }
+        } catch (e: OutsideTimetableException) {
+            throw e
+        } catch (e: MotisToolException) {
+            logger.debug { "Period of the timetables not checked: ${e.message}" }
+        }
+    }
+
     suspend fun rentals(
         bbox: BoundingBox? = null,
         providers: List<String>? = null,
@@ -1203,7 +1224,10 @@ class MotisGateway(
     private fun fail(message: String): Nothing = throw failure(message)
 
     /** The error of MOTIS, thrown where it is met (see [statusFailure]). */
-    private fun failure(message: String) = MotisToolException("MOTIS error: $message", ToolErrorKind.UPSTREAM)
+    private fun failure(message: String): MotisToolException =
+        "MOTIS error: $message".let {
+            if ("outside of loaded timetable window" in message) OutsideTimetableException(it) else MotisToolException(it, ToolErrorKind.UPSTREAM)
+        }
 
     private suspend fun failStatus(statusCode: Int): Nothing = throw statusFailure(statusCode, upstreamPauseMet())
 
