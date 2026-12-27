@@ -72,6 +72,7 @@ import org.litote.motis.mcp.dto.regionalAreaName
 import org.litote.motis.mcp.dto.romanized
 import org.litote.motis.mcp.dto.searchWords
 import org.litote.motis.mcp.dto.toDto
+import org.litote.motis.mcp.dto.untilDestination
 import org.litote.motis.mcp.dto.withBorrowedShape
 import org.litote.motis.mcp.dto.withRepairedShapes
 import org.litote.motis.mcp.dto.withoutDuplicatePlaces
@@ -1466,8 +1467,11 @@ data class PlanQuery(
 
 /** The legs of the trip [tripId] of this itinerary of MOTIS (all of them if none is, e.g. a trip id of another form). */
 internal fun Itinerary.onlyTrip(tripId: String): Itinerary {
-    val own = legs.filter { it.tripId == tripId }
-    if (own.isEmpty() || own.size == legs.size) return this
+    val trip = legs.filter { it.tripId == tripId }
+    if (trip.isEmpty() || trip.size == legs.size) return this
+    // the train goes on to its destination under another trip: the S-Bahn 2 of Salzburg to Linz, another one after Straßwalchen
+    val following = legs.drop(legs.indexOf(trip.last()) + 1).takeWhile { it.interlineWithPreviousLeg == true }
+    val own = trip + trip.last().untilDestination(following)
     val start = own.first().startTime
     val end = own.last().endTime
     return copy(legs = own, startTime = start, endTime = end, duration = (end - start).inWholeSeconds, transfers = 0)

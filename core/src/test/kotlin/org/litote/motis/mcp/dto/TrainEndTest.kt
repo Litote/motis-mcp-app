@@ -36,6 +36,18 @@ class TrainEndTest {
             place("Lyon-Saint Exupery TGV", 45.721, 5.076, "15:48"),
         )
 
+    @Test
+    fun `a train goes on to its destination with the next trips of the vehicle`() {
+        val first = leg(headsign = "Nice | Monaco").copy(to = marseille, intermediateStops = listOf(avignon, aix))
+        val second = leg().copy(from = marseille, to = place("Nice", 43.704, 7.262, "16:20"), intermediateStops = emptyList(), tripId = "6107")
+        val back = leg(headsign = "Paris").copy(from = marseille, to = paris, intermediateStops = emptyList(), tripId = "6108")
+        assertEquals(listOf("6107"), first.untilDestination(listOf(second, back)).map { it.tripId })
+        // back to Paris: another train
+        assertEquals(emptyList(), first.untilDestination(listOf(back)))
+        // its destination reached already
+        assertEquals(emptyList(), leg().untilDestination(listOf(back, second)))
+    }
+
     private fun leg(mode: Mode = Mode.HIGHSPEED_RAIL, headsign: String = "Marseille-Saint-Charles"): Leg {
         val stops = listOf(paris) + loop
         val precision = 6
