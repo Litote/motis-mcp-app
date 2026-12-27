@@ -9,6 +9,7 @@ import kotlin.math.hypot
  */
 class CityNames(tsv: String) {
     private class City(val lat: Double, val lon: Double, locals: List<String>, val names: List<String>) {
+        val localName: String = locals.first()
         val local: Set<String> = locals.map(::normalizeName).toSet()
         val all: Set<String> = local + names.map(::normalizeName)
     }
@@ -47,11 +48,22 @@ class CityNames(tsv: String) {
         return null
     }
 
+    /** The local name of the city named [text] in another language ("Varsovie" -> "Warszawa"), null for the others. */
+    fun local(text: String): String? {
+        val name = normalizeName(text)
+        ENGLISH_CITIES[name]?.let { return it }
+        return byName[name]?.singleOrNull()?.takeIf { name !in it.local }?.localName
+    }
+
     private fun City.isNear(lat: Double, lon: Double): Boolean =
         hypot((this.lat - lat) * METERS_PER_DEGREE, (this.lon - lon) * METERS_PER_DEGREE * cos(Math.toRadians(lat))) <= RADIUS_M
 
     private companion object {
         const val METERS_PER_DEGREE: Double = 111_320.0
+
+        /** Cities searched by their name in another language, whose stops are not translated (see README.md): "London Road". */
+        val ENGLISH_CITIES: Map<String, String> =
+            mapOf("londres" to "London", "londra" to "London", "londen" to "London", "edimbourg" to "Edinburgh", "edimburgo" to "Edinburgh", "dublino" to "Dublin")
 
         /** Distance (m) between a stop of a city and its center. */
         const val RADIUS_M: Double = 30_000.0

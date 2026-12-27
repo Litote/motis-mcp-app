@@ -36,7 +36,9 @@ station whatever its name in their feed.
 them is translated the same way: "Praha hl.n." is "Prague hl.n." in French. Unlike `stations.tsv`, it is written by hand:
 add a line for another city, with all its columns (`CityNamesTest` checks them).
 
-The cities of the English-speaking countries are left out: "London Road" or "London Bridge" would be translated too.
+The names in the other languages are also searched: "Varsovie" finds the stations of Warszawa. The cities of the
+English-speaking countries are left out: "London Road" or "London Bridge" would be translated too. Their names are only
+searched (`CityNames.ENGLISH_CITIES`).
 
 ## License
 
