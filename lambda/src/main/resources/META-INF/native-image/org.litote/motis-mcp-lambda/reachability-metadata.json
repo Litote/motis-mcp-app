@@ -1446,6 +1446,9 @@
       "glob": "simplelogger.properties"
     },
     {
+      "glob": "stations/station-codes.tsv"
+    },
+    {
       "glob": "stations/stations.tsv"
     },
     {

@@ -1,0 +1,63 @@
+# Stations of the feeds settled by a human, for station-codes.tsv (see GenerateStationCodes.kt).
+#   same: this station has this UIC code
+#   moved: as same, and too far from the station for the server to merge its board: the board of the other feeds is shown.
+#          Check first that this board has all its trains.
+#   distinct: not the station of the reference nearby (no UIC code)
+# The id of the stop is not used: it changes with the versions of a feed.
+# decision	feed	name	lat	lon	uic
+moved	be-sncb	Capellen (LU)	49.64500	5.99083	8200518
+moved	be-sncb	Lille Flandres (FR)	50.63333	3.06667	8728600
+moved	be-sncb	Mersch (LU)	49.74889	6.10611	8200110
+moved	de-DELFI	Quevy(fr)	50.32845	3.90849	8881505
+moved	fr-eurostar-gtfs-plan-de-transport-et-temps-reel	Albertville	45.66917	6.37255	8774164
+moved	fr-horaires-sncf	Mouscron	50.73800	3.22500	8885704
+moved	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Mouscron	50.73800	3.22500	8885704
+moved	it-trenitalia	La Brigue (It)	44.06222	7.59972	8775687
+moved	nl-OpenOV	Aime-la-Plagne	45.54980	6.64760	8774176
+moved	nl-OpenOV	Bourg-St-Maurice	45.61636	6.77187	8774179
+moved	nl-OpenOV	Landry	45.57062	6.73582	8774177
+moved	nl-OpenOV	Moutiers-Salins-Brides	45.48052	6.52140	8774172
+same	de-DELFI	Apach(Moselle)	49.45879	6.37197	8025197
+same	fr-horaires-sncf	Paris Bercy Bourg. Pays d'Auv.	48.83922	2.38279	8768666
+same	fr-horaires-sncf	Trèves	49.75680	6.65220	8025181
+same	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Gare Routière	45.19149	5.71455	8774700
+same	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Bussy-Saint-Georges	48.83671	2.71038	8738263
+same	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Gare Montparnasse	48.83917	2.31739	8739100
+same	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Nanterre - Préfecture	48.89588	2.22299	8738634
+same	fr-reseau-urbain-et-interurbain-dile-de-france-mobilites	Neuilly-Plaisance	48.85252	2.51459	8775831
+same	fr-trains-express-regionaux-zou-en-provence-alpes-cote-d-azur	Gare Routière	45.19149	5.71455	8774700
+distinct	ch-opentransportdataswiss27	Neuchâtel Champ-Bougin	46.98449	6.91207	
+distinct	ch-opentransportdataswiss27	Neuchâtel Evole	46.98965	6.92337	
+distinct	ch-opentransportdataswiss27	Neuchâtel Place Pury Littorail	46.98958	6.92789	
+distinct	ch-opentransportdataswiss27	Neuchâtel Port-de-Serrières	46.98089	6.90483	
+distinct	de-KVV	Blankenloch Kirche	49.06513	8.47154	
+distinct	de-KVV	Blankenloch Mühlenweg	49.06883	8.47480	
+distinct	de-KVV	Blankenloch Nord	49.07497	8.46754	
+distinct	de-KVV	Blankenloch Süd	49.05765	8.46727	
+distinct	de-KVV	Blankenloch Tolna-Platz	49.06007	8.46923	
+distinct	es-Euskotren	Belaskoenea-Irun	43.33653	-1.80377	
+distinct	es-Euskotren	Bentak-Irun	43.33041	-1.81706	
+distinct	es-Euskotren	Ficoba-Irun	43.34896	-1.78688	
+distinct	eu-flixbus	Basel Bad Bf (FlixTrain)	47.56780	7.60692	
+distinct	fr-lignes-des-reseaux-transport-zou-provence-alpes-cote-d-azur-express-3-3	Plan d'Entrevaux	43.96249	6.78693	
+# Outside France and its neighbors
+distinct	cz-PID	Km 298,600 -0,078	50.02665	15.21230	
+distinct	cz-PID	Vúsc 0210/0110 06	49.96778	14.39950	
+distinct	gb-dft-bods-london	Bank DLR Station	51.51217	-0.08791	
+distinct	gb-national-rail	Woolwich (Elizabeth line)	51.49158	0.07182	
+distinct	es-Cercanías-Renfe	Cartagena-Plaza Bastarreche	37.60362	-0.97733	
+distinct	no-Entur	Ski Vestveien P-plass	59.71762	10.83313	
+distinct	de-DELFI	Chemnitz, Omnibusbahnhof	50.84026	12.92756	
+distinct	at-PTA-Styria-Flex	Graz Köflacherbahnhof	47.06771	15.41249	
+distinct	it-Trentino-Trasporti	Trento Ftm	46.07429	11.12076	
+distinct	it-Campania-EAV	Mostra	40.82469	14.19321	
+distinct	cz-CZPTT	Ostrava uhelné nádraží	49.85037	18.26693	
+distinct	cz-CZPTT	Bakov nad Jizerou město	50.47898	14.93919	
+distinct	cz-PID	Bakov nad Jizerou město	50.47901	14.93924	
+distinct	es-Cercanías-Renfe	Mieres Vasco	43.25030	-5.78011	
+distinct	se-Trafiklab	Stockholm City station	59.33114	18.05943	
+distinct	it-Campania-EAV	Napoli P. Garibaldi	40.85102	14.27298	
+distinct	it-Lazio-Cotral-Ferrovie	Viterbo	42.42456	12.10818	
+same	es-Ouigo	Madrid-Puerta de Atocha	40.40639	-3.69083	7160000
+same	be-sncb	Paris Nord (FR)	48.88011	2.35458	8727102
+same	fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport	Paris Gare du Nord	48.88014	2.35485	8727102
