@@ -1,0 +1,155 @@
+name: Station codes
+
+# Weekly generation of the UIC codes of the railway stations of the feeds (core/src/main/resources/stations/README.md),
+# from the stops of the trains of Transitous. A change is proposed in a pull request (branch station-codes), to be merged
+# by hand: it is completed the next weeks until then, and closed when there is nothing left to change.
+on:
+  schedule:
+    - cron: '43 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: station-codes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BRANCH: station-codes
+  CODES: core/src/main/resources/stations/station-codes.tsv
+  TITLE: 'chore: codes of the stations of the feeds, weekly generation'
+
+jobs:
+  generate:
+    name: Generate the codes of the stations
+    runs-on: ubuntu-latest
+    # about 800 requests, half a second apart
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+
+      - uses: Litote/ci/.github/actions/setup-gradle@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      # The stations of the open pull request keep their names and positions, as those of main: no commit a week for them
+      - name: Codes of the open pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR=$(gh pr list --head "$BRANCH" --base main --state open --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          echo "number=$PR" >> "$GITHUB_OUTPUT"
+          if [[ -n "$PR" ]]; then
+            git fetch --no-tags origin "$BRANCH"
+            HEAD=$(git rev-parse FETCH_HEAD)
+            git show "$HEAD:$CODES" > "$RUNNER_TEMP/previous.tsv"
+            echo "head=$HEAD" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate
+        run: |
+          OPTIONS=()
+          [[ -f "$RUNNER_TEMP/previous.tsv" ]] && OPTIONS+=("-Pprevious=$RUNNER_TEMP/previous.tsv")
+          ./gradlew :tools:station-names:stationCodes "${OPTIONS[@]}"
+
+      - name: Compare
+        id: compare
+        env:
+          PR_HEAD: ${{ steps.pr.outputs.head }}
+        run: |
+          BEFORE=$(git show "HEAD:$CODES" | grep -vc '^#')
+          AFTER=$(grep -vc '^#' "$CODES")
+          REVIEW=tools/station-names/build/station-codes-review.tsv
+          {
+            echo "$AFTER stations written ($BEFORE on main), $(grep -vc '^#' "$REVIEW" || true) to review."
+            echo '<details><summary>Changes since main</summary>'
+            echo
+            echo '```diff'
+            git diff --unified=0 -- "$CODES" | grep '^[+-][^+-]' | head -n 300 || true
+            echo '```'
+            echo '</details>'
+            echo '<details><summary>To review (station-codes-decisions.tsv)</summary>'
+            echo
+            echo '```'
+            head -n 300 "$REVIEW"
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # a big feed missing from Transitous on that day is not a change of its stations
+          if (( AFTER * 10 < BEFORE * 9 )); then
+            echo "::error::$AFTER stations instead of $BEFORE: more than 10 % are missing, nothing is proposed"
+            exit 1
+          fi
+          if git diff --quiet HEAD -- "$CODES"; then
+            [[ -n "$PR_HEAD" ]] && echo "action=close" >> "$GITHUB_OUTPUT"
+            echo "Codes unchanged."
+          elif [[ -z "$PR_HEAD" ]] || ! git diff --quiet "$PR_HEAD" -- "$CODES"; then
+            echo "action=commit" >> "$GITHUB_OUTPUT"
+          else
+            echo "Codes of the pull request unchanged."
+          fi
+
+      # After the generation, which needs no write access. A GitHub App token rather than GITHUB_TOKEN: its pull requests
+      # and commits trigger the CI
+      - uses: Litote/ci/.github/actions/app-token@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
+        id: app-token
+        if: steps.compare.outputs.action != ''
+        with:
+          app-id: ${{ secrets.RELEASE_PLEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Close the pull request
+        if: steps.compare.outputs.action == 'close'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR: ${{ steps.pr.outputs.number }}
+        run: gh pr close "$PR" --comment 'The codes are again those of main.'
+
+      - name: Branch of the pull request
+        id: branch
+        if: steps.compare.outputs.action == 'commit'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_HEAD: ${{ steps.pr.outputs.head }}
+        run: |
+          if [[ -n "$PR_HEAD" ]]; then
+            echo "head=$PR_HEAD" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # no open pull request: the branch starts again from main
+          MAIN=$(git rev-parse HEAD)
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" > /dev/null 2>&1; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" -f sha="$MAIN" -F force=true > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$MAIN" > /dev/null
+          fi
+          echo "head=$MAIN" >> "$GITHUB_OUTPUT"
+
+      - name: Commit the codes
+        if: steps.compare.outputs.action == 'commit'
+        uses: Litote/ci/.github/actions/commit-via-api@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          branch: ${{ env.BRANCH }}
+          paths: ${{ env.CODES }}
+          message: ${{ env.TITLE }}
+          expected-head: ${{ steps.branch.outputs.head }}
+
+      - name: Pull request
+        if: steps.compare.outputs.action == 'commit' && steps.pr.outputs.number == ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          gh pr create --base main --head "$BRANCH" --title "$TITLE" \
+            --body "Codes of the railway stations of the feeds, generated each week from Transitous ([station-codes.yml]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/station-codes.yml)): the changes and the cases to settle in \`tools/station-names/station-codes-decisions.tsv\` are in the summaries of its runs."
