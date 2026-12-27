@@ -464,6 +464,14 @@ function useParentResize(embedded: boolean) {
   }, [embedded]);
 }
 
+/** Copies the parameters [names] of the URL [from], those it has, to [to]. */
+function copyParameters(names: string[], from: URLSearchParams, to: URLSearchParams): void {
+  for (const name of names) {
+    const value = from.get(name);
+    if (value) to.set(name, value);
+  }
+}
+
 /** Time zone of the place shown by the [call], undefined without a result. */
 const callTimeZone = (call: Call | null): string | undefined => (call && !call.result.isError ? resultTimeZone(call.result.structuredContent) : undefined);
 
@@ -502,16 +510,33 @@ export function Viewer() {
   const followed = useRef<string | null>(null);
   // the call of the page as its view first showed it: what the user changes after
   const initial = useRef<{ callId: string; args: Record<string, unknown> } | null>(null);
+  // the address of a train shown in place of its board, an entry of the history of its own: Back shows the board again
+  const openedTrip = useRef<string | null>(null);
+  // the entry of the train left by the button of the view, which shows the board already
+  const leavingTrip = useRef(false);
+  const embeddedRef = useRef(embedded);
+  embeddedRef.current = embedded;
   const state = useRef({ call, name, params, mcp });
   state.current = { call, name, params, mcp };
   useParentResize(embedded);
   const source = useDataSource(mcp, embedded);
 
+  const runRef = useRef<((server: McpServer, callView: string, definition: ViewDefinition, urlParams: URLSearchParams) => Promise<void>) | null>(null);
   useEffect(() => {
     loadConfig().then((config) => setTitle(config.title?.trim() || DEFAULT_TITLE), () => {});
     connectMcp().then(setMcp, (e: unknown) => setError(t("viewer.unavailable", { error: e instanceof Error ? e.message : String(e) })));
     const onPop = () => {
-      followed.current = null;
+      if (leavingTrip.current) {
+        leavingTrip.current = false;
+        return;
+      }
+      const { name: currentView, params: currentParams, mcp: server } = state.current;
+      const fromTrip = openedTrip.current !== null;
+      openedTrip.current = null;
+      const samePage = viewName(window.location) === currentView && new URLSearchParams(window.location.search).toString() === currentParams.toString();
+      // back from a train to its board: the page is the same, its board is asked again
+      if (fromTrip && samePage && server && VIEWS[currentView]) void runRef.current?.(server, currentView, VIEWS[currentView], currentParams);
+      followed.current = samePage ? currentParams.toString() : null;
       setLocation({ pathname: window.location.pathname, search: window.location.search });
     };
     window.addEventListener("popstate", onPop);
@@ -554,6 +579,8 @@ export function Viewer() {
     [],
   );
 
+  runRef.current = run;
+
   // the form of the URL: not when the server connects, which would erase what was typed meanwhile
   // nor when the URL follows the view: only the fields it changed (in follow), what was typed in the others kept
   useEffect(() => {
@@ -580,6 +607,11 @@ export function Viewer() {
   useEffect(() => {
     if (calledLanguage.current === shownLanguage) return;
     calledLanguage.current = shownLanguage;
+    if (openedTrip.current !== null) {
+      // the board is asked again: its address in place of the one of the train
+      openedTrip.current = null;
+      window.history.replaceState(null, "", pageUrl(state.current.name, state.current.params));
+    }
     const { name: currentView, params: currentParams, mcp: server } = state.current;
     let next = currentParams;
     if (currentParams.has("lang") && resolveLanguage(currentParams.get("lang")!) !== shownLanguage) {
@@ -604,6 +636,25 @@ export function Viewer() {
     retries.current = { params: key, count: retries.current.params === key ? retries.current.count + 1 : 1 };
     void run(server, currentView, definition, currentParams);
   }, [run]);
+
+  /** The address of the train of [args], opened from the board of the page [pageParams]: an entry of the history, one for all the trains. */
+  const openTripAddress = useCallback((args: Record<string, unknown>, pageParams: URLSearchParams) => {
+    const trip = query(args, pageParams.get("lang") ?? undefined);
+    copyParameters(["theme"], pageParams, trip);
+    const url = pageUrl("trip", trip);
+    if (openedTrip.current === null) window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
+    openedTrip.current = url;
+  }, []);
+
+  /** Back from a train to its board by the button of the view: the entry of the train left too, unless the board changes the URL ([unchanged] false). */
+  const leaveTripAddress = useCallback((unchanged: boolean) => {
+    if (openedTrip.current === null) return;
+    openedTrip.current = null;
+    if (!unchanged) return;
+    leavingTrip.current = true;
+    window.history.back();
+  }, []);
 
   /**
    * The view shows the result of [tool] called with [args]: the share panel shares what the user changed in it and, in the
@@ -631,17 +682,18 @@ export function Viewer() {
       // without the position of the user; nothing left to share: the page itself
       const shareable = shareableArguments(shownArgs);
       setLastShown(query(shareable).toString() ? { callId: current.id, view: target, args: shareable } : null);
+      // a train of a board: its address, whose Back is the board; not in the page of another site
+      if (target === "trip" && shareable.tripId && !embeddedRef.current) openTripAddress(shareable, currentParams);
       return;
     }
     const changed = withChanges(current.args, initial.current?.callId === current.id ? initial.current.args : current.args, shownArgs);
     setLastShown({ callId: current.id, view: target, args: changed });
     const definition = server?.tools.get(tool);
-    if (!definition || sameArguments(viewArguments(VIEWS[currentView], definition, currentParams), changed)) return;
+    const unchanged = !definition || sameArguments(viewArguments(VIEWS[currentView], definition, currentParams), changed);
+    leaveTripAddress(unchanged);
+    if (unchanged) return;
     const next = query(changed, currentParams.get("lang") ?? undefined);
-    for (const kept of ["theme", FORM_PARAMETER]) {
-      const value = currentParams.get(kept);
-      if (value) next.set(kept, value);
-    }
+    copyParameters(["theme", FORM_PARAMETER], currentParams, next);
     window.history.replaceState(null, "", pageUrl(currentView, next));
     // the query as written (with the view of the dev server, viewer.html?view=…)
     const written = new URLSearchParams(window.location.search);
@@ -653,7 +705,7 @@ export function Viewer() {
     const changedFields = Object.entries(formValues(VIEWS[currentView], written)).filter(([field, value]) => before[field] !== value);
     if (changedFields.length > 0) setValues((values) => ({ ...values, ...Object.fromEntries(changedFields) }));
     setLocation({ pathname: window.location.pathname, search: window.location.search });
-  }, []);
+  }, [openTripAddress, leaveTripAddress]);
 
   /** Shows the form of the page, or hides it ([hidden]): the view only. The same view, without calling its tool again. */
   const setFormHidden = useCallback(
@@ -694,6 +746,7 @@ export function Viewer() {
     // another search: what the user chose in the view (the itinerary of a journey) was in the previous result
     view.viewArguments?.forEach((argument) => next.delete(argument));
     followed.current = null;
+    openedTrip.current = null;
     window.history.pushState(null, "", pageUrl(name, next));
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
@@ -706,12 +759,14 @@ export function Viewer() {
     view.fields.find((field) => field.name === argument)?.alternatives?.flat().forEach((name) => next.delete(name));
     next.delete("pageCursor");
     followed.current = null;
+    openedTrip.current = null;
     window.history.pushState(null, "", pageUrl(name, next));
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   };
 
   const navigate = (target: string) => {
     followed.current = null;
+    openedTrip.current = null;
     if (target !== name) searches.current.set(name, params);
     // the search left in this view before, else the place and the time of this one; the view shown: its empty form
     const next = target === name ? new URLSearchParams() : new URLSearchParams(searches.current.get(target) ?? carriedArguments(name, target, params));
