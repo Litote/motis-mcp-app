@@ -259,6 +259,17 @@ export function expectsCall(view: ViewDefinition, params: URLSearchParams): bool
   return fields.every((field) => params.get(field.name)?.trim() || replacedField(field, params));
 }
 
+/**
+ * True when the page of [view] opens with its form and its options (header, share panel) for the URL [params]: as asked
+ * by `form` (`1`, or `0` without them), else without a search to show at once, with its share panel asked (`share=1`), or
+ * for a view without form (a trip, a line).
+ */
+export function opensWithForm(view: ViewDefinition, params: URLSearchParams): boolean {
+  const form = params.get("form");
+  if (form === "0" || form === "1") return form === "1";
+  return params.get("share") === "1" || view.fields.length === 0 || !expectsCall(view, params);
+}
+
 /** Time zone of the place of the result [data] of a view (the stop of a board, the origin of a journey), if known by the browser. */
 export function resultTimeZone(data: unknown): string | undefined {
   type Place = { tz?: string };

@@ -326,6 +326,13 @@ describe("McpAppView", () => {
     expect(mocks.setViewContext).toHaveBeenCalledWith("call-1", null);
   });
 
+  it("shows the form of its page when the view cannot be shown", async () => {
+    mocks.toolView.mockRejectedValueOnce(new Error("server down"));
+    const onShowForm = vi.fn();
+    render(<McpAppView toolCallId="call-1" toolName="departures" args={{}} result={RESULT} onMessage={vi.fn()} page formHidden onShowForm={onShowForm} />);
+    await waitFor(() => expect(onShowForm).toHaveBeenCalledOnce());
+  });
+
   it("shows the errors", async () => {
     mocks.toolView.mockRejectedValue(new Error("server down"));
     render(<McpAppView toolCallId="call-1" toolName="departures" args={{}} result={RESULT} onMessage={vi.fn()} />);

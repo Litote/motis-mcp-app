@@ -1,8 +1,8 @@
 /**
  * Page of a view without an assistant (`/v/<view>?<arguments>`): a form of the arguments of its tool, the view of its
  * result, and what to share it (its link, its images, the code to embed it). With `embed=1`, the view only, for an
- * iframe of another site: its height is sent to the parent page (`errance:resize`). With `form=0`, the view only too, on
- * the page itself: a button of the view shows the form again.
+ * iframe of another site: its height is sent to the parent page (`errance:resize`). Opened by a URL with a search, the page
+ * shows the view only too, its result at once: a button of the view shows the form (see [opensWithForm]).
  */
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
@@ -14,11 +14,11 @@ import { ThemeButton } from "../ThemeButton";
 import { useTheme } from "../theme";
 import { PlaceInput } from "./PlaceInput";
 import { toolErrorMessage } from "./toolErrors";
-import { VIEWS, carriedArguments, complete, expectsCall, imageUrl, localDateTime, pageTitle, permalink, placeName, query, replacedField, resultTimeZone, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, carriedArguments, complete, expectsCall, imageUrl, localDateTime, opensWithForm, pageTitle, permalink, placeName, query, replacedField, resultTimeZone, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
-/** Parameter of the URL of a page showing the view only, without its form nor its options: `form=0`. */
+/** Parameter of the URL of a page opened without its form nor its options (`form=0`), or with them (`form=1`): see [opensWithForm]. */
 export const FORM_PARAMETER = "form";
 
 /** Message sent to the parent page of an embedded view when its height changes. */
@@ -482,8 +482,9 @@ export function Viewer() {
   const name = viewName(location) ?? "departures";
   const view = VIEWS[name];
   const embedded = params.get("embed") === "1";
-  // the view only, without the form nor the options (form=0): until the view asks for its form again
-  const formHidden = params.get(FORM_PARAMETER) === "0";
+  // the view only, without the form nor the options, as the page was opened: until the view asks for its form, or a search
+  // is made with it. Not in the URL, the one of the result, unless the page would not open again the same (setFormHidden)
+  const [formHidden, setFormHiddenState] = useState(() => view !== undefined && !opensWithForm(view, params));
   const [title, setTitle] = useState(DEFAULT_TITLE);
   const [mcp, setMcp] = useState<McpServer | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -710,9 +711,11 @@ export function Viewer() {
   /** Shows the form of the page, or hides it ([hidden]): the view only. The same view, without calling its tool again. */
   const setFormHidden = useCallback(
     (hidden: boolean) => {
+      setFormHiddenState(hidden);
       const next = new URLSearchParams(state.current.params);
-      if (hidden) next.set(FORM_PARAMETER, "0");
-      else next.delete(FORM_PARAMETER);
+      next.delete(FORM_PARAMETER);
+      // hidden on a page opening with it (a trip, share=1): still hidden when the page is loaded again
+      if (hidden && opensWithForm(VIEWS[state.current.name], next)) next.set(FORM_PARAMETER, "0");
       window.history.replaceState(null, "", pageUrl(state.current.name, next));
       const written = new URLSearchParams(window.location.search);
       // the call of the view is the same: its URL changed only by the display of the page
@@ -738,6 +741,9 @@ export function Viewer() {
     const shown = formValues(view, params, chosen, timeZone);
     const next = submittedParams(view, params, values, shown, chosen);
     next.delete("pageCursor");
+    // a search made with the form (shown by an error on a page without it): it stays
+    setFormHiddenState(false);
+    if (next.get(FORM_PARAMETER) === "0") next.delete(FORM_PARAMETER);
     // the same arguments: the view refreshed (a board some minutes later)
     if (next.toString() === params.toString()) {
       if (mcp) void run(mcp, name, view, next);
@@ -765,6 +771,8 @@ export function Viewer() {
   };
 
   const navigate = (target: string) => {
+    // the navigation, shown by an error on a page without it: it stays
+    setFormHiddenState(false);
     followed.current = null;
     openedTrip.current = null;
     if (target !== name) searches.current.set(name, params);

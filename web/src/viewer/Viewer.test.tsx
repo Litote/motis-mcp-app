@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/client";
 
@@ -11,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   onShared: undefined as ((tool: string, args: Record<string, unknown>, initial: boolean) => void) | undefined,
   // the view asks its page to show the form again
   onShowForm: undefined as (() => void) | undefined,
+  // the user shows the form as soon as the view is shown
+  showsForm: false,
 }));
 
 vi.mock("../mcp", async (importOriginal) => ({
@@ -40,6 +43,9 @@ vi.mock("../McpAppView", () => ({
   }) => {
     mocks.onShared = onShared;
     mocks.onShowForm = onShowForm;
+    useLayoutEffect(() => {
+      if (mocks.showsForm && formHidden) onShowForm?.();
+    }, [formHidden, onShowForm]);
     return (
     <p>
       view of {toolName} {JSON.stringify(args)} {page ? "on its page" : "embedded"}{formHidden ? " without its form" : ""}
@@ -74,7 +80,14 @@ function open(url: string) {
   return render(<Viewer />);
 }
 
+/** The page of [url], whose form is shown by the button of its view. */
+function openWithForm(url: string) {
+  mocks.showsForm = true;
+  return open(url);
+}
+
 beforeEach(() => {
+  mocks.showsForm = false;
   mocks.loadConfig.mockResolvedValue({ title: "Errance" });
   mocks.connectMcp.mockResolvedValue({ client: {}, instructions: "", tools: TOOLS, resources: new Map() });
   globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve("Departures from Lyon") }) as typeof fetch;
@@ -91,7 +104,7 @@ describe("Viewer", () => {
 
   it("keeps the place and the time from a view to another, and the search of a view left", async () => {
     mocks.callTool.mockResolvedValue(result("journeys"));
-    open("/v/journey?from=Lille&to=Lyon&time=2026-12-24T10:00&lang=en");
+    openWithForm("/v/journey?from=Lille&to=Lyon&time=2026-12-24T10:00&lang=en");
     await screen.findByText(/view of plan_journey/);
 
     nav("Departures");
@@ -133,7 +146,7 @@ describe("Viewer", () => {
 
   it("shows a time given with its offset at the local time of the place of the result", async () => {
     mocks.callTool.mockResolvedValue({ ...result("board"), structuredContent: { stop: { tz: "Europe/Paris" } } });
-    open("/v/departures?stop=Toulouse&time=2026-12-24T09:00%2B09:00");
+    openWithForm("/v/departures?stop=Toulouse&time=2026-12-24T09:00%2B09:00");
     await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24T01:00"));
     // unchanged: the time of the URL
     fireEvent.submit(screen.getByText("Show").closest("form")!);
@@ -151,7 +164,7 @@ describe("Viewer", () => {
 
   it("calls the tool with the arguments of the URL and shows its view, with what to share it", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/v/departures?stop=Lyon&arriveBy=true");
+    openWithForm("/v/departures?stop=Lyon&arriveBy=true");
 
     expect(await screen.findByText(/view of departures/)).toBeDefined();
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon", arriveBy: true, language: "en" }, expect.any(AbortSignal));
@@ -225,7 +238,7 @@ describe("Viewer", () => {
       },
     };
     mocks.callTool.mockResolvedValueOnce(ambiguous).mockResolvedValue(result("journeys"));
-    open("/v/journey?from=Versailles&to=Paris");
+    openWithForm("/v/journey?from=Versailles&to=Paris");
 
     expect(await screen.findByText("Several places are named “Versailles”: which one?")).toBeDefined();
     expect(screen.getByText("You can also give it more precisely in the form, e.g. “Versailles, Île-de-France”.")).toBeDefined();
@@ -339,7 +352,7 @@ describe("Viewer", () => {
 
   it("shares the itinerary chosen in a journey, in its URL and its images, given to the view and not to the tool", async () => {
     mocks.callTool.mockResolvedValue(result("journeys"));
-    open("/v/journey?from=Paris&to=Avignon&lang=en");
+    openWithForm("/v/journey?from=Paris&to=Avignon&lang=en");
     await screen.findByText(/view of plan_journey/);
 
     act(() => mocks.onShared!("plan_journey", { from: "Paris", to: "Avignon" }, true));
@@ -355,14 +368,14 @@ describe("Viewer", () => {
     // the link opened: the view selects it, the tool is called without it
     cleanup();
     mocks.callTool.mockClear();
-    open("/v/journey?from=Paris&to=Avignon&itinerary=WALK");
+    openWithForm("/v/journey?from=Paris&to=Avignon&itinerary=WALK");
     expect(await screen.findByText(/view of plan_journey .*"itinerary":"WALK"/)).toBeDefined();
     expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "plan_journey", { from: "Paris", to: "Avignon" }, expect.any(AbortSignal));
   });
 
   it("leaves out the itinerary chosen in a journey when the user searches another one, not when the same one is refreshed", async () => {
     mocks.callTool.mockResolvedValue(result("journeys"));
-    open("/v/journey?from=Paris&to=Avignon&itinerary=WALK&lang=en");
+    openWithForm("/v/journey?from=Paris&to=Avignon&itinerary=WALK&lang=en");
     await screen.findByText(/view of plan_journey/);
 
     // the same search: refreshed, the itinerary kept
@@ -377,7 +390,7 @@ describe("Viewer", () => {
 
   it("keeps what the user typed in the form, not submitted, when the URL follows the view", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/v/departures?stop=Lyon&lang=en");
+    openWithForm("/v/departures?stop=Lyon&lang=en");
     await screen.findByText(/view of departures/);
     act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
 
@@ -390,7 +403,7 @@ describe("Viewer", () => {
 
   it("does not follow the view of a call no longer asked, while the next one is loading", async () => {
     mocks.callTool.mockResolvedValueOnce(result("3 departures"));
-    open("/v/departures?stop=Lyon&lang=en");
+    openWithForm("/v/departures?stop=Lyon&lang=en");
     await screen.findByText(/view of departures/);
     act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
 
@@ -410,7 +423,7 @@ describe("Viewer", () => {
 
   it("follows two changes of the view told before the page is drawn again", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/v/departures?stop=Lyon&lang=en");
+    openWithForm("/v/departures?stop=Lyon&lang=en");
     await screen.findByText(/view of departures/);
     act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
 
@@ -423,7 +436,7 @@ describe("Viewer", () => {
 
   it("does not follow the view while the board is refreshed with the same arguments", async () => {
     mocks.callTool.mockResolvedValueOnce(result("3 departures"));
-    open("/v/departures?stop=Lyon&lang=en");
+    openWithForm("/v/departures?stop=Lyon&lang=en");
     await screen.findByText(/view of departures/);
     act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
 
@@ -439,7 +452,7 @@ describe("Viewer", () => {
 
   it("follows the view on the dev server without calling the tool again", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/viewer.html?view=departures&stop=Lyon&lang=en");
+    openWithForm("/viewer.html?view=departures&stop=Lyon&lang=en");
     await screen.findByText(/view of departures/);
     act(() => mocks.onShared!("departures", { stop: "Lyon" }, true));
 
@@ -463,11 +476,12 @@ describe("Viewer", () => {
 
   it("hides its form and options, the view only, until the view asks for the form again, without calling the tool again", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/v/departures?stop=Lyon");
+    open("/v/departures?stop=Lyon&share=1");
     await screen.findByText(/view of departures/);
 
+    // still hidden when the page is loaded again
     fireEvent.click(screen.getByRole("button", { name: "Hide the form" }));
-    expect(window.location.search).toBe("?stop=Lyon&form=0");
+    expect(window.location.search).toBe("?stop=Lyon&share=1&form=0");
     expect(screen.getByText(/without its form/)).toBeDefined();
     expect(screen.getByRole("main").textContent).toContain("without its form");
     expect(screen.queryByLabelText("Stop or station")).toBeNull();
@@ -484,6 +498,46 @@ describe("Viewer", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Stop or station").value).toBe("Lyon");
     expect(screen.queryByText(/without its form/)).toBeNull();
     expect(mocks.callTool).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the result of a search of its URL without its form, which stays once shown, out of its URL", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures?stop=Lyon");
+    expect(await screen.findByText(/without its form/)).toBeDefined();
+    expect(screen.queryByRole("navigation")).toBeNull();
+
+    act(() => mocks.onShowForm!());
+    expect(window.location.search).toBe("?stop=Lyon");
+    fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Lille" } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await screen.findByText(/view of departures .*Lille/);
+    expect(window.location.search).toBe("?stop=Lille");
+    expect(screen.getByLabelText("Stop or station")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide the form" }));
+    expect(window.location.search).toBe("?stop=Lille");
+    expect(screen.queryByLabelText("Stop or station")).toBeNull();
+    expect(mocks.callTool).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps its form after a search made with it, on a page opened without search or shown by an error", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    open("/v/departures");
+    await waitFor(() => expect((screen.getByText("Show") as HTMLButtonElement).disabled).toBe(false));
+    const search = async (stop: string) => {
+      fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: stop } });
+      fireEvent.submit(screen.getByText("Show").closest("form")!);
+      await screen.findByText(/view of departures/);
+      expect(window.location.search).toBe(`?stop=${stop}`);
+      expect(screen.getByLabelText("Stop or station")).toBeDefined();
+    };
+    await search("Lyon");
+    cleanup();
+
+    mocks.callTool.mockResolvedValueOnce({ ...result("No stop found"), isError: true });
+    open("/v/departures?stop=Nowhere&form=0");
+    await screen.findByText("No stop found");
+    await search("Lille");
   });
 
   it("opens without its form when asked by its URL, the form shown with an error of the tool", async () => {
@@ -537,7 +591,7 @@ describe("Viewer", () => {
 
   it("replaces the alternatives of a field by its submitted value", async () => {
     mocks.callTool.mockResolvedValue(result("departures"));
-    open("/v/departures?stopId=s1");
+    openWithForm("/v/departures?stopId=s1");
     await screen.findByText(/view of departures/);
     // the stop id stands for the stop: its field can stay empty
     expect(screen.getByLabelText<HTMLInputElement>("Stop or station").required).toBe(false);
@@ -618,15 +672,15 @@ describe("Viewer", () => {
 
   it("shows a place of the URL given at its position by its name", async () => {
     mocks.callTool.mockResolvedValue(result("board"));
-    open("/v/departures?stop=Lyon%4045.75781%2C4.83201");
+    openWithForm("/v/departures?stop=Lyon%4045.75781%2C4.83201");
 
     await waitFor(() => expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "departures", { stop: "Lyon@45.75781,4.83201", language: "en" }, expect.any(AbortSignal)));
-    expect(screen.getByRole<HTMLInputElement>("combobox", { name: "Stop or station" }).value).toBe("Lyon");
+    expect((await screen.findByRole<HTMLInputElement>("combobox", { name: "Stop or station" })).value).toBe("Lyon");
   });
 
   it("leaves the destination of a board out of the search of another stop, not of another time", async () => {
     mocks.callTool.mockResolvedValue(result("departures"));
-    open("/v/departures?stop=Lille&via=Dunkerque");
+    openWithForm("/v/departures?stop=Lille&via=Dunkerque");
     await screen.findByText(/view of departures/);
 
     fireEvent.change(screen.getByLabelText("Date and time"), { target: { value: "2026-12-24T14:00" } });
@@ -688,7 +742,7 @@ describe("Viewer", () => {
   it("does not show the result of a call replaced by the opening of another view", async () => {
     let finish: (value: CallToolResult) => void = () => undefined;
     mocks.callTool.mockImplementationOnce(() => new Promise<CallToolResult>((resolve) => (finish = resolve)));
-    open("/v/departures?stop=Lyon");
+    open("/v/departures?stop=Lyon&form=1");
     await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(1));
     const signal = mocks.callTool.mock.calls[0][3] as AbortSignal;
 
@@ -703,7 +757,7 @@ describe("Viewer", () => {
 
   it("refreshes the view when the form is submitted unchanged", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/v/departures?stop=Lyon");
+    openWithForm("/v/departures?stop=Lyon");
     await screen.findByText(/view of departures/);
 
     fireEvent.submit(screen.getByText("Show").closest("form")!);
@@ -713,7 +767,7 @@ describe("Viewer", () => {
 
   it("shows the time of the URL in the form, and keeps it with its offset when unchanged", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/v/departures?stop=Lyon&time=2026-12-24T18:00:00%2B01:00");
+    openWithForm("/v/departures?stop=Lyon&time=2026-12-24T18:00:00%2B01:00");
     await screen.findByText(/view of departures/);
     expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24T18:00");
 
@@ -840,7 +894,7 @@ describe("Viewer", () => {
 
   it("links the page telling how to embed a view from its share panel", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
-    open("/v/departures?stop=Lyon&lang=en");
+    openWithForm("/v/departures?stop=Lyon&lang=en");
 
     expect(await screen.findByText(/view of departures/)).toBeDefined();
     expect(screen.getByRole("link", { name: "How to embed it?" }).getAttribute("href")).toBe("/v/embed?lang=en");
