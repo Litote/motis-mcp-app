@@ -2,6 +2,7 @@ package org.litote.motis.mcp.dto
 
 import kotlin.math.abs
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** Line name of a stop time, without the number of the train: "TGV INOUI 6633" is the line "TGV INOUI". */
@@ -16,12 +17,13 @@ fun stationLines(results: List<DeparturesResult>): List<StationLineDto> =
         .distinctBy { Triple(it.mode, it.lineName(), it.agency) }
         .map { StationLineDto(it.mode, it.lineName(), it.agency, it.routeColor, it.routeTextColor) }
 
-private val TRAIN_MODES: Set<String> = setOf("RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
+internal val TRAIN_MODES: Set<String> = setOf("RAIL", "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN")
 
 /**
  * The same train in two feeds of the station is kept once, also when a feed has no train number: the Trenitalia trains of
  * the French feed, numbered in the Italian one, are the numbered train of the same company and line at the same time. The
  * kept one takes the real time of the other when only the other has it: the Italian feed has no real time in France.
+ * Also when the feeds do not give the same minute (see [withoutTwins]).
  */
 fun DeparturesResult.distinctTrains(): DeparturesResult = copy(stopTimes = stopTimes.distinctTrains())
 
@@ -43,8 +45,83 @@ internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
                 else -> it
             }
         }
-    return kept.sortedBy { it.instant() }.firstOfConsecutiveStops()
+    return kept.withoutTwins().sortedBy { it.instant() }.firstOfConsecutiveStops()
 }
+
+/**
+ * These stop times without the trains another feed gives with the same number written otherwise ("087410" and "87410"), or a
+ * few minutes earlier or later: the Ouigo 65 of Paris Gare du Nord at 12:06 for the SNCB and at 12:15 for the SNCF. The best
+ * named one is kept, else the most complete, else the first to leave, with the real time of the others; the one with real
+ * time when their schedules differ.
+ */
+private fun List<StopTimeDto>.withoutTwins(): List<StopTimeDto> {
+    fun StopTimeDto.number() = trainDigits().takeIf { mode in TRAIN_MODES }
+    fun StopTimeDto.passage() = tripId to scheduledTime
+    val kept = groupBy { it.number() }.flatMap { (number, trains) -> if (number != null && trains.size > 1) trains.twinsOnce() else trains }
+    if (kept.size == size) return this
+    val order = withIndex().associate { (index, train) -> train.passage() to index }
+    return kept.sortedBy { order[it.passage()] }
+}
+
+/** These trains of one number, the same train in several feeds once. */
+private fun List<StopTimeDto>.twinsOnce(): List<StopTimeDto> {
+    val kept = mutableListOf<StopTimeDto>()
+    for (train in sortedWith(compareByDescending<StopTimeDto> { it.isNamed() }.then(MOST_COMPLETE.reversed()).thenBy { it.instant() })) {
+        val index = kept.indexOfFirst { it.isTwinOf(train) }
+        when {
+            index < 0 -> kept += train
+            kept[index].scheduledTime == train.scheduledTime -> kept[index] = kept[index].withRealTimeOf(listOf(train))
+            train.realTime && !kept[index].realTime -> kept[index] = train
+        }
+    }
+    return kept
+}
+
+/** Whether the line is a name or the number of the train, not an internal code: "NJ 236" rather than the "62N" of the German feed. */
+private fun StopTimeDto.isNamed(): Boolean = line.firstOrNull()?.isDigit() == false || line == trainDigits()
+
+/**
+ * Whether [other], of the same number, is this train in another feed: a few minutes apart, half of their stops in common.
+ * Two trains may have one number: the RE4 3165 and the S3 3165 of Berlin Hbf at the same minute. When a feed cancels it and
+ * another one runs it, both are kept, unless only one of them has real time.
+ */
+private fun StopTimeDto.isTwinOf(other: StopTimeDto): Boolean {
+    if ((mode == SUBURBAN) != (other.mode == SUBURBAN)) return false
+    if (realTime == other.realTime && cancelled != other.cancelled) return false
+    if (scheduledTime != other.scheduledTime) {
+        val feed = feedOfTrip(tripId)
+        if (feed == null || feed == feedOfTrip(other.tripId) || !isClose(scheduledTime, other.scheduledTime)) return false
+    }
+    val (few, many) = listOf(stops.orEmpty(), other.stops.orEmpty()).sortedBy { it.size }
+    val common = few.count { stop -> many.any { isClose(stop.schedule(), it.schedule()) && isSameStop(stop.name, it.name) } }
+    return common > 0 && common * 2 >= few.size
+}
+
+private const val SUBURBAN: String = "SUBURBAN"
+
+private fun StopCallDto.schedule(): String? = scheduledTime ?: time
+
+private fun isClose(a: String?, b: String?): Boolean = delay(a, b)?.let { it.absoluteValue <= TWIN_GAP } == true
+
+/** Whether two feeds name one stop: the proper words of a name are in the other, "Kalmar C" and "Kalmar Centralstation". */
+private fun isSameStop(a: String, b: String): Boolean {
+    val (words, others) = properWords(a) to properWords(b)
+    return words.isNotEmpty() && others.isNotEmpty() && (others.containsAll(words) || words.containsAll(others))
+}
+
+private fun properWords(name: String): Set<String> =
+    normalizeName(name).split(' ').filterTo(HashSet()) { it.length >= 4 && it !in STATION_WORDS && it !in COMMON_STATION_WORDS }
+
+/** Words of the names of many stations, with [STATION_WORDS]. */
+private val COMMON_STATION_WORDS: Set<String> = setOf("centralstation", "station", "hauptbahnhof", "bahnhof", "central", "centraal", "centrale", "ville")
+
+/** The feed of a trip: "nl-OpenOV" for "20261226_07:23_nl-OpenOV_399211393". */
+private fun feedOfTrip(tripId: String): String? = FEED_OF_TRIP.find(tripId)?.groupValues?.get(1)
+
+private val FEED_OF_TRIP: Regex = Regex("""^\d{8}_\d{1,2}:\d{2}_([^_]+)_""")
+
+/** Most time between the schedules of a train in two feeds: 9 minutes for the Ouigo 65 of Paris Gare du Nord. */
+private val TWIN_GAP: Duration = 10.minutes
 
 /**
  * Order of the twins of a train, the most complete last: the one with the most stops, then with its track; of equal twins,

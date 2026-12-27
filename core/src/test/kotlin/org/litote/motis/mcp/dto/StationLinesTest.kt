@@ -143,6 +143,87 @@ class StationLinesTest {
     }
 
     @Test
+    fun `compares the train numbers as every feed writes them`() {
+        assertEquals("87410", plainTrainNumber("087410"))
+        assertEquals("3710", plainTrainNumber("RE7 (03710)"))
+        assertEquals("407", plainTrainNumber("407 Chopin"))
+        assertEquals("59", plainTrainNumber("59 Galicja (Px51)"))
+        assertEquals("ZUMO83", plainTrainNumber("ZUMO83"))
+        assertEquals("0", plainTrainNumber("0"))
+    }
+
+    /** The train of [feed], with one next stop. */
+    private fun fed(feed: String, hhmm: String, line: String, number: String?, stop: String, stopAt: String) =
+        st("20261016_${hhmm}_${feed}_1", hhmm, "HIGHSPEED_RAIL", line, feed, number).copy(stops = listOf(StopCallDto(stop, at(stopAt), at(stopAt))))
+
+    private fun feedsOf(vararg trains: StopTimeDto) = page(*trains).distinctTrains().stopTimes.map { it.agency }
+
+    @Test
+    fun `keeps once a train whose number has zeros before it or a name after it`() {
+        val sncf = fed("fr-sncf", "08:04", "TER 87410", "87410", "Offenburg", "08:30")
+        assertEquals(listOf("fr-sncf"), feedsOf(sncf, fed("de-DELFI", "08:04", "RS4", "087410", "Offenburg", "08:30")))
+        val obb = fed("at-OBB", "08:33", "IC 407", "IC 407", "München Hauptbahnhof", "10:20")
+        assertEquals(listOf("at-OBB"), feedsOf(obb, fed("pl-PKP", "08:33", "IC 407 Chopin", "407 Chopin", "München Hbf", "10:20")))
+        // the two parts of a train have their own numbers
+        assertEquals(2, feedsOf(obb, fed("pl-PKP", "08:33", "IC 417 Carpatia", "417 Carpatia", "München Hbf", "10:20")).size)
+    }
+
+    @Test
+    fun `keeps the best named one of two twins, with the real time of the other`() {
+        val german = fed("de-DELFI", "02:55", "62N", "000236", "Stuttgart Hbf", "08:00").copy(time = at("03:05"), realTime = true)
+        val austrian = fed("at-OBB", "02:55", "NJ 236", "NJ 236", "Stuttgart Hauptbahnhof", "08:00")
+
+        val kept = page(german, austrian).distinctTrains().stopTimes.single()
+
+        assertEquals(listOf("NJ 236", at("03:05")), listOf(kept.line, kept.time))
+    }
+
+    @Test
+    fun `keeps two trains of one number`() {
+        // the RE4 and the S3 of Berlin Hbf, in two feeds
+        val regional = fed("de-DELFI", "23:06", "RE4 (3165)", "003165", "S Südkreuz Bhf (Berlin)", "23:15")
+        val urban = fed("de-VBB", "23:06", "S3", "3165", "S Ostkreuz Bhf (Berlin)", "23:18")
+
+        assertEquals(2, feedsOf(regional, urban).size, "other stops")
+        assertEquals(2, feedsOf(regional, urban.copy(mode = "SUBURBAN", stops = regional.stops)).size, "a S-Bahn")
+    }
+
+    @Test
+    fun `keeps once a train the feeds do not give at the same minute`() {
+        // the Ouigo 65 of Paris Gare du Nord
+        val sncb = fed("be-sncb", "12:06", "OTC", "65", "Bruxelles-Midi", "15:40")
+        val sncf = fed("fr-sncf", "12:15", "OUIGO", "65", "Bruxelles Midi", "15:44")
+
+        assertEquals(listOf("be-sncb"), feedsOf(sncb, sncf), "the first to leave")
+        assertEquals(listOf("fr-sncf"), feedsOf(sncb, sncf.copy(time = at("12:31"), realTime = true)), "the one with real time")
+        assertEquals(listOf("be-sncb", "fr-sncf"), feedsOf(sncb, fed("fr-sncf", "12:17", "OUIGO", "65", "Bruxelles Midi", "15:44")), "too late")
+        assertEquals(listOf("be-sncb", "fr-sncf"), feedsOf(sncb, fed("fr-sncf", "12:15", "OUIGO", "65", "Amiens", "13:20")), "elsewhere")
+        assertEquals(listOf("be-sncb", "be-sncb"), feedsOf(sncb, fed("be-sncb", "12:15", "OTC", "65", "Bruxelles-Midi", "15:44")), "one feed")
+        assertEquals(listOf("be-sncb", "fr-sncf"), feedsOf(sncb, fed("fr-sncf", "12:15", "OUIGO", "67", "Bruxelles Midi", "15:44")), "another number")
+    }
+
+    @Test
+    fun `keeps once a train whose number is the line of a feed`() {
+        val danish = fed("dk-rejseplanen", "09:57", "1040", "1040", "Kalmar C", "13:20")
+        val swedish = fed("se-Trafiklab", "09:57", "1040", null, "Kalmar Centralstation", "13:20")
+
+        assertEquals(1, feedsOf(danish, swedish).size)
+        // a line of two digits is not a train
+        assertEquals(2, feedsOf(danish.copy(trainNumber = "40"), swedish.copy(line = "40")).size)
+    }
+
+    @Test
+    fun `hides neither a train run by a feed nor its cancellation by another one`() {
+        val cancelled = fed("de-DELFI", "17:45", "RE7", "003728", "Senftenberg", "19:20").copy(realTime = true, cancelled = true)
+        val running = fed("de-VBB", "17:48", "RE7", "03728", "Senftenberg", "19:23").copy(realTime = true)
+
+        assertEquals(listOf("de-DELFI", "de-VBB"), feedsOf(cancelled, running))
+        assertEquals(listOf("de-DELFI", "de-VBB"), feedsOf(cancelled, running.copy(time = at("17:46"), scheduledTime = at("17:45"))))
+        assertEquals(listOf("de-DELFI"), feedsOf(cancelled, running.copy(realTime = false)), "without real time, the cancellation")
+        assertEquals(2, feedsOf(cancelled.copy(realTime = false), running.copy(realTime = false)).size, "both without real time")
+    }
+
+    @Test
     fun `keeps a train of two numbered feeds with the real time of either`() {
         val result =
             page(
