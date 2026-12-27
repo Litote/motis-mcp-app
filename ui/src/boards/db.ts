@@ -21,7 +21,10 @@ function product(st: StopTimeDto): string {
   // a bare category ("ICE"): named by the train number
   if (number && /^[A-Za-z]+$/.test(tr.category)) return `<strong>${esc(tr.category)} ${esc(number)}</strong>`;
   const numberSpan = number ? `<span class="nummer">${esc(number)}</span>` : "";
-  return `<strong>${esc(spaced(tr.category))}</strong>${numberSpan}`;
+  // "RE1 (4143)" of some feeds: the number below it only
+  const written = [tr.number, number].find((n) => n && tr.category.endsWith(`(${n})`));
+  const line = written ? tr.category.slice(0, -written.length - 2).trimEnd() : tr.category;
+  return `<strong>${esc(spaced(line))}</strong>${numberSpan}`;
 }
 
 function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheoretical, dayShift }: BoardRow): string {
@@ -76,6 +79,12 @@ const css = `
   ol.db-board .alert-mark, ol.db-board .alert-line { color: var(--ink); }
   ol.db-board .alert-mark.severe, ol.db-board .alert-line.severe { color: var(--red); }
   ol.db-board .gleis { font-size: 1.25em; font-weight: 800; text-align: right; white-space: nowrap; overflow: hidden; }
+  /* a phone: the destination on several lines rather than cut */
+  @media (max-width: 480px) {
+    ol.db-board .train { grid-template-columns: 3rem 4.25rem minmax(0, 1fr) 1.9rem; gap: 6px; }
+    ol.db-board .ziel { flex-wrap: wrap; gap: 0 0.35rem; }
+    ol.db-board .ziel > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  }
   :root[data-display-mode="fullscreen"] ol.db-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.db-board .train { grid-template-columns: 3.6rem 5.5rem minmax(0, 1fr) 2.75rem; padding: 8px 0; }
 `;

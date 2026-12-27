@@ -159,7 +159,13 @@ const css = `
     ol.sncf-board .train:not(.delayed):not(.deleted) .alterne > .etat, ol.sncf-board :is(.delayed, .deleted) .alterne > .ident { visibility: hidden; }
   }
   /* on a phone, no room beside the departures: the title would cover their destination and stops */
-  @media (max-width: 480px) { ol.sncf-board .filigrane { display: none; } }
+  @media (max-width: 480px) {
+    ol.sncf-board .filigrane { display: none; }
+    /* the destination on several lines, "scheduled" below it, rather than cut to a letter */
+    ol.sncf-board .main-line { height: auto; min-height: 1.6rem; gap: 0.4rem; }
+    ol.sncf-board .station-label { flex-wrap: wrap; gap: 0 0.35rem; }
+    ol.sncf-board .station-label > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  }
   :root[data-display-mode="fullscreen"] ol.sncf-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.sncf-board .train { padding: 8px 10px; }
   :root[data-display-mode="fullscreen"] ol.sncf-board .filigrane { font-size: 4.5rem; }

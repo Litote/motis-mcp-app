@@ -73,6 +73,16 @@ const css = `
   ol.sbb-board .bemerkung .theoretical { color: #d5def5; font-size: 0.7rem; }
   ol.sbb-board .alert-mark, ol.sbb-board .alert-line { color: var(--yellow); }
   ol.sbb-board .alert-mark.severe, ol.sbb-board .alert-line.severe { color: #ff8a8a; }
+  /* a phone: the destination on its own line, entire, its stops below it */
+  @media (max-width: 480px) {
+    ol.sbb-board .train { grid-template-columns: 2.5rem 2.9rem minmax(0, 1fr) 2.6rem 3.3rem; }
+    ol.sbb-board .gleis { font-size: 0.85rem; }
+    ol.sbb-board .linie { flex-wrap: wrap; gap: 0 0.3em; }
+    ol.sbb-board .nach { order: -1; flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
+    ol.sbb-board .alert-mark { order: -1; }
+    ol.sbb-board .via { flex: 1 0 100%; max-width: 100%; color: #d5def5; font-size: 0.75rem; }
+    ol.sbb-board .bemerkung { white-space: normal; }
+  }
   :root[data-display-mode="fullscreen"] ol.sbb-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.sbb-board .train { grid-template-columns: 3rem 3.4rem minmax(0, 1fr) 3.2rem 6rem; padding: 6px 10px; }
 `;

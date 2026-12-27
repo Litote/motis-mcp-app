@@ -55,6 +55,12 @@ const css = `
   ol.ns-board .trein { display: flex; flex-direction: column; min-width: 0; font-size: 0.78rem; font-weight: 700; }
   ol.ns-board .trein > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   ol.ns-board .vervoerder { color: #c3cde6; font-size: 0.68rem; font-weight: 400; }
+  /* a phone: the destination on several lines rather than cut */
+  @media (max-width: 480px) {
+    ol.ns-board .train { grid-template-columns: 3rem minmax(0, 1fr) 2.2rem 4rem; gap: 6px; }
+    ol.ns-board .bestemming { flex-wrap: wrap; gap: 0 0.35rem; }
+    ol.ns-board .bestemming > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  }
   :root[data-display-mode="fullscreen"] ol.ns-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.ns-board .train { grid-template-columns: 3.6rem minmax(0, 1fr) 3rem 6.5rem; padding: 9px 0; }
   :root[data-display-mode="fullscreen"] ol.ns-board .spoor { height: 2.5rem; font-size: 1.3rem; }

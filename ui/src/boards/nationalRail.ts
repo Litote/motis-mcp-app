@@ -52,6 +52,11 @@ const css = `
   ol.nr-board .expected .theoretical { color: var(--grey); font-size: 0.7rem; font-weight: 400; }
   ol.nr-board .alert-mark, ol.nr-board .alert-line { color: #b25e00; }
   ol.nr-board .alert-mark.severe, ol.nr-board .alert-line.severe { color: var(--red); }
+  /* a phone: the destination on several lines rather than cut */
+  @media (max-width: 480px) {
+    ol.nr-board .train { grid-template-columns: 3rem minmax(0, 1fr) 1.6rem minmax(3rem, max-content); gap: 6px; }
+    ol.nr-board .name > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  }
   :root[data-display-mode="fullscreen"] ol.nr-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.nr-board .train { grid-template-columns: 3.6rem minmax(0, 1fr) 2.5rem 5.75rem; padding: 9px 0; }
 `;
