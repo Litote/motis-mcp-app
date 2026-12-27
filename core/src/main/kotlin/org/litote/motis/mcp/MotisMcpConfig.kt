@@ -92,10 +92,12 @@ internal val MOTIS_CALL_TIMEOUT: Duration = 50.seconds
 internal val FEED_CALL_TIMEOUT: Duration = 25.seconds
 
 /**
- * Silence of the server of a real-time feed before its request fails: the SIRI Lite feed of the SNCF pauses beyond the
- * 10 s of OkHttp now and then (December 2026), usually read in 2 s. Below [FEED_CALL_TIMEOUT], which bounds the request.
+ * Silence of the server of a real-time feed before its request fails: the SIRI Lite feed of the SNCF, usually read in
+ * 2 s, stalls in the middle of its body now and then (0.6 % of the downloads in December 2026) and does not resume, even
+ * after 20 s. Short enough for the refresh of the feed to download it again (see
+ * [org.litote.motis.mcp.realtime.sncf.SNCF_FEED_RETRY_MINIMUM]).
  */
-internal val FEED_READ_TIMEOUT: Duration = 20.seconds
+internal val FEED_READ_TIMEOUT: Duration = 6.seconds
 
 internal const val MAX_REQUESTS_PER_HOST: Int = 16
 

@@ -173,7 +173,7 @@ internal fun FeedMessage.feedTime(): Instant = Instant.fromEpochSeconds(header.t
  * body, the next call a few seconds later answered, and a refresh failing alone would raise the alarm of the refresh (3
  * failures in 15 minutes) for nothing. All the downloads of a refresh end within [downloadBudget] of its start, the
  * trains then written within the time of the refresh ([SncfTrainStore.BUDGET]): a download failing too late, with less
- * than [retryMinimum] left after [retryDelay] (a server silent for the read timeout of the client), is not done again.
+ * than [retryMinimum] left after [retryDelay] (e.g. a server slow, then silent), is not done again.
  * Each failed download is logged with its progress (see [DownloadProgress]).
  *
  * A failure of the publication of the trains is logged ([SNCF_TRAINS_NOT_PUBLISHED], its own alarm), without failing
@@ -307,8 +307,8 @@ internal val SNCF_FEED_RETRY_DELAY: Duration = 3.seconds
 internal val SNCF_FEED_DOWNLOAD_BUDGET: Duration = FEED_CALL_TIMEOUT
 
 /**
- * Time left after the delay that a second download needs to be done: the tracks are usually read in 2 s, below 15 s
- * the server silent for the read timeout of the client (20 s) would fail it again. A first download failing within
- * 7 s of the start of the refresh (25 - 3 - 15).
+ * Time left after the delay that a second download needs to be done: the tracks are usually read in 2 s, 7 s at most. A
+ * first download failing within 12 s of the start of the refresh (25 - 3 - 10) is done again: also one stalled in the
+ * middle of its body, which fails after the read timeout of the client ([org.litote.motis.mcp.FEED_READ_TIMEOUT], 6 s).
  */
-internal val SNCF_FEED_RETRY_MINIMUM: Duration = 15.seconds
+internal val SNCF_FEED_RETRY_MINIMUM: Duration = 10.seconds

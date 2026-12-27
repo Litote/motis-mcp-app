@@ -21,10 +21,10 @@ class UpstreamLimitsTest {
     }
 
     @Test
-    fun `the server of a real-time feed may be silent longer than the default of OkHttp, within the time of its call`() {
+    fun `the server of a real-time feed is given up after a short silence, within the time of its call`() {
         val client = OkHttpClient.Builder().upstreamLimits(FEED_CALL_TIMEOUT, FEED_READ_TIMEOUT).build()
 
-        assertEquals(20_000, client.readTimeoutMillis)
+        assertEquals(6_000, client.readTimeoutMillis)
         assert(FEED_READ_TIMEOUT < FEED_CALL_TIMEOUT)
     }
 
