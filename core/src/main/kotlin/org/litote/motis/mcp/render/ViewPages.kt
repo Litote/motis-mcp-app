@@ -108,7 +108,12 @@ class ViewPages(
         val titleKey = if (parameters["arriveBy"] == "true") page.arrivalsTitleKey else page.titleKey
         val heading = listOfNotNull(messages.t(titleKey), subject).joinToString(" · ")
         // without the outcome of an installation of the bot (BotInstall.tsx): the page to share is the one of the form
-        val canonical = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = setOf("embed", "theme", "share", "form", "installed", "error"))
+        val excluded = setOf("embed", "theme", "share", "form", "installed", "error")
+        val permalink = "$origin$VIEWS_PATH/$view" + query(parameters, exclude = excluded)
+        // for the search engines: `lang=en` is the page without language, else a duplicate of it (they run the page in
+        // English). Not in the shared link (og:url), where a page without language is in the one of its reader
+        val canonical =
+            if (messages.language == Messages.page(null).language) "$origin$VIEWS_PATH/$view" + query(parameters, exclude = excluded + "lang") else permalink
         val image =
             page.imageArguments?.takeIf { drawsImages && page.hasImage(parameters) }?.let { kept ->
                 val arguments = Parameters.build {
@@ -141,7 +146,7 @@ class ViewPages(
             |    <meta property="og:site_name" content="${escape(site)}" />
             |    <meta property="og:title" content="${escape(heading)}" />
             |    <meta property="og:description" content="${escape(description)}" />
-            |    <meta property="og:url" content="${escape(canonical)}" />
+            |    <meta property="og:url" content="${escape(permalink)}" />
             |    <meta property="og:image" content="${escape(image.url)}" />
             |    <meta property="og:image:width" content="${image.width}" />
             |    <meta property="og:image:height" content="${image.height}" />

@@ -68,6 +68,21 @@ class ViewPagesTest {
     }
 
     @Test
+    fun `the canonical page in English is the one without language, its shared link keeps the language`() {
+        val canonical = { html: String -> Regex("""<link rel="canonical" href="([^"]*)" />""").find(html)?.groupValues?.get(1) }
+        val url = "https://errance.litote.org/v/journey?from=Lyon&amp;to=Grenoble"
+        val page = { lang: String? ->
+            val arguments = listOfNotNull("from" to "Lyon", "to" to "Grenoble", lang?.let { "lang" to it }, "embed" to "1")
+            pages.page("journey", parameters(*arguments.toTypedArray()), "https://errance.litote.org").text
+        }
+        assertEquals(url, canonical(page(null)))
+        assertEquals(url, canonical(page("en")))
+        assertEquals(url, canonical(page("en-GB")))
+        assertEquals("$url&amp;lang=en", meta(page("en"), "og:url"))
+        assertEquals("$url&amp;lang=fr", canonical(page("fr")))
+    }
+
+    @Test
     fun `the page telling how to embed the views is served in the language of its URL, with the preview of the site`() {
         val html = pages.page("embed", parameters("lang" to "fr"), "https://errance.litote.org").text
         assertTrue("<title>Intégration — Errance</title>" in html, html)
