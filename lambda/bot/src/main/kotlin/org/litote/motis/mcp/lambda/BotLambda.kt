@@ -14,7 +14,7 @@ import org.litote.motis.mastodon.MastodonBot
 import org.litote.motis.mastodon.MastodonBots
 import org.litote.motis.mastodon.enrolledBot
 import org.litote.motis.mcp.MotisMcpConfig
-import org.litote.motis.mcp.apps.loadAppView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.lambda.aws.DynamoDbBotStore
@@ -146,7 +146,7 @@ fun createBotLambda(): BotLambda {
             endpointUrl = aws.ssmEndpoint?.let(Url::parse)
         }
     val stores = aws.stores(config.baseUrl)
-    val view = loadAppView(config.tiles, config.publicUrl)
+    val view = AppViews(config)[null]
     val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, view, stores), Resvg.load(), config)
     val responder = BotResponder(images::attachment, config.publicUrl, settings.zone)
     val configs = SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)

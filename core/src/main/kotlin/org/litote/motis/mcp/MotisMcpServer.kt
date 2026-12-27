@@ -56,7 +56,8 @@ private fun instructions(serverInfo: Boolean): String =
  * Creates the MCP server: tools calling MOTIS, and the MCP App view as a `ui://` resource.
  *
  * @param config the MOTIS server ([MotisMcpConfig.baseUrl]), the tiles of the maps and the identity of the instance
- * @param view HTML of the view ([org.litote.motis.mcp.apps.loadAppView]), loaded once and shared by every server instance
+ * @param view HTML of the view for the [host] ([org.litote.motis.mcp.apps.AppViews]), loaded once and shared by every
+ *   server instance
  * @param stores the stations of the journeys between cities (see [CityJourneys]) and the problems reported, shared by
  *   every server instance (see [ServerStores])
  * @param viewDomain dedicated origin of the views (`_meta.ui.domain`), null: the default of the host

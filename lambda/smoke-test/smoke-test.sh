@@ -58,11 +58,12 @@ for state in tu tr al; do
   dynamodb GetItem "{\"TableName\":\"sncf-trains\",\"Key\":{\"k\":{\"S\":\"state#$state\"}}}" | jq -e '.Item.s.B and (.Item.expiresAt | not)'
 done
 
+# invoke <JSON-RPC body> [path of the endpoint]
 invoke() {
-  jq -n --arg body "$1" '{version: "2.0", rawPath: "/mcp", rawQueryString: "",
+  jq -n --arg body "$1" --arg path "${2:-/mcp}" '{version: "2.0", rawPath: $path, rawQueryString: "",
     headers: {host: "localhost", "content-type": "application/json",
       accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25"},
-    requestContext: {http: {method: "POST", path: "/mcp"}}, body: $body, isBase64Encoded: false}' |
+    requestContext: {http: {method: "POST", path: $path}}, body: $body, isBase64Encoded: false}' |
     curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations
 }
 
@@ -71,6 +72,9 @@ invoke '{"jsonrpc":"2.0","id":0,"method":"ping"}' | jq -e '.statusCode == 200 an
 invoke '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.tools | map(.name) | index("plan_journey"))'
 invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://motis/explorer.html"}}' |
+  jq -e '.statusCode == 200 and (.body | fromjson | .result.contents[0].text | contains("<html"))'
+# the view of Claude, not minified: another file of the native image
+invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://motis/app.html"}}' /mcp/claude |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.contents[0].text | contains("<html"))'
 # the templates of the former URIs of the view, and a JSON-RPC error (unknown resource): serialized in the native image
 invoke '{"jsonrpc":"2.0","id":3,"method":"resources/templates/list","params":{}}' |

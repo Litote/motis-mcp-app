@@ -16,6 +16,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.litote.motis.mcp.MapTiles
+import org.litote.motis.mcp.McpHost
+import org.litote.motis.mcp.MotisMcpConfig
 import java.security.MessageDigest
 
 /** MIME type of MCP Apps HTML views (ext-apps specification). */
@@ -45,6 +47,12 @@ enum class ToolVisibility(val value: String) { MODEL("model"), APP("app") }
  * of all the views of an app (2 MB for Claude), each view bundling the libraries again.
  */
 private const val APP_VIEW_FILE: String = "app.html"
+
+/**
+ * The same view, not minified: served to Claude only, whose directory review must read the code of the pages (no
+ * "scrambled" code). A file of the classpath only: its URI is the one of [APP_VIEW_FILE], with its own version.
+ */
+private const val READABLE_VIEW_FILE: String = "app-readable.html"
 
 /**
  * Files of the views before they were merged into [APP_VIEW_FILE]: the conversations of the hosts keep the URIs given by
@@ -136,17 +144,31 @@ internal fun injectShare(html: String, publicUrl: String?): String =
         html.replaceFirst("<head>", """<head><script type="application/json" id="motis-share">$config</script>""")
     }
 
-/** Reads the bundled HTML of the view from the classpath. */
-fun loadView(): String =
-    AppView::class.java.getResource("/ui/$APP_VIEW_FILE")?.readText()
-        ?: error("UI view $APP_VIEW_FILE not found in the classpath: run ./gradlew :core:buildUi")
+/** Reads the bundled HTML of the view from the classpath: minified, or [readable]. */
+fun loadView(readable: Boolean = false): String {
+    val file = if (readable) READABLE_VIEW_FILE else APP_VIEW_FILE
+    return AppView::class.java.getResource("/ui/$file")?.readText()
+        ?: error("UI view $file not found in the classpath: run ./gradlew :core:buildUi")
+}
 
 /**
  * HTML of the view, with the configuration of the [tiles] and the public origin of the web app ([publicUrl], for its
- * share button): prepared once, as a server is created for each request in stateless mode (about 1 MB of HTML).
+ * share button): prepared once, as a server is created for each request in stateless mode (1 to 2 MB of HTML).
  */
-fun loadAppView(tiles: MapTiles, publicUrl: String? = null, load: () -> String = ::loadView): AppView =
+fun loadAppView(tiles: MapTiles, publicUrl: String? = null, load: () -> String = { loadView() }): AppView =
     AppView(injectShare(injectTiles(load(), tiles), publicUrl))
+
+/**
+ * The view served to each host: minified, except for Claude ([READABLE_VIEW_FILE]). Each one is prepared at its first
+ * use, then shared by the servers created for the requests: an instance keeps in memory only those it serves.
+ */
+class AppViews(config: MotisMcpConfig, load: (readable: Boolean) -> String = ::loadView) {
+    private val minified: AppView by lazy { loadAppView(config.tiles, config.publicUrl) { load(false) } }
+    private val readable: AppView by lazy { loadAppView(config.tiles, config.publicUrl) { load(true) } }
+
+    /** The view of the endpoint of [host], null for the generic one. */
+    operator fun get(host: McpHost?): AppView = if (host == McpHost.CLAUDE) readable else minified
+}
 
 /**
  * Registers the view as a `ui://` resource at its versioned URI, with a CSP allowing the [tiles].

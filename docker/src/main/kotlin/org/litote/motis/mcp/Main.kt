@@ -22,7 +22,7 @@ import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
 import org.litote.motis.mastodon.enrollCommand
-import org.litote.motis.mcp.apps.loadAppView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
@@ -177,8 +177,8 @@ internal fun serve(
     )
     // the connection to the shared cache opened before the first tool call
     gateway.warmUp()
-    val view = loadAppView(config.tiles, config.publicUrl)
-    val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, view, stores, viewDomain, host = host) }
+    val views = AppViews(config)
+    val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, views[host], stores, viewDomain, host = host) }
 
     if (options.http) {
         val (_, port, host) = options
@@ -195,7 +195,7 @@ internal fun serve(
                 // sent by some clients on the SSE GET (Ktor SSE, as the MCP Kotlin SDK in a browser)
                 allowHeader(HttpHeaders.CacheControl)
             }
-            // the view (ui:// resource: ~1 MB of HTML, with the texts of every language) shrinks by 3 to 4 on the wire;
+            // the view (ui:// resource: 1 to 2 MB of HTML, with the texts of every language) shrinks by 3 to 4 on the wire;
             // text/event-stream is not compressed by default, the SSE responses stay streamed. The Lambda is behind
             // CloudFront, which compresses
             install(Compression) {
