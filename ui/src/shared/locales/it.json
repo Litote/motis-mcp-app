@@ -36,6 +36,8 @@
   "later": "Dopo",
   "back": "Indietro",
   "close": "Chiudi",
+  "map.zoomIn": "Ingrandisci",
+  "map.zoomOut": "Riduci",
   "transfers_one": "{count} cambio",
   "transfers_other": "{count} cambi",
   "track": "binario {track}",

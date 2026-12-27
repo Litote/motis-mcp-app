@@ -49,7 +49,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   const cancelled = st.cancelled ? `<span class="soppresso">${t("departures.cancelled")}</span>` : "";
   const stops = end.via.map((s) => s.name).join(" · ");
   return `
-    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
+    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}" tabindex="0">
       <span class="impresa">${esc(brand)}</span>
       <span class="categoria">${esc(category)}</span>
       <span class="treno">${esc(number)}</span>

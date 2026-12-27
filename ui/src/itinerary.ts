@@ -1,7 +1,7 @@
 // Journey planner: itineraries (plan_journey) as a list, the selected one on a map.
 import L from "leaflet";
 import { callTool, callToolResult, setShared, setStatus, startView, updateModelContext, type Args } from "./shared/app";
-import { askedDay, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
+import { askedDay, clickedByKeyboard, day, dayShiftMark, delayBadge, delayMinutes, distance, duration, esc, legColors, lineBadge, modeLabel, stopTimeHtml, time } from "./shared/format";
 import { language, route, t, transfers, type MessageKey } from "./shared/i18n";
 import { alertList, alertMark, alertsOf } from "./shared/alerts";
 import { check, chevronLeft, chevronRight, sliders } from "./shared/icons";
@@ -54,8 +54,8 @@ content.innerHTML = `
         <label><input type="radio" name="arriveBy" value="false" checked><span data-i18n="options.leaveAt">${t("options.leaveAt")}</span></label>
         <label><input type="radio" name="arriveBy" value="true"><span data-i18n="options.arriveBy">${t("options.arriveBy")}</span></label>
       </div>
-      <input type="datetime-local" name="time">
-      <span class="muted" data-i18n="options.time">${t("options.time")}</span>
+      <input type="datetime-local" name="time" aria-labelledby="options-time">
+      <span id="options-time" class="muted" data-i18n="options.time">${t("options.time")}</span>
     </div>
     <fieldset>
       <legend data-i18n="options.modes">${t("options.modes")}</legend>
@@ -203,7 +203,7 @@ function render(data: JourneyResult): void {
           const zones = endTimeZones(data, it);
           const alerts = alertsOf(data.alerts, [...new Set(it.legs.flatMap((l) => l.alerts ?? []))]);
           return `
-          <li class="clickable" data-index="${i}">
+          <li class="clickable" data-index="${i}" tabindex="0">
             <div class="trip-head"><strong>${route(timeOfDay(it.startTime, zones.from), timeOfDay(it.endTime, zones.to))}</strong>
               <span class="muted">${duration(it.durationSeconds)} · ${i >= data.itineraries.length ? t("itinerary.direct") : transfers(it.transfers)}</span></div>
             <div class="badges">${badges}${alertMark(alerts)}</div>
@@ -271,6 +271,8 @@ list.addEventListener("click", (e) => {
   const it = allItineraries(journey)[index];
   if (it && !otherPage) setShared("plan_journey", { ...planArgs, itinerary: itineraryKey(journey, index) });
 });
+
+clickedByKeyboard(list, "li[data-index]");
 
 /** Time of an intermediate stop: its arrival, else its departure. */
 const stopTime = (stop: PlaceDto) => stop.arrival ?? stop.departure;
@@ -454,7 +456,12 @@ function select(index: number, refit = true): void {
   if (!journey) return;
   selected = index;
   const it = allItineraries(journey)[index];
-  list.querySelectorAll("li").forEach((li) => li.classList.toggle("selected", li.dataset.index === String(index)));
+  list.querySelectorAll("li").forEach((li) => {
+    const chosen = li.dataset.index === String(index);
+    li.classList.toggle("selected", chosen);
+    if (chosen) li.setAttribute("aria-current", "true");
+    else li.removeAttribute("aria-current");
+  });
   layer.clearLayers();
   // the lines are drawn in the colors of the page, to stay readable over the roads in both themes
   const colors = getComputedStyle(document.body);
@@ -760,6 +767,8 @@ options.addEventListener("submit", async (e) => {
   const args = optionArgs();
   if (!args) {
     setStatus(t("options.noMode"), "error");
+    // above the options: out of the screen of a phone
+    document.getElementById("status")?.scrollIntoView?.({ block: "nearest" });
     return;
   }
   try {

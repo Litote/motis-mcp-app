@@ -121,6 +121,8 @@ export function setStatus(text: string, kind: "info" | "warning" | "error" | "lo
   if (!el) return;
   el.textContent = text;
   el.dataset.kind = kind;
+  // an error interrupts the screen reader, the rest waits
+  el.setAttribute("role", kind === "error" ? "alert" : "status");
   el.hidden = text === "";
 }
 

@@ -36,6 +36,8 @@
   "later": "Depois",
   "back": "Voltar",
   "close": "Fechar",
+  "map.zoomIn": "Aumentar o zoom",
+  "map.zoomOut": "Diminuir o zoom",
   "transfers_one": "{count} baldeação",
   "transfers_other": "{count} baldeações",
   "track": "plataforma {track}",

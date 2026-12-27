@@ -799,6 +799,23 @@ input[type="checkbox"] {
   font-family: var(--font-sans);
 }
 
+/* rows of the lists and boards reached by the keyboard, opened by Enter */
+[data-index]:focus-visible,
+[data-route]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* told by the screen readers only */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ─── Badges and times ─── */
 
 .badge {

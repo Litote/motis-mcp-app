@@ -31,7 +31,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   else if (markTheoretical && !st.realTime) observaciones = theoreticalMark();
   const stops = end.via.map((s) => s.name).join(", ");
   return `
-    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
+    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}" tabindex="0">
       <span class="hora">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <div class="destino">
         <div class="nombre" title="${esc(stops)}"><span>${esc(end.label)}</span>${alertMark}</div>
@@ -56,7 +56,7 @@ const header = (arriveBy: boolean) => {
 };
 
 const css = `
-  ol.adif-board { --green: #2f8f3a; --cream: #f7f5df; list-style: none; margin: 0; padding: 0; background: var(--cream); color: #111;
+  ol.adif-board { --green: #237a30; --cream: #f7f5df; list-style: none; margin: 0; padding: 0; background: var(--cream); color: #111;
     border-radius: var(--border-radius-sm); overflow: hidden; }
   ol.adif-board .titulo { padding: 6px 10px; background: #262626; color: #fff; font-size: 1.15rem; }
   ol.adif-board .titulo small { margin-left: 0.4rem; padding-left: 0.5rem; border-left: 1px solid #888; font-size: 0.75rem; letter-spacing: 0.05em; }
@@ -86,10 +86,10 @@ const css = `
   ol.adif-board .numero { font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; overflow: hidden; }
   ol.adif-board .via { font-size: 1.2em; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; }
   ol.adif-board .observaciones { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  ol.adif-board .retraso { color: #e2700c; }
+  ol.adif-board .retraso { color: #a84f00; }
   ol.adif-board .cancelado { color: #d6001c; }
-  ol.adif-board .theoretical { color: #777; font-size: 0.68rem; font-weight: 400; text-transform: none; }
-  ol.adif-board .alert-mark, ol.adif-board .alert-line { color: #e2700c; }
+  ol.adif-board .theoretical { color: #666; font-size: 0.68rem; font-weight: 400; text-transform: none; }
+  ol.adif-board .alert-mark, ol.adif-board .alert-line { color: #a84f00; }
   ol.adif-board .alert-mark.severe, ol.adif-board .alert-line.severe { color: #d6001c; }
   @media (max-width: 560px) {
     ol.adif-board .columnas, ol.adif-board .train { grid-template-columns: 3.4rem minmax(0, 1fr) 4rem 3rem 4.6rem; }

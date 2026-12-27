@@ -36,6 +36,8 @@
   "later": "Daha geç",
   "back": "Geri",
   "close": "Kapat",
+  "map.zoomIn": "Yakınlaştır",
+  "map.zoomOut": "Uzaklaştır",
   "transfers_one": "{count} aktarma",
   "transfers_other": "{count} aktarma",
   "track": "peron {track}",

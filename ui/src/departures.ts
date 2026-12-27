@@ -1,6 +1,6 @@
 // Departures board (departures) and trip timeline (trip_details).
 import { callTool, isFullscreen, setShared, startView, type Args } from "./shared/app";
-import { askedDay, askedMoment, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
+import { askedDay, askedMoment, clickedByKeyboard, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
@@ -387,18 +387,52 @@ let shownTabs: StationTab[] | null = null;
 function placeTabBar(): void {
   const bar = content.querySelector<HTMLElement>(":scope > .tabs");
   if (bar && shownTabs === tabs) {
-    bar.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(tabs[Number(b.dataset.tab)] === activeTab)));
+    selectTabButton(bar.querySelector(`button[data-tab="${tabs.indexOf(activeTab!)}"]`));
     return;
   }
   content.innerHTML = tabBar();
   shownTabs = tabs;
   content.querySelectorAll<HTMLButtonElement>("button[data-tab]").forEach((button) =>
     button.addEventListener("click", () => {
-      content.querySelectorAll("button[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b === button)));
+      selectTabButton(button);
       // the station chosen is one of the departures of the tab left, seldom of the lines of the other one
       void selectTab(tabs[Number(button.dataset.tab)], { via: undefined });
     }),
   );
+}
+
+/** The tab reached by Tab, the others being by the arrows (ARIA tabs): the active one, else the first one. */
+const reachedTab = () => Math.max(activeTab ? tabs.indexOf(activeTab) : 0, 0);
+
+/** Marks [selected] as the active tab; none for the departures of lines without a tab. */
+function selectTabButton(selected: HTMLButtonElement | null): void {
+  const buttons = [...content.querySelectorAll<HTMLButtonElement>("button[data-tab]")];
+  const reached = selected ?? buttons[0];
+  buttons.forEach((b) => {
+    b.setAttribute("aria-selected", String(b === selected));
+    b.tabIndex = b === reached ? 0 : -1;
+  });
+}
+
+/** The arrows, Home and End move from a tab to another, opened as by a click. */
+content.addEventListener("keydown", (e) => {
+  const tab = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-tab]");
+  if (!tab) return;
+  const all = [...content.querySelectorAll<HTMLButtonElement>("button[data-tab]")];
+  const forward = document.documentElement.dir === "rtl" ? -1 : 1;
+  const steps: Record<string, number> = { ArrowRight: all.indexOf(tab) + forward, ArrowLeft: all.indexOf(tab) - forward, Home: 0, End: all.length - 1 };
+  const next = steps[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  const button = all[(next + all.length) % all.length];
+  button.focus();
+  button.click();
+});
+
+/** Role and name of the panel below the tabs, empty without tabs; without name when no tab is active. */
+function tabPanelAttributes(): string {
+  if (!tabs.length) return "";
+  return 'role="tabpanel"' + (activeTab ? ` aria-labelledby="tab-${tabs.indexOf(activeTab)}"` : "");
 }
 
 function tabBar(): string {
@@ -406,7 +440,7 @@ function tabBar(): string {
   const buttons = tabs
     .map((tab, i) => {
       const content = tab.pictogram ? `<span class="sncf-line">${tab.pictogram}</span>` : esc(tab.label);
-      return `<button type="button" role="tab" data-tab="${i}" aria-selected="${tab === activeTab}" title="${esc(tab.label)}" aria-label="${esc(tab.label)}">${content}</button>`;
+      return `<button type="button" role="tab" id="tab-${i}" data-tab="${i}" aria-controls="tab-panel" tabindex="${i === reachedTab() ? 0 : -1}" aria-selected="${tab === activeTab}" title="${esc(tab.label)}" aria-label="${esc(tab.label)}">${content}</button>`;
     })
     .join("");
   return `<div class="tabs" role="tablist" aria-label="${t("departures.tabs")}">${buttons}</div>`;
@@ -669,7 +703,7 @@ function boardTable(
     .map(({ st, index }) => ({ st, index, ...rowAlerts(st, alerts) }))
     .map(
       ({ st, index, mark, line }) => `
-      <tr class="clickable ${pastClass(st)} ${openClass(st)}" data-index="${index}">
+      <tr class="clickable ${pastClass(st)} ${openClass(st)}" data-index="${index}" tabindex="0">
         <td class="${st.cancelled ? "cancelled" : ""}">${timeCell(st, markTheoretical, tz, dayShiftMark(st.scheduledTime ?? st.time, reference, tz))}</td>
         <td>${lineBadge(st.mode, st.line, st.routeColor, st.routeTextColor, st.train)}</td>
         <td>${esc((arriveBy ? st.stops?.[0]?.name : undefined) ?? st.headsign)}${mark}${st.cancelled ? ` <strong class="late">${t("departures.cancelled")}</strong>` : ""}<div class="muted">${esc(st.agency)}</div>${line}</td>
@@ -698,11 +732,13 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
   shownBoards = boards;
   // the control used (a destination chosen, a page asked) keeps the focus in the board drawn again
   const focused = document.activeElement?.closest?.<HTMLElement>(".tab-panel [data-action]")?.dataset.action;
+  // and the departure with the focus, when it is still on the board loaded again
+  const focusedRow = document.activeElement?.closest?.<HTMLElement>(".tab-panel [data-index]")?.dataset.trip;
   placeTabBar();
   content.querySelector(":scope > .tab-panel")?.remove();
   content.insertAdjacentHTML(
     "beforeend",
-    `<div class="tab-panel" ${tabs.length ? 'role="tabpanel"' : ""}>
+    `<div id="tab-panel" class="tab-panel" ${tabPanelAttributes()}>
     <div class="toolbar">
       <div class="button-group">
         <button type="button" data-action="previous" ${data.previousPageCursor ? "" : "disabled"}>${chevronLeft}<span>${t("earlier")}</span></button>
@@ -756,7 +792,12 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
     const value = (e.target as HTMLSelectElement).value;
     void reload({ via: value || undefined, pageCursor: undefined }, false, tabPanel());
   });
+  content.querySelectorAll<HTMLElement>(".tab-panel [data-board] [data-index]").forEach((row) => {
+    const shown = boards[Number(row.closest<HTMLElement>("[data-board]")!.dataset.board)];
+    row.dataset.trip = shown?.stopTimes[Number(row.dataset.index)]?.tripId ?? "";
+  });
   if (focused) content.querySelector<HTMLElement>(`.tab-panel [data-action="${focused}"]:not(:disabled)`)?.focus();
+  else if (focusedRow) [...content.querySelectorAll<HTMLElement>(".tab-panel [data-trip]")].find((row) => row.dataset.trip === focusedRow)?.focus({ preventScroll: true });
 }
 
 /** The station of [data] has a board of its country, and departures below it. */
@@ -897,6 +938,8 @@ content.addEventListener("click", (e) => {
   void openTrip(departure.tripId, departure.realTimeTripId);
 });
 
+clickedByKeyboard(content, "[data-board] [data-index]");
+
 /** Time of a stop of a trip (its departure, else its arrival), and its delay (advance when negative) in minutes. */
 function stopTiming(stop: PlaceDto): { actual?: string; scheduled?: string } {
   const departure = stop.departure ?? stop.scheduledDeparture;
@@ -913,7 +956,7 @@ function stopRow(stop: PlaceDto, color: string, isEnd: boolean, isBoardStop: boo
     <li class="${classes}" style="--line:${esc(color)}">
       <span class="dot ${isEnd ? "end" : ""}"></span>
       <span class="time">${stopTimeHtml(actual, scheduled, stop.tz)}</span>
-      <span class="name">${esc(stop.name)}${track}</span>
+      <span class="name">${esc(stop.name)}${track}${stop.cancelled ? ` <span class="visually-hidden">${t("departures.cancelled")}</span>` : ""}</span>
     </li>`;
 }
 
@@ -1008,14 +1051,16 @@ function boardStopOf(stops: PlaceDto[], from: BoardStop): PlaceDto | undefined {
 }
 
 /** Title and subtitle of a trip. */
-function tripHeading(data: TripResult): { title: string; subtitle: string } {
+function tripHeading(data: TripResult): { title: string; subtitle: string; cancelled: boolean } {
   const main = data.itinerary.legs.find((leg) => leg.tripId) ?? data.itinerary.legs[0];
-  if (!main) return { title: data.tripId, subtitle: "" };
+  if (!main) return { title: data.tripId, subtitle: "", cancelled: false };
   const agency = main.agency ? ` · ${main.agency}` : "";
   const { mission, direction } = legDirection(main);
   return {
     title: route([main.line, mission].filter(Boolean).join(" "), direction),
     subtitle: `${day(main.startTime, main.from.tz)} · ${duration(data.itinerary.durationSeconds)}${agency}`,
+    // all its stops: a train cancelled on a part of its trip has its other stops
+    cancelled: legStops(data).flatMap(({ stops }) => stops).every((stop) => stop.cancelled),
   };
 }
 
@@ -1047,6 +1092,9 @@ function tripTimeline(data: TripResult): string {
     .join("");
 }
 
+/** Tells that the train of a trip is cancelled, if [cancelled]: its stops struck out in red would not say it to everyone. */
+const cancelledBanner = (cancelled: boolean): string => (cancelled ? `<p class="trip-cancelled">${t("departures.cancelled")}</p>` : "");
+
 function renderTrip(data: TripResult): void {
   const heading = tripHeading(data);
   title.textContent = heading.title;
@@ -1054,6 +1102,7 @@ function renderTrip(data: TripResult): void {
   shownTabs = null;
   content.innerHTML = `
     <div class="toolbar"><button type="button" id="back" ${history.length ? "" : "hidden"}>${arrowLeft}<span>${t("departures.backToBoard")}</span></button></div>
+    ${cancelledBanner(heading.cancelled)}
     <div class="trip">${tripTimeline(data)}</div>`;
   placeTrains();
   document.getElementById("back")?.addEventListener("click", () => {
@@ -1067,12 +1116,12 @@ function renderTrip(data: TripResult): void {
 /** Fullscreen: panel of the trip opened from the boards (or loading), with a button to close it. */
 function tripPanel(): string {
   if (!panelTripId) return "";
-  const heading = panelTrip ? tripHeading(panelTrip) : { title: t("loading"), subtitle: "" };
+  const heading = panelTrip ? tripHeading(panelTrip) : { title: t("loading"), subtitle: "", cancelled: false };
   const close = `<button type="button" class="ghost icon" data-action="close-trip" title="${t("close")}" aria-label="${t("close")}">✕</button>`;
   return `
     <aside class="trip-panel" aria-label="${esc(heading.title)}" aria-busy="${!panelTrip}">
       <div class="trip-panel-head"><strong>${esc(heading.title)}</strong>${close}</div>
-      ${panelTrip ? `<div class="muted">${esc(heading.subtitle)}</div>${tripTimeline(panelTrip)}` : ""}
+      ${panelTrip ? `<div class="muted">${esc(heading.subtitle)}</div>${cancelledBanner(heading.cancelled)}${tripTimeline(panelTrip)}` : ""}
     </aside>`;
 }
 
@@ -1117,6 +1166,9 @@ style.textContent = `
     background: var(--line); color: #fff; z-index: 1; box-shadow: 0 0 0 2px var(--color-background-primary); }
   .trip-panel ol.timeline .vehicle { box-shadow: 0 0 0 2px var(--color-background-secondary); }
   ol.timeline .vehicle svg { width: 15px; height: 15px; }
+
+  .trip-cancelled { margin: 0; width: fit-content; padding: 3px 10px; border-radius: var(--border-radius-sm); background: #b93535; color: #fff; font-weight: 700; }
+  .trip-cancelled::first-letter { text-transform: uppercase; }
 
   table.board tr.open td { background: var(--accent-soft); }
 

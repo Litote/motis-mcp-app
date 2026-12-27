@@ -7,7 +7,7 @@ import { namedFlavor } from "@protomaps/basemaps";
 import { type Feature, labelRules, leafletLayer, LineSymbolizer, linear, type PaintRule, paintRules } from "protomaps-leaflet";
 import { currentTheme } from "./app";
 import { tileInsideFrance } from "./france";
-import { hostLocale } from "./i18n";
+import { hostLocale, t, type MessageKey } from "./i18n";
 
 // protomaps-leaflet extends the global L when its layer is created
 (globalThis as { L?: typeof L }).L ??= L;
@@ -240,6 +240,16 @@ export function vectorLayer(source: TileSource, theme: "light" | "dark"): L.Grid
   }) as unknown as L.GridLayer;
 }
 
+/** The zoom buttons, named in the language of the view (translated again with it). */
+function zoomControl(map: L.Map): void {
+  const bar = L.control.zoom({ zoomInTitle: t("map.zoomIn"), zoomOutTitle: t("map.zoomOut") }).addTo(map).getContainer();
+  const keys: Record<string, MessageKey> = { "leaflet-control-zoom-in": "map.zoomIn", "leaflet-control-zoom-out": "map.zoomOut" };
+  for (const [name, key] of Object.entries(keys)) {
+    const button = bar?.querySelector<HTMLElement>(`.${name}`);
+    if (button) button.dataset.i18nTitle = key;
+  }
+}
+
 /** Moves the fullscreen button of the header onto the map, at the top right, where the eyes are. */
 function fullscreenControl(map: L.Map): void {
   const button = document.getElementById("fullscreen");
@@ -261,8 +271,9 @@ function fullscreenControl(map: L.Map): void {
 export function createMap(element: HTMLElement): ThemedMap {
   // zoom range of the map itself: else Leaflet takes it from the layers, and the rail overlay (from zoom 6, or below
   // zoom 12 over the vector maps) would clamp the map with an animated zoom, during which fitBounds is ignored
-  const map = L.map(element, { zoomControl: true, preferCanvas: true, minZoom: 0, maxZoom: MAX_ZOOM }).setView([46.5, 2.5], 5);
+  const map = L.map(element, { zoomControl: false, preferCanvas: true, minZoom: 0, maxZoom: MAX_ZOOM }).setView([46.5, 2.5], 5);
   map.attributionControl.setPrefix(false);
+  zoomControl(map);
   fullscreenControl(map);
   const { tiles, vectorTiles, railOverlays } = mapConfig();
   let vector: { layer: L.GridLayer; theme: "light" | "dark" } | null = null;

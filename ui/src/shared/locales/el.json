@@ -36,6 +36,8 @@
   "later": "Αργότερα",
   "back": "Πίσω",
   "close": "Κλείσιμο",
+  "map.zoomIn": "Μεγέθυνση",
+  "map.zoomOut": "Σμίκρυνση",
   "transfers_one": "{count} μετεπιβίβαση",
   "transfers_other": "{count} μετεπιβιβάσεις",
   "track": "γραμμή {track}",

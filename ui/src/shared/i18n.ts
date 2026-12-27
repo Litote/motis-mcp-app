@@ -144,6 +144,8 @@ export function translateDocument(): void {
   });
   document.querySelectorAll<HTMLElement>("[data-i18n-title]").forEach((el) => {
     el.title = t(el.dataset.i18nTitle as MessageKey);
+    // an icon named by the same text (the zoom of the maps)
+    if (el.hasAttribute("aria-label")) el.setAttribute("aria-label", el.title);
   });
   document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-i18n-placeholder]").forEach((el) => {
     el.placeholder = t(el.dataset.i18nPlaceholder as MessageKey);

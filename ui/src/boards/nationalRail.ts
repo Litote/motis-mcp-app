@@ -15,7 +15,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   else if (st.realTime) expected = `<span class="on-time">${t("departures.onTime")}</span>`;
   else if (markTheoretical) expected = theoreticalMark();
   return `
-    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
+    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}" tabindex="0">
       <span class="time">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <div class="destination">
         <div class="name"><span>${esc(end.label)}</span>${alertMark}</div>

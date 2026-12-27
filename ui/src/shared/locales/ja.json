@@ -36,6 +36,8 @@
   "later": "次へ",
   "back": "戻る",
   "close": "閉じる",
+  "map.zoomIn": "拡大",
+  "map.zoomOut": "縮小",
   "transfers_other": "乗換 {count} 回",
   "track": "{track} 番線",
   "dataSource": "データ：{source}",

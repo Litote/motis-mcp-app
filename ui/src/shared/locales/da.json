@@ -36,6 +36,8 @@
   "later": "Senere",
   "back": "Tilbage",
   "close": "Luk",
+  "map.zoomIn": "Zoom ind",
+  "map.zoomOut": "Zoom ud",
   "transfers_one": "{count} skift",
   "transfers_other": "{count} skift",
   "track": "spor {track}",

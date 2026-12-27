@@ -36,6 +36,8 @@
   "later": "Senere",
   "back": "Tilbake",
   "close": "Lukk",
+  "map.zoomIn": "Zoom inn",
+  "map.zoomOut": "Zoom ut",
   "transfers_one": "{count} bytte",
   "transfers_other": "{count} bytter",
   "track": "spor {track}",

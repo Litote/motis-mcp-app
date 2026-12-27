@@ -36,6 +36,8 @@
   "later": "Later",
   "back": "Terug",
   "close": "Sluiten",
+  "map.zoomIn": "Inzoomen",
+  "map.zoomOut": "Uitzoomen",
   "transfers_one": "{count} overstap",
   "transfers_other": "{count} overstappen",
   "track": "spoor {track}",

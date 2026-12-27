@@ -36,6 +36,8 @@
   "later": "Später",
   "back": "Zurück",
   "close": "Schließen",
+  "map.zoomIn": "Vergrößern",
+  "map.zoomOut": "Verkleinern",
   "transfers_one": "{count} Umstieg",
   "transfers_other": "{count} Umstiege",
   "track": "Gleis {track}",

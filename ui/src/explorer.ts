@@ -1,7 +1,7 @@
 // Map explorer: stops and routes of an area (explore_area), a route (route_details), an isochrone (reachability).
 import L from "leaflet";
 import { callTool, setShared, showRefresh, startView, type Args } from "./shared/app";
-import { esc, lineBadge, modeColor, modeLabel, time } from "./shared/format";
+import { clickedByKeyboard, esc, lineBadge, modeColor, modeLabel, time } from "./shared/format";
 import { t, transfers } from "./shared/i18n";
 import { arrowLeft } from "./shared/icons";
 import { bounds, createMap, decode, fit } from "./shared/map";
@@ -106,7 +106,7 @@ function renderArea(data: AreaResult): void {
       ? ""
       : data.routes
           // the name in the title too: a long one is cut on a narrow screen
-          .map((r) => `<span data-route="${r.routeIdx}" title="${esc(modeLabel(r.mode) + " · " + r.names.join(" / "))}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train)}</span>`)
+          .map((r) => `<span data-route="${r.routeIdx}" role="button" tabindex="0" title="${esc(modeLabel(r.mode) + " · " + r.names.join(" / "))}">${lineBadge(r.mode, r.names.join(" / "), r.color, r.textColor, r.train)}</span>`)
           .join("");
 
   if (data.kind === "routeDetails") renderRouteStops(data);
@@ -184,6 +184,8 @@ chips.addEventListener("click", (e) => {
   const el = (e.target as HTMLElement).closest<HTMLElement>("[data-route]");
   if (el) void openRoute(Number(el.dataset.route));
 });
+
+clickedByKeyboard(chips, "[data-route]");
 
 async function openRoute(routeIdx: number): Promise<void> {
   try {

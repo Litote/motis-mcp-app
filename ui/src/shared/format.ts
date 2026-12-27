@@ -10,6 +10,19 @@ export function esc(value: string | number | null | undefined): string {
   );
 }
 
+/**
+ * Clicks the element of [selector] with the focus when Enter or Space is pressed: the rows of the lists and boards are
+ * opened by the keyboard as by the mouse.
+ */
+export function clickedByKeyboard(root: HTMLElement, selector: string): void {
+  root.addEventListener("keydown", (e) => {
+    const target = e.target as HTMLElement;
+    if ((e.key !== "Enter" && e.key !== " ") || !target.matches(selector)) return;
+    e.preventDefault();
+    target.click();
+  });
+}
+
 /** `HH:mm` of an ISO date, in the time zone of the place when known. */
 export function time(iso: string | null | undefined, tz?: string | null, hour24 = false): string {
   if (!iso) return "--:--";

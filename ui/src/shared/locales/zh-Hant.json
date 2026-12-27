@@ -36,6 +36,8 @@
   "later": "較晚",
   "back": "返回",
   "close": "關閉",
+  "map.zoomIn": "放大",
+  "map.zoomOut": "縮小",
   "transfers_other": "轉乘 {count} 次",
   "track": "{track} 月台",
   "dataSource": "資料：{source}",
