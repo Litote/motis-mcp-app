@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Nenhum lugar encontrado para “{place}”.",
   "viewer.error.noStop": "Nenhuma parada com partidas neste local.",
   "viewer.error.outsideTimetable": "Os horários só são conhecidos de {from} a {to}.",
-  "viewer.error.time": "A data e a hora não são válidas.",
+  "viewer.error.time": "A data ou a hora não é válida.",
   "viewer.error.unreachable": "Servidor inacessível: verifique a conexão de rede",
   "viewer.unknown": "Visualização desconhecida: {view}",
   "viewer.share": "Compartilhar",

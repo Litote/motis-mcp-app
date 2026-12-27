@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "“{place}” için yer bulunamadı.",
   "viewer.error.noStop": "Bu yerde kalkışı olan durak yok.",
   "viewer.error.outsideTimetable": "Tarifeler yalnızca {from} ile {to} arasında biliniyor.",
-  "viewer.error.time": "Tarih ve saat geçerli değil.",
+  "viewer.error.time": "Tarih veya saat geçerli değil.",
   "viewer.error.unreachable": "Sunucuya ulaşılamıyor: ağ bağlantısını kontrol edin",
   "viewer.unknown": "Bilinmeyen görünüm: {view}",
   "viewer.share": "Paylaş",

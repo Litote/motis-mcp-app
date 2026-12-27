@@ -887,6 +887,34 @@ input[type="checkbox"] {
   vertical-align: 1px;
 }
 
+/* from right to left (Arabic), the sign of a delay stays before its number */
+.delay,
+.vertraging,
+.bemerkung > span,
+.retard,
+.ritardo {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* offset of a time in another time zone than the start of the journey */
+.zone {
+  margin-inline-start: 3px;
+  color: var(--color-text-secondary);
+  font-size: 0.75em;
+  font-weight: 400;
+}
+
+/* what is shown is not of the day asked */
+.other-day {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--border-radius-md);
+  background: color-mix(in srgb, var(--color-text-warning) 10%, transparent);
+  color: var(--color-text-warning);
+  font-size: var(--font-text-sm-size);
+}
+
 /* track of a departure, like the signs of the platforms */
 .track {
   display: inline-flex;

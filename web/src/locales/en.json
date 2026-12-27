@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "No place found for “{place}”.",
   "viewer.error.noStop": "No stop with departures at this place.",
   "viewer.error.outsideTimetable": "The timetables are only known from {from} to {to}.",
-  "viewer.error.time": "The date and time are not valid.",
+  "viewer.error.time": "The date or time is not valid.",
   "viewer.error.unreachable": "Server unreachable: check the network connection",
   "viewer.unknown": "Unknown view: {view}",
   "viewer.share": "Share",

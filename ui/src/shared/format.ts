@@ -99,6 +99,53 @@ export function day(iso: string | null | undefined, tz?: string | null): string 
   }
 }
 
+/** Age of the first result, after or before the time asked, from which it is not of the search: a day, in ms. */
+const OTHER_DAY_MS = 86_400_000;
+
+/**
+ * Notice of a search for the [asked] time whose [first] result is at least a day away: the server answers with the closest
+ * ones, without telling that it has none for that day (a past date, a feed not loaded yet). Empty otherwise.
+ */
+export function otherDayNotice(asked: unknown, first: string | null | undefined, tz?: string | null): string {
+  if (typeof asked !== "string" || !first || askedMoment(asked, tz) === undefined) return "";
+  // both as local times of the place: a time without offset is one
+  const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/.test(asked);
+  const from = hasOffset ? Date.parse(asked) : Date.parse(`${asked}Z`);
+  const to = hasOffset ? Date.parse(first) : Date.parse(first) + zoneOffset(first, tz) * 60_000;
+  if (Math.abs(to - from) < OTHER_DAY_MS) return "";
+  const date = askedMoment(asked, tz)!.split(" · ")[0];
+  return `<p class="other-day" role="status">${esc(t("notThatDay", { day: date }))}</p>`;
+}
+
+/** Offset from UTC of [iso] in the time zone [tz] (of the browser when unknown), in minutes. */
+export function zoneOffset(iso: string, tz?: string | null): number {
+  const date = new Date(iso);
+  try {
+    if (tz) return Math.round((Date.parse(`${date.toLocaleString("sv-SE", { timeZone: tz }).replace(" ", "T")}Z`) - date.getTime()) / 60_000);
+  } catch {
+    // a time zone the browser does not know
+  }
+  return -date.getTimezoneOffset();
+}
+
+/**
+ * Offset of [iso] at a place of the time zone [tz] when it is not the one of the [start] of the journey: "UTC+0" after
+ * "15:45", an arrival at an earlier time than its departure 40 min before. Empty in the same time.
+ */
+export function zoneMark(iso: string, tz: string | null | undefined, start: { iso: string; tz?: string | null }): string {
+  if (!tz || !start.tz || zoneOffset(iso, tz) === zoneOffset(iso, start.tz)) return "";
+  const offset = zoneOffset(iso, tz);
+  const hours = Math.floor(Math.abs(offset) / 60);
+  const minutes = Math.abs(offset) % 60;
+  const text = minutes ? `${hours}:${String(minutes).padStart(2, "0")}` : String(hours);
+  return `<span class="zone" title="${esc(tz)}">UTC${offset < 0 ? "−" : "+"}${text}</span>`;
+}
+
+/** Seconds from [start] to [end] as their times are shown, in whole minutes: "12:00 → 12:05" is 5 min, not 5 min 40 s rounded. */
+export function shownSeconds(start: string, end: string): number {
+  return (Math.floor(Date.parse(end) / 60_000) - Math.floor(Date.parse(start) / 60_000)) * 60;
+}
+
 /** Delay in whole minutes (positive = late), or 0. */
 export function delayMinutes(actual?: string | null, scheduled?: string | null): number {
   if (!actual || !scheduled) return 0;

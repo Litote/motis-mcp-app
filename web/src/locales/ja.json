@@ -137,7 +137,7 @@
   "viewer.error.placeNotFound": "「{place}」に一致する場所が見つかりません。",
   "viewer.error.noStop": "この場所には発車のある停留所がありません。",
   "viewer.error.outsideTimetable": "時刻表は{from}から{to}までしかわかりません。",
-  "viewer.error.time": "日時が正しくありません。",
+  "viewer.error.time": "日付または時刻が正しくありません。",
   "viewer.error.unreachable": "サーバーに接続できません：ネットワーク接続を確認してください",
   "viewer.unknown": "不明なビュー: {view}",
   "viewer.share": "共有",

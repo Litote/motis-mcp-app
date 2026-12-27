@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Geen plaats gevonden voor ‘{place}’.",
   "viewer.error.noStop": "Geen halte met vertrekken op deze plek.",
   "viewer.error.outsideTimetable": "De dienstregeling is alleen bekend van {from} tot {to}.",
-  "viewer.error.time": "De datum en tijd zijn ongeldig.",
+  "viewer.error.time": "De datum of tijd is ongeldig.",
   "viewer.error.unreachable": "Server onbereikbaar: controleer de netwerkverbinding",
   "viewer.unknown": "Onbekende weergave: {view}",
   "viewer.share": "Delen",

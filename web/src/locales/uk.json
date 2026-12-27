@@ -140,7 +140,7 @@
   "viewer.error.placeNotFound": "Місце «{place}» не знайдено.",
   "viewer.error.noStop": "Тут немає зупинки з відправленнями.",
   "viewer.error.outsideTimetable": "Розклад відомий лише з {from} до {to}.",
-  "viewer.error.time": "Дата й час указані неправильно.",
+  "viewer.error.time": "Дата або час указані неправильно.",
   "viewer.error.unreachable": "Сервер недоступний: перевірте підключення до мережі",
   "viewer.unknown": "Невідоме подання: {view}",
   "viewer.share": "Поділитися",

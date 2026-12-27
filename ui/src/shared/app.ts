@@ -7,7 +7,7 @@ import {
   type McpUiDisplayMode,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { language, type MessageKey, setLocale, t, translateDocument } from "./i18n";
+import { hostLocale, language, type MessageKey, setLocale, t, translateDocument } from "./i18n";
 import { enableErrorReports, trackErrors } from "./errors";
 import { enableReport, hostName, installReport } from "./report";
 import { shareLink, shareOrigin } from "./share";
@@ -128,7 +128,7 @@ export function setStatus(text: string, kind: "info" | "warning" | "error" | "lo
 
 /** Status of a failed tool result: the reason given by the server, else its text. */
 function failureText(result: ToolResultLike): string {
-  return failureReason(result._meta) ?? t("requestFailed", { error: textOf(result) || t("error") });
+  return failureReason(result._meta) ?? knownError(textOf(result)) ?? t("requestFailed", { error: textOf(result) || t("error") });
 }
 
 function textOf(result: ToolResultLike): string {
@@ -569,7 +569,7 @@ export async function callToolResult<T>(app: App, name: string, args: Args, opti
   }
   if (result.isError || !result.structuredContent) {
     const detail = result.isError ? textOf(result) || t("toolFailed", { name }) : t("noData", { name });
-    const reason = result.isError ? failureReason(result._meta) : undefined;
+    const reason = result.isError ? (failureReason(result._meta) ?? knownError(detail)) : undefined;
     throw failed(reason ?? t("requestFailed", { error: detail }), t("notRefreshed", { error: reason ?? detail }), detail, options);
   }
   setStatus("");
@@ -599,6 +599,22 @@ function failureReason(meta: Record<string, unknown> | undefined): string | unde
   const rateLimited = meta?.rateLimited as { retryAfterSeconds?: number } | undefined;
   if (rateLimited?.retryAfterSeconds) return t("rateLimited", { seconds: rateLimited.retryAfterSeconds });
   return undefined;
+}
+
+/** The errors a user can meet, written in English by the server for the model, in the language of the view. */
+function knownError(text: string): string | undefined {
+  const place = /No place found for "([^"]*)"/.exec(text);
+  if (place) return t("error.placeNotFound", { place: place[1] });
+  const window = /outside of loaded timetable window \[(\d{4}-\d\d-\d\d) \d\d:\d\d, (\d{4}-\d\d-\d\d) \d\d:\d\d/.exec(text);
+  if (window) {
+    const date = (day: string, before = 0) =>
+      new Date(Date.parse(`${day}T00:00:00Z`) - before).toLocaleDateString(hostLocale(), { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+    // the end of the window is excluded
+    return t("error.outsideTimetable", { from: date(window[1]), to: date(window[2], 60_000) });
+  }
+  if (/unknown feed id/i.test(text)) return t("error.noStop");
+  // not a period too long ("'until' must be at most 24 h after 'time'"), whose dates are valid
+  return /Invalid argument: '(time|until)' must be an ISO-8601/.test(text) ? t("error.time") : undefined;
 }
 
 /** The browser knows it has no network (false when it does not know). */

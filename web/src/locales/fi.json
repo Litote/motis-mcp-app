@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Paikkaa ”{place}” ei löytynyt.",
   "viewer.error.noStop": "Tässä paikassa ei ole pysäkkiä, jolta on lähtöjä.",
   "viewer.error.outsideTimetable": "Aikataulut tunnetaan vain välillä {from} – {to}.",
-  "viewer.error.time": "Päivämäärä ja kellonaika eivät kelpaa.",
+  "viewer.error.time": "Päivämäärä tai kellonaika ei kelpaa.",
   "viewer.error.unreachable": "Palvelinta ei tavoiteta: tarkista verkkoyhteys",
   "viewer.unknown": "Tuntematon näkymä: {view}",
   "viewer.share": "Jaa",

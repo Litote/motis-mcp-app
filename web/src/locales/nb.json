@@ -138,7 +138,7 @@
   "viewer.error.placeNotFound": "Fant ikke noe sted for «{place}».",
   "viewer.error.noStop": "Ingen holdeplass med avganger her.",
   "viewer.error.outsideTimetable": "Rutetidene er bare kjent fra {from} til {to}.",
-  "viewer.error.time": "Datoen og klokkeslettet er ikke gyldige.",
+  "viewer.error.time": "Datoen eller klokkeslettet er ikke gyldig.",
   "viewer.error.unreachable": "Serveren kan ikke nås: sjekk nettverkstilkoblingen",
   "viewer.unknown": "Ukjent visning: {view}",
   "viewer.share": "Del",

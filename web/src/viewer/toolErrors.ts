@@ -17,7 +17,8 @@ export function toolErrorMessage(text: string): string {
   const window = /outside of loaded timetable window \[(\d{4}-\d\d-\d\d \d\d:\d\d), (\d{4}-\d\d-\d\d \d\d:\d\d)/.exec(text);
   if (window) return t("viewer.error.outsideTimetable", { from: dayOf(window[1]), to: dayOf(window[2], true) });
   if (/unknown feed id/i.test(text)) return t("viewer.error.noStop");
-  if (/Invalid argument: '(time|until)' must be/.test(text)) return t("viewer.error.time");
+  // not a period too long ("'until' must be at most 24 h after 'time'"), whose dates are valid
+  if (/Invalid argument: '(time|until)' must be an ISO-8601/.test(text)) return t("viewer.error.time");
   // the request did not reach the server, or its gateway gave up: not an answer of the tool
   if (/^Tool call failed: (.*(fetch|network|load failed)|Error POSTing to endpoint|Internal error)/i.test(text)) return t("viewer.error.unreachable");
   return text;

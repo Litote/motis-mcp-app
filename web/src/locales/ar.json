@@ -142,7 +142,7 @@
   "viewer.error.placeNotFound": "لم يُعثر على مكان باسم «{place}».",
   "viewer.error.noStop": "لا توجد محطة بها مغادرات في هذا المكان.",
   "viewer.error.outsideTimetable": "المواعيد معروفة فقط من {from} إلى {to}.",
-  "viewer.error.time": "التاريخ والوقت غير صالحين.",
+  "viewer.error.time": "التاريخ أو الوقت غير صالح.",
   "viewer.error.unreachable": "تعذّر الوصول إلى الخادم: تحقق من اتصال الشبكة",
   "viewer.unknown": "طريقة عرض غير معروفة: {view}",
   "viewer.share": "مشاركة",

@@ -1,6 +1,6 @@
 // Departures board (departures) and trip timeline (trip_details).
 import { callTool, isFullscreen, setShared, startView, type Args } from "./shared/app";
-import { askedDay, askedMoment, clickedByKeyboard, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, stopTimeHtml, time } from "./shared/format";
+import { askedDay, askedMoment, clickedByKeyboard, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, otherDayNotice, stopTimeHtml, time } from "./shared/format";
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
 import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons";
@@ -447,10 +447,21 @@ function tabBar(): string {
 }
 
 /**
+ * [board] with its estimated departures as in real time: some feeds give an expected time ([time] other than the scheduled
+ * one) without saying that it is one. The scheduled time would be shown, "theoretical", out of the order of the list.
+ */
+function withEstimates(board: DeparturesResult): DeparturesResult {
+  const estimated = (st: StopTimeDto) => !st.realTime && !st.cancelled && delayMinutes(st.time, st.scheduledTime) !== 0;
+  if (!board.stopTimes.some(estimated)) return board;
+  return { ...board, stopTimes: board.stopTimes.map((st) => (estimated(st) ? { ...st, realTime: true } : st)) };
+}
+
+/**
  * Shows [data]; [resolved]: the call of the host completed by the view (its tab), not a change of the user. [share]:
  * false for the same board loaded again, what the view shares left as it is.
  */
-function show(data: BoardData, push: boolean, resolved = false, share = true): void {
+function show(shown: BoardData, push: boolean, resolved = false, share = true): void {
+  const data = shown.kind === "departures" ? withEstimates(shown) : shown;
   if (push && current) history.push(current);
   current = data;
   if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
@@ -748,6 +759,7 @@ function renderToolbarAnd(data: DeparturesResult, boards: DeparturesResult[], bo
       <span class="spacer"></span>
       ${directions}
     </div>
+    ${boardPage === undefined ? otherDayNotice(boardArgs.time, data.stopTimes[0]?.time, data.stop.tz) : ""}
     ${board}
     </div>`,
   );
@@ -947,15 +959,15 @@ function stopTiming(stop: PlaceDto): { actual?: string; scheduled?: string } {
   return { actual, scheduled: departure ? stop.scheduledDeparture : stop.scheduledArrival };
 }
 
-/** Stop of a trip: its time and its [delay] badge; the station of the board in bold. */
-function stopRow(stop: PlaceDto, color: string, isEnd: boolean, isBoardStop: boolean): string {
+/** Stop of a trip: its time, marked after midnight (another day than the [reference]); the station of the board in bold. */
+function stopRow(stop: PlaceDto, color: string, isEnd: boolean, isBoardStop: boolean, reference: string): string {
   const { actual, scheduled } = stopTiming(stop);
   const track = stop.track ? ` <span class="muted">${t("track", { track: esc(stop.track) })}</span>` : "";
   const classes = ["stop", stop.cancelled ? "cancelled" : "", isBoardStop ? "board-stop" : ""].filter(Boolean).join(" ");
   return `
     <li class="${classes}" style="--line:${esc(color)}">
       <span class="dot ${isEnd ? "end" : ""}"></span>
-      <span class="time">${stopTimeHtml(actual, scheduled, stop.tz)}</span>
+      <span class="time">${stopTimeHtml(actual, scheduled, stop.tz)}${dayShiftMark(actual, reference, stop.tz)}</span>
       <span class="name">${esc(stop.name)}${track}${stop.cancelled ? ` <span class="visually-hidden">${t("departures.cancelled")}</span>` : ""}</span>
     </li>`;
 }
@@ -1079,11 +1091,14 @@ function legHeading(leg: LegDto): string {
  */
 function tripTimeline(data: TripResult): string {
   const legs = legStops(data);
+  // the day of the heading: the one the train starts
+  const start = legs[0]?.leg;
+  const reference = start ? askedDay(start.startTime, start.from.tz) : "";
   const boardStop = tripFrom ? boardStopOf(legs.flatMap(({ stops }) => stops), tripFrom) : undefined;
   return legs
     .map(({ leg, stops }) => {
       const color = leg.routeColor ?? "#888";
-      const rows = stops.map((s, i) => stopRow(s, color, i === 0 || i === stops.length - 1, s === boardStop));
+      const rows = stops.map((s, i) => stopRow(s, color, i === 0 || i === stops.length - 1, s === boardStop, reference));
       return `
         <div class="toolbar">${lineBadge(leg.mode, leg.line, leg.routeColor, leg.routeTextColor, leg.train)} ${legHeading(leg)}</div>
         ${alertList(alertsOf(data.alerts, leg.alerts), leg.from.tz)}

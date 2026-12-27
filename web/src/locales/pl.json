@@ -140,7 +140,7 @@
   "viewer.error.placeNotFound": "Nie znaleziono miejsca „{place}”.",
   "viewer.error.noStop": "Brak przystanku z odjazdami w tym miejscu.",
   "viewer.error.outsideTimetable": "Rozkłady są znane tylko od {from} do {to}.",
-  "viewer.error.time": "Data i godzina są nieprawidłowe.",
+  "viewer.error.time": "Data lub godzina jest nieprawidłowa.",
   "viewer.error.unreachable": "Serwer nieosiągalny: sprawdź połączenie sieciowe",
   "viewer.unknown": "Nieznany widok: {view}",
   "viewer.share": "Udostępnij",
