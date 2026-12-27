@@ -60,6 +60,11 @@ const css = `
   ol.sncb-board .voie { display: flex; align-items: center; justify-content: center; height: 2rem; border-radius: 4px; background: #fff; color: var(--blue);
     font-size: 1.15rem; font-weight: 800; white-space: nowrap; overflow: hidden; }
   ol.sncb-board .voie.empty { background: transparent; }
+  /* a phone: the destination on several lines rather than cut */
+  @media (max-width: 480px) {
+    ol.sncb-board .nom { flex-wrap: wrap; gap: 0 0.35rem; }
+    ol.sncb-board .nom > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  }
   :root[data-display-mode="fullscreen"] ol.sncb-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.sncb-board .train { grid-template-columns: 3.6rem 4rem minmax(0, 1fr) 2.75rem; padding: 9px 10px; }
   :root[data-display-mode="fullscreen"] ol.sncb-board .voie { height: 2.5rem; font-size: 1.4rem; }

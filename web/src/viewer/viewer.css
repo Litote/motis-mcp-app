@@ -23,6 +23,13 @@
 .viewer-share-row textarea { font-family: ui-monospace, monospace; resize: vertical; }
 .viewer-share-images, .viewer-share-help { margin: 8px 0 0; }
 
+/* printed: the view only */
+@media print {
+  .viewer-header, .viewer-form, .viewer-share, .viewer-hint, .viewer-credit { display: none; }
+  .viewer { max-width: none; padding: 0; }
+  .viewer .view { margin: 0; border: 0; }
+}
+
 /* the candidates of an ambiguous place, to choose from */
 .viewer-ambiguous p, .viewer-unavailable p { margin: 0.3rem 0; }
 .viewer-ambiguous ul { list-style: none; margin: 0.3rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }

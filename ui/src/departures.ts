@@ -1137,6 +1137,18 @@ style.textContent = `
   table.board td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }
   table.board td:last-child { text-align: end; }
   table.board .scheduled { font-weight: 400; }
+  /* a phone: columns of a set width, their texts on several lines (a long line name, "IC 16170/1 Karkonosze", would push
+     the destination and the track out of the screen) */
+  @media (max-width: 480px) {
+    table.board { table-layout: fixed; }
+    table.board td { padding: 8px 4px; overflow-wrap: anywhere; }
+    table.board td:nth-child(1) { width: 21%; white-space: normal; }
+    table.board td:nth-child(2) { width: 25%; }
+    table.board td:nth-child(4) { width: 17%; }
+    table.board .badge { max-width: 100%; box-sizing: border-box; padding: 1px 4px; font-size: 12px; white-space: normal; }
+    table.board .badge.sncf-train { flex-wrap: wrap; }
+    table.board .track { height: auto; min-height: 22px; padding: 1px 4px; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+  }
   .toolbar select.destination { min-width: 0; max-width: min(240px, 45vw); text-overflow: ellipsis; }
   .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--color-border-secondary); scrollbar-width: none; }
   .tabs > button { flex: none; min-height: 36px; padding: 0 10px; border: 0; border-radius: 0; background: transparent;

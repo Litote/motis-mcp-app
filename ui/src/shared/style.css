@@ -1023,6 +1023,37 @@ input[type="checkbox"] {
   line-height: 0;
 }
 
+/* a narrow column of times: the day under the time, not over the next column */
+@media (max-width: 480px) {
+  .nr-board .day-shift,
+  .sncb-board .day-shift,
+  .sbb-board .day-shift,
+  .db-board .day-shift,
+  .ns-board .day-shift {
+    display: block;
+    margin: 0;
+    line-height: 1.2;
+  }
+}
+
+/* printed without the backgrounds: dark texts on white, without the controls */
+@media print {
+  header button, .clock, .toolbar, .tabs, .filigrane, .copie { display: none !important; }
+  ol[class*="-board"], ol[class*="-board"] li, ol[class*="-board"] li * {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #999 !important;
+    animation: none !important;
+  }
+  ol[class*="-board"] li { border-bottom: 1px solid #999; break-inside: avoid; }
+  ol[class*="-board"] .past > *, table.board tr.past td { opacity: 1 !important; }
+  /* the logos and the badges in their colors, else white on white */
+  .badge, .sncf-line, .legs .rail { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  /* the white logos of the trains */
+  ol[class*="-board"] svg { filter: brightness(0); }
+  ol[class*="-board"] .platform.empty { border-color: transparent !important; }
+}
+
 /* service alerts: a sign on the rows, the details in lists; red when the service is interrupted */
 .alert-mark {
   display: inline-flex;

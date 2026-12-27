@@ -1757,6 +1757,15 @@ describe("departures view at a German station", () => {
     expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: dbBoard().stopTimes[2].tripId } });
   });
 
+  it("shows once the number of a German train written in the name of its line", async () => {
+    const app = await loadView("departures");
+    const data = dbBoard();
+    data.stopTimes = [{ ...data.stopTimes[1], mode: "REGIONAL_RAIL", line: "RE1 (4143)", trainNumber: "4143", train: { brand: "RE1 (4143)", number: "4143" } }];
+    await app.toolResult({ stopId: "S1" }, data);
+    expect(trains()[0].querySelector(".zug")!.textContent).toBe("RE 14143");
+    expect(trains()[0].querySelector(".zug strong")!.textContent).toBe("RE 1");
+  });
+
   it("shows the arrivals of a German station on a white timetable, with their origin", async () => {
     const app = await loadView("departures");
     const data = dbBoard();
