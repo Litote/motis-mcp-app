@@ -361,6 +361,25 @@ class StationLinesTest {
     }
 
     @Test
+    fun `a train goes through a station named otherwise by its feed`() {
+        val codes =
+            StationCodes(
+                "8814001\tfr-eurostar\tBruxelles-Midi\t50.83537\t4.33570\t\n" +
+                    "8814001\tnl-OpenOV\tBrussel-Zuid\t50.83522\t4.33548\t\n" +
+                    "8812005\tnl-OpenOV\tBrussel-Noord\t50.86043\t4.36172\t",
+            )
+        val dutch = through("Brussel-Zuid", "Amsterdam Centraal").copy(tripId = "20261226_07:23_nl-OpenOV_399211393")
+        // the same name in a feed without this station
+        val other = through("Brussel-Zuid").copy(tripId = "20261226_07:30_xx-other_1")
+        val north = through("Brussel-Noord").copy(tripId = "20261226_07:40_nl-OpenOV_2")
+        val bus = dutch.copy(mode = "BUS", tripId = "20261226_07:50_nl-OpenOV_3")
+        val board = page(dutch, other, north, bus)
+
+        assertEquals(listOf(dutch.tripId), board.via("Bruxelles-Midi", codes = codes).stopTimes.map { it.tripId })
+        assertEquals(emptyList(), board.via("Bruxelles-Midi", codes = StationCodes("")).stopTimes)
+    }
+
+    @Test
     fun `loosely, a place matches as words of a name, for every mode`() {
         val bus = through("Bercy", "Gare Saint-Lazare", "Maisons-Alfort").copy(mode = "BUS", line = "24")
 

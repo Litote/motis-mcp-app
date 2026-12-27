@@ -41,11 +41,14 @@ import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.Reachable
 import org.litote.motis.client.model.RouteInfo
 import org.litote.motis.client.model.StopTime
+import org.litote.motis.mcp.dto.CodedStation
 import org.litote.motis.mcp.dto.LegGeometry
 import org.litote.motis.mcp.dto.PlaceMatchDto
 import org.litote.motis.mcp.dto.STATION_LANGUAGES
+import org.litote.motis.mcp.dto.STATION_RADIUS
 import org.litote.motis.mcp.dto.STATION_WORDS
 import org.litote.motis.mcp.dto.ShapeRepair
+import org.litote.motis.mcp.dto.StationCodes
 import org.litote.motis.mcp.dto.StationNames
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.countryName
@@ -535,7 +538,10 @@ class MotisGateway(
             val cities = cityStations(input, near, language)
             val main = cities.flatMap { it.main }.take(RESOLUTION_CANDIDATES)
             if (main.size > 1) throw ambiguous(input, argument, stopArgument, main)
-            main.singleOrNull()?.let { return resolved(it, cities.flatMap { city -> city.stations }) }
+            main.singleOrNull()?.let { station ->
+                val stations = cities.flatMap { city -> city.stations }
+                return resolved(wellPlaced(station, stations, language), stations)
+            }
         }
         // not a name: a stop id maybe (the geocoder does not search ids)
         val best = matches.firstOrNull() ?: return stop(input) ?: throw PlaceNotFoundException(input, argument)
@@ -544,7 +550,7 @@ class MotisGateway(
         val candidates =
             (listOf(best) + matches.drop(1).filter { it.isRivalOf(best) && (!bestIsCity || it.isCityIn(matches)) }).closeTo(near)
         if (candidates.size > 1) throw ambiguous(input, argument, stopArgument, candidates)
-        return resolved(candidates.single(), matches)
+        return resolved(wellPlaced(candidates.single(), matches, language), matches)
     }
 
     /** [input], the value of [argument], matches the [candidates] equally well: the retry of each one in the message. */
@@ -598,7 +604,7 @@ class MotisGateway(
                 .minByOrNull { distanceKm(it.lat, it.lon, lat, lon) }
                 ?.takeIf { distanceKm(it.lat, it.lon, lat, lon) <= DISTINCT_PLACES_KM }
                 ?: return ResolvedPlace(latLon(lat, lon), name, lat, lon, isStop = false)
-        return resolved(match, matches)
+        return resolved(wellPlaced(match, matches, language), matches)
     }
 
     /**
@@ -610,6 +616,25 @@ class MotisGateway(
         return zip(dtos).map { (m, dto) ->
             val homonym = dtos.count { it.name == dto.name && it.area == dto.area } > 1
             if (homonym) dto.copy(area = m.regionalAreaName()) else dto
+        }
+    }
+
+    /**
+     * The station to use for [candidate], one of the [matches] of the geocoder: itself, or the same station of the other
+     * feeds when its feed puts it too far for their trains to be on its board (the Moûtiers of OpenOV, a kilometer away
+     * from the station, with one train a week). See [StationCodes.instead].
+     */
+    private suspend fun wellPlaced(candidate: Match, matches: List<Match>, language: List<String>?): Match {
+        val station = candidate.coded()?.let(StationCodes.default::instead) ?: return candidate
+        fun List<Match>.there() =
+            filter { it.railRank() != null && distanceKm(it.lat, it.lon, station.lat, station.lon) <= MERGED_BOARDS_KM }.minByOrNull { it.railRank()!! }
+        matches.there()?.let { return it }
+        return try {
+            geocode(station.name, listOf(LocationType.STOP), latLon(station.lat, station.lon), RESOLUTION_CANDIDATES, language).there() ?: candidate
+        } catch (e: MotisToolException) {
+            // an improvement of the stop found: without it, this stop
+            logger.warn { "No station instead of ${candidate.id}: ${e.message}" }
+            candidate
         }
     }
 
@@ -1115,9 +1140,31 @@ class MotisGateway(
             return place.replace(STATION_PREFIX, "").replace(STATION_HALL, "").ifEmpty { place }
         }
 
-        /** Whether the stations [a] and [b] of the city [city] (normalized) are one station: close and of the same name. */
-        private fun isSameStation(a: Match, b: Match, city: String): Boolean =
-            distanceKm(a.lat, a.lon, b.lat, b.lon) <= SAME_STATION_KM && stationKey(a, city) == stationKey(b, city)
+        /** Distance under which the boards of the stations are merged ([STATION_RADIUS]). */
+        private const val MERGED_BOARDS_KM: Double = STATION_RADIUS / 1000.0
+
+        private fun Match.coded(): CodedStation? = StationCodes.default.station(id, name, lat, lon)
+
+        /**
+         * Whether the stations [a] and [b] of the city [city] (normalized) are one station: close and of the same name, or of
+         * the same code with one board (merged, or one shown instead of the other).
+         */
+        private fun isSameStation(a: Match, b: Match, city: String): Boolean {
+            val distance = distanceKm(a.lat, a.lon, b.lat, b.lon)
+            if (distance <= SAME_STATION_KM && stationKey(a, city) == stationKey(b, city)) return true
+            val codeA = a.coded() ?: return false
+            val codeB = b.coded() ?: return false
+            return codeA.uic == codeB.uic && (distance <= MERGED_BOARDS_KM || codeA.moved || codeB.moved)
+        }
+
+        /** Adds [station] to these ones, unless one of them [isSame]: the well placed one of both is then kept. */
+        private fun MutableList<Match>.addOnce(station: Match, isSame: (Match) -> Boolean) {
+            val index = indexOfFirst(isSame)
+            when {
+                index < 0 -> add(station)
+                this[index].coded()?.moved == true && station.coded()?.moved != true -> this[index] = station
+            }
+        }
 
         /**
          * These stations of the city [city] (normalized), each one once: the first one of those close and of the same
@@ -1125,8 +1172,7 @@ class MotisGateway(
          */
         private fun List<Match>.withoutDuplicateStations(city: String): List<Match> =
             fold(mutableListOf()) { kept, station ->
-                if (kept.none { isSameStation(it, station, city) }) kept += station
-                kept
+                kept.apply { addOnce(station) { isSameStation(it, station, city) } }
             }
 
         /**
@@ -1142,8 +1188,7 @@ class MotisGateway(
          */
         private fun List<Match>.withoutDuplicateStops(): List<Match> =
             fold(mutableListOf()) { kept, stop ->
-                if (stop.railRank() == null || kept.none { it.railRank() != null && isSameStation(it, stop, "") }) kept += stop
-                kept
+                kept.apply { addOnce(stop) { stop.railRank() != null && it.railRank() != null && isSameStation(it, stop, "") } }
             }
 
         /** Distance beyond which two matches are different places (closer: entrances or platforms of one place). */

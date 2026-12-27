@@ -234,11 +234,18 @@ private val LINE_PREFIX: Regex = Regex("""(?:m|t|u|s|b|rer)(\d.*)""")
  * without accent nor punctuation, as written by the feed or in the language of [names] (the names shown by the view). For
  * a train, also as the first words of the name of a station ("Lyon" for "Lyon Part-Dieu"): the stops of the buses are
  * named after streets ("Dijon - Lachambeaudie" in Paris). [loose]: also as words of the name, for every mode
- * ("Saint-Lazare" for "Gare Saint-Lazare"), when the request found nothing otherwise.
+ * ("Saint-Lazare" for "Gare Saint-Lazare"), when the request found nothing otherwise. The same station named otherwise by
+ * the feed of a train ("Brussel-Zuid" for "Bruxelles-Midi") matches by its code in [codes].
  */
-fun DeparturesResult.via(name: String, names: LocalizedNames? = null, loose: Boolean = false): DeparturesResult {
+fun DeparturesResult.via(
+    name: String,
+    names: LocalizedNames? = null,
+    loose: Boolean = false,
+    codes: StationCodes = StationCodes.default,
+): DeparturesResult {
     val wanted = normalizeName(name)
     if (wanted.isEmpty()) return this
+    val wantedCodes = codes.codes(name)
     fun matches(stop: String, prefix: Boolean) =
         normalizeName(stop).let { it == wanted || prefix && it.startsWith("$wanted ") || loose && " $it ".contains(" $wanted ") }
     fun served(stop: String, prefix: Boolean) = matches(stop, prefix) || names?.stationName(stop)?.let { matches(it, prefix) } == true
@@ -247,7 +254,7 @@ fun DeparturesResult.via(name: String, names: LocalizedNames? = null, loose: Boo
             stopTimes.filter { st ->
                 val stops = st.stops?.map { it.name } ?: listOfNotNull(st.headsign.takeIf { !arriveBy })
                 val train = st.mode in TRAIN_MODES
-                stops.any { served(it, train) }
+                stops.any { served(it, train) || train && wantedCodes.isNotEmpty() && codes.codeInTrip(st.tripId, it) in wantedCodes }
             },
     )
 }

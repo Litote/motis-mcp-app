@@ -2035,6 +2035,45 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `the board of a station put at the wrong place by its feed is the one of the other feeds`() {
+        val far = station("nl-OpenOV_stoparea:28347", "Moutiers-Salins-Brides", 45.48052, 6.5214, "HIGHSPEED_RAIL")
+        val sncf = station("fr-horaires-sncf_1", "Moûtiers-Salins-Brides-les-B.", 45.48647, 6.5314, "HIGHSPEED_RAIL", "REGIONAL_RAIL")
+        val motis =
+            MockMotis { request ->
+                when (request.url.encodedPath) {
+                    // the station is found by its name only, near its place
+                    "/api/v1/geocode" -> respondJson(if (request.url.parameters["place"] != null) "[$sncf]" else "[$far]")
+                    "/api/v6/stoptimes" -> respondJson(fixture("stoptimes"))
+                    else -> error("unexpected ${request.url}")
+                }
+            }
+        withMcpClient(motis) { client ->
+            val result = client.callTool("departures", mapOf("stop" to "Moutiers Salins Brides"))
+
+            assertNotEquals(true, result.isError, result.text())
+            assertTrue(motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" }.all { it.url.parameters["stopId"] == "fr-horaires-sncf_1" })
+        }
+    }
+
+    @Test
+    fun `search_places lists once a station of the same code, at its place`() {
+        val motis =
+            MockMotis { _ ->
+                respondJson(
+                    listOf(
+                        station("nl-OpenOV_stoparea:28347", "Moutiers-Salins-Brides", 45.48052, 6.5214, "HIGHSPEED_RAIL"),
+                        station("fr-horaires-sncf_1", "Moûtiers-Salins-Brides-les-B.", 45.48647, 6.5314, "HIGHSPEED_RAIL", "REGIONAL_RAIL"),
+                    ).joinToString(",", "[", "]"),
+                )
+            }
+        withMcpClient(motis) { client ->
+            val search = client.callTool("search_places", mapOf("text" to "Moutiers Salins", "types" to listOf("STOP"))).data(SearchResult.serializer())
+
+            assertEquals(listOf("fr-horaires-sncf_1"), search.matches.map { it.id })
+        }
+    }
+
+    @Test
     fun `a station of two feeds named otherwise is kept once`() {
         val motis =
             cityMotis(
