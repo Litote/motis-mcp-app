@@ -45,7 +45,7 @@ internal fun List<StopTimeDto>.distinctTrains(): List<StopTimeDto> {
                 else -> it
             }
         }
-    return kept.withoutTwins().withoutUnnumberedTwins().sortedBy { it.instant() }.firstOfConsecutiveStops()
+    return kept.withoutTwins().withoutUnnumberedTwins().sortedBy { it.instant() }.firstOfConsecutiveStops().withoutBusTwins()
 }
 
 /**
@@ -128,6 +128,42 @@ private fun StopTimeDto.hasStopsOf(other: StopTimeDto): Boolean {
     val sameTerminus = other.stops?.lastOrNull()?.let { last -> stops?.lastOrNull()?.let { isSameStop(tripId, it.name, other.tripId, last.name) } } == true
     return isHalfOfStops(other, common) && (common >= 2 || sameTerminus)
 }
+
+/**
+ * These stop times without the buses, trams and metros another feed gives with the same line, destination and minute: the
+ * tram B of Brest in the feed of the city, with real time, and in the one of Brittany. As many as the feed with the most of
+ * them are kept; those a few minutes apart are too, they may be the next ones.
+ */
+private fun List<StopTimeDto>.withoutBusTwins(): List<StopTimeDto> {
+    val replaced = HashMap<StopTimeDto, StopTimeDto?>()
+    val best = compareByDescending<StopTimeDto> { it.realTime }.thenBy { it.hasOperatorInLine() }.then(MOST_COMPLETE.reversed())
+    for (same in filter { it.mode !in TRAIN_MODES }.groupBy { listOf(it.mode, it.publicLine(), normalizeName(it.headsign), it.scheduledTime) }.values) {
+        val byFeed = same.groupBy { feedOfTrip(it.tripId) }
+        if (byFeed.size < 2 || null in byFeed) continue
+        val free = same.sortedWith(best).toMutableList()
+        while (free.isNotEmpty()) {
+            val kept = free.removeAt(0)
+            // one twin by feed: two buses of a feed at the same minute are two buses
+            val twins = free.filter { it.isBusTwinOf(kept) }.distinctBy { feedOfTrip(it.tripId) }
+            if (twins.isEmpty()) continue
+            free -= twins.toSet()
+            twins.forEach { replaced[it] = null }
+            replaced[kept] = kept.withRealTimeOf(twins)
+        }
+    }
+    return if (replaced.isEmpty()) this else mapNotNull { if (it in replaced) replaced[it] else it }
+}
+
+/** Whether this bus, of the same line, destination and minute as [other], is it in another feed: half of their stops in common. */
+private fun StopTimeDto.isBusTwinOf(other: StopTimeDto): Boolean =
+    feedOfTrip(tripId) != feedOfTrip(other.tripId) && mayBeTwinOf(other) && isHalfOfStops(other, commonStops(other, TWIN_GAP))
+
+/** The line without the operator some feeds write before it: "N303" for "ALSA - N303". */
+private fun StopTimeDto.publicLine(): String = line.replace(OPERATOR_OF_LINE, "").trim().lowercase()
+
+private fun StopTimeDto.hasOperatorInLine(): Boolean = OPERATOR_OF_LINE.containsMatchIn(line)
+
+private val OPERATOR_OF_LINE: Regex = Regex("""^\p{L}[\p{L} ]+ - (?=\S)""")
 
 /** The number written in the number or the line of the train among other words: 306 of "IC 306 Porta Moravica (P56)". */
 private fun StopTimeDto.longNumber(): String? = LONG_NUMBER.find("${trainNumber.orEmpty()} $line")?.value?.trimStart('0')
