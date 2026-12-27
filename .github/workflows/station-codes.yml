@@ -89,6 +89,11 @@ jobs:
             echo "::error::$AFTER stations instead of $BEFORE: more than 10 % are missing, nothing is proposed"
             exit 1
           fi
+          # nor are the stops of the buses, if the server gives them: a feed renaming its stations adds a thousand lines at most
+          if (( AFTER > BEFORE * 2 )); then
+            echo "::error::$AFTER stations instead of $BEFORE: more than twice as many, nothing is proposed"
+            exit 1
+          fi
           if git diff --quiet HEAD -- "$CODES"; then
             [[ -n "$PR_HEAD" ]] && echo "action=close" >> "$GITHUB_OUTPUT"
             echo "Codes unchanged."

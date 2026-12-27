@@ -1,5 +1,7 @@
 package org.litote.motis.stations
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -15,6 +17,21 @@ class GenerateStationCodesTest {
 
     private fun coder(vararg stops: FeedStop, decisions: String = ""): StationCoder =
         StationCoder(references, parseDecisions(decisions)).apply { code(stationsOf(stops.toList())) }
+
+    @Test
+    fun `only the stops of the trains are read`() {
+        fun stop(id: String, modes: String) = """{"name":"$id","stopId":"$id","lat":60.17,"lon":24.94,"level":0.0$modes}"""
+        val stops =
+            listOf(
+                stop("fi-digitraffic_HKI", ""","modes":["LONG_DISTANCE"]"""),
+                stop("fi-hsl_1020128", ""","modes":["BUS"]"""),
+                stop("fi-hsl_mixed", ""","modes":["TRAM","REGIONAL_RAIL"]"""),
+                stop("fi-hsl_none", ""","modes":[]"""),
+                stop("fi-hsl_unknown", ""),
+            )
+
+        assertEquals(listOf("fi-digitraffic_HKI", "fi-hsl_mixed"), parseStops(Json.parseToJsonElement("$stops").jsonArray).map { it.id })
+    }
 
     @Test
     fun `the feed of a stop has no version`() {
