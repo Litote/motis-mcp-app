@@ -69,6 +69,10 @@ invoke() {
 
 # ping (EmptyResult), sent by the clients to check the connection
 invoke '{"jsonrpc":"2.0","id":0,"method":"ping"}' | jq -e '.statusCode == 200 and (.body | fromjson | .result == {})'
+# the id of a request, a number or a string (another type of the SDK), in a result and in an error
+invoke '{"jsonrpc":"2.0","id":"ping-1","method":"ping"}' | jq -e '.statusCode == 200 and (.body | fromjson | .id == "ping-1" and .result == {})'
+invoke '{"jsonrpc":"2.0","id":"read-1","method":"resources/read","params":{"uri":"ui://motis/unknown.html"}}' |
+  jq -e '.body | fromjson | .id == "read-1" and .error.code == -32602'
 invoke '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.tools | map(.name) | index("plan_journey"))'
 invoke '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"ui://motis/explorer.html"}}' |
@@ -82,7 +86,7 @@ invoke '{"jsonrpc":"2.0","id":3,"method":"resources/templates/list","params":{}}
 invoke '{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"ui://motis/unknown.html"}}' |
   jq -e '.body | fromjson | .error.code == -32602'
 
-# the stateless protocol (2026-07-28): no initialize, its version and client in each request
+# the stateless protocol (2026-07-28): no initialize, its version and client in each request, with a string id as ChatGPT
 modern() {
   jq -n --arg method "$1" --arg name "${3:-}" --argjson params "$2" '
     {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {},
@@ -91,10 +95,10 @@ modern() {
       headers: ({host: "localhost", "content-type": "application/json", accept: "application/json, text/event-stream",
         "mcp-protocol-version": "2026-07-28", "mcp-method": $method} + (if $name == "" then {} else {"mcp-name": $name} end)),
       requestContext: {http: {method: "POST", path: "/mcp/chatgpt"}},
-      body: ({jsonrpc: "2.0", id: 1, method: $method, params: ($params + {_meta: $meta})} | tojson), isBase64Encoded: false}' |
+      body: ({jsonrpc: "2.0", id: "openai-mcp-discover", method: $method, params: ($params + {_meta: $meta})} | tojson), isBase64Encoded: false}' |
     curl -sf --data-binary @- http://localhost:9000/2015-03-31/functions/function/invocations
 }
-modern server/discover '{}' | jq -e '.statusCode == 200 and (.body | fromjson | .result.supportedVersions | index("2026-07-28"))'
+modern server/discover '{}' | jq -e '.statusCode == 200 and (.body | fromjson | .id == "openai-mcp-discover" and (.result.supportedVersions | index("2026-07-28") != null))'
 modern tools/list '{}' | jq -e '.statusCode == 200 and (.body | fromjson | .result.tools | map(.name) | index("plan_journey"))'
 modern resources/read '{"uri":"ui://motis/app.html"}' ui://motis/app.html |
   jq -e '.statusCode == 200 and (.body | fromjson | .result.contents[0].text | contains("<html"))'

@@ -436,6 +436,23 @@
       ]
     },
     {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.RequestId$StringId",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "io.modelcontextprotocol.kotlin.sdk.types.RequestId$StringId$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "io.modelcontextprotocol.kotlin.sdk.types.TextContent",
       "fields": [
         {
@@ -1489,13 +1506,13 @@
       "glob": "stations/cities.tsv"
     },
     {
+      "glob": "stations/station-aliases.tsv"
+    },
+    {
       "glob": "stations/station-codes.tsv"
     },
     {
       "glob": "stations/stations.tsv"
-    },
-    {
-      "glob": "stations/station-aliases.tsv"
     },
     {
       "glob": "timezones/zones.tsv"
