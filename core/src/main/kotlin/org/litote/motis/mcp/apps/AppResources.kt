@@ -1,7 +1,9 @@
 package org.litote.motis.mcp.apps
 
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.server.RegisteredResource
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import io.modelcontextprotocol.kotlin.sdk.types.CacheScope
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
@@ -19,6 +21,8 @@ import org.litote.motis.mcp.MapTiles
 import org.litote.motis.mcp.McpHost
 import org.litote.motis.mcp.MotisMcpConfig
 import java.security.MessageDigest
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 
 /** MIME type of MCP Apps HTML views (ext-apps specification). */
 const val MCP_APP_MIME_TYPE: String = "text/html;profile=mcp-app"
@@ -37,6 +41,9 @@ private const val VIEW_TITLE: String = "🗺️ 🚉 🧭 🚲"
 
 /** Length of the version of a view in its URI: the start of the SHA-256 of its HTML, in hexadecimal. */
 private const val VIEW_VERSION_LENGTH: Int = 12
+
+/** How long the clients may keep the view read at its versioned URI: its HTML never changes, a new one has a new URI. */
+private val VIEW_TTL: Duration = 1.days
 
 /** Who can call a tool: the model, the view, or both (default). */
 enum class ToolVisibility(val value: String) { MODEL("model"), APP("app") }
@@ -173,11 +180,17 @@ class AppViews(config: MotisMcpConfig, load: (file: String) -> String = ::loadVi
  * Its other versions, its URI without version, and the URIs of the views it replaced ([LEGACY_VIEW_FILES]) are still
  * read, with the current HTML: the conversations of the hosts keep the URIs given by the tools when they started. Hence
  * the view reads the results of the previous versions of the tools.
+ * Only the current versioned URI may be kept by the clients ([VIEW_TTL]): the others follow the current HTML.
  */
+@OptIn(ExperimentalMcpApi::class)
 fun Server.addAppResources(tiles: MapTiles, domain: String?, view: AppView) {
     val resourceMeta = resourceMeta(tiles, domain)
     fun read(uri: String) =
-        ReadResourceResult(listOf(TextResourceContents(text = view.html, uri = uri, mimeType = MCP_APP_MIME_TYPE, meta = resourceMeta)))
+        ReadResourceResult(
+            listOf(TextResourceContents(text = view.html, uri = uri, mimeType = MCP_APP_MIME_TYPE, meta = resourceMeta)),
+            ttlMs = if (uri == view.uri) VIEW_TTL.inWholeMilliseconds else 0,
+            cacheScope = CacheScope.Public,
+        )
     addResources(
         listOf(
             RegisteredResource(
@@ -203,7 +216,7 @@ fun Server.addAppResources(tiles: MapTiles, domain: String?, view: AppView) {
             ),
         ) { request, variables ->
             if (variables["file"] !in files) {
-                throw McpException(RPCError.ErrorCode.RESOURCE_NOT_FOUND, "Resource not found", buildJsonObject { put("uri", request.params.uri) })
+                throw McpException(RPCError.ErrorCode.INVALID_PARAMS, "Resource not found", buildJsonObject { put("uri", request.params.uri) })
             }
             read(request.params.uri)
         }

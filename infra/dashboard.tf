@@ -1,5 +1,5 @@
 # CloudWatch dashboard of the MCP Lambda: calls, duration, cold starts, errors, calls and duration by tool and by data
-# source, requests by MCP method and connections by client software; and the capacity of the table of the SNCF trains,
+# source, requests by MCP method and requests by client software; and the capacity of the table of the SNCF trains,
 # overall and by feed. In the free tier: 3 dashboards, 10 custom metrics
 # and alarms a month. Lambda has no metric of the cold starts: a metric filter takes the Init Duration of the REPORT
 # lines (only on a cold start), its sample count is the number of cold starts. By tool, data source, method and client,
@@ -61,13 +61,14 @@ locals {
     | sort feed
   EOT
 
-  # The client software of the initialize requests (clientInfo.name, given by the client)
+  # The client software (clientInfo.name, given by the client) of the initialize requests, the connections, and of every
+  # request of the stateless protocol (2026-07-28), which has no initialize: rpc tells them apart
   clients_query = <<-EOT
     ${local.log_source}
-    | filter @message like /org\.litote\.motis\.mcp\.requests - .* initialize .*client=/
-    | parse @message /(?<path>\/mcp\S*) initialize \d+ in \d+ ms client=(?<client>\S+) protocol=(?<protocol>\S+)/
-    | stats count(*) as sessions by client, protocol, path
-    | sort sessions desc
+    | filter @message like /org\.litote\.motis\.mcp\.requests - .* client=/
+    | parse @message /(?<path>\/mcp\S*) (?<rpc>\S+) \d+ in \d+ ms client=(?<client>\S+) protocol=(?<protocol>\S+)/
+    | stats count(*) as requests by client, protocol, rpc, path
+    | sort requests desc
   EOT
 }
 
@@ -246,7 +247,7 @@ resource "aws_cloudwatch_dashboard" "lambda" {
         width  = 12
         height = 8
         properties = {
-          title  = "Connections (initialize) by client software"
+          title  = "Requests giving their client software (initialize, stateless protocol)"
           region = var.aws_region
           view   = "table"
           query  = replace(trimspace(local.clients_query), "\n", " ")

@@ -1,8 +1,10 @@
 package org.litote.motis.mcp
 
 import io.ktor.server.routing.RoutingContext
+import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
+import io.modelcontextprotocol.kotlin.sdk.types.CacheScope
 import io.modelcontextprotocol.kotlin.sdk.types.Icon
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
@@ -19,6 +21,14 @@ import org.litote.motis.mcp.tools.addRoutingTools
 import org.litote.motis.mcp.tools.addSourceTools
 import org.litote.motis.mcp.tools.addTimetableTools
 import java.util.Base64
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+
+/**
+ * How long the clients of the stateless protocol (2026-07-28) may keep the answer to `server/discover`, the same for
+ * everyone: they need not ask it again before each request.
+ */
+private val DISCOVER_TTL: Duration = 1.hours
 
 /** Logo of the app (copied from web/public), inline as data: URIs: shown by self-hosted instances too, stdio included. */
 internal val ICONS: List<Icon> =
@@ -67,6 +77,7 @@ private fun instructions(serverInfo: Boolean): String =
  * @param host the assistant of a dedicated endpoint (`/mcp/<host>`), null for the generic one: its users get no
  *   server_info, which describes the server
  */
+@OptIn(ExperimentalMcpApi::class)
 fun createMotisMcpServer(
     gateway: MotisGateway,
     config: MotisMcpConfig,
@@ -92,6 +103,8 @@ fun createMotisMcpServer(
                         tools = ServerCapabilities.Tools(listChanged = false),
                         resources = ServerCapabilities.Resources(listChanged = false, subscribe = false),
                     ),
+                discoverTtlMs = DISCOVER_TTL.inWholeMilliseconds,
+                discoverCacheScope = CacheScope.Public,
             ),
         instructions = instructions(serverInfo = host == null),
     ).apply {

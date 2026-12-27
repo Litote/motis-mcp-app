@@ -8,22 +8,35 @@ import kotlin.io.encoding.Base64
 /** Longest client name or protocol version in a line: they are given by the client. */
 private const val CLIENT_FIELD_LENGTH: Int = 40
 
+/** Keys of the `_meta` of the requests of the stateless protocol (2026-07-28). */
+private const val PROTOCOL_VERSION_META: String = "io.modelcontextprotocol/protocolVersion"
+private const val CLIENT_INFO_META: String = "io.modelcontextprotocol/clientInfo"
+
 /**
  * Line of a request for the logger `org.litote.motis.mcp.requests`, without its arguments nor any identifier of the
  * user: e.g. `POST /mcp/claude initialize 200 in 12 ms client=claude-ai protocol=2025-11-25`. The JSON-RPC method(s)
- * of the body (`-` without one, e.g. a GET), and for an `initialize`, the name of the client software and its
- * protocol version: to see which clients connect, and what they ask besides the tool calls.
+ * of the body (`-` without one, e.g. a GET), and the name of the client software and its protocol version when the
+ * request gives them: an `initialize`, or any request of the stateless protocol (2026-07-28, which has no `initialize`).
+ * To see which clients connect, and what they ask besides the tool calls.
  */
 internal fun requestLine(event: FunctionUrlEvent, statusCode: Int, durationMs: Long): String {
     val messages = rpcMessages(event)
     val methods = messages.mapNotNull { it.string("method") }.ifEmpty { listOf("-") }.joinToString(",")
-    val initialize = messages.firstOrNull { it.string("method") == "initialize" }?.get("params") as? JsonObject
-    val client =
-        initialize?.let { params ->
-            val name = (params["clientInfo"] as? JsonObject)?.string("name")
-            " client=${name.forLine()} protocol=${params.string("protocolVersion").forLine()}"
-        }.orEmpty()
+    val client = messages.firstNotNullOfOrNull { clientFields(it) }.orEmpty()
     return "${event.requestContext.http.method} ${event.rawPath} $methods $statusCode in $durationMs ms$client"
+}
+
+/** The client software and protocol version given by [message]: in its `params` (`initialize`) or their `_meta`, if any. */
+private fun clientFields(message: JsonObject): String? {
+    val params = message["params"] as? JsonObject ?: return null
+    val meta = params["_meta"] as? JsonObject
+    val (info, protocol) =
+        when {
+            message.string("method") == "initialize" -> params["clientInfo"] to params.string("protocolVersion")
+            meta?.get(PROTOCOL_VERSION_META) != null -> meta[CLIENT_INFO_META] to meta.string(PROTOCOL_VERSION_META)
+            else -> return null
+        }
+    return " client=${(info as? JsonObject)?.string("name").forLine()} protocol=${protocol.forLine()}"
 }
 
 /** The JSON-RPC messages of the body: one, a batch, or none (no body, or not JSON). */
