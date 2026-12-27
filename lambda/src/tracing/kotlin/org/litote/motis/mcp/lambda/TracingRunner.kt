@@ -23,7 +23,7 @@ fun main() {
     val lambda = createMcpLambda()
     var id = 0
 
-    fun request(method: String, params: JsonObject = JsonObject(emptyMap())): JsonObject {
+    fun request(method: String, params: JsonObject = JsonObject(emptyMap()), path: String = "/mcp"): JsonObject {
         val rpc =
             buildJsonObject {
                 put("jsonrpc", "2.0")
@@ -33,7 +33,7 @@ fun main() {
             }
         val event =
             FunctionUrlEvent(
-                requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http("POST", "/mcp")),
+                requestContext = FunctionUrlEvent.RequestContext(FunctionUrlEvent.Http("POST", path)),
                 headers =
                     mapOf(
                         "host" to "example.lambda-url.eu-west-3.on.aws",
@@ -86,6 +86,8 @@ fun main() {
     listOf("ui://motis/app.html", "ui://motis/0123456789ab/app.html", "ui://motis/explorer.html", "ui://motis/0123456789ab/departures.html").forEach { uri ->
         request("resources/read", buildJsonObject { put("uri", uri) })
     }
+    // the view of Claude, not minified: another file
+    request("resources/read", buildJsonObject { put("uri", "ui://motis/app.html") }, path = "/mcp/claude")
     // JSON-RPC errors: unknown resource, unknown method
     request("resources/read", buildJsonObject { put("uri", "ui://motis/unknown.html") })
     request("prompts/list")

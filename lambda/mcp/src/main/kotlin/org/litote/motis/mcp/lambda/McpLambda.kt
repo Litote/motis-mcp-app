@@ -10,18 +10,17 @@ import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import kotlinx.coroutines.runBlocking
 import org.litote.motis.mcp.MCP_ROUTE
 import org.litote.motis.mcp.MotisMcpConfig
+import org.litote.motis.mcp.createEndpointServer
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
-import org.litote.motis.mcp.apps.loadAppView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
 import org.litote.motis.mcp.render.sharedImages
 import org.litote.motis.mcp.render.viewPages
 import org.litote.motis.mcp.rejectUnknownMcpHosts
-import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.reports.errorReported
-import org.litote.motis.mcp.viewDomain
 import kotlin.time.TimeSource
 
 // lazy: created after the level of the logs is set by the launcher (lambda/Main.kt)
@@ -86,10 +85,10 @@ fun createMcpLambda(): McpLambda {
     val gateway = motisGateway(config, stores)
     // during the init of the instance and its first request: most instances serve only a few tool calls
     gateway.warmUp()
-    val view = loadAppView(config.tiles, config.publicUrl)
+    val views = AppViews(config)
     // the image and the text alternative of a URL, two requests perhaps served by two instances: the same result
-    val images = SharedImages.of(createMotisMcpServer(gateway, config, view, stores), Resvg.load(), config, stores.sharedCache)
+    val images = SharedImages.of(createMotisMcpServer(gateway, config, views[null], stores), Resvg.load(), config, stores.sharedCache)
     return McpLambda(RequestGuard.fromEnv(System.getenv()), images, ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl)) {
-        createMotisMcpServer(gateway, config, view, stores, viewDomain(config), host = mcpHost())
+        createEndpointServer(gateway, config, views, stores)
     }
 }

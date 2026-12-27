@@ -6,9 +6,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.litote.motis.mcp.MapTiles
+import org.litote.motis.mcp.McpHost
+import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.RailOverlay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -23,12 +26,36 @@ class AppResourcesTest {
     }
 
     @Test
-    fun `the bundled view gets the tiles, and is within the size allowed by the hosts`() {
-        val view = loadAppView(MapTiles())
+    fun `the bundled views get the tiles, and are within the size allowed by the hosts`() {
+        val views = AppViews(MotisMcpConfig(contact = "https://example.org/tests"))
 
-        assertTrue(view.html.contains("<script type=\"application/json\" id=\"motis-map\">{\"tiles\":{\"url\":\"${MapTiles.OSM_URL}\""))
-        // Claude: 2 MB for all the views of an app
-        assertTrue(view.html.toByteArray().size < 2_000_000, "${view.html.toByteArray().size} bytes")
+        listOf(null, McpHost.CLAUDE).map { views[it] }.forEach { view ->
+            assertTrue(view.html.contains("<script type=\"application/json\" id=\"motis-map\">{\"tiles\":{\"url\":\"${MapTiles.OSM_URL}\""))
+            // Claude: 2 MB for all the views of an app
+            assertTrue(view.html.toByteArray().size < 2_000_000, "${view.html.toByteArray().size} bytes")
+        }
+        assertEquals(loadAppView(MapTiles()).uri, views[null].uri)
+        // minified, except for Claude
+        assertTrue(views[null].html.length < views[McpHost.CLAUDE].html.length * 3 / 4)
+    }
+
+    @Test
+    fun `a view not bundled is reported with the task that builds it`() {
+        val error = assertFailsWith<IllegalStateException> { loadView("unknown.html") }
+        assertEquals("UI view unknown.html not found in the classpath: run ./gradlew :core:buildUi", error.message)
+    }
+
+    @Test
+    fun `only Claude gets the view not minified, at its own URI`() {
+        val views =
+            AppViews(MotisMcpConfig(contact = "https://example.org/tests")) { file ->
+                "<html><head></head><body>${if (file == READABLE_VIEW_FILE) "READABLE" else "MINIFIED"}</body></html>"
+            }
+
+        assertTrue("READABLE" in views[McpHost.CLAUDE].html)
+        assertTrue("MINIFIED" in views[null].html)
+        assertEquals(views[null].uri, views[McpHost.CHATGPT].uri)
+        assertNotEquals(views[null].uri, views[McpHost.CLAUDE].uri)
     }
 
     @Test

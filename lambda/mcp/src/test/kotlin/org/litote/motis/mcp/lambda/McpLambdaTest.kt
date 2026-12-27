@@ -9,14 +9,15 @@ import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.claudeViewDomain
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.apps.AppView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.ServerStores
+import org.litote.motis.mcp.createEndpointServer
 import org.litote.motis.mcp.createMotisMcpServer
-import org.litote.motis.mcp.mcpHost
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
-import org.litote.motis.mcp.viewDomain
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -27,13 +28,11 @@ class McpLambdaTest {
             viewDomains = mapOf(McpHost.CHATGPT to "https://motis.example.org"),
         ).let { config ->
             McpLambda(guard, null) {
-                createMotisMcpServer(
+                createEndpointServer(
                     MotisGateway(config.clientConfiguration()),
                     config,
-                    AppView("<html><head></head><body>VIEW</body></html>"),
+                    AppViews(config) { file -> "<html><head></head><body>VIEW $file</body></html>" },
                     ServerStores(),
-                    viewDomain(config),
-                    host = mcpHost(),
                 )
             }
         }
@@ -55,11 +54,11 @@ class McpLambdaTest {
             ),
         )
 
-    private fun call(method: String, body: String? = null, path: String = "/mcp"): FunctionUrlResponse =
+    private fun call(method: String, body: String? = null, path: String = "/mcp", lambda: McpLambda = this.lambda): FunctionUrlResponse =
         lambdaJson.decodeFromString(lambda.handle(event(method, body, path)))
 
-    private fun rpc(method: String, params: String = "{}", path: String = "/mcp"): JsonObject {
-        val response = call("POST", """{"jsonrpc":"2.0","id":1,"method":"$method","params":$params}""", path)
+    private fun rpc(method: String, params: String = "{}", path: String = "/mcp", lambda: McpLambda = this.lambda): JsonObject {
+        val response = call("POST", """{"jsonrpc":"2.0","id":1,"method":"$method","params":$params}""", path, lambda)
         assertEquals(200, response.statusCode, response.body)
         assertTrue(response.headers.entries.any { it.key.equals("content-type", true) && it.value.startsWith("application/json") })
         assertEquals(false, response.base64Encoded)
@@ -137,6 +136,26 @@ class McpLambdaTest {
     fun `view resources are served`() {
         val contents = rpc("resources/read", """{"uri":"ui://motis/departures.html"}""").getValue("contents").jsonArray
         assertTrue(contents.single().jsonObject.getValue("text").jsonPrimitive.content.contains("VIEW"))
+    }
+
+    @Test
+    fun `only the endpoint of Claude serves the view not minified`() {
+        val view = { path: String ->
+            rpc("resources/read", """{"uri":"ui://motis/app.html"}""", path).getValue("contents").jsonArray
+                .single().jsonObject.getValue("text").jsonPrimitive.content
+                .substringAfter("VIEW ").substringBefore("<")
+        }
+        assertEquals("app.html", view("/mcp"))
+        assertEquals("app.html", view("/mcp/chatgpt"))
+        assertEquals("app-readable.html", view("/mcp/claude"))
+    }
+
+    @Test
+    fun `the Lambda configured by its environment serves the bundled views, the one of Claude apart`() {
+        val lambda = createMcpLambda()
+        val uri = { path: String -> rpc("resources/list", path = path, lambda = lambda).getValue("resources").jsonArray.single().jsonObject.getValue("uri").jsonPrimitive.content }
+        assertEquals(uri("/mcp"), uri("/mcp/chatgpt"))
+        assertNotEquals(uri("/mcp"), uri("/mcp/claude"))
     }
 
     @Test

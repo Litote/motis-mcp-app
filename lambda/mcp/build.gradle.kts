@@ -26,4 +26,7 @@ jacoco {
 
 tasks.test {
     useJUnitPlatform()
+    // the environment of the Lambda created by createMcpLambda (McpLambdaTest), which calls no server
+    environment("MOTIS_APP_CONTACT", "https://example.org/tests")
+    environment("MOTIS_BASE_URL", "https://motis.test/")
 }

@@ -22,7 +22,7 @@ import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
 import org.litote.motis.mastodon.enrollCommand
-import org.litote.motis.mcp.apps.loadAppView
+import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
@@ -177,8 +177,9 @@ internal fun serve(
     )
     // the connection to the shared cache opened before the first tool call
     gateway.warmUp()
-    val view = loadAppView(config.tiles, config.publicUrl)
-    val create = { viewDomain: String?, host: McpHost? -> createMotisMcpServer(gateway, config, view, stores, viewDomain, host = host) }
+    val views = AppViews(config)
+    // of no endpoint: stdio, and the images
+    val create = { createMotisMcpServer(gateway, config, views[null], stores) }
 
     if (options.http) {
         val (_, port, host) = options
@@ -195,7 +196,7 @@ internal fun serve(
                 // sent by some clients on the SSE GET (Ktor SSE, as the MCP Kotlin SDK in a browser)
                 allowHeader(HttpHeaders.CacheControl)
             }
-            // the view (ui:// resource: ~1 MB of HTML, with the texts of every language) shrinks by 3 to 4 on the wire;
+            // the view (ui:// resource: 1 to 2 MB of HTML, with the texts of every language) shrinks by 3 to 4 on the wire;
             // text/event-stream is not compressed by default, the SSE responses stay streamed. The Lambda is behind
             // CloudFront, which compresses
             install(Compression) {
@@ -205,15 +206,15 @@ internal fun serve(
             // stateless, as the Lambda: the tools keep no state, and the SDK never expires the idle sessions of the
             // stateful mode (a long-running server would keep those of every client in memory)
             mcpStatelessStreamableHttp(path = MCP_ROUTE, allowedHosts = config.allowedHosts?.plus(listOf("localhost", "127.0.0.1"))) {
-                create(viewDomain(config), mcpHost())
+                createEndpointServer(gateway, config, views, stores)
             }
-            val images = SharedImages.of(create(null, null), Resvg.load(), config)
+            val images = SharedImages.of(create(), Resvg.load(), config)
             sharedImages(images)
             mastodonBots(env, images::attachment, config.publicUrl)
             viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl))
         }.start(wait = true)
     } else {
-        runBlocking { serveStdio(create(null, null), config.baseUrl, input, output) }
+        runBlocking { serveStdio(create(), config.baseUrl, input, output) }
     }
 }
 
