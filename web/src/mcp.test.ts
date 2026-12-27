@@ -56,6 +56,18 @@ describe("connectMcp", () => {
     expect([...server.tools.keys()]).toEqual(["departures", "explore_area", "app_only", "search_places"]);
   });
 
+  it("gives the name of the instance as the one of the client", async () => {
+    const config = { mcpUrl: "https://mcp.example/mcp", sandboxUrl: "", hostOrigins: [], title: "Errance" };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(config)));
+    const { Client } = await import("@modelcontextprotocol/client");
+    const { connectMcp } = await import("./mcp");
+
+    const server = await connectMcp();
+
+    expect(server.implementation.name).toBe("Errance");
+    expect(Client).toHaveBeenCalledWith(server.implementation);
+  });
+
   it("retries after a failure", async () => {
     const { connectMcp } = await import("./mcp");
     client.connect.mockRejectedValueOnce(new Error("offline"));

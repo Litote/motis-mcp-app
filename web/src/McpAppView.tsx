@@ -13,7 +13,7 @@ import {
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { loadConfig } from "./config";
 import { locale, t, useLanguage } from "./i18n";
-import { IMPLEMENTATION, connectMcp, toolView, type McpServer, type ViewResource } from "./mcp";
+import { connectMcp, toolView, type McpServer, type ViewResource } from "./mcp";
 import { setViewContext } from "./viewContext";
 import { theme, useTheme } from "./theme";
 
@@ -138,7 +138,7 @@ function createBridge(
   const capabilities = mcp.client.getServerCapabilities();
   const bridge = new AppBridge(
     mcp.client,
-    IMPLEMENTATION,
+    mcp.implementation,
     {
       openLinks: {},
       serverTools: capabilities?.tools,

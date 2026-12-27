@@ -49,6 +49,23 @@ describe("loadConfig", () => {
   });
 });
 
+describe("instanceTitle", () => {
+  it("is the name of config.json", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...CONFIG, title: " Errance " })));
+    expect(await (await import("./config")).instanceTitle()).toBe("Errance");
+  });
+
+  it("is the default one without a name in config.json, or without config.json", async () => {
+    vi.stubEnv("SITE_TITLE", "");
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(Response.json(CONFIG));
+    vi.stubGlobal("fetch", fetchMock);
+    const { instanceTitle } = await import("./config");
+    expect(await instanceTitle()).toBe("MOTIS explorer");
+    expect(await instanceTitle()).toBe("MOTIS explorer");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("botHandle", () => {
   it("is the address to mention of the profile of a Mastodon account", async () => {
     const { botHandle } = await import("./config");

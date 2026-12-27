@@ -33,6 +33,8 @@ const ACCOUNT_ERROR_FILE = "eval/results/account-error.txt";
 const MAX_ERRORS_IN_A_ROW = 2;
 
 vi.mock("../src/config", () => ({
+  DEFAULT_TITLE: "MOTIS explorer",
+  instanceTitle: () => Promise.resolve("MOTIS explorer"),
   loadConfig: () => Promise.resolve({ mcpUrl: process.env.EVAL_MCP_URL ?? "http://localhost:3001/mcp", sandboxUrl: "", hostOrigins: [] }),
 }));
 // Node has no window: the chat completions send its origin as HTTP-Referer

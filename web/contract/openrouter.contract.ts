@@ -12,6 +12,8 @@ import type { ChatModelRunOptions, ThreadMessage } from "@assistant-ui/react";
 const key = process.env.OPENROUTER_API_KEY;
 
 vi.mock("../src/config", () => ({
+  DEFAULT_TITLE: "MOTIS explorer",
+  instanceTitle: () => Promise.resolve("MOTIS explorer"),
   loadConfig: () =>
     Promise.resolve({ mcpUrl: process.env.CONTRACT_MCP_URL ?? "https://errance.litote.org/mcp", sandboxUrl: "", hostOrigins: [] }),
 }));

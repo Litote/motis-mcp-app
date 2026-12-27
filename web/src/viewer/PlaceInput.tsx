@@ -3,7 +3,7 @@
  * the icon of its type (city or place, stop, address), a stop in the color of its main mode, and its type in a tooltip.
  * A list of its own (ARIA combobox) rather than a datalist, whose options are text only and drawn by each browser its way.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { language, t, type MessageKey } from "../i18n";
 import { callTool, type McpServer } from "../mcp";
 
@@ -195,7 +195,8 @@ export function PlaceInput({
   const found = usePlaceSuggestions(mcp, typed, types, near);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  useEffect(() => setActive(-1), [found]);
+  // before the new suggestions are shown: a key pressed right after would be lost with an effect run later
+  useLayoutEffect(() => setActive(-1), [found]);
   const listId = `${id}-list`;
   const shown = open && found.length > 0;
   const choose = (suggestion: Suggestion) => {
