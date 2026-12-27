@@ -36,6 +36,8 @@
   "later": "Después",
   "back": "Volver",
   "close": "Cerrar",
+  "map.zoomIn": "Acercar",
+  "map.zoomOut": "Alejar",
   "transfers_one": "{count} transbordo",
   "transfers_other": "{count} transbordos",
   "track": "vía {track}",

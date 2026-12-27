@@ -30,7 +30,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   else if (delay > 0) remark = `<span title="${t("departures.expected", { time: boardTime(st.time, tz) })}">+${delay}'</span>`;
   else if (markTheoretical && !st.realTime) remark = theoreticalMark();
   return `
-    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
+    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}" tabindex="0">
       <span class="kategorie">${pictogram(st)}</span>
       <span class="zeit">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <div class="ziel">

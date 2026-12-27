@@ -36,6 +36,8 @@
   "later": "Mai târziu",
   "back": "Înapoi",
   "close": "Închide",
+  "map.zoomIn": "Mărește",
+  "map.zoomOut": "Micșorează",
   "transfers_one": "{count} schimbare",
   "transfers_few": "{count} schimbări",
   "transfers_other": "{count} de schimbări",

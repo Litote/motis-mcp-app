@@ -36,6 +36,8 @@
   "later": "Později",
   "back": "Zpět",
   "close": "Zavřít",
+  "map.zoomIn": "Přiblížit",
+  "map.zoomOut": "Oddálit",
   "transfers_one": "{count} přestup",
   "transfers_few": "{count} přestupy",
   "transfers_other": "{count} přestupů",

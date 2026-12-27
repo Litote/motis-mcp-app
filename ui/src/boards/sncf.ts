@@ -46,7 +46,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   const ident = `<span class="ident"><span class="categorie">${esc(category)}</span><span class="numero"${numberTitle}>${esc(number)}</span></span>`;
   const alternates = status && (number || category);
   return `
-    <li class="train ${state} ${classes}" data-index="${index}">
+    <li class="train ${state} ${classes}" data-index="${index}" tabindex="0">
       <span class="origine">${origin(st)}</span>
       <span class="repere ${alternates ? "alterne" : ""}">${number || category ? ident : ""}${status ? `<span class="etat">${status}</span>` : ""}</span>
       <div class="lines">
@@ -128,6 +128,8 @@ const css = `
   ol.sncf-board .alterne > .etat { animation: sncf-etat 6s steps(1, end) infinite; }
   @keyframes sncf-ident { 0% { visibility: visible; } 50% { visibility: hidden; } }
   @keyframes sncf-etat { 0% { visibility: hidden; } 50% { visibility: visible; } }
+  ol.sncf-board .on-time { color: #d8fbdf; }
+  ol.sncf-board.arrivals .on-time { color: #eafff0; }
   ol.sncf-board .min { color: #ffa24d; }
   ol.sncf-board .min.deleted { color: #fff; }
   ol.sncf-board .lines { flex: 1; min-width: 0; }

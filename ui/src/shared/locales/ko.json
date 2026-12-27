@@ -36,6 +36,8 @@
   "later": "이후",
   "back": "뒤로",
   "close": "닫기",
+  "map.zoomIn": "확대",
+  "map.zoomOut": "축소",
   "transfers_other": "환승 {count}회",
   "track": "{track}번 승강장",
   "dataSource": "데이터: {source}",

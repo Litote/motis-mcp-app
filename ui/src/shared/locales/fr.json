@@ -36,6 +36,8 @@
   "later": "Plus tard",
   "back": "Retour",
   "close": "Fermer",
+  "map.zoomIn": "Zoom avant",
+  "map.zoomOut": "Zoom arrière",
   "transfers_one": "{count} correspondance",
   "transfers_other": "{count} correspondances",
   "track": "voie {track}",

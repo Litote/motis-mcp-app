@@ -16,7 +16,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   // the type of train ("Intercity", "Sprinter", "ICE") and its operator
   const type = trainName(st)?.category ?? st.line;
   return `
-    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}">
+    <li class="train ${st.cancelled ? "deleted" : ""} ${classes}" data-index="${index}" tabindex="0">
       <span class="vertrek">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}${late}</span>
       <div class="naar">
         <div class="bestemming"><span>${esc(end.label)}</span>${alertMark}${status}</div>

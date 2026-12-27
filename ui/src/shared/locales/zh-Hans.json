@@ -36,6 +36,8 @@
   "later": "更晚",
   "back": "返回",
   "close": "关闭",
+  "map.zoomIn": "放大",
+  "map.zoomOut": "缩小",
   "transfers_other": "换乘 {count} 次",
   "track": "{track} 站台",
   "dataSource": "数据：{source}",

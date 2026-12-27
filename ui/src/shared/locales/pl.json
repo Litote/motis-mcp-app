@@ -36,6 +36,8 @@
   "later": "Później",
   "back": "Wstecz",
   "close": "Zamknij",
+  "map.zoomIn": "Powiększ",
+  "map.zoomOut": "Pomniejsz",
   "transfers_one": "{count} przesiadka",
   "transfers_few": "{count} przesiadki",
   "transfers_many": "{count} przesiadek",

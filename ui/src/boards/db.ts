@@ -36,7 +36,7 @@ function row({ st, index, arriveBy, tz, classes, alertMark, alertLine, markTheor
   const state = [LONG_DISTANCE_MODES.has(st.mode) ? "fern" : "", st.cancelled ? "deleted" : "", classes].filter(Boolean).join(" ");
   const endTime = end.time ? ` <span class="ziel-zeit">${boardTime(end.time, tz)}</span>` : "";
   return `
-    <li class="train ${state}" data-index="${index}">
+    <li class="train ${state}" data-index="${index}" tabindex="0">
       <span class="zeit">${boardTime(st.scheduledTime ?? st.time, tz)}${dayShift}</span>
       <span class="zug">${product(st)}</span>
       <div class="richtung">

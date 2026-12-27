@@ -36,6 +36,8 @@
   "later": "Позже",
   "back": "Назад",
   "close": "Закрыть",
+  "map.zoomIn": "Увеличить",
+  "map.zoomOut": "Уменьшить",
   "transfers_one": "{count} пересадка",
   "transfers_few": "{count} пересадки",
   "transfers_many": "{count} пересадок",

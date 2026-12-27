@@ -36,6 +36,8 @@
   "later": "Később",
   "back": "Vissza",
   "close": "Bezárás",
+  "map.zoomIn": "Nagyítás",
+  "map.zoomOut": "Kicsinyítés",
   "transfers_one": "{count} átszállás",
   "transfers_other": "{count} átszállás",
   "track": "vágány: {track}",

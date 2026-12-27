@@ -36,6 +36,8 @@
   "later": "لاحقًا",
   "back": "رجوع",
   "close": "إغلاق",
+  "map.zoomIn": "تكبير",
+  "map.zoomOut": "تصغير",
   "transfers_zero": "بدون تبديل",
   "transfers_one": "تبديل واحد",
   "transfers_two": "تبديلان",

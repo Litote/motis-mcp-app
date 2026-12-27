@@ -36,6 +36,8 @@
   "later": "Myöhemmin",
   "back": "Takaisin",
   "close": "Sulje",
+  "map.zoomIn": "Lähennä",
+  "map.zoomOut": "Loitonna",
   "transfers_one": "{count} vaihto",
   "transfers_other": "{count} vaihtoa",
   "track": "raide {track}",
