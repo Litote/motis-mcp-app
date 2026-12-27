@@ -1495,6 +1495,9 @@
       "glob": "stations/stations.tsv"
     },
     {
+      "glob": "stations/station-aliases.tsv"
+    },
+    {
       "glob": "timezones/zones.tsv"
     },
     {

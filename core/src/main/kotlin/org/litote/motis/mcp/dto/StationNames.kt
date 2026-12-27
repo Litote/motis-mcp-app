@@ -80,10 +80,20 @@ internal fun isGenericStationName(name: String): Boolean = stationWords(name).al
  * Only the city part of a name is translated: the rest ("Sants", "Part-Dieu") is kept as the feed writes it. The stops of
  * the other cities are translated with [cities].
  */
-class StationNames(tsv: String, private val cities: CityNames = CityNames("")) {
+class StationNames(tsv: String, private val cities: CityNames = CityNames(""), aliasesTsv: String = "") {
     /** Number of stations. */
     val size: Int get() = stations.size
 
+
+    /** The usual names of the large stations out of the table: "Edinburgh Waverley", "Edinburgh" in its feed. */
+    private val aliases: Map<List<String>, Known> by lazy {
+        aliasesTsv.lineSequence()
+            .filter { it.isNotBlank() && !it.startsWith("#") }
+            .map { it.split('\t') }
+            .filter { it.size == 3 }
+            .flatMap { (lat, lon, names) -> names.split('|').map { searchWords(it) to Known(it, lat.toDouble(), lon.toDouble(), namedAfterCity = false) } }
+            .toMap()
+    }
 
     private class Station(
         val name: String,
@@ -143,19 +153,41 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames("")) {
         stations.flatMap { s -> (s.names + s.name).map(::stationSearch).filter { it.isNotEmpty() }.distinct().map { it to s } }.groupBy({ it.first }, { it.second })
     }
 
-    /** A railway station known by its name: where it is, and whether its name is only the one of its city. */
-    class Known(val name: String, val lat: Double, val lon: Double, val namedAfterCity: Boolean)
+    /** A railway station known by its name: where it is, whether its name is only the one of its city, and whether it is its main one. */
+    class Known(val name: String, val lat: Double, val lon: Double, val namedAfterCity: Boolean, val main: Boolean = false)
 
     /**
      * The railway station named [text] in one of the languages ("Vintimille", "Dijon-Ville", "Gare de Melun"), the main one
      * when several have this name; null when none has, or when nothing tells them apart.
      */
     fun station(text: String): Known? {
+        aliases[searchWords(text)]?.let { return it }
         val words = stationSearch(text)
         val found = bySearch[words] ?: return null
         val station = found.singleOrNull() ?: found.singleOrNull { it.main } ?: return null
         val namedAfterCity = words == searchWords(text) && (station.city.isEmpty() || station.rest.isBlank())
         return Known(station.name, station.lat, station.lon, namedAfterCity)
+    }
+
+    /**
+     * The stations of the cities whose own name is [text]: the main one of each city ("Valence", of the Drôme, not Valencia,
+     * whose name is only translated so), or all of them, apart from each other, when none is ("Belfort-Ville" and
+     * "Belfort – Montbéliard TGV"). The stations are the only sign of the city: the geocoder may only know its homonyms.
+     */
+    fun ofCity(text: String): List<Known> {
+        val words = searchWords(text)
+        val stations = byLocalCity[words].orEmpty()
+        val cities = mutableListOf<MutableList<Station>>()
+        for (station in stations) {
+            cities.firstOrNull { city -> distanceKm(city.first().lat, city.first().lon, station.lat, station.lon) <= SAME_CITY_KM }?.add(station) ?: cities.add(mutableListOf(station))
+        }
+        // the first one when the table has two main ones: München Hbf, not its airport
+        return cities.flatMap { city -> city.firstOrNull { it.main }?.let(::listOf) ?: city }.map { Known(it.name, it.lat, it.lon, namedAfterCity = false, main = it.main) }
+    }
+
+    /** The stations by the local name of their city, the one before a dash without it: "St-Raphaël – Valescure". */
+    private val byLocalCity: Map<List<String>, List<Station>> by lazy {
+        stations.groupBy { searchWords(it.city.ifEmpty { it.name.substringBefore(" – ") }) }
     }
 
     /** The local name of the city [text] written in another language: "Varsovie" is "Warszawa". Null for the other names. */
@@ -274,6 +306,9 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames("")) {
     companion object {
         private const val METERS_PER_DEGREE: Double = 111_320.0
 
+        /** Distance (km) between the stations of a same city. */
+        private const val SAME_CITY_KM: Double = 30.0
+
         /** Distance (m) between a stop and its station: the stops of the same station are not all at the same place. */
         private const val RADIUS_M: Double = 300.0
 
@@ -284,7 +319,7 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames("")) {
         val default: StationNames by lazy {
             val (names, elapsed) =
                 measureTimedValue {
-                    StationNames(resource("/stations/stations.tsv"), CityNames(resource("/stations/cities.tsv")))
+                    StationNames(resource("/stations/stations.tsv"), CityNames(resource("/stations/cities.tsv")), resource("/stations/station-aliases.tsv"))
                 }
             // read once per process (a Lambda environment): its cost is part of the first request asking for a language
             logger.debug { "Stations loaded: ${names.size} in ${elapsed.inWholeMilliseconds} ms" }

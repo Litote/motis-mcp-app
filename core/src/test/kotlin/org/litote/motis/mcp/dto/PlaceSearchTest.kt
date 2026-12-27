@@ -34,6 +34,19 @@ class PlaceSearchTest {
     }
 
     @Test
+    fun `the stations of a city are those of its own name`() {
+        fun stations(city: String) = StationNames.default.ofCity(city).map { it.name }
+        // not Valencia, "Valence" in French only
+        assertEquals(listOf("Valence Ville"), stations("Valence"))
+        assertEquals(listOf("Belfort-Ville", "Belfort – Montbéliard TGV"), stations("Belfort"))
+        assertEquals(listOf("Avignon Centre"), stations("avignon"))
+        // not its airport too, which would make "München" ambiguous
+        assertEquals(listOf("München Hbf"), stations("München"))
+        assertEquals(listOf("St-Raphaël – Valescure"), stations("Saint-Raphaël"))
+        assertEquals(emptyList(), stations("Place du Capitole"))
+    }
+
+    @Test
     fun `a station is known by its name in all the languages`() {
         val names = StationNames.default
         assertEquals("Ventimiglia", names.localCity("Vintimille"))
@@ -43,6 +56,7 @@ class PlaceSearchTest {
         assertEquals(true, names.station("Melun")?.namedAfterCity)
         assertEquals(false, names.station("Aix en Provence Centre")?.namedAfterCity)
         assertEquals(null, names.station("Place du Capitole"))
+        assertEquals("Edinburgh Waverley", names.station("edinburgh waverley")?.name)
         assertEquals("Warszawa", names.localCity("Varsovie"))
         assertEquals("London", names.localCity("Londres"))
         assertEquals(null, names.localCity("Warszawa"))
