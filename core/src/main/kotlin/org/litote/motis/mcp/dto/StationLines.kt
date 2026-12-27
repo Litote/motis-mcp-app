@@ -104,7 +104,8 @@ private fun List<StopTimeDto>.twinsOnce(): List<StopTimeDto> {
         when {
             index < 0 -> kept += train
             kept[index].scheduledTime == train.scheduledTime -> kept[index] = kept[index].withRealTimeOf(listOf(train))
-            train.realTime && !kept[index].realTime -> kept[index] = train
+            train.realTime && !kept[index].realTime -> kept[index] = train.withAlertsOf(listOf(kept[index]))
+            else -> kept[index] = kept[index].withAlertsOf(listOf(train))
         }
     }
     return kept
@@ -285,8 +286,18 @@ private fun List<StopTimeDto>.firstOfConsecutiveStops(): List<StopTimeDto> {
     }
 }
 
-/** This stop time with the real time of one of its [twins] (the same train in other feeds), when it has none. */
-private fun StopTimeDto.withRealTimeOf(twins: List<StopTimeDto>): StopTimeDto {
+/**
+ * This stop time with the alerts of its [twins] (the same train in other feeds: only the feed of the SNCF has the reason of
+ * a cancellation), and the real time of one of them when it has none.
+ */
+private fun StopTimeDto.withRealTimeOf(twins: List<StopTimeDto>): StopTimeDto = withAlertsOf(twins).withTimesOf(twins)
+
+private fun StopTimeDto.withAlertsOf(twins: List<StopTimeDto>): StopTimeDto {
+    val alerts = (pendingAlerts + twins.flatMap { it.pendingAlerts }).distinctBy { it.header to it.description }
+    return if (alerts.size == pendingAlerts.size) this else copy(pendingAlerts = alerts)
+}
+
+private fun StopTimeDto.withTimesOf(twins: List<StopTimeDto>): StopTimeDto {
     if (realTime) return this
     val twin = twins.firstOrNull { it.realTime } ?: return this
     return copy(
