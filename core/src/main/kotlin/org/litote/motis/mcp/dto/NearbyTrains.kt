@@ -60,9 +60,13 @@ internal fun StopTimeDto.instant(): Instant = Instant.parse(time ?: scheduledTim
  * The same train in two feeds has two trip ids, but the same scheduled time and number: the trip_short_name, or the headsign
  * of the SNCF regional trains ("847447" for the train "C17"). A number is compared without the category written before it
  * by some feeds: the ICE 225 Amsterdam - Munich is "ICE 225" in the German feed and "225" in the Dutch one.
+ * Without a digit it is not a number: the feed of Île-de-France gives "RATP" to all the metros and trams of the RATP, which
+ * would be one train a minute.
  */
 internal fun StopTimeDto.key(): String {
-    val number = trainNumber?.let(::bareTrainNumber) ?: headsign.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+    val number =
+        trainNumber?.takeIf { it.any(Char::isDigit) }?.let(::bareTrainNumber)
+            ?: headsign.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
     // a trip without number at each of its stops of the station: the next ones kept or not by firstOfConsecutiveStops
     return "$scheduledTime ${number ?: tripId}"
 }
