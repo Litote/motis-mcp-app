@@ -52,6 +52,16 @@ private val LEADING_QUALIFIER: Regex = Regex("""^\s*\(([^)]*)\)""")
 /** Abbreviations of the words of the names of stations, normalized. */
 private val STATION_ABBREVIATIONS: Map<String, String> = mapOf("hbf" to "hauptbahnhof", "bf" to "bahnhof")
 
+/** Words before the name of a station: "Gare de Melun", "Gare d'Agen", "Bahnhof". */
+private val STATION_PREFIX_WORDS: Set<String> = setOf("gare", "sncf", "station", "stazione", "estacion", "bahnhof", "de", "du", "des", "d", "di")
+
+/** The words of a name of station as searched, without the "Gare de" before it: "Gare de Lyon", of Paris, is left whole. */
+private fun stationSearch(name: String): List<String> {
+    val words = searchWords(name)
+    if (words.firstOrNull() !in setOf("gare", "station", "stazione", "estacion", "bahnhof") || words == listOf("gare", "de", "lyon")) return words
+    return words.dropWhile { it in STATION_PREFIX_WORDS }.ifEmpty { words }
+}
+
 /** The words of [rest] of a name of station, normalized and without abbreviation: "Hbf" and "Hauptbahnhof" are the same. */
 private fun stationWords(rest: String): List<String> =
     normalizeName(rest).split(' ').filter { it.isNotEmpty() }.map { STATION_ABBREVIATIONS[it] ?: it }
@@ -127,6 +137,29 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames("")) {
     /** The stations by city, with or without its qualifier ("frankfurt main" and "frankfurt"). */
     private val byCity: Map<String, List<Station>> =
         withCity.flatMap { s -> setOf(s.normalizedCity, s.baseCity).map { it to s } }.groupBy({ it.first }, { it.second })
+
+    /** The stations by their names in all the languages, as searched ([searchWords]), without the word "station" before it. */
+    private val bySearch: Map<List<String>, List<Station>> by lazy {
+        stations.flatMap { s -> (s.names + s.name).map(::stationSearch).filter { it.isNotEmpty() }.distinct().map { it to s } }.groupBy({ it.first }, { it.second })
+    }
+
+    /** A railway station known by its name: where it is, and whether its name is only the one of its city. */
+    class Known(val name: String, val lat: Double, val lon: Double, val namedAfterCity: Boolean)
+
+    /**
+     * The railway station named [text] in one of the languages ("Vintimille", "Dijon-Ville", "Gare de Melun"), the main one
+     * when several have this name; null when none has, or when nothing tells them apart.
+     */
+    fun station(text: String): Known? {
+        val words = stationSearch(text)
+        val found = bySearch[words] ?: return null
+        val station = found.singleOrNull() ?: found.singleOrNull { it.main } ?: return null
+        val namedAfterCity = words == searchWords(text) && (station.city.isEmpty() || station.rest.isBlank())
+        return Known(station.name, station.lat, station.lon, namedAfterCity)
+    }
+
+    /** The local name of the city [text] written in another language: "Varsovie" is "Warszawa". Null for the other names. */
+    fun localCity(text: String): String? = cities.local(text)
 
     /** The stations by the translations of their city: "francfort sur le main" of the SNCF feed. */
     private val byTranslatedCity: Map<String, List<Station>> =

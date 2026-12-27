@@ -66,9 +66,9 @@ fun Server.addPlaceTools(gateway: MotisGateway, baseUrl: String, serverInfo: Boo
                 val language = args.stringList("language")
                 if (types == listOf(LocationType.STOP)) {
                     // the stops of a city: its railway stations first
-                    gateway.geocodeStops(text, near, limit, language)
+                    gateway.searchStops(text, near, limit, language)
                 } else {
-                    gateway.geocode(text = text, types = types, near = near, numResults = limit, language = language)
+                    gateway.search(text, types, near, limit, language)
                 }
             }
                 // a stop without lines (e.g. a copy of a station in another feed) has no departures: after the others
