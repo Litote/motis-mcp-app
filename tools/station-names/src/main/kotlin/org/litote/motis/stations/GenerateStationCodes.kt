@@ -58,7 +58,7 @@ private const val TILE_DEGREES: Double = 3.0
 private val TRANSLATED_FEEDS: Map<String, Tile> = mapOf("be-sncb" to Tile(49.4, 2.4, 51.6, 6.4))
 private val LANGUAGES: List<String> = listOf("nl", "de", "en")
 private const val SMALLEST_TILE: Double = 0.01
-private const val TRAINS: String = "HIGHSPEED_RAIL,LONG_DISTANCE,NIGHT_RAIL,REGIONAL_FAST_RAIL,REGIONAL_RAIL"
+private val TRAINS: Set<String> = setOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL")
 
 /** Words that do not tell a station from another one of its city. */
 private val COMMON_WORDS: Set<String> =
@@ -260,10 +260,12 @@ internal fun parseDecisions(text: String): List<Decided> =
         Decided(decision, cells[1], cells[2], cells[3].toDouble(), cells[4].toDouble(), cells[5])
     }.toList()
 
+/** The stops of the trains among [stops]: MOTIS only applies its `modes` parameter to grouped stops, and gives those of the buses too. */
 internal fun parseStops(stops: JsonArray): List<FeedStop> =
     stops.mapNotNull { stop ->
         val o = stop.jsonObject
         val id = o["stopId"]?.jsonPrimitive?.content ?: return@mapNotNull null
+        if (o["modes"]?.jsonArray.orEmpty().none { it.jsonPrimitive.content in TRAINS }) return@mapNotNull null
         FeedStop(id, o.getValue("name").jsonPrimitive.content, o.getValue("lat").jsonPrimitive.content.toDouble(), o.getValue("lon").jsonPrimitive.content.toDouble())
     }
 
@@ -299,7 +301,7 @@ private fun stopsOfMap(motis: String, area: Tile, language: String? = null): Lis
     var failures = 0
     while (tiles.isNotEmpty()) {
         val tile = tiles.removeFirst()
-        val response = get("$motis/api/v6/map/stops?min=${tile.minLat},${tile.minLon}&max=${tile.maxLat},${tile.maxLon}&modes=$TRAINS" + language?.let { "&language=$it" }.orEmpty())
+        val response = get("$motis/api/v6/map/stops?min=${tile.minLat},${tile.minLon}&max=${tile.maxLat},${tile.maxLon}&modes=${TRAINS.joinToString(",")}" + language?.let { "&language=$it" }.orEmpty())
         val body = response.body()
         when {
             response.statusCode() == 200 -> parseStops(Json.parseToJsonElement(body).jsonArray).forEach { found[it.id] = it }
