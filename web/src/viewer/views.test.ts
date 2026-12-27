@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tool } from "@modelcontextprotocol/client";
-import { VIEWS, expectsCall, replacedField, subject, localDateTime, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
+import { VIEWS, expectsCall, replacedField, subject, localDateTime, opensWithForm, complete, devLink, imageUrl, permalink, query, shareableArguments, toolArguments, viewName, viewOfTool } from "./views";
 
 const departures: Tool = {
   name: "departures",
@@ -119,6 +119,24 @@ describe("views without an assistant", () => {
     // the dark theme: the image only, its text alternative is the same in both themes
     expect(imageUrl("https://e.org", "departures", { stop: "X" }, "card", "en", "png", "dark")).toBe("https://e.org/img/departures.png?stop=X&lang=en&layout=card&theme=dark");
     expect(imageUrl("https://e.org", "departures", { stop: "X" }, "card", "en", "txt", "dark")).toBe("https://e.org/img/departures.txt?stop=X&lang=en&layout=card");
+  });
+});
+
+describe("opensWithForm", () => {
+  const opens = (view: string, search: string) => opensWithForm(VIEWS[view], new URLSearchParams(search));
+
+  it("is false for a search to show at once, unless its form or its share panel is asked", () => {
+    expect(opens("departures", "stop=Lyon&lang=fr")).toBe(false);
+    expect(opens("departures", "stop=Lyon&form=1")).toBe(true);
+    expect(opens("departures", "stop=Lyon&share=1")).toBe(true);
+    expect(opens("departures", "stop=Lyon&share=1&form=0")).toBe(false);
+  });
+
+  it("is true without a search, or for a view without form", () => {
+    expect(opens("departures", "lang=fr")).toBe(true);
+    expect(opens("journey", "from=Paris")).toBe(true);
+    expect(opens("trip", "tripId=t1")).toBe(true);
+    expect(opens("trip", "tripId=t1&form=0")).toBe(false);
   });
 });
 

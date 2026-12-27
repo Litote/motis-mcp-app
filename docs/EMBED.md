@@ -35,9 +35,12 @@ The page itself takes:
 | `lang`    | the language of the browser | Language of the texts and of the names of the places (`fr`, `de`, `ja`…). Not remembered. |
 | `theme`   | the theme of the browser    | `light` or `dark`. Not remembered. |
 | `embed`   | —                           | `1`: the view only, without the header and the form, for an iframe. |
+| `form`    | `0` with a search in the URL | `0`: the result only, without the header, the form and the **Share** panel. `1`: with them. |
 
 Without its required arguments (`stop` or `stopId`, `from` and `to`, `place` or the bounds of an area…), the page shows
-only its form.
+only its form. With them, it shows only the result, with a button (a pen) to show the form, which also comes back with
+an error or a place to choose, and stays once a search is made with it. A trip, a line and a page opened on its **Share**
+panel (`share=1`) keep the header and the panel.
 
 In any assistant (the web chat, Claude, ChatGPT…), the **Share** button of a view opens its page in a new tab, its
 **Share** panel open (`share=1`): the page of what the view shows (a line opened on a map, another tab of a board…), with

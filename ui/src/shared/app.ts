@@ -216,8 +216,8 @@ export const PAGE_CONTEXT_KEY = "errance/page";
 export const SHARED_CONTEXT_KEY = "errance/shared";
 
 /**
- * The host context key telling that the page of the view (/v) shows the view only, without its form (`form=0`): the view
- * shows a button to show the form again.
+ * The host context key telling that the page of the view (/v) shows the view only, without its form: the view shows a
+ * button to show the form.
  */
 export const FORM_HIDDEN_CONTEXT_KEY = "errance/formHidden";
 

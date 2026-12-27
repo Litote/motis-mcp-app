@@ -306,7 +306,12 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
       await bridge.sendToolInput({ arguments: propsRef.current.args });
       await bridge.sendToolResult(propsRef.current.result);
       if (!cancelled) setReady(true);
-    })().catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    })().catch((e) => {
+      if (cancelled) return;
+      setError(e instanceof Error ? e.message : String(e));
+      // no view, so no button to show the form of its page
+      if (propsRef.current.page && propsRef.current.formHidden) propsRef.current.onShowForm?.();
+    });
     return () => {
       cancelled = true;
       setViewContext(props.toolCallId, null);
