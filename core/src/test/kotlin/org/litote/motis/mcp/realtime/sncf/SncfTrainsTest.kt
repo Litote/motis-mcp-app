@@ -10,6 +10,9 @@ class SncfTrainsTest {
         assertEquals("5537", SncfTrains.feedNumber("OCESN5537F3779532:2026-11-20T10:12:00+01:00"))
         assertEquals("849606", SncfTrains.feedNumber("OCESN849606F"))
         assertEquals("17703", SncfTrains.feedNumber("OCESA017703F"))
+        // the trains of a company running the TER of a region: its code instead of the letters
+        assertEquals("891400", SncfTrains.feedNumber("OCE5733891400F"))
+        assertEquals("17752", SncfTrains.feedNumber("OCE573317752F3779532:2026-12-26T06:35:00+01:00"))
     }
 
     @Test

@@ -12,8 +12,12 @@ internal object SncfTrains {
      */
     private val TRANSITOUS_TRIP: Regex = Regex("""ServiceJourney::SN\d""")
 
-    /** `OCE` + 2 letters (SN: train, SA, EA, LO: TER and coaches) + train number, e.g. `OCESN5537F…`. */
-    private val FEED_TRIP: Regex = Regex("""^OCE[A-Z]{2}0*(\d+)""")
+    /**
+     * `OCE` + 2 letters (SN: train, SA, EA, LO: TER and coaches) + train number, e.g. `OCESN5537F…`, or the 4 digits of
+     * the company instead of the letters, e.g. `OCE5733891400F` for the TER 891400 of Bourgogne-Franche-Comté, run by a
+     * company of its own since December 2026.
+     */
+    private val FEED_TRIP: Regex = Regex("""^OCE(?:[A-Z]{2}|\d{4}(?=\d))0*(\d+)""")
 
     /**
      * NeTEx service journey, as the feeds may name the trips once the SNCF takes its sources from NeTEx and SIRI
