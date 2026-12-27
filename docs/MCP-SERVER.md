@@ -162,6 +162,8 @@ MOTIS_APP_CONTACT=you@example.org docker/build/install/motis-mcp-app/bin/motis-m
 | `MCP_ALLOWED_HOSTS`      | localhost only                                   | host names accepted in HTTP mode             |
 | `MOTIS_SNCF_REALTIME`    | `true`                                           | SNCF real time overlay and alerts (see below) |
 | `MOTIS_SNCF_FEED_BASE_URL` | `https://proxy.transport.data.gouv.fr/resource/` | base URL of the SNCF feeds (a mirror, tests) |
+| `MOTIS_TRENITALIA_REALTIME` | `true`                                        | real time of the Trenitalia trains in France (see below) |
+| `MOTIS_RENFE_REALTIME`   | `true`                                           | real time of the long distance trains of Renfe (see below) |
 | `MOTIS_REPAIR_SHAPES`    | `true`                                           | repair of the detours of the shapes of the journeys (see below) |
 | `MOTIS_RESVG_LIBRARY`    | `libresvg.so` in the library path                | resvg library rendering the [images of the results](IMAGES.md) (`/img`); without it, no image |
 | `MOTIS_PUBLIC_URL`       | the host of the request (or its `X-Forwarded-Host`) | public origin of the web app, in the links of the [pages of the views](EMBED.md) (`/v`); without it, the views have no Share button |
@@ -206,6 +208,21 @@ Transitous has no service alerts for the SNCF trains: they are taken from the op
 the language asked (fr, en, de, es, it, nl; else French). The stops named by an alert are not matched (the stop ids of
 Transitous are not those of the SNCF): the alert goes with the whole trip, its text names the stations.
 `MOTIS_SNCF_REALTIME=false` disables the real time and the alerts of the SNCF.
+
+Transitous loses the real time of two other operators, taken from their own open feeds the same way (some kB, downloaded
+at most once a minute, only for results with their trains; `realTimeSource` too, and only the delays are read, applied to
+the scheduled times of MOTIS):
+
+- the Trenitalia trains in France, from the
+  [GTFS-RT feed of Trenitalia France](https://transport.data.gouv.fr/datasets/horaires-des-trains-trenitalia-france),
+  matched by train number, date and scheduled time. A train without delay is said on time from the hour of its departure
+  only: the feed has all the trains of the next day too. `MOTIS_TRENITALIA_REALTIME=false` disables it;
+- the high speed and long distance trains of Renfe, in Spain and to France, from the
+  [GTFS-RT feed of Renfe](https://data.renfe.com/dataset/horarios-viaje-alta-velocidad-larga-media-distancia), matched by
+  train number: Renfe renames its trips every night, after their import by Transitous
+  ([transitous#2432](https://github.com/public-transport/transitous/issues/2432)). The delay of the train now is the one
+  of all its stops to come; a train missing from the feed stays without real time.
+  `MOTIS_RENFE_REALTIME=false` disables it.
 
 A train published by two feeds (e.g. the Frecciarossa between Paris, Lyon and Milan: numbered in the Italian feed of
 Trenitalia, which has no real time in France, and with real time in the French one) is shown once, with the number of

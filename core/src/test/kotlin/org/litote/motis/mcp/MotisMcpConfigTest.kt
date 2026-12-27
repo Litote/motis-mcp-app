@@ -122,13 +122,26 @@ class MotisMcpConfigTest {
         assertSame(config.sncfHttpClient(OkHttp), config.sncfHttpClient(OkHttp))
     }
 
+    /** Without the other real time overlays. */
+    private val sncfOnly: Map<String, String> = mapOf("MOTIS_TRENITALIA_REALTIME" to "false", "MOTIS_RENFE_REALTIME" to "false")
+
+    @Test
+    fun `the real time overlays of Trenitalia and Renfe are on by default`() {
+        val env = mapOf("MOTIS_APP_CONTACT" to "you@example.org", "MOTIS_SNCF_REALTIME" to "false")
+        fun sources(env: Map<String, String>) = MotisMcpConfig.fromEnv(env).realtimeOverlays(userAgent = null).map { it.source }
+
+        assertEquals(listOf("Trenitalia France GTFS-RT", "Renfe GTFS-RT"), sources(env))
+        assertEquals(listOf("Renfe GTFS-RT"), sources(env + ("MOTIS_TRENITALIA_REALTIME" to "false")))
+        assertEquals(emptyList(), sources(env + sncfOnly))
+    }
+
     @Test
     fun `the SNCF real time overlay and alerts are on by default`() {
         val contact = "MOTIS_APP_CONTACT" to "you@example.org"
-        assertEquals(1, MotisMcpConfig.fromEnv(mapOf(contact)).realtimeOverlays(userAgent = null).size)
+        assertEquals(1, MotisMcpConfig.fromEnv(mapOf(contact) + sncfOnly).realtimeOverlays(userAgent = null).size)
         assertEquals(1, MotisMcpConfig.fromEnv(mapOf(contact)).alertSources(userAgent = null).size)
         assertTrue(MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_REALTIME" to " TRUE ")).sncfRealtime)
-        assertEquals(emptyList(), MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_REALTIME" to "false")).realtimeOverlays(userAgent = null))
+        assertEquals(emptyList(), MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_REALTIME" to "false") + sncfOnly).realtimeOverlays(userAgent = null))
         assertEquals(emptyList(), MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_REALTIME" to "false")).alertSources(userAgent = null))
         val error = assertFailsWith<IllegalArgumentException> { MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_REALTIME" to "off")) }
         assertTrue(error.message!!.startsWith("MOTIS_SNCF_REALTIME must be true or false"), error.message)
@@ -139,7 +152,7 @@ class MotisMcpConfigTest {
         val contact = "MOTIS_APP_CONTACT" to "you@example.org"
         assertEquals(SNCF_FEED_BASE_URL, MotisMcpConfig.fromEnv(mapOf(contact)).sncfFeedBaseUrl)
 
-        val mirror = MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_FEED_BASE_URL" to "http://mirror.test/"))
+        val mirror = MotisMcpConfig.fromEnv(mapOf(contact, "MOTIS_SNCF_FEED_BASE_URL" to "http://mirror.test/") + sncfOnly)
         assertEquals("http://mirror.test/", mirror.sncfFeedBaseUrl)
         assertEquals(1, mirror.realtimeOverlays(userAgent = null).size)
         assertEquals(1, mirror.alertSources(userAgent = null).size)

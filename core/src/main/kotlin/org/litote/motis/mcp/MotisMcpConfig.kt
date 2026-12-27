@@ -13,6 +13,8 @@ import io.ktor.http.encodedPath
 import org.litote.motis.client.client.ClientConfiguration
 import org.litote.motis.client.motisClientConfiguration
 import org.litote.motis.mcp.realtime.RealtimeOverlay
+import org.litote.motis.mcp.realtime.RenfeRealtimeOverlay
+import org.litote.motis.mcp.realtime.TrenitaliaRealtimeOverlay
 import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.sncf.SNCF_FEED_BASE_URL
 import org.litote.motis.mcp.realtime.sncf.SncfFeed
@@ -118,6 +120,9 @@ internal const val MAX_REQUESTS_PER_HOST: Int = 16
  * refreshed out of the tool calls train by train into a [SncfTrainStore], see [SncfFeedRefresher],
  * the trains then read by the tool calls, see [SncfTrainReader].
  *
+ * [trenitaliaRealtime] and [renfeRealtime] add the real time of the Trenitalia trains in France and of the long distance
+ * trains of Renfe without real time in MOTIS, see [TrenitaliaRealtimeOverlay] and [RenfeRealtimeOverlay].
+ *
  * [repairShapes] replaces the detours of the shapes of the transit legs by straight lines between their stops, see
  * [org.litote.motis.mcp.dto.LegGeometry].
  *
@@ -138,6 +143,8 @@ data class MotisMcpConfig(
     val identity: ServerIdentity = ServerIdentity(),
     val sncfFeedBaseUrl: String = SNCF_FEED_BASE_URL,
     val publicUrl: String? = null,
+    val trenitaliaRealtime: Boolean = true,
+    val renfeRealtime: Boolean = true,
 ) {
     init {
         // checked here, with the other settings: a usage error rather than a failure of the first tool call
@@ -191,6 +198,17 @@ data class MotisMcpConfig(
         userAgent: String?,
         engine: HttpClientEngineFactory<*> = FEED_ENGINE,
         trains: SncfTrainReader? = null,
+    ): List<RealtimeOverlay> =
+        sncfRealtimeOverlays(userAgent, engine, trains) +
+            listOfNotNull(
+                if (trenitaliaRealtime) TrenitaliaRealtimeOverlay(HttpClient(engine).measured { "trenitalia-gtfs-rt" }, userAgent) else null,
+                if (renfeRealtime) RenfeRealtimeOverlay(HttpClient(engine).measured { "renfe-gtfs-rt" }, userAgent) else null,
+            )
+
+    private fun sncfRealtimeOverlays(
+        userAgent: String?,
+        engine: HttpClientEngineFactory<*>,
+        trains: SncfTrainReader?,
     ): List<RealtimeOverlay> =
         if (sncfRealtime && trains != null) {
             listOf(SncfTrainRealtimeOverlay(trains))
@@ -277,6 +295,8 @@ data class MotisMcpConfig(
                         ?.filter { it.isNotEmpty() }
                         ?.ifEmpty { null },
                 sncfRealtime = env.boolean("MOTIS_SNCF_REALTIME") ?: true,
+                trenitaliaRealtime = env.boolean("MOTIS_TRENITALIA_REALTIME") ?: true,
+                renfeRealtime = env.boolean("MOTIS_RENFE_REALTIME") ?: true,
                 repairShapes = env.boolean("MOTIS_REPAIR_SHAPES") ?: true,
                 identity =
                     ServerIdentity(

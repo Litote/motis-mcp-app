@@ -2353,7 +2353,7 @@ class MotisToolsTest {
             val sources = result.data(DataSourcesResult.serializer())
             assertNull(sources.area)
             assertEquals(
-                listOf("Transitous", "OpenStreetMap", "SNCF open data (transport.data.gouv.fr)", "© OpenStreetMap (https://www.openstreetmap.org/copyright) contributors"),
+                listOf("Transitous", "OpenStreetMap", "SNCF open data (transport.data.gouv.fr)", "Trenitalia France open data (transport.data.gouv.fr)", "Renfe Data", "© OpenStreetMap (https://www.openstreetmap.org/copyright) contributors"),
                 sources.sources.map { it.name },
             )
             assertEquals("https://transitous.org/sources/", sources.sources.first().url)
