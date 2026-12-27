@@ -159,7 +159,8 @@ export function toolArguments(tool: Tool, params: URLSearchParams): Record<strin
   const args: Record<string, unknown> = {};
   for (const [name, value] of params) {
     const property = properties[name];
-    if (!property || PAGE_PARAMETERS.has(name) || value.trim() === "") continue;
+    // a parameter given twice: its first value, as the form and the title of the page
+    if (!property || name in args || PAGE_PARAMETERS.has(name) || value.trim() === "") continue;
     const argument = parseArgument(Array.isArray(property.type) ? property.type[0] : property.type, value);
     if (argument !== undefined) args[name] = argument;
   }
@@ -208,15 +209,18 @@ function withOffset(value: string): string {
 
 /**
  * Value of a `datetime-local` input for the date-time [value] of a URL: its local time as written (the time of the place
- * with its offset), an instant in UTC (`Z`) at the local time of the browser; empty if not a date-time.
+ * with its offset), an instant in UTC (`Z`) at the local time of the browser; empty if not a date-time. With the time zone
+ * [tz] of the place, known from its result, a date-time with an offset is at the local time of the place.
  */
-export function localDateTime(value: string): string {
+export function localDateTime(value: string, tz?: string): string {
   const text = withOffset(value.trim());
   const written = /^(\d{4}-\d\d-\d\dT\d\d:\d\d)(?::\d\d(?:\.\d+)?)?([+-]\d\d:\d\d)?$/.exec(text);
-  if (written) return written[1];
-  if (!/[zZ]$/.test(text)) return "";
+  if (written && !(tz && written[2])) return written[1];
+  if (!written && !/[zZ]$/.test(text)) return "";
   const date = new Date(text);
   if (Number.isNaN(date.getTime())) return "";
+  // "2026-12-24 01:00:00", the format of Swedish
+  if (tz) return date.toLocaleString("sv-SE", { timeZone: tz }).slice(0, 16).replace(" ", "T");
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -253,6 +257,35 @@ export function expectsCall(view: ViewDefinition, params: URLSearchParams): bool
   // a trip or a line: their id, given by the link that opened them
   if (fields.length === 0) return [...params.keys()].some((name) => !PAGE_PARAMS.has(name));
   return fields.every((field) => params.get(field.name)?.trim() || replacedField(field, params));
+}
+
+/** Time zone of the place of the result [data] of a view (the stop of a board, the origin of a journey), if known by the browser. */
+export function resultTimeZone(data: unknown): string | undefined {
+  type Place = { tz?: string };
+  type Data = { stop?: Place; from?: Place; itineraries?: { legs?: { from?: Place }[] }[] };
+  const { stop, from, itineraries } = (data ?? {}) as Data;
+  const tz = stop?.tz ?? from?.tz ?? itineraries?.[0]?.legs?.[0]?.from?.tz;
+  try {
+    if (tz) new Intl.DateTimeFormat("en", { timeZone: tz });
+    return tz;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The arguments of the URL [params] kept from the view [from] to the view [to] chosen in the navigation: the place already
+ * chosen (the origin of a journey as the stop of a board), and its time. The language of the URL is kept by the page.
+ */
+export function carriedArguments(from: string, to: string, params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams();
+  const target = VIEWS[to];
+  const place = VIEWS[from]?.fields.filter((field) => field.type === "place").map((field) => params.get(field.name)?.trim()).find(Boolean);
+  const field = target?.fields.find((candidate) => candidate.type === "place");
+  if (place && field) next.set(field.name, place);
+  const time = params.get("time")?.trim();
+  if (time && target?.fields.includes(TIME)) next.set("time", time);
+  return next;
 }
 
 /** The query of the URL of [args] (arrays comma-separated), with the language [lang]. */

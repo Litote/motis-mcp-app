@@ -22,6 +22,10 @@ const PROXY_READY: McpUiSandboxProxyReadyNotification["method"] = "ui/notificati
 export interface McpAppViewProps {
   toolCallId: string;
   toolName: string;
+  /** Name of the view for the screen readers (the title of its frame), in the language of the page: its tool by default. */
+  title?: string;
+  /** Text of the loader shown until the view has its result, for the screen readers. */
+  loadingLabel?: string;
   args: Record<string, unknown>;
   result: CallToolResult;
   /** A message sent by the view on behalf of the user (ui/message). */
@@ -215,6 +219,8 @@ function createBridge(
 export function McpAppView(props: Readonly<McpAppViewProps>) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // the view has its result: until then its frame is blank, long on a slow connection
+  const [ready, setReady] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenRef = useRef(false);
   const bridgeRef = useRef<AppBridge | undefined>(undefined);
@@ -299,6 +305,7 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
       if (cancelled) return;
       await bridge.sendToolInput({ arguments: propsRef.current.args });
       await bridge.sendToolResult(propsRef.current.result);
+      if (!cancelled) setReady(true);
     })().catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       cancelled = true;
@@ -337,7 +344,8 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
           {t("view.close")}
         </button>
       )}
-      <iframe ref={iframeRef} title={props.toolName} className="view-frame" />
+      <iframe ref={iframeRef} title={props.title ?? props.toolName} className="view-frame" />
+      {!ready && <output className="view-loading" aria-label={props.loadingLabel} />}
     </div>
   );
 }

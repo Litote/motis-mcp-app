@@ -62,11 +62,20 @@ export function retryingFetch(
   return (input, init) => send(input, init, 0);
 }
 
+/**
+ * [fetch] without the stream of the notifications of the server, asked by the client after its connection (`GET`): the
+ * server is stateless and has none, its 405 being an error in the console of the browser at each page. Answered here.
+ */
+export function withoutNotifications(fetchImpl: typeof fetch): typeof fetch {
+  return (input, init) =>
+    (init?.method ?? "GET").toUpperCase() === "GET" ? Promise.resolve(new Response(null, { status: 405 })) : fetchImpl(input, init);
+}
+
 export function connectMcp(): Promise<McpServer> {
   server ??= (async () => {
     const { mcpUrl } = await loadConfig();
     const client = new Client(IMPLEMENTATION);
-    await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl), { fetch: retryingFetch() }));
+    await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl), { fetch: withoutNotifications(retryingFetch()) }));
     const [{ tools }, { resources }] = await Promise.all([client.listTools(), client.listResources()]);
     return {
       client,

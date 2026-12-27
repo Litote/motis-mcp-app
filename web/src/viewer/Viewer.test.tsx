@@ -50,6 +50,7 @@ vi.mock("../McpAppView", () => ({
 
 const { TRANSITOUS_SOURCES, Viewer, dataSource, parentOrigin, withChanges } = await import("./Viewer");
 const { suggestions, typeName } = await import("./PlaceInput");
+const { chooseLanguage } = await import("../i18n");
 
 const tool = (name: string, properties: Tool["inputSchema"]["properties"], required?: string[]): Tool => ({
   name,
@@ -86,6 +87,68 @@ afterEach(() => {
 });
 
 describe("Viewer", () => {
+  const nav = (name: string) => fireEvent.click(screen.getByRole("navigation").querySelector(`button:nth-child(${["Departures", "Journey"].indexOf(name) + 1})`)!);
+
+  it("keeps the place and the time from a view to another, and the search of a view left", async () => {
+    mocks.callTool.mockResolvedValue(result("journeys"));
+    open("/v/journey?from=Lille&to=Lyon&time=2026-12-24T10:00&lang=en");
+    await screen.findByText(/view of plan_journey/);
+
+    nav("Departures");
+    expect(window.location.search).toBe("?stop=Lille&time=2026-12-24T10%3A00&lang=en");
+    await screen.findByText(/view of departures/);
+    nav("Journey");
+    expect(new URLSearchParams(window.location.search).get("to")).toBe("Lyon");
+    await screen.findByText(/view of plan_journey/);
+    // the view shown: its empty form
+    nav("Journey");
+    expect(window.location.search).toBe("?lang=en");
+  });
+
+  it("asks its view again in the language chosen, given by its URL", async () => {
+    mocks.callTool.mockResolvedValue(result("board"));
+    open("/v/departures?stop=Lyon&lang=en");
+    await screen.findByText(/view of departures/);
+    await act(async () => chooseLanguage("fr"));
+    try {
+      await waitFor(() => expect(mocks.callTool).toHaveBeenLastCalledWith(expect.anything(), "departures", { stop: "Lyon", language: "fr" }, expect.any(AbortSignal)));
+      expect(window.location.search).toBe("?stop=Lyon&lang=fr");
+      expect(mocks.callTool).toHaveBeenCalledTimes(2);
+      expect(document.title).toBe("Départs · Lyon — Errance");
+    } finally {
+      await act(async () => chooseLanguage(undefined));
+    }
+  });
+
+  it("asks a stop again when only spaces are typed", async () => {
+    open("/v/departures");
+    const field = await screen.findByLabelText<HTMLInputElement>("Stop or station");
+    const reportValidity = vi.spyOn(field, "reportValidity");
+    fireEvent.change(field, { target: { value: "   " } });
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(reportValidity).toHaveBeenCalled());
+    expect(field.value).toBe("");
+    expect(mocks.callTool).not.toHaveBeenCalledWith(expect.anything(), "departures", expect.anything(), expect.anything());
+  });
+
+  it("shows a time given with its offset at the local time of the place of the result", async () => {
+    mocks.callTool.mockResolvedValue({ ...result("board"), structuredContent: { stop: { tz: "Europe/Paris" } } });
+    open("/v/departures?stop=Toulouse&time=2026-12-24T09:00%2B09:00");
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24T01:00"));
+    // unchanged: the time of the URL
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
+    expect(mocks.callTool.mock.lastCall![2]).toMatchObject({ time: "2026-12-24T09:00+09:00" });
+  });
+
+  it("suggests the destination of a journey near its origin", async () => {
+    mocks.callTool.mockResolvedValue(result("journeys"));
+    open("/v/journey?from=Invercargill@-46.41,168.35");
+    await waitFor(() => expect(screen.getByText<HTMLButtonElement>("Show").disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "Bluff" } });
+    await waitFor(() => expect(mocks.callTool).toHaveBeenCalledWith(expect.anything(), "search_places", expect.objectContaining({ text: "Bluff", near: "-46.41,168.35" })));
+  });
+
   it("calls the tool with the arguments of the URL and shows its view, with what to share it", async () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     open("/v/departures?stop=Lyon&arriveBy=true");

@@ -56,6 +56,12 @@ function subscribe(listener: () => void): () => void {
 /** Theme shown, re-rendering the component when the user chooses another one or the system one changes. */
 export const useTheme = (): Theme => useSyncExternalStore(subscribe, theme);
 
+/**
+ * Theme chosen by the user, re-rendering the component when it changes: also from the theme of the system to the same one
+ * chosen, which does not change the theme shown.
+ */
+export const useThemeChoice = (): ThemeChoice => useSyncExternalStore(subscribe, chosenTheme);
+
 /** Shows the page in the theme [choice], or in the one of the system when undefined, and remembers the choice. */
 export function chooseTheme(choice: ThemeChoice): void {
   try {

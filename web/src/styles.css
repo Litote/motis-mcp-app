@@ -6,6 +6,7 @@
   --border: #d2d2d7;
   --surface: #f5f5f7;
   --accent: #0b6bcb;
+  --on-accent: #ffffff;
   --error: #c0392b;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg);
@@ -20,6 +21,7 @@
     --border: #3a3a3c;
     --surface: #2c2c2e;
     --accent: #4da3ff;
+    --on-accent: #0b1626;
     --error: #ff6b5b;
   }
 }
@@ -32,6 +34,7 @@
   --border: #3a3a3c;
   --surface: #2c2c2e;
   --accent: #4da3ff;
+  --on-accent: #0b1626;
   --error: #ff6b5b;
 }
 * { box-sizing: border-box; }
@@ -41,7 +44,7 @@ button, select, input { font: inherit; color: inherit; }
 button, select {
   border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 6px 12px; cursor: pointer;
 }
-button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 a { color: var(--accent); }
 
 .header {
@@ -69,7 +72,7 @@ a { color: var(--accent); }
 }
 
 .message.user {
-  align-self: flex-end; background: var(--accent); color: #fff; border-radius: 16px; padding: 8px 14px;
+  align-self: flex-end; background: var(--accent); color: var(--on-accent); border-radius: 16px; padding: 8px 14px;
   width: auto; max-width: min(80%, 700px); margin: 0; margin-inline-start: auto; white-space: pre-wrap;
 }
 .message.assistant { line-height: 1.5; }
@@ -101,6 +104,9 @@ a { color: var(--accent); }
 .crash button { cursor: pointer; }
 
 .view { margin-top: 8px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+/* the view loading in its frame: the loader over it until it has its result */
+.view:has(> .view-loading) { position: relative; }
+.view > .view-loading { position: absolute; inset: 0; margin: 0; border: 0; border-radius: 0; background: var(--bg); }
 .view-frame { display: block; width: 100%; height: 420px; border: 0; }
 .view-fullscreen { position: fixed; inset: 0; z-index: 10; border-radius: 0; background: var(--bg); display: flex; flex-direction: column; }
 .view-fullscreen .view-frame { flex: 1; height: auto; }

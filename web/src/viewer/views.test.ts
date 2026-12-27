@@ -27,6 +27,8 @@ describe("views without an assistant", () => {
     const time: Tool = { name: "departures", inputSchema: { type: "object", properties: { time: { type: "string" } } } };
     expect(toolArguments(time, new URLSearchParams("time=2026-12-24T18:00:00+01:00"))).toEqual({ time: "2026-12-24T18:00:00+01:00" });
     expect(toolArguments(time, new URLSearchParams("time=2026-12-24T18:00-05:00"))).toEqual({ time: "2026-12-24T18:00-05:00" });
+    // given twice: the first one, as the form and the title
+    expect(toolArguments(departures, new URLSearchParams("stop=Bordeaux&stop=Nantes"))).toEqual({ stop: "Bordeaux" });
   });
 
   it("shows a date-time of a URL in a datetime-local input", () => {

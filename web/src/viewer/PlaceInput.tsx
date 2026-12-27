@@ -76,11 +76,11 @@ const suggestionCache = new Map<string, Suggestion[]>();
  * Places matching [text] (search_places), for the suggestions of a place field: only for a text typed in it, not for the
  * value of the URL (each search is a call to the server, counted by its rate limit, as the call of the view).
  */
-function usePlaceSuggestions(mcp: McpServer | null, text: string | null, types: readonly string[] | undefined): Suggestion[] {
+function usePlaceSuggestions(mcp: McpServer | null, text: string | null, types: readonly string[] | undefined, near: string | undefined): Suggestion[] {
   const [found, setFound] = useState<Suggestion[]>([]);
   const typesKey = types?.join(",") ?? "";
   useEffect(() => {
-    const key = `${language()}:${typesKey}:${text?.trim().toLowerCase()}`;
+    const key = `${language()}:${typesKey}:${near ?? ""}:${text?.trim().toLowerCase()}`;
     if (!mcp || text === null || !searchable(text.trim())) {
       setFound([]);
       return;
@@ -92,7 +92,7 @@ function usePlaceSuggestions(mcp: McpServer | null, text: string | null, types: 
     }
     let active = true;
     const timer = setTimeout(() => {
-      void callTool(mcp, "search_places", { text, limit: 6, language: language(), ...(typesKey && { types: typesKey.split(",") }) }).then((result) => {
+      void callTool(mcp, "search_places", { text, limit: 6, language: language(), ...(typesKey && { types: typesKey.split(",") }), ...(near && { near }) }).then((result) => {
         if (result.isError) return;
         const matches = (result.structuredContent as { matches?: PlaceMatch[] } | undefined)?.matches ?? [];
         const places = suggestions(matches);
@@ -104,7 +104,7 @@ function usePlaceSuggestions(mcp: McpServer | null, text: string | null, types: 
       active = false;
       clearTimeout(timer);
     };
-  }, [mcp, text, typesKey]);
+  }, [mcp, text, typesKey, near]);
   return found;
 }
 
@@ -177,6 +177,7 @@ export function PlaceInput({
   onChange,
   mcp,
   types,
+  near,
 }: Readonly<{
   id: string;
   name: string;
@@ -187,9 +188,11 @@ export function PlaceInput({
   mcp: McpServer | null;
   /** Types of the suggested places (search_places), all of them by default. */
   types?: readonly string[];
+  /** Position (`lat,lon`) the places are suggested near: the origin chosen of a journey, for its destination. */
+  near?: string;
 }>) {
   const [typed, setTyped] = useState<string | null>(null);
-  const found = usePlaceSuggestions(mcp, typed, types);
+  const found = usePlaceSuggestions(mcp, typed, types, near);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   useEffect(() => setActive(-1), [found]);
