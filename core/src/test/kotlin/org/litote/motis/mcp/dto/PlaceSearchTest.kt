@@ -25,6 +25,25 @@ class PlaceSearchTest {
     }
 
     @Test
+    fun `an address is read with its city, its abbreviations in full`() {
+        assertEquals(CityAddress("7 rue de la Paix", "Paris", "75002"), cityAddress("7 rue de la Paix, 75002 Paris"))
+        assertEquals(CityAddress("7 rue de la Paix", "Paris", "75002"), cityAddress("7 rue de la Paix 75002 Paris"))
+        assertEquals(CityAddress("45 boulevard Gambetta", "Grenoble", null), cityAddress("45 bd. Gambetta, Grenoble, France"))
+        assertEquals(CityAddress("350 5th avenue", "New York", "10118"), cityAddress("350 5th Ave, New York, NY 10118"))
+        assertEquals(CityAddress("700 14th Street Northwest", "Washington", null), cityAddress("700 14th St NW, Washington"))
+        // not an address, or without its city
+        listOf("Gare du Nord, Paris", "8 avenue des Champs-Élysées", "Place du 8 mai 1945", "48.85, 2.35", "Terminal 2,").forEach { assertEquals(null, cityAddress(it), it) }
+    }
+
+    @Test
+    fun `the number of an address is before or after its street`() {
+        fun street(text: String) = cityAddress("$text, x")?.streetWithoutNumber
+        assertEquals("rue du 8 mai 1945", street("8 bis rue du 8 mai 1945"))
+        assertEquals("Baker Street", street("221B Baker Street"))
+        assertEquals("Unter den Linden", street("Unter den Linden 77"))
+    }
+
+    @Test
     fun `the cities of the countries of the language come first`() {
         val places = listOf(Place("Brest", country = "BY", city = true), Place("Brest", country = "FR"), Place("Brest", country = "FR", city = true))
         fun first(language: String?) = places.nearestCitiesFirst("brest", language, { it.city }, { it.name }, { it.country })

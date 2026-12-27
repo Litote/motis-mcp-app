@@ -52,6 +52,9 @@ class PlaceResolutionTest {
     private fun CallToolResult.ids(): List<String?> =
         Json.decodeFromJsonElement(SearchResult.serializer(), structuredContent!!).matches.map { it.id }
 
+    private fun CallToolResult.names(): List<String> =
+        Json.decodeFromJsonElement(SearchResult.serializer(), structuredContent!!).matches.map { it.name }
+
     private val reimsVille: String = mapStation("reims-ville", "Reims", 49.2590, 4.0244, "REGIONAL_RAIL")
 
     @Test
@@ -105,6 +108,43 @@ class PlaceResolutionTest {
         withMcpClient(motis) { client ->
             client.callTool("plan_journey", mapOf("from" to "31.6,74.4", "to" to "Lahore"))
             assertEquals("31.55,74.34", motis.requests.last().url.parameters["toPlace"])
+        }
+    }
+
+    private fun MockMotis.toPlace(): String? = requests.last { it.url.encodedPath == "/api/v6/plan" }.url.parameters["toPlace"]
+
+    @Test
+    fun `an address is in its city, not at the same number in another one`() {
+        val motis =
+            motis(
+                places =
+                    listOf(
+                        match("ADDRESS", "touquet", "7 Rue de la Paix", 50.52, 1.58, area = "Le Touquet-Paris-Plage"),
+                        match("ADDRESS", "paris", "Rue de la Paix", 48.869, 2.331, area = "Paris"),
+                    ),
+            )
+        withMcpClient(motis) { client ->
+            assertEquals(listOf("Rue de la Paix", "7 Rue de la Paix"), client.callTool("search_places", mapOf("text" to "7 rue de la Paix, 75002 Paris")).names())
+            // the geocoder does not find the street with the postcode
+            assertEquals("7 rue de la Paix, Paris", motis.requests.first().url.parameters["text"])
+
+            client.callTool("plan_journey", mapOf("from" to "48.844,2.374", "to" to "7 rue de la Paix, Paris")).assertSucceeded()
+            assertEquals("48.869,2.331", motis.toPlace())
+        }
+    }
+
+    @Test
+    fun `an address missing in its city is searched around it`() {
+        val motis =
+            motis(
+                // the search of the city, by type
+                stops = listOf(match("PLACE", "city", "Lyon", 45.758, 4.832, area = "Lyon")),
+                places = listOf(match("ADDRESS", "givors", "12 Rue Victor Hugo", 45.588, 4.771, area = "Givors")),
+                near = listOf(match("ADDRESS", "feyzin", "12 Rue Victor Hugo", 45.675, 4.865, area = "Feyzin"), match("ADDRESS", "lyon", "Rue Victor Hugo", 45.752, 4.828, area = "Lyon")),
+            )
+        withMcpClient(motis) { client ->
+            client.callTool("plan_journey", mapOf("from" to "45.76,4.86", "to" to "12 rue Victor Hugo, Lyon")).assertSucceeded()
+            assertEquals("45.752,4.828", motis.toPlace())
         }
     }
 

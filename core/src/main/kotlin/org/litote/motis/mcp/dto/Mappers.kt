@@ -108,6 +108,21 @@ fun Match.areaName(): String? = areaName(listOf(COUNTRY_LEVEL) + REGION_LEVELS)
  */
 fun Match.regionalAreaName(): String? = areaName(REGION_LEVELS + COUNTRY_LEVEL)
 
+/** Admin level of the municipality of a place: Givors, in the district of Lyon (7). */
+private const val MUNICIPALITY_LEVEL: Double = 8.0
+
+/** Whether this match is in the city of [address], by its municipality ("Bruxelles - Brussel" in two languages) or its postcode. */
+fun Match.isIn(address: CityAddress): Boolean =
+    areas.any { area -> area.adminLevel == MUNICIPALITY_LEVEL && area.name.split(" - ", "/").plus(area.name).any { searchWords(it) == searchWords(address.city) } } ||
+        address.postcode != null && address.postcode in zip.orEmpty().split(';')
+
+/** Whether the municipality of this match is known. */
+fun Match.hasMunicipality(): Boolean = areas.any { it.adminLevel == MUNICIPALITY_LEVEL }
+
+/** Whether this match is in the district named after the city of [address], but in another municipality. */
+fun Match.isInDistrictOf(address: CityAddress): Boolean =
+    !isIn(address) && areas.any { it.adminLevel < MUNICIPALITY_LEVEL && it.adminLevel >= MUNICIPALITY_LEVEL - 2 && searchWords(it.name) == searchWords(address.city) }
+
 /** Country of a match, null when the geocoder does not give it. */
 fun Match.countryName(): String? = areas.firstOrNull { it.adminLevel == COUNTRY_LEVEL }?.name
 
