@@ -24,6 +24,7 @@ import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withEndNames
 import org.litote.motis.mcp.dto.withStops
+import org.litote.motis.mcp.dto.withoutRushedChanges
 import org.litote.motis.mcp.dto.withoutTwinTrains
 import org.litote.motis.mcp.dto.withoutWalksInStations
 import kotlin.time.Clock
@@ -155,6 +156,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
         val journeys =
             searchJourneys(gateway, cityJourneys, from, to, query)
                 .withoutTwinTrains()
+                .withoutRushedChanges()
                 // the ends sent as stops, not as coordinates for a bike
                 .withoutWalksInStations(fromStop = from.isStop && bike == BikeOption.NONE, toStop = to.isStop && bike != BikeOption.ON_BOARD)
                 .leavingBy(window?.endInclusive)
