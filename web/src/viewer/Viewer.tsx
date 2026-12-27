@@ -483,8 +483,8 @@ export function Viewer() {
   const view = VIEWS[name];
   const embedded = params.get("embed") === "1";
   // the view only, without the form nor the options, as the page was opened: until the view asks for its form, or a search
-  // is made with it. Not in the URL, the one of the result, unless the page would not open again the same (setFormHidden)
-  const [formHidden, setFormHiddenState] = useState(() => view !== undefined && !opensWithForm(view, params));
+  // is made with it. Not in the URL, the one of the result, unless the page would not open again the same (displayForm)
+  const [formHidden, setFormHidden] = useState(() => view !== undefined && !opensWithForm(view, params));
   const [title, setTitle] = useState(DEFAULT_TITLE);
   const [mcp, setMcp] = useState<McpServer | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -708,14 +708,14 @@ export function Viewer() {
     setLocation({ pathname: window.location.pathname, search: window.location.search });
   }, [openTripAddress, leaveTripAddress]);
 
-  /** Shows the form of the page, or hides it ([hidden]): the view only. The same view, without calling its tool again. */
-  const setFormHidden = useCallback(
-    (hidden: boolean) => {
-      setFormHiddenState(hidden);
+  /** Shows the form of the page ([shown]), or hides it: the view only. The same view, without calling its tool again. */
+  const displayForm = useCallback(
+    (shown: boolean) => {
+      setFormHidden(!shown);
       const next = new URLSearchParams(state.current.params);
       next.delete(FORM_PARAMETER);
       // hidden on a page opening with it (a trip, share=1): still hidden when the page is loaded again
-      if (hidden && opensWithForm(VIEWS[state.current.name], next)) next.set(FORM_PARAMETER, "0");
+      if (!shown && opensWithForm(VIEWS[state.current.name], next)) next.set(FORM_PARAMETER, "0");
       window.history.replaceState(null, "", pageUrl(state.current.name, next));
       const written = new URLSearchParams(window.location.search);
       // the call of the view is the same: its URL changed only by the display of the page
@@ -725,7 +725,7 @@ export function Viewer() {
     },
     [],
   );
-  const showForm = useCallback(() => setFormHidden(false), [setFormHidden]);
+  const showForm = useCallback(() => displayForm(true), [displayForm]);
 
   if (!view) return <p className="message-error">{t("viewer.unknown", { view: name })}</p>;
 
@@ -742,7 +742,7 @@ export function Viewer() {
     const next = submittedParams(view, params, values, shown, chosen);
     next.delete("pageCursor");
     // a search made with the form (shown by an error on a page without it): it stays
-    setFormHiddenState(false);
+    setFormHidden(false);
     if (next.get(FORM_PARAMETER) === "0") next.delete(FORM_PARAMETER);
     // the same arguments: the view refreshed (a board some minutes later)
     if (next.toString() === params.toString()) {
@@ -772,7 +772,7 @@ export function Viewer() {
 
   const navigate = (target: string) => {
     // the navigation, shown by an error on a page without it: it stays
-    setFormHiddenState(false);
+    setFormHidden(false);
     followed.current = null;
     openedTrip.current = null;
     if (target !== name) searches.current.set(name, params);
@@ -878,7 +878,7 @@ export function Viewer() {
             ))}
         </nav>
         {call && !call.result.isError && (
-          <button type="button" title={t("viewer.hideFormTitle")} onClick={() => setFormHidden(true)}>
+          <button type="button" title={t("viewer.hideFormTitle")} onClick={() => displayForm(false)}>
             {t("viewer.hideForm")}
           </button>
         )}
