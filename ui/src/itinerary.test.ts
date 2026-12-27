@@ -55,6 +55,22 @@ describe("itinerary view", () => {
     expect($("#legs .day-shift").title).toBe("Mon 12 Oct");
   });
 
+  it("shows the times of places without time zone in the one of their stops, not of the browser", async () => {
+    const app = await loadView("itinerary");
+    const data = journey();
+    const zone = "America/New_York";
+    delete data.from.tz;
+    delete data.to.tz;
+    for (const it of data.itineraries) {
+      for (const leg of it.legs) Object.assign(leg.from, { tz: zone }) && Object.assign(leg.to, { tz: zone });
+      delete it.legs[0].from.tz;
+      delete it.legs.at(-1)!.to.tz;
+    }
+    await app.toolResult({ time: "2026-10-12T17:00" }, data);
+
+    expect(items("#itineraries li .trip-head strong")[0]).toBe("17:10 → 17:32");
+  });
+
   it("names the ends given as coordinates in the language of the host", async () => {
     FakeApp.nextLocale = "fr-FR";
     const app = await loadView("itinerary");

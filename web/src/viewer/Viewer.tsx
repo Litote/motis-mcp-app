@@ -13,7 +13,7 @@ import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
 import { useTheme } from "../theme";
 import { PlaceInput } from "./PlaceInput";
-import { VIEWS, complete, expectsCall, imageUrl, localDateTime, permalink, placeName, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
+import { VIEWS, complete, expectsCall, imageUrl, localDateTime, pageTitle, permalink, placeName, query, replacedField, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
 const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
 
@@ -290,6 +290,36 @@ function formValues(view: ViewDefinition, params: URLSearchParams, chosen: Recor
   );
 }
 
+/**
+ * The arguments of the URL [params] with the [values] of the form of [view]. Those that are still the ones [shown] keep the
+ * value of the URL: a date-time with its offset, shown in local time, a place at its position.
+ */
+function submittedParams(
+  view: ViewDefinition,
+  params: URLSearchParams,
+  values: Record<string, string>,
+  shown: Record<string, string>,
+  chosen: Record<string, ChosenPlace>,
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const field of view.fields) {
+    const value = values[field.name]?.trim();
+    if (!value) {
+      next.delete(field.name);
+      continue;
+    }
+    if (value === shown[field.name] && params.get(field.name)) continue;
+    // a place chosen, by its position: its text, searched again, is not always found (Lyon, Auvergne-Rhône-Alpes)
+    const place = chosen[field.name];
+    next.set(field.name, place?.text === value ? place.place : value);
+    // the field replaces its alternatives (the stop id, the bounds of an area…), used before it by the tool, and a place
+    // what was chosen among the results of the previous one
+    const replaced = [...(field.alternatives?.flat() ?? []), ...(field.type === "place" ? (view.placeArguments ?? []) : [])];
+    replaced.forEach((name) => next.delete(name));
+  }
+  return next;
+}
+
 export function CopyButton({ text, label }: Readonly<{ text: string; label: string }>) {
   const [copied, setCopied] = useState(false);
   return (
@@ -315,7 +345,7 @@ function SharePanel({ name, view, args, initiallyOpen }: Readonly<{ name: string
   const theme = useTheme();
   const link = permalink(origin, name, args, lang);
   const embedUrl = `${link}${link.includes("?") ? "&" : "?"}embed=1`;
-  const iframe = `<iframe src="${embedUrl}" title="${t(view.title)}" width="100%" height="600" style="border:0" allowfullscreen></iframe>`;
+  const iframe = `<iframe src="${embedUrl}" title="${t(pageTitle(name, query(args)))}" width="100%" height="600" style="border:0" allowfullscreen></iframe>`;
   const [altText, setAltText] = useState<string | null>(null);
   // the text of the image calls the tool again: only once the panel is opened
   const [open, setOpen] = useState(initiallyOpen);
@@ -465,7 +495,7 @@ export function Viewer() {
   }, []);
 
   // as the title written by the server, in the language shown
-  const heading = view ? [t(view.title), subject(name, params)].filter(Boolean).join(" · ") : "";
+  const heading = view ? [t(pageTitle(name, params)), subject(name, params)].filter(Boolean).join(" · ") : "";
   useEffect(() => {
     if (heading) document.title = `${heading} — ${title}`;
   }, [heading, title, shownLanguage]);
@@ -593,20 +623,8 @@ export function Viewer() {
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const next = new URLSearchParams(params);
     const shown = formValues(view, params, chosen);
-    for (const field of view.fields) {
-      const value = values[field.name]?.trim();
-      // unchanged: the value of the URL (a date-time with its offset, shown in local time, a place at its position)
-      if (value && value === shown[field.name] && params.get(field.name)) continue;
-      if (value) {
-        // a place chosen, by its position: its text, searched again, is not always found (Lyon, Auvergne-Rhône-Alpes)
-        const place = chosen[field.name];
-        next.set(field.name, place?.text === value ? place.place : value);
-        // the field replaces its alternatives (the stop id, the bounds of an area…), used before it by the tool
-        field.alternatives?.flat().forEach((name) => next.delete(name));
-      } else next.delete(field.name);
-    }
+    const next = submittedParams(view, params, values, shown, chosen);
     next.delete("pageCursor");
     // the same arguments: the view refreshed (a board some minutes later)
     if (next.toString() === params.toString()) {

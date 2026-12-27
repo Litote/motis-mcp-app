@@ -93,7 +93,16 @@ const css = `
   ol.adif-board .alert-mark.severe, ol.adif-board .alert-line.severe { color: #d6001c; }
   @media (max-width: 560px) {
     ol.adif-board .columnas, ol.adif-board .train { grid-template-columns: 3.4rem minmax(0, 1fr) 4rem 3rem 4.6rem; }
-    ol.adif-board .numero { display: none; }
+    /* as specific as the labels of the columns, displayed as flex */
+    ol.adif-board .columnas > .numero, ol.adif-board .numero { display: none; }
+  }
+  /* a phone: the destination and the remarks on several lines rather than cut */
+  @media (max-width: 440px) {
+    ol.adif-board .columnas, ol.adif-board .train { grid-template-columns: 3.4rem minmax(0, 1fr) 2.9rem 2rem 4rem; gap: 5px; }
+    ol.adif-board .columnas { font-size: 0.68rem; }
+    ol.adif-board .columnas small { display: none; }
+    ol.adif-board .nombre { flex-wrap: wrap; font-size: 0.82rem; }
+    ol.adif-board .nombre > span:first-child, ol.adif-board .observaciones { white-space: normal; overflow-wrap: anywhere; }
   }
   :root[data-display-mode="fullscreen"] ol.adif-board { font-size: 17px; }
   :root[data-display-mode="fullscreen"] ol.adif-board .columnas, :root[data-display-mode="fullscreen"] ol.adif-board .train {
