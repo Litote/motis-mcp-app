@@ -117,6 +117,23 @@ class StationLinesTest {
     }
 
     @Test
+    fun `keeps the metros of the same minute whose number is the name of their operator`() {
+        // the feed of Île-de-France has "RATP" as the number of all the metros and trams of the RATP
+        val result =
+            page(
+                st("m1-west", "17:00", "SUBWAY", "1", "RATP", number = "RATP"),
+                st("m1-east", "17:00", "SUBWAY", "1", "RATP", number = "RATP"),
+                st("m14", "17:00", "SUBWAY", "14", "RATP", number = "RATP"),
+                st("t3a", "17:00", "TRAM", "T3a", "RATP", number = "RATP"),
+                // still one train in two feeds
+                st("d1", "17:00", "REGIONAL_RAIL", "D", number = "ZUMO83"),
+                st("sncf-d1", "17:00", "REGIONAL_RAIL", "D", "SNCF", number = "ZUMO83"),
+            )
+
+        assertEquals(listOf("m1-west", "m1-east", "m14", "t3a", "d1"), result.distinctTrains().stopTimes.map { it.tripId })
+    }
+
+    @Test
     fun `compares the train numbers without their category`() {
         assertEquals("225", bareTrainNumber("ICE 225"))
         assertEquals("15540", bareTrainNumber("RB51 (15540)"))
