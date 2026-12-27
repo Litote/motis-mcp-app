@@ -255,6 +255,30 @@ class StationLinesTest {
         assertEquals(2, feedsOf(danish, oresund("se-Trafiklab", "Öresundståg", null, "Lund Centralstation")).size)
     }
 
+    private fun cityBus(feed: String, line: String, id: Int = 1, headsign: String = "Gouesnou", stop: String = "Liberté") =
+        fed(feed, "08:03", line, null, stop, "08:06").copy(mode = "TRAM", headsign = headsign, tripId = "20261016_08:03_${feed}_$id")
+
+    @Test
+    fun `keeps once a tram or a bus of two feeds, the one with real time`() {
+        val region = cityBus("fr-korrigo", "B")
+        val city = cityBus("fr-brest", "B")
+
+        assertEquals(listOf("fr-brest"), feedsOf(region, city.copy(realTime = true, time = at("08:05"))))
+        assertEquals(listOf("fr-crtm"), feedsOf(cityBus("es-ALSA", "ALSA - N303"), cityBus("fr-crtm", "N303")), "the operator is not in the line")
+        assertEquals(2, feedsOf(region, city.copy(scheduledTime = at("08:04"))).size, "maybe the next one")
+        assertEquals(2, feedsOf(region, cityBus("fr-brest", "A")).size, "another line")
+        assertEquals(2, feedsOf(region, cityBus("fr-brest", "B", headsign = "Plouzané")).size, "another destination")
+        assertEquals(2, feedsOf(region, cityBus("fr-brest", "B", stop = "Recouvrance")).size, "other stops")
+        assertEquals(2, feedsOf(region.copy(realTime = true), city.copy(realTime = true, cancelled = true)).size, "cancelled by a feed")
+    }
+
+    @Test
+    fun `keeps two buses of a feed at the same minute`() {
+        assertEquals(2, feedsOf(cityBus("fr-brest", "B"), cityBus("fr-brest", "B", id = 2)).size)
+        assertEquals(listOf("fr-brest", "fr-brest"), feedsOf(cityBus("fr-brest", "B"), cityBus("fr-brest", "B", id = 2), cityBus("fr-korrigo", "B"), cityBus("fr-korrigo", "B", id = 2)))
+        assertEquals(2, feedsOf(cityBus("fr-brest", "B"), cityBus("fr-korrigo", "B"), cityBus("fr-korrigo", "B", id = 2)).size)
+    }
+
     @Test
     fun `hides neither a train run by a feed nor its cancellation by another one`() {
         val cancelled = fed("de-DELFI", "17:45", "RE7", "003728", "Senftenberg", "19:20").copy(realTime = true, cancelled = true)
