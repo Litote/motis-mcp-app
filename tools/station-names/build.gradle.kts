@@ -31,3 +31,24 @@ tasks.named<JavaExec>("run") {
 tasks.test {
     useJUnitPlatform()
 }
+
+tasks.register<JavaExec>("stationCodes") {
+    group = "application"
+    description =
+        "Generates station-codes.tsv of the server from Trainline stations and the stops of a MOTIS server " +
+        "(-Pcsv=stations.csv, -Pstops=stops.json: no download; -Pmotis=https://…: another server, " +
+        "-Pprevious=codes.tsv: another file whose names and positions are kept)."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "org.litote.motis.stations.GenerateStationCodesKt"
+    args(
+        listOfNotNull(
+            rootProject.layout.projectDirectory.file("core/src/main/resources/stations/station-codes.tsv").asFile.absolutePath,
+            layout.projectDirectory.file("station-codes-decisions.tsv").asFile.absolutePath,
+            layout.buildDirectory.file("station-codes-review.tsv").get().asFile.absolutePath,
+            providers.gradleProperty("csv").orNull?.let { "--csv=${rootProject.file(it).absolutePath}" },
+            providers.gradleProperty("stops").orNull?.let { "--stops=${rootProject.file(it).absolutePath}" },
+            providers.gradleProperty("motis").orNull?.let { "--motis=$it" },
+            providers.gradleProperty("previous").orNull?.let { "--previous=${rootProject.file(it).absolutePath}" },
+        ),
+    )
+}

@@ -28,9 +28,9 @@ import java.text.Normalizer
 import java.time.Duration
 import kotlin.system.exitProcess
 
-private const val CSV_URL: String = "https://raw.githubusercontent.com/trainline-eu/stations/master/stations.csv"
+internal const val CSV_URL: String = "https://raw.githubusercontent.com/trainline-eu/stations/master/stations.csv"
 private const val SPARQL: String = "https://query.wikidata.org/sparql"
-private const val USER_AGENT: String = "motis-mcp-app station names generator (https://github.com/litote/motis-mcp-app)"
+internal const val USER_AGENT: String = "motis-mcp-app station names generator (https://github.com/litote/motis-mcp-app)"
 private val COUNTRIES: Set<String> = setOf("FR", "ES", "IT", "DE", "BE", "NL", "LU", "CH", "AT")
 private val LANGUAGES: List<String> = listOf("fr", "es", "en", "nl", "de", "it")
 
@@ -61,7 +61,7 @@ private val COUNTRY_LANGUAGES: Map<String, List<String>> = mapOf(
 /** Labels of a city: language -> label. */
 private typealias Labels = Map<String, String>
 
-private val http: HttpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
+internal val http: HttpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
 
 /** Close to the casefold of Python: "ß" -> "ss". */
 private fun casefold(text: String): String = text.uppercase().lowercase()
@@ -211,7 +211,7 @@ internal fun localize(name: String, candidates: List<Labels>): Pair<String, Map<
 }
 
 /** The rows of a CSV separated by [delimiter], as maps header -> value (DictReader of Python). */
-private fun readCsv(text: String, delimiter: Char): List<Map<String, String>> {
+internal fun readCsv(text: String, delimiter: Char): List<Map<String, String>> {
     fun parse(line: String): List<String> {
         val cells = mutableListOf<String>()
         val cell = StringBuilder()
@@ -238,7 +238,7 @@ private fun readCsv(text: String, delimiter: Char): List<Map<String, String>> {
 }
 
 /** [value] with 5 decimals, rounded as Python formats it ("%.5f": the exact binary value, half to even). */
-private fun fiveDecimals(value: String): String = BigDecimal(value.toDouble()).setScale(5, RoundingMode.HALF_EVEN).toPlainString()
+internal fun fiveDecimals(value: String): String = BigDecimal(value.toDouble()).setScale(5, RoundingMode.HALF_EVEN).toPlainString()
 
 private fun Map<String, String>.uic(): String = getValue("uic")
 
