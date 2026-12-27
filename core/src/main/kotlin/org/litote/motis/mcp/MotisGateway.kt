@@ -53,6 +53,7 @@ import org.litote.motis.mcp.dto.ShapeRepair
 import org.litote.motis.mcp.dto.StationCodes
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.StationNames
+import org.litote.motis.mcp.dto.TimeZones
 import org.litote.motis.mcp.dto.areaName
 import org.litote.motis.mcp.dto.countryName
 import org.litote.motis.mcp.dto.displayName
@@ -800,16 +801,24 @@ class MotisGateway(
     }
 
     /**
-     * Time zone of [place]: the one of its geocoding, else of its stop, else of the nearest place (coordinates). Only
-     * asked for a date-time without offset, given in the local time of the place.
+     * Time zone of [place]: the one of its geocoding, else of its stop, else of the nearest place (coordinates), else of its
+     * country and position (see [TimeZones]). Only asked for a date-time without offset, given in the local time of the place.
      */
-    suspend fun timeZone(place: ResolvedPlace): String? =
-        place.tz
-            ?: if (place.isStop) {
-                stop(place.id)?.tz
-            } else {
-                reverseGeocode(place.lat, place.lon, numResults = 1).firstOrNull()?.tz
+    suspend fun timeZone(place: ResolvedPlace): String? {
+        place.tz?.let { return it }
+        if (place.isStop) {
+            val stop = stop(place.id) ?: return null
+            return stop.tz ?: TimeZones.default.at(stop.lat, stop.lon, country(stop.lat, stop.lon))
+        }
+        val nearest =
+            try {
+                reverseGeocode(place.lat, place.lon, numResults = 1).firstOrNull()
+            } catch (e: MotisToolException) {
+                logger.debug { "No place at ${place.lat},${place.lon}: ${e.message}" }
+                null
             }
+        return nearest?.tz ?: TimeZones.default.at(place.lat, place.lon, nearest?.country)
+    }
 
     suspend fun health(): HealthResponse =
         healthCache.getOrPut(Unit) {

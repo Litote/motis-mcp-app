@@ -491,7 +491,14 @@ class SharedImages(
         if (shared == null || extension !in setOf("png", "txt") || (extension == "png" && shared.textOnly)) return Answer.text(HttpStatusCode.NotFound, "Not found")
         if (extension == "png" && resvg == null) return Answer.text(HttpStatusCode.ServiceUnavailable, "Images are not available on this server")
         val drawn = draw(shared, parameters)
-        if (drawn is Drawn.Failed) return drawn.answer
+        if (drawn is Drawn.Failed) {
+            // the preview of a link to a place found several times or nowhere, as of names that cannot be drawn: the image of the site
+            val unknownPlace = drawn.ambiguous != null || drawn.notFound != null
+            if (extension == "png" && unknownPlace && parameters["layout"] == Layout.CARD.value) {
+                return Answer(HttpStatusCode.Found, ContentType.Text.Plain, drawn.answer.body, ERROR_CACHE_SECONDS, location = SITE_PREVIEW)
+            }
+            return drawn.answer
+        }
         val (image, cache) = (drawn as Drawn.Ready).let { it.image to it.cacheSeconds }
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         // the image is drawn here (DeparturesImage) to check its texts: on the render dispatcher, as its rasterizing

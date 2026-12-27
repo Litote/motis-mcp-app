@@ -40,13 +40,11 @@ class ViewPages(
     /** False when the server cannot draw the images (no native library of resvg): the previews are the one of the site. */
     private val drawsImages: Boolean = true,
     /** The source of the data (Transitous, else the host of the MOTIS server), in the description of the pages. */
-    source: String? = "Transitous",
+    private val source: String? = "Transitous",
     /** The public origin of the web app (MOTIS_PUBLIC_URL), else the one of each request. */
     private val publicOrigin: String? = null,
     private val clock: () -> Instant = Instant::now,
 ) {
-    private val description: String = DESCRIPTION + (source?.let { " ($it)" } ?: "") + "."
-
     /** A view: its tool (for the web viewer), its title, what it shows (from the arguments) and its image, if any. */
     private class PageView(
         val titleKey: String,
@@ -102,9 +100,10 @@ class ViewPages(
     fun page(view: String, parameters: Parameters, requestOrigin: String): SharedImages.Answer {
         // the configured origin: not one a request can choose (its headers), in a page cached for everyone
         val origin = publicOrigin ?: requestOrigin
-        val page = views[view] ?: return SharedImages.Answer.text(HttpStatusCode.NotFound, "Not found")
+        val page = views[view] ?: return notFound(parameters)
         // the texts of the page in the language of the viewer, its image in one of the languages of the images
         val messages = Messages.page(parameters["lang"])
+        val description = messages.t("viewer.description") + (source?.let { " ($it)" } ?: "") + "."
         val subject = page.subject(parameters)?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_SUBJECT)
         val titleKey = if (parameters["arriveBy"] == "true") page.arrivalsTitleKey else page.titleKey
         val heading = listOfNotNull(messages.t(titleKey), subject).joinToString(" · ")
@@ -159,6 +158,26 @@ class ViewPages(
         return SharedImages.Answer(HttpStatusCode.OK, ContentType.Text.Html.withParameter("charset", "utf-8"), html.toByteArray(), PAGE_CACHE_SECONDS)
     }
 
+    /** The page of an unknown view (`/v/DEPARTURES`): a link to the web app, not a blank page. */
+    private fun notFound(parameters: Parameters): SharedImages.Answer {
+        val messages = Messages.page(parameters["lang"])
+        val html =
+            """
+            |<!doctype html>
+            |<html lang="${messages.language}">
+            |  <head>
+            |    <meta charset="utf-8" />
+            |    <meta name="viewport" content="width=device-width, initial-scale=1" />
+            |    <meta name="robots" content="noindex" />
+            |    <title>${escape(site)}</title>
+            |  </head>
+            |  <body><p>404 · <a href="/">${escape(site)}</a></p></body>
+            |</html>
+            |
+            """.trimMargin()
+        return SharedImages.Answer(HttpStatusCode.NotFound, ContentType.Text.Html.withParameter("charset", "utf-8"), html.toByteArray(), PAGE_CACHE_SECONDS)
+    }
+
     private class Preview(val url: String, val width: Int, val height: Int, val alt: String)
 
     /** The `time` of the URL when it is an instant (the + of an offset written as is in a URL is decoded as a space). */
@@ -191,8 +210,6 @@ class ViewPages(
 
         private const val MAX_SUBJECT: Int = 120
 
-        private const val DESCRIPTION: String = "Public transport worldwide: journeys, departure boards, real time and maps, from open data"
-
         private const val DEFAULT_IMAGE_ALT: String = "A journey from Paris to Frankfurt: the connections, the map and the itinerary"
 
         private fun escape(text: String): String =
@@ -218,9 +235,12 @@ private fun Parameters.placeName(name: String): String? = get(name)?.let { Motis
 /** The pages of [pages] at `/v/<view>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
 fun Application.viewPages(pages: ViewPages) {
     routing {
-        route("$VIEWS_PATH/{view}") {
-            get { respondPage(call, pages, head = false) }
-            head { respondPage(call, pages, head = true) }
+        // with a slash after the view too, added by some tools copying a link
+        listOf("$VIEWS_PATH/{view}", "$VIEWS_PATH/{view}/").forEach { path ->
+            route(path) {
+                get { respondPage(call, pages, head = false) }
+                head { respondPage(call, pages, head = true) }
+            }
         }
     }
 }

@@ -114,6 +114,7 @@
   "suggestion.route": "Montre-moi le tracé du tram T1 à Lyon",
   "suggestion.reachable": "Où peut-on aller en 30 minutes en transports depuis Lyon Part-Dieu ?",
   "suggestion.trip": "Quels arrêts dessert le prochain TGV de Lyon Part-Dieu vers Paris ?",
+  "viewer.description": "Transports en commun du monde entier : itinéraires, tableaux des départs, temps réel et cartes, à partir de données ouvertes",
   "viewer.views": "Vues",
   "viewer.view.departures": "Départs",
   "viewer.view.journey": "Itinéraire",

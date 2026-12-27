@@ -116,6 +116,7 @@
   "suggestion.route": "Pokaż mi trasę tramwaju T1 w Lyonie",
   "suggestion.reachable": "Dokąd mogę dojechać w 30 minut komunikacją z Lyon Part-Dieu?",
   "suggestion.trip": "Na jakich przystankach zatrzymuje się najbliższy TGV z Lyon Part-Dieu do Paryża?",
+  "viewer.description": "Transport publiczny na całym świecie: połączenia, tablice odjazdów, czas rzeczywisty i mapy, na podstawie otwartych danych",
   "viewer.views": "Widoki",
   "viewer.view.departures": "Odjazdy",
   "viewer.view.journey": "Trasa",

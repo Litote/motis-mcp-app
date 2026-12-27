@@ -114,6 +114,9 @@ class ViewPagesTest {
         assertTrue(meta(html, "og:description")!!.endsWith("from open data (Transitous)."))
         val other = ViewPages("Example", source = "motis.example.org").page("journey", parameters(), "https://example.org").text
         assertTrue(meta(other, "og:description")!!.endsWith("from open data (motis.example.org)."), meta(other, "og:description"))
+        // in the language of the page
+        val french = pages.page("departures", parameters("lang" to "fr"), "https://example.org").text
+        assertTrue(meta(french, "og:description")!!.startsWith("Transports en commun du monde entier"), meta(french, "og:description"))
     }
 
     @Test
@@ -210,6 +213,7 @@ class ViewPagesTest {
     @Test
     fun `an unknown view is not found`() {
         assertEquals(HttpStatusCode.NotFound, pages.page("unknown", parameters(), "https://example.org").status)
+        assertTrue("<a href=\"/\">" in pages.page("unknown", parameters(), "https://example.org").text)
     }
 
     @Test

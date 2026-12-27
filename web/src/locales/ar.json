@@ -118,6 +118,7 @@
   "suggestion.route": "اعرض لي مسار الترام T1 في Lyon",
   "suggestion.reachable": "إلى أين يمكنني الوصول خلال 30 دقيقة بالنقل العام من Lyon Part-Dieu؟",
   "suggestion.trip": "ما المحطات التي يتوقف فيها قطار TGV القادم من Lyon Part-Dieu إلى Paris؟",
+  "viewer.description": "النقل العام حول العالم: الرحلات ولوحات المغادرة والوقت الفعلي والخرائط، من بيانات مفتوحة",
   "viewer.views": "طرق العرض",
   "viewer.view.departures": "المغادرات",
   "viewer.view.journey": "مسار الرحلة",

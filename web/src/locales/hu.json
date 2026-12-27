@@ -114,6 +114,7 @@
   "suggestion.route": "Mutasd meg a lyoni T1-es villamos útvonalát",
   "suggestion.reachable": "Hová juthatok el 30 perc alatt tömegközlekedéssel Lyon Part-Dieu-ből?",
   "suggestion.trip": "Mely megállókban áll meg a következő TGV Lyon Part-Dieu és Párizs között?",
+  "viewer.description": "Tömegközlekedés világszerte: útvonalak, indulási táblák, valós idejű adatok és térképek, nyílt adatokból",
   "viewer.views": "Nézetek",
   "viewer.view.departures": "Indulások",
   "viewer.view.journey": "Útvonal",

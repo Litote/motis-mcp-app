@@ -1455,6 +1455,9 @@
       "glob": "stations/stations.tsv"
     },
     {
+      "glob": "timezones/zones.tsv"
+    },
+    {
       "glob": "ui/app-readable.html"
     },
     {

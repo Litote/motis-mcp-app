@@ -305,7 +305,14 @@ class JourneyImage(
 
     /** Height of the timeline of an itinerary: a stop where a vehicle is boarded and left, its legs between. */
     private fun timelineHeight(itinerary: ItineraryDto): Double =
-        itinerary.legs.sumOf { if (transit(it)) Detail.STOP_HEIGHT * 2 + Detail.LEG_HEIGHT else Detail.WALK_HEIGHT }
+        itinerary.legs.sumOf { if (transit(it)) Detail.STOP_HEIGHT * 2 + Detail.LEG_HEIGHT else Detail.WALK_HEIGHT } +
+            listOfNotNull(startWalk(itinerary), endWalk(itinerary)).size * Detail.STOP_HEIGHT
+
+    /** The walk (or ride) an itinerary starts with, null when a vehicle is boarded at its origin: its start is a stop of its own. */
+    private fun startWalk(itinerary: ItineraryDto): LegDto? = itinerary.legs.firstOrNull()?.takeIf { !transit(it) }
+
+    /** The walk (or ride) an itinerary ends with, null when a vehicle is left at its destination. */
+    private fun endWalk(itinerary: ItineraryDto): LegDto? = itinerary.legs.lastOrNull()?.takeIf { !transit(it) }
 
     /**
      * The stops and legs of [itinerary], from top to bottom: the time and name of the stop where a vehicle is boarded, the
@@ -318,6 +325,10 @@ class JourneyImage(
         val lineX = left + Detail.TIME_COLUMN + Detail.LINE
         val textX = lineX + Detail.LINE + 14
         var y = top
+        startWalk(itinerary)?.let { walk ->
+            stop(left, lineX, textX, y, walk.startTime, end(walk.from, result.from, tz), colors.secondary)
+            y += Detail.STOP_HEIGHT
+        }
         itinerary.legs.forEachIndexed { index, leg ->
             if (!transit(leg)) {
                 // a walk (a bike ride): dotted, its duration and distance
@@ -353,11 +364,15 @@ class JourneyImage(
             stop(left, lineX, textX, y, leg.endTime, leg.to, color)
             y += Detail.STOP_HEIGHT
         }
+        endWalk(itinerary)?.let { walk -> stop(left, lineX, textX, y, walk.endTime, end(walk.to, result.to, toTz), colors.secondary) }
     }
 
     /** Where the vehicle of [leg] goes: its terminus for a RER train with a mission code, else its headsign. */
     private fun direction(leg: LegDto): String =
         if (leg.train?.mission != null) leg.terminus ?: name(leg.to) else leg.headsign ?: name(leg.to)
+
+    /** The [place] of the walk at an end of the journey, named as this [end] of the journey, at [zone] when it has no time zone. */
+    private fun end(place: PlaceDto, end: PlaceDto, zone: String?): PlaceDto = place.copy(name = endName(end), tz = place.tz ?: zone)
 
     /** A stop of the timeline: its time, a point on the line, its name and track. */
     private fun SvgBuilder.stop(left: Double, lineX: Double, textX: Double, top: Double, iso: String, place: PlaceDto, color: String) {
@@ -501,18 +516,24 @@ class JourneyImage(
                         .filterNotNull()
                         .joinToString(" · ")
                 } +
-                    detail?.first?.legs.orEmpty().filter(::transit).map { leg ->
-                        listOfNotNull(
-                            "${time(leg.startTime, leg.from.tz ?: tz)} ${name(leg.from)}",
-                            leg.from.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) },
-                            leg.line,
-                            "${time(leg.endTime, leg.to.tz ?: toTz)} ${name(leg.to)}",
-                        ).joinToString(" · ")
-                    }
+                    detail?.first?.let(::detailLines).orEmpty()
             for (line in lines) {
                 if (length + line.length + 1 > DeparturesImage.MAX_ALT_TEXT) break
                 append('\n').append(line)
             }
+        }
+
+    /** The legs of [itinerary] in the text alternative: its vehicles, and the walks from its origin and to its destination. */
+    private fun detailLines(itinerary: ItineraryDto): List<String> =
+        itinerary.legs.filter { transit(it) || it === startWalk(itinerary) || it === endWalk(itinerary) }.map { leg ->
+            val start = leg === startWalk(itinerary)
+            val end = leg === endWalk(itinerary)
+            listOfNotNull(
+                "${time(leg.startTime, leg.from.tz ?: if (end && !start) toTz else tz)} ${if (start) endName(result.from) else name(leg.from)}",
+                leg.from.track?.takeIf { it.isNotBlank() }?.let { messages.t("track", "track" to it) },
+                if (transit(leg)) leg.line else "${modeLabel(leg.mode, messages)} ${duration(leg.durationSeconds)}",
+                "${time(leg.endTime, leg.to.tz ?: if (start && !end) tz else toTz)} ${if (end) endName(result.to) else name(leg.to)}",
+            ).joinToString(" · ")
         }
 
     companion object {

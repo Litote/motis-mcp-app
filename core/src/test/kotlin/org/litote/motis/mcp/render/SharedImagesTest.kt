@@ -377,6 +377,11 @@ class SharedImagesTest {
                     )
                 }
             val failure = images(homonyms).attachment("departures", parameters("stop" to "Saint-Michel"))
+            // the preview of its link: the image of the site
+            Resvg.load()?.let { resvg ->
+                val preview = images(homonyms, resvg).answer("departures", "png", parameters("stop" to "Saint-Michel", "layout" to "card"))
+                assertEquals(HttpStatusCode.Found to SharedImages.SITE_PREVIEW, preview.status to preview.location)
+            }
             assertTrue(failure is SharedImages.Attachment.Failure, failure.toString())
             val ambiguous = failure.ambiguous!!
             assertEquals("Saint-Michel", ambiguous.input)

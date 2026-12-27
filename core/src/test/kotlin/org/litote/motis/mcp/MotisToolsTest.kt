@@ -251,14 +251,12 @@ class MotisToolsTest {
     }
 
     @Test
-    fun `the time zone of a date-time without offset must be known`() {
-        withMcpClient(MockMotis { respondJson("[]") }) { client ->
-            val result = client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30"))
-
-            assertEquals(
-                "Invalid argument: 'time' has no UTC offset and the time zone of the place is unknown: add the offset, e.g. 2026-10-09T08:00:00+02:00",
-                result.text(),
-            )
+    fun `a date-time without offset is in the time zone of the position when MOTIS does not know it`() {
+        val motis = MockMotis { respondJson("[]") }
+        withMcpClient(motis) { client ->
+            client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "2026-10-12T08:30"))
+            // the nearest zone: Europe/Zurich, the time of Paris
+            assertEquals("2026-10-12T06:30:00Z", motis.request("/api/v6/one-to-all").url.parameters["time"])
         }
     }
 
