@@ -37,4 +37,20 @@ class RentalStationNamesTest {
             names("Pont Neuf - Rivoli", "*MAIRIE* - 4 RUE BALARD", "*BIKE* -  12 rue Saint Maur", "Updated Street"),
         )
     }
+
+    @Test
+    fun `only the vehicles at a station shown are left out of those of the street`() {
+        val dock = rentals.stations.first()
+        val area = rentals.stations.single { it.numVehiclesAvailable > AREA_STATION_MIN_VEHICLES }
+        // far from the stations: only their station tells where they are
+        val vehicle = rentals.vehicles.single().copy(lat = 48.9, lon = 2.4)
+        val vehicles =
+            listOf(
+                vehicle.copy(id = "docked", providerId = dock.providerId, stationId = dock.id),
+                vehicle.copy(id = "area", providerId = area.providerId, stationId = area.id),
+                vehicle.copy(id = "elsewhere", providerId = dock.providerId, stationId = "not in this area"),
+            )
+
+        assertEquals(listOf("area", "elsewhere"), rentals.copy(vehicles = vehicles).toDto("Paris", null).vehicles.map { it.id })
+    }
 }

@@ -29,7 +29,7 @@ const val MAX_POLYLINE_CHARS: Int = 400_000
 /** Maximum number of (grouped) routes sent to the views. */
 const val MAX_ROUTES: Int = 300
 
-/** Maximum number of reachable places sent to the views (closest first). */
+/** Maximum number of reachable places sent to the views, spread over the travel times (see [sampled]). */
 const val MAX_REACHABLE: Int = 3000
 
 /** Maximum number of rental stations and vehicles sent to the views (closest to the center of the area first). */
@@ -328,6 +328,13 @@ private fun Place.stopName(train: Boolean): String =
  */
 private fun StopTime.endsHere(): Boolean = nextStops?.let { stops -> stops.isNotEmpty() && stops.all { it.cancelled == true } } == true
 
+/** The time of this stop time, a minute at least from its scheduled one, is an expected one. */
+private fun StopTime.isExpected(arriveBy: Boolean): Boolean {
+    val expected = (if (arriveBy) place.arrival else place.departure) ?: return false
+    val scheduled = (if (arriveBy) place.scheduledArrival else place.scheduledDeparture) ?: return false
+    return !cancelled && !tripCancelled && (expected - scheduled).inWholeMinutes != 0L
+}
+
 /**
  * The number of a trip shown to the riders, from its trip short name: not an internal reference of the feed, e.g.
  * "REF~250426~181226~Itinéraire nominal complet" of the metro B of the TCL (Lyon), with a `~`, several `_`
@@ -347,7 +354,8 @@ fun StopTime.toDto(arriveBy: Boolean, realTimeSource: String? = null): StopTimeD
     return StopTimeDto(
         time = (if (arriveBy) place.arrival else place.departure.notBefore(place.scheduledDeparture, rail))?.toString(),
         scheduledTime = (if (arriveBy) place.scheduledArrival else place.scheduledDeparture)?.toString(),
-        realTime = realTime,
+        // a time expected by a feed which does not say that it is in real time: the scheduled one would be shown
+        realTime = realTime || isExpected(arriveBy),
         realTimeSource = realTimeSource,
         cancelled = cancelled || tripCancelled || (!arriveBy && endsHere()),
         mode = mode.label(),
@@ -437,7 +445,8 @@ fun RoutingClient.PlanResponseBody.toDto(): JourneyResult =
     JourneyResult(
         from = from.toDto(),
         to = to.toDto(),
-        itineraries = itineraries.map { it.toDto() },
+        // by departure: MOTIS gives a journey starting by a bus to a train after the one starting by this train
+        itineraries = itineraries.sortedBy { it.startTime }.map { it.toDto() },
         direct = direct.map { it.toDto() },
         nextPageCursor = nextPageCursor.ifBlank { null },
         previousPageCursor = previousPageCursor.ifBlank { null },
@@ -479,7 +488,7 @@ fun Reachable.toDto(origin: PlaceDto, maxTravelTimeMinutes: Int): ReachabilityRe
         origin = one?.toDto() ?: origin,
         maxTravelTimeMinutes = maxTravelTimeMinutes,
         places =
-            reachable.take(MAX_REACHABLE).map {
+            reachable.sampled(MAX_REACHABLE).map {
                 val place = requireNotNull(it.place)
                 ReachablePlaceDto(place.stopId?.let { displayName(place.name, it) } ?: place.name, place.lat, place.lon, place.stopId, it.duration, it.k?.let { k -> k - 1 })
             },
@@ -544,7 +553,17 @@ private val STATION_NAME_TAG: Regex = Regex("^\\*[^*]+\\*\\s*-\\s*")
 fun MapClient.RentalsResponseBody.toDto(title: String, bbox: BoundingBox?, dropEmptyProviders: Boolean = false): RentalsResult {
     val (areaStations, stations) = stations.partition { it.numVehiclesAvailable > AREA_STATION_MIN_VEHICLES }
     val byDistance: (Double, Double) -> Double = { lat, lon -> bbox?.let { distanceKm(it.centerLat, it.centerLon, lat, lon) } ?: 0.0 }
-    val vehicles = vehicles.sortedBy { byDistance(it.lat, it.lon) }
+    // the vehicles in the street: those at a station shown are counted there (not those of an area-wide virtual station)
+    val stationIds = stations.map { it.providerId to it.id }.toSet()
+    val docked =
+        atStations(
+            vehicles.map { RentalPoint(it.providerId, it.lat, it.lon) },
+            stations.map { RentalPoint(it.providerId, it.lat, it.lon, it.numVehiclesAvailable.toInt()) },
+        )
+    val vehicles =
+        vehicles
+            .filterIndexed { i, vehicle -> !docked[i] && (vehicle.providerId to vehicle.stationId) !in stationIds }
+            .sortedBy { byDistance(it.lat, it.lon) }
     return RentalsResult(
         title = title,
         bbox = bbox?.toDto(),
