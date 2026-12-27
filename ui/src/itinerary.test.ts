@@ -117,7 +117,7 @@ describe("itinerary view", () => {
     $("#later").click();
     await flush();
 
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "a", to: "b", pageCursor: "LATER|1791839940" } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "a", to: "b", pageCursor: "LATER|1791839940" } });
     expect(items("#itineraries li")).toEqual(["No itinerary found."]);
     expect($("#legs").innerHTML).toBe("");
     expect($<HTMLButtonElement>("#later").disabled).toBe(true);
@@ -137,7 +137,7 @@ describe("itinerary view", () => {
     $("#refresh").click();
     await flush();
 
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "a", to: "b", maxTransfers: 1 } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "a", to: "b", maxTransfers: 1 } });
     const options = $<HTMLFormElement>("#options").elements;
     expect((options.namedItem("time") as HTMLInputElement).value).toBe("");
     expect((options.namedItem("arriveBy") as RadioNodeList).value).toBe("false");
@@ -265,7 +265,7 @@ describe("itinerary view", () => {
 
       await search(app);
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "Gare", to: "b", position: "45.76,4.86" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "Gare", to: "b", position: "45.76,4.86" } });
     });
 
     /** Journey from New York: another time zone than the browser (Paris). */
@@ -285,7 +285,7 @@ describe("itinerary view", () => {
 
       expect(app.callServerTool).toHaveBeenLastCalledWith({
         name: "plan_journey",
-        arguments: { from: "a", to: "b", time: "2026-10-15T08:00", walkingSpeed: "FAST" },
+        arguments: { language: "en", from: "a", to: "b", time: "2026-10-15T08:00", walkingSpeed: "FAST" },
       });
     });
 
@@ -297,7 +297,7 @@ describe("itinerary view", () => {
 
       await search(app);
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "a", to: "b", time: "2026-10-15T09:00" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "a", to: "b", time: "2026-10-15T09:00" } });
     });
 
     it("sends the walk only when changed, the server giving its default", async () => {
@@ -306,16 +306,16 @@ describe("itinerary view", () => {
       expect(field("maxWalkMinutes").value).toBe("30");
 
       await search(app);
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "a", to: "b" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "a", to: "b" } });
 
       field("maxWalkMinutes").value = "15";
       await search(app);
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "a", to: "b", maxWalkMinutes: 15 } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "a", to: "b", maxWalkMinutes: 15 } });
 
       // back to the walk of the first search
       field("maxWalkMinutes").value = "30";
       await search(app);
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "a", to: "b", maxWalkMinutes: 30 } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "a", to: "b", maxWalkMinutes: 30 } });
     });
 
     it("keeps the modes of the call when they are not changed", async () => {
@@ -325,7 +325,7 @@ describe("itinerary view", () => {
 
       await search(app);
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { from: "a", to: "b", modes: ["REGIONAL_RAIL"] } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "plan_journey", arguments: { language: "en", from: "a", to: "b", modes: ["REGIONAL_RAIL"] } });
     });
 
     it("searches from the places of the result without arguments", async () => {
@@ -337,7 +337,7 @@ describe("itinerary view", () => {
       const data = journey();
       expect(app.callServerTool).toHaveBeenLastCalledWith({
         name: "plan_journey",
-        arguments: { from: `${data.from.lat},${data.from.lon}`, to: `${data.to.lat},${data.to.lon}` },
+        arguments: { language: "en", from: `${data.from.lat},${data.from.lon}`, to: `${data.to.lat},${data.to.lon}` },
       });
     });
 
@@ -393,7 +393,7 @@ describe("itinerary view", () => {
       direct: data.direct.map((it) => it.legs.map((leg) => leg.polyline)),
     };
     for (const it of [...data.itineraries, ...data.direct]) for (const leg of it.legs) delete (leg as Partial<typeof leg>).polyline;
-    app.ontoolinput?.({ arguments: {} });
+    app.ontoolinput?.({ arguments: { language: "en" } });
     app.ontoolresult?.({ content: [{ type: "text", text: "summary" }], structuredContent: data, _meta: { legPolylines } });
     await flush();
 
@@ -449,7 +449,7 @@ describe("itinerary view", () => {
 
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "departures",
-      arguments: { stopId: "fr-lyon-tcl_47118", stop: "Part-Dieu Jules Favre", time: "2026-10-12T21:17:00.000Z", count: 6, via: "Hôtel de Ville L. Pradel" },
+      arguments: { language: "en", stopId: "fr-lyon-tcl_47118", stop: "Part-Dieu Jules Favre", time: "2026-10-12T21:17:00.000Z", count: 6, via: "Hôtel de Ville L. Pradel" },
     });
     expect(items("#legs li[data-leg='1'] .other-departures li")).toEqual([
       "23:166633Lyon Perrache",

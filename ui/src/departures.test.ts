@@ -75,6 +75,7 @@ describe("departures view", () => {
     expect(app.callServerTool).toHaveBeenCalledWith({
       name: "departures",
       arguments: {
+        language: "en",
         stop: "Lyon Part Dieu",
         stopId: "IDFM:73626",
         station: true,
@@ -99,7 +100,7 @@ describe("departures view", () => {
     expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "departures",
-      arguments: { stop: "Lyon Part Dieu", stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"] },
+      arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"] },
     });
     await flush();
     expect(rows()).toHaveLength(1);
@@ -110,7 +111,7 @@ describe("departures view", () => {
     $<HTMLButtonElement>("button[data-action=next]").click();
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "departures",
-      arguments: { stop: "Lyon Part Dieu", stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"], pageCursor: bus.nextPageCursor },
+      arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "IDFM:73626", station: true, modes: ["BUS", "COACH"], pageCursor: bus.nextPageCursor },
     });
     await flush();
   });
@@ -226,7 +227,7 @@ describe("departures view", () => {
     expect(rows()).toHaveLength(1);
     expect(app.callServerTool).toHaveBeenCalledWith({
       name: "departures",
-      arguments: { stop: "Gare de Lyon, Paris", stopId: metro.stop.stopId, station: true, count: 1 },
+      arguments: { language: "en", stop: "Gare de Lyon, Paris", stopId: metro.stop.stopId, station: true, count: 1 },
     });
     await flush();
     expect(tabs().map((tab) => tab.getAttribute("aria-label"))).toEqual(["Trains", "RER A", "Metro", "Bus"]);
@@ -450,7 +451,7 @@ describe("departures view", () => {
     app.answer(fixture<TripResult>("trip"));
     (trains()[0] as HTMLElement).click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: data().stopTimes[0].tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: data().stopTimes[0].tripId } });
   });
 
   it("shows the regional trains of a TER agency named by their route as TER", async () => {
@@ -500,7 +501,7 @@ describe("departures view", () => {
     app.answer(fixture<TripResult>("trip"));
     (trains()[0] as HTMLElement).click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: late.tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: late.tripId } });
   });
 
   it("shows the origin and the previous stops of the arrivals of a French station", async () => {
@@ -624,7 +625,7 @@ describe("departures view", () => {
     app.answer(fixture<TripResult>("trip"));
     (document.querySelector("tr[data-index='1']") as HTMLElement).click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: data.stopTimes[1].tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: data.stopTimes[1].tripId } });
   });
 
   it("opens a train with the trip of the other feed that gives its real time", async () => {
@@ -638,7 +639,7 @@ describe("departures view", () => {
     await flush();
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "trip_details",
-      arguments: { tripId: data.stopTimes[2].tripId, realTimeTripId: "fr-trenitalia-1" },
+      arguments: { language: "en", tripId: data.stopTimes[2].tripId, realTimeTripId: "fr-trenitalia-1" },
     });
   });
 
@@ -654,7 +655,7 @@ describe("departures view", () => {
     const modes = ["HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN"];
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "departures",
-      arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, modes, pageCursor: "LATER|1791864300" },
+      arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", count: 3, modes, pageCursor: "LATER|1791864300" },
     });
     expect(document.querySelector("h3")).toBeNull();
 
@@ -681,13 +682,13 @@ describe("departures view", () => {
     app.answer({ ...board(), previousPageCursor: undefined, nextPageCursor: undefined });
     $("button[data-action=next]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, pageCursor: "LATER|1791864300" } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", count: 3, pageCursor: "LATER|1791864300" } });
     expect($<HTMLButtonElement>("button[data-action=next]").disabled).toBe(true);
 
     app.answer({ ...board(), arriveBy: true, stopTimes: [] });
     $("button[data-action=arrivals]").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, arriveBy: true } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", count: 3, arriveBy: true } });
     expect($("#subtitle").textContent).toBe("Arrivals");
     expect($("#content").textContent).toContain("No arrival in this period.");
 
@@ -772,7 +773,7 @@ describe("departures view", () => {
       through.stopTimes = [through.stopTimes[1]];
       app.answer(through);
       await choose("Bruxelles Midi");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, via: "Bruxelles Midi" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", count: 3, via: "Bruxelles Midi" } });
       expect(rows()).toHaveLength(1);
       // the stations of the other departures are still there to choose
       expect(options()).toHaveLength(4);
@@ -784,7 +785,7 @@ describe("departures view", () => {
       await flush();
       expect(app.callServerTool).toHaveBeenLastCalledWith({
         name: "departures",
-        arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, via: "Bruxelles Midi", pageCursor: "LATER|1791864300" },
+        arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", count: 3, via: "Bruxelles Midi", pageCursor: "LATER|1791864300" },
       });
 
       app.answer({ ...through, stopTimes: [] });
@@ -793,7 +794,7 @@ describe("departures view", () => {
 
       app.answer(board());
       await choose("");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3 } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", count: 3 } });
       expect(rows()).toHaveLength(3);
     });
 
@@ -809,7 +810,7 @@ describe("departures view", () => {
       app.answer(arrivals);
       $("button[data-action=arrivals]").click();
       await flush();
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
       expect(options()).toEqual(["All origins", "Marseille Saint-Charles"]);
       expect(destination().value).toBe("");
     });
@@ -900,7 +901,7 @@ describe("departures view", () => {
     // one refresh at a time
     $("#refresh").click();
     expect(app.callServerTool).toHaveBeenCalledTimes(3);
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", count: 3, arriveBy: true } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", count: 3, arriveBy: true } });
 
     answer({ content: [], structuredContent: { ...board(), arriveBy: true, stopTimes: [] } });
     await flush();
@@ -935,7 +936,7 @@ describe("departures view", () => {
       let answer: (value: unknown) => void = () => undefined;
       app.callServerTool.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
       vi.advanceTimersByTime(15_000);
-      expect(app.callServerTool).toHaveBeenCalledExactlyOnceWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1" } });
+      expect(app.callServerTool).toHaveBeenCalledExactlyOnceWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1" } });
       expect($("#status").textContent).toBe("");
       // one refresh at a time
       vi.advanceTimersByTime(15_000);
@@ -1050,7 +1051,7 @@ describe("departures view", () => {
 
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "trip_details",
-      arguments: { tripId: "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392" },
+      arguments: { language: "en", tripId: "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392" },
     });
     expect($("#title").textContent).toBe("TGV INOUI 6635 → Lyon Perrache");
     $("#back").click();
@@ -1077,7 +1078,28 @@ describe("departures view", () => {
     app.answer(fixture("trip"));
     $("#refresh").click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: "T1", realTimeTripId: "T2" } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: "T1", realTimeTripId: "T2" } });
+  });
+
+  it("asks the names of the stations in the language of the page, else of the call of the host", async () => {
+    // Strasbourg: "Strasbourg Bahnhof" in the German feed, its name without language
+    FakeApp.nextLocale = "fr-FR";
+    const app = await loadView("departures");
+    app.answer(data());
+    await app.toolResult({ stop: "Strasbourg" }, data());
+    $("#refresh").click();
+    await flush();
+    const languages = () => app.callServerTool.mock.calls.map(([call]) => (call as { arguments: Record<string, unknown> }).arguments.language);
+    expect(languages()).not.toHaveLength(0);
+    expect(new Set(languages())).toEqual(new Set(["fr"]));
+    // the page has its own language: not in what the view shares
+    expect(JSON.stringify(app.updateModelContext.mock.calls)).not.toContain('"language"');
+
+    app.callServerTool.mockClear();
+    await app.toolResult({ stop: "Strasbourg", language: "de" }, data());
+    $("#refresh").click();
+    await flush();
+    expect(new Set(languages())).toEqual(new Set(["de"]));
   });
 
   it("opens a trip from the board, and goes back", async () => {
@@ -1092,7 +1114,7 @@ describe("departures view", () => {
 
     expect(app.callServerTool).toHaveBeenLastCalledWith({
       name: "trip_details",
-      arguments: { tripId: "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392" },
+      arguments: { language: "en", tripId: "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392" },
     });
     expect($("#title").textContent).toBe("TGV INOUI 6633 → Lyon Perrache");
     expect($("#subtitle").textContent).toBe("Mon 12 Oct · 2 h 24 · SNCF VOYAGEURS");
@@ -1325,7 +1347,7 @@ describe("departures view", () => {
 
       await fullscreen(app, "fullscreen");
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
       expect(columns().map((c) => text(c.querySelector(".board-head")!))).toEqual(["Departures", "Arrivals"]);
       expect($("#subtitle").textContent).toMatch(/^Departures · Arrivals · /);
       expect(document.querySelector("button[data-action=arrivals]")).toBeNull();
@@ -1335,8 +1357,8 @@ describe("departures view", () => {
       app.answer(arrivals, board());
       $("button[data-action=next]").click();
       await flush();
-      expect(app.callServerTool).toHaveBeenCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true, pageCursor: "LATER|arrivals" } });
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", pageCursor: "LATER|1791864300" } });
+      expect(app.callServerTool).toHaveBeenCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true, pageCursor: "LATER|arrivals" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", pageCursor: "LATER|1791864300" } });
 
       await fullscreen(app, "inline");
       expect(columns()).toHaveLength(0);
@@ -1375,7 +1397,7 @@ describe("departures view", () => {
       await flush();
       app.answer(board());
       await fullscreen(app, "fullscreen");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: false } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: false } });
       const destination = $<HTMLSelectElement>("select[data-action=via]");
       expect(destination.options[0].textContent).toBe("All destinations");
 
@@ -1386,7 +1408,7 @@ describe("departures view", () => {
       destination.dispatchEvent(new Event("change"));
       await flush();
 
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: false, via: "Bruxelles Midi" } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: false, via: "Bruxelles Midi" } });
       expect(columns().map((c) => text(c.querySelector(".board-head")!))).toEqual(["Departures", "Arrivals"]);
       expect(columns().map((c) => c.querySelectorAll("[data-index]").length)).toEqual([1, 3]);
     });
@@ -1400,7 +1422,7 @@ describe("departures view", () => {
       // the arrivals of all the origins beside the departures
       app.answer(board(), { ...board(), arriveBy: true });
       await fullscreen(app, "fullscreen");
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } });
       expect(columns().map((c) => c.querySelectorAll("[data-index]").length)).toEqual([3, 3]);
 
       await fullscreen(app, "inline");
@@ -1453,7 +1475,7 @@ describe("departures view", () => {
       app.answer(trip);
       $("#refresh").click();
       await flush();
-      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: trip.tripId } });
+      expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: trip.tripId } });
     });
 
     it("brings the trip panel into view, above the boards on a phone, when a departure lower down is clicked", async () => {
@@ -1491,9 +1513,9 @@ describe("departures view", () => {
       await flush();
 
       expect(app.callServerTool.mock.calls.map(([call]) => call)).toEqual([
-        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1" } },
-        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } },
-        { name: "trip_details", arguments: { tripId: board().stopTimes[0].tripId } },
+        { name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1" } },
+        { name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } },
+        { name: "trip_details", arguments: { language: "en", tripId: board().stopTimes[0].tripId } },
       ]);
       expect(columns()).toHaveLength(2);
       expect($(".trip-panel strong").textContent).toBe("TGV INOUI 6633 → Lyon Perrache");
@@ -1521,9 +1543,9 @@ describe("departures view", () => {
       await flush();
 
       expect(app.callServerTool.mock.calls.map(([call]) => call)).toEqual([
-        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1" } },
-        { name: "departures", arguments: { stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } },
-        { name: "trip_details", arguments: { tripId: board().stopTimes[0].tripId } },
+        { name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1" } },
+        { name: "departures", arguments: { language: "en", stop: "Lyon Part Dieu", stopId: "S1", arriveBy: true } },
+        { name: "trip_details", arguments: { language: "en", tripId: board().stopTimes[0].tripId } },
       ]);
       expect(columns()).toHaveLength(2);
       expect(text(columns()[0].querySelector("tr[data-index='0']")!)).toContain("+5");
@@ -1711,7 +1733,7 @@ describe("departures view at a German station", () => {
     app.answer(fixture<TripResult>("trip"));
     trains()[2].click();
     await flush();
-    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { tripId: dbBoard().stopTimes[2].tripId } });
+    expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: dbBoard().stopTimes[2].tripId } });
   });
 
   it("shows the arrivals of a German station on a white timetable, with their origin", async () => {
