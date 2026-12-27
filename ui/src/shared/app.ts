@@ -307,6 +307,9 @@ function sendShared(): void {
 /** Last tool call of the view, by the host or by the view itself: sent with a problem report. */
 let lastCall: { tool?: string; args: Args } = { args: {} };
 
+/** The language of the call of the host, given by the model; undefined when it gave none, as on the page of a view. */
+let hostLanguage: unknown;
+
 /** The views of the single page of the tools (app.html), each one a module loaded when the page knows it shows it. */
 export type ViewName = "explorer" | "departures" | "itinerary" | "rentals";
 
@@ -428,6 +431,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
   // handlers are set before connect() so that the initial tool input/result are not missed
   app.ontoolinput = (params) => {
     lastArgs = (params.arguments ?? {}) as Args;
+    hostLanguage = lastArgs.language;
     lastCall = { tool: app.getHostContext()?.toolInfo?.tool.name, args: lastArgs };
     sharedCall = { tool: lastCall.tool, args: lastArgs };
     setStatus(t("loading"), "loading");
@@ -539,6 +543,13 @@ export interface CallOptions {
 }
 
 /**
+ * [args] with the language of the names of the stations: the one of the call of the host, else the one of the view. Without
+ * it the server gives the names as written by the feeds: "Strasbourg Bahnhof" in the German one. Not in what the view
+ * shares: the page has its own language.
+ */
+const withLanguage = (args: Args): Args => ({ ...args, language: args.language ?? hostLanguage ?? language() });
+
+/**
  * Calls a server tool from the view and returns its structured content, and its text for the model.
  * A failure is thrown as an Error with a message in the language of the view (see [failure]), also shown in the status
  * bar: an error, or a warning that the data shown is not refreshed for a [CallOptions.background] call.
@@ -548,7 +559,7 @@ export async function callToolResult<T>(app: App, name: string, args: Args, opti
   lastCall = { tool: name, args };
   let result: ToolResultLike;
   try {
-    result = (await app.callServerTool({ name, arguments: args })) as ToolResultLike;
+    result = (await app.callServerTool({ name, arguments: withLanguage(args) })) as ToolResultLike;
   } catch (e) {
     // the host could not reach the server ("fetch failed"): the network lost, most often
     const detail = e instanceof Error ? e.message : String(e);
