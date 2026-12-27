@@ -115,6 +115,7 @@
   "suggestion.route": "Ukaž mi trasu tramvaje T1 v Lyonu",
   "suggestion.reachable": "Kam se dostanu za 30 minut veřejnou dopravou z Lyon Part-Dieu?",
   "suggestion.trip": "Na kterých zastávkách staví příští TGV z Lyon Part-Dieu do Paříže?",
+  "viewer.description": "Veřejná doprava po celém světě: spojení, odjezdové tabule, aktuální data a mapy z otevřených dat",
   "viewer.views": "Zobrazení",
   "viewer.view.departures": "Odjezdy",
   "viewer.view.journey": "Spojení",

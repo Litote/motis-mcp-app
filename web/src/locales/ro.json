@@ -115,6 +115,7 @@
   "suggestion.route": "Arată-mi traseul tramvaiului T1 din Lyon",
   "suggestion.reachable": "Unde pot ajunge în 30 de minute cu transportul public din Lyon Part-Dieu?",
   "suggestion.trip": "În ce stații oprește următorul TGV de la Lyon Part-Dieu spre Paris?",
+  "viewer.description": "Transport public din întreaga lume: itinerarii, panouri de plecări, timp real și hărți, din date deschise",
   "viewer.views": "Vizualizări",
   "viewer.view.departures": "Plecări",
   "viewer.view.journey": "Itinerar",

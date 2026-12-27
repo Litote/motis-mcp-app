@@ -113,6 +113,7 @@
   "suggestion.route": "显示 Lyon 有轨电车 T1 的线路",
   "suggestion.reachable": "从 Lyon Part-Dieu 乘公共交通 30 分钟内能到哪里？",
   "suggestion.trip": "从 Lyon Part-Dieu 开往 Paris 的下一班 TGV 停靠哪些站？",
+  "viewer.description": "全球公共交通：行程、出发信息牌、实时信息和地图，来自开放数据",
   "viewer.views": "视图",
   "viewer.view.departures": "出发",
   "viewer.view.journey": "行程",

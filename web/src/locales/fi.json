@@ -114,6 +114,7 @@
   "suggestion.route": "Näytä raitiovaunu T1:n reitti Lyonissa",
   "suggestion.reachable": "Minne pääsen 30 minuutissa joukkoliikenteellä Lyon Part-Dieusta?",
   "suggestion.trip": "Millä pysäkeillä seuraava TGV Lyon Part-Dieusta Pariisiin pysähtyy?",
+  "viewer.description": "Joukkoliikenne maailmanlaajuisesti: reitit, lähtötaulut, reaaliaikatiedot ja kartat avoimesta datasta",
   "viewer.views": "Näkymät",
   "viewer.view.departures": "Lähdöt",
   "viewer.view.journey": "Reitti",

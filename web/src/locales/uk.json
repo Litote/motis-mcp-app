@@ -116,6 +116,7 @@
   "suggestion.route": "Покажи маршрут трамвая T1 у Ліоні",
   "suggestion.reachable": "Куди можна дістатися за 30 хвилин громадським транспортом з Lyon Part-Dieu?",
   "suggestion.trip": "На яких зупинках зупиняється наступний TGV з Lyon Part-Dieu до Парижа?",
+  "viewer.description": "Громадський транспорт усього світу: маршрути, табло відправлень, реальний час і карти, на основі відкритих даних",
   "viewer.views": "Подання",
   "viewer.view.departures": "Відправлення",
   "viewer.view.journey": "Маршрут",

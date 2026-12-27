@@ -113,6 +113,7 @@
   "suggestion.route": "Lyon の路面電車 T1 の路線を見せて",
   "suggestion.reachable": "Lyon Part-Dieu から公共交通で 30 分以内に行ける場所は？",
   "suggestion.trip": "Lyon Part-Dieu から Paris への次の TGV はどの駅に停まる？",
+  "viewer.description": "世界の公共交通機関：経路、発車案内、リアルタイム情報、地図をオープンデータから",
   "viewer.views": "ビュー",
   "viewer.view.departures": "発車",
   "viewer.view.journey": "経路",

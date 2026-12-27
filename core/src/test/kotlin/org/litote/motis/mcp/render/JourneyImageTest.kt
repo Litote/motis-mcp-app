@@ -227,6 +227,13 @@ class JourneyImageTest {
     }
 
     @Test
+    fun `the detail starts at the origin and ends at the destination, with their times`() {
+        val image = JourneyImage(PARIS_FRANKFURT, null, Layout.FULL, Messages.of("en"), AT, null, null)
+        assertTrue(image.altText().contains("\n08:02 10 rue de Metz (Paris) · "), image.altText())
+        assertTrue(image.altText().contains(" · 08:10 Paris Est\n08:10 Paris Est"), image.altText())
+    }
+
+    @Test
     fun `the itinerary chosen after the rows drawn takes the place of the last one`() {
         val walk = itinerary(leg("WALK", HOME, FRANKFURT, "2026-12-05T07:00:00Z", "2026-12-06T13:00:00Z"))
         val journey = PARIS_FRANKFURT.copy(direct = listOf(walk))

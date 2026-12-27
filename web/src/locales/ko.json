@@ -113,6 +113,7 @@
   "suggestion.route": "Lyon 트램 T1 노선을 보여 줘",
   "suggestion.reachable": "Lyon Part-Dieu에서 대중교통으로 30분 안에 갈 수 있는 곳은?",
   "suggestion.trip": "Lyon Part-Dieu에서 Paris로 가는 다음 TGV는 어느 역에 서나요?",
+  "viewer.description": "전 세계 대중교통: 경로, 출발 안내판, 실시간 정보와 지도, 공개 데이터 기반",
   "viewer.views": "보기",
   "viewer.view.departures": "출발",
   "viewer.view.journey": "경로",
