@@ -1555,6 +1555,19 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `the id of a stop is not searched as a name`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            // the geocoder finds a place that looks like it: "Seft Trafik" for se-Trafiklab_740000001
+            val result = client.callTool("reachability", mapOf("place" to "es-RENFE-Larga-Distancia-y-AVE_87303"))
+
+            assertTrue(motis.requests.none { it.url.encodedPath == "/api/v1/geocode" })
+            assertNotEquals(true, result.isError, result.text())
+            assertEquals("es-RENFE-Larga-Distancia-y-AVE_87303", motis.request("/api/v6/one-to-all").url.parameters["one"])
+        }
+    }
+
+    @Test
     fun `unknown stop ids are tool errors`() {
         val motis =
             MockMotis { request ->

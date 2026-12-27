@@ -597,6 +597,8 @@ class MotisGateway(
                     "give its 'lat,lon' (given by search_places) or its name instead.",
             )
         }
+        // the id of a stop, given by another tool: not a name, the geocoder would find a place that looks like it
+        if (STOP_ID.matches(input)) stop(input)?.let { return it }
         val matches =
             bestFirst(
                 input,
