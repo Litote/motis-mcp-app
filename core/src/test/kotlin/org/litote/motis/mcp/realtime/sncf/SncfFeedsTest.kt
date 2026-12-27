@@ -3,6 +3,7 @@ package org.litote.motis.mcp.realtime.sncf
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
@@ -18,11 +19,15 @@ import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.FEED_CALL_TIMEOUT
 import org.litote.motis.mcp.FEED_ENGINE
+import org.litote.motis.mcp.FEED_READ_TIMEOUT
+import org.litote.motis.mcp.upstreamLimits
 import org.litote.motis.client.model.Itinerary
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import javax.xml.stream.XMLStreamException
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
@@ -208,6 +213,51 @@ class SncfFeedsTest {
 
             assertNull(published(SncfFeed.TRACKS))
             assertEquals(listOf(SncfFeed.TRACKS.url()), requests)
+        }
+
+    @Test
+    fun `a feed stalled in the middle of its body fails early enough to be downloaded again`() {
+        // the time taken by the longest downloads of the tracks before the server stalls
+        val beforeStall = 5.seconds
+
+        assertTrue(SNCF_FEED_DOWNLOAD_BUDGET - beforeStall - FEED_READ_TIMEOUT - SNCF_FEED_RETRY_DELAY >= SNCF_FEED_RETRY_MINIMUM)
+    }
+
+    @Test
+    fun `a SIRI feed stalled in the middle of its body is downloaded once again`() =
+        runBlocking {
+            val connections = AtomicInteger()
+            val testEnded = CountDownLatch(1)
+            // a server sending half of the feed then nothing on its first connection, the whole feed on the second one
+            ServerSocket(0, 2, InetAddress.getLoopbackAddress()).use { server ->
+                repeat(2) {
+                    thread(isDaemon = true) {
+                        val _ = runCatching {
+                            server.accept().use { socket ->
+                                val sent = if (connections.incrementAndGet() == 1) recordedSiri.size / 2 else recordedSiri.size
+                                socket.getInputStream().read(ByteArray(4096))
+                                socket.getOutputStream().apply {
+                                    write("HTTP/1.1 200 OK\r\nContent-Length: ${recordedSiri.size}\r\n\r\n".encodeToByteArray())
+                                    write(recordedSiri, 0, sent)
+                                    flush()
+                                }
+                                testEnded.await()
+                            }
+                        }
+                    }
+                }
+                val client = HttpClient(OkHttp) { engine { config { upstreamLimits(FEED_CALL_TIMEOUT, 300.milliseconds) } } }
+
+                try {
+                    refresher(client, baseUrl = "http://localhost:${server.localPort}/").refresh(SncfFeed.TRACKS)
+                } finally {
+                    testEnded.countDown()
+                    client.close()
+                }
+            }
+
+            assertTrue(published(SncfFeed.TRACKS) != null)
+            assertEquals(2, connections.get())
         }
 
     @Test
