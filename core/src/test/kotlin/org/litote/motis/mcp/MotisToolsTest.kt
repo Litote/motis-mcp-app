@@ -2159,6 +2159,8 @@ class MotisToolsTest {
                     request.url.encodedPath == "/api/v1/geocode" ->
                         respondJson("""[{"type":"STOP","name":"Lyon","id":"marles","lat":50.50,"lon":2.49,"score":-20.0,"tokens":[],"areas":[],"modes":["BUS"]}]""")
                     request.url.encodedPath == "/api/v6/stoptimes" -> respondJson(fixture("stoptimes"))
+                    // the main station of Lyon, not found by name: none on this map
+                    request.url.encodedPath.endsWith("/map/stops") -> respondJson("[]")
                     else -> error("unexpected ${request.url}")
                 }
             }

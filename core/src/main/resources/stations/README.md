@@ -40,6 +40,12 @@ The names in the other languages are also searched: "Varsovie" finds the station
 English-speaking countries are left out: "London Road" or "London Bridge" would be translated too. Their names are only
 searched (`CityNames.ENGLISH_CITIES`).
 
+## Other names of stations
+
+`station-aliases.tsv` gives the position of the large stations out of `stations.tsv` known under another name than the one of
+their feed: "Edinburgh Waverley" is only "Edinburgh" in the timetable. Written by hand too: latitude, longitude, then the
+names separated by `|`.
+
 ## License
 
 `stations.tsv` and `station-codes.tsv` are derived databases: they are published under the **ODbL 1.0**, and credit Trainline stations

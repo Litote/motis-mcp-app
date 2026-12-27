@@ -107,4 +107,40 @@ class PlaceResolutionTest {
             assertEquals("31.55,74.34", motis.requests.last().url.parameters["toPlace"])
         }
     }
+
+    @Test
+    fun `the main station of a city is found when the geocoder only knows a homonym`() {
+        val motis =
+            motis(
+                stops = listOf(match("STOP", "bus", "Valence", 44.10, 0.89, "BUS")),
+                places = listOf(match("PLACE", "valencia", "Valence", 39.47, -0.38, area = "Espagne")),
+                map = listOf(mapStation("valence-ville", "Valence Ville", 44.928, 4.893, "REGIONAL_RAIL")),
+            )
+        withMcpClient(motis) { client ->
+            assertEquals("valence-ville", client.callTool("search_places", mapOf("text" to "Valence", "types" to listOf("STOP"))).ids().first())
+
+            client.callTool("departures", mapOf("stop" to "Valence")).assertSucceeded()
+            assertEquals("valence-ville", motis.requests.last { it.url.encodedPath == "/api/v6/stoptimes" }.url.parameters["stopId"])
+
+            // from Lyon, not Valencia
+            client.callTool("plan_journey", mapOf("from" to "45.76,4.86", "to" to "Valence")).assertSucceeded()
+            assertEquals("valence-ville", motis.requests.last { it.url.encodedPath == "/api/v6/plan" }.url.parameters["toPlace"])
+        }
+    }
+
+    @Test
+    fun `a station comes before the hotel named after it`() {
+        val motis =
+            motis(
+                places =
+                    listOf(
+                        match("PLACE", "hotel", "Scandic Göteborg Central", 57.7095, 11.9720),
+                        match("STOP", "station", "Göteborg Central", 57.7089, 11.9735, "LONG_DISTANCE"),
+                    ),
+            )
+        withMcpClient(motis) { client ->
+            client.callTool("plan_journey", mapOf("from" to "55.60,13.00", "to" to "Göteborg Central")).assertSucceeded()
+            assertEquals("station", motis.requests.last { it.url.encodedPath == "/api/v6/plan" }.url.parameters["toPlace"])
+        }
+    }
 }
