@@ -273,6 +273,23 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `an argument the tool does not have is a tool error, with the arguments of the tool`() {
+        val motis = transitous()
+        withMcpClient(motis) { client ->
+            // a model writing day for time: not the journeys of today without knowing it
+            val journey = client.callTool("plan_journey", mapOf("from" to "Lyon Part-Dieu", "to" to "Lyon Perrache", "day" to "2026-12-29"))
+            assertEquals(true, journey.isError)
+            assertTrue(journey.text().startsWith("Invalid argument: plan_journey has no argument 'day' (its arguments: "), journey.text())
+            assertTrue(journey.text().contains("time"), journey.text())
+
+            val info = client.callTool("server_info", mapOf("verbose" to true))
+            assertEquals("Invalid argument: server_info has no argument 'verbose' (its arguments: none)", info.text())
+
+            assertEquals(emptyList(), motis.requests)
+        }
+    }
+
+    @Test
     fun `integer arguments out of their bounds are tool errors`() {
         val motis = transitous()
         withMcpClient(motis) { client ->

@@ -259,6 +259,9 @@ class SchemaBuilder {
             }
         }
 
+    /** The names of the arguments. */
+    val names: Set<String> get() = properties.keys
+
     fun build(): ToolSchema = ToolSchema(properties = JsonObject(properties), required = required.ifEmpty { null })
 }
 
@@ -410,6 +413,7 @@ fun Server.motisTool(
         val stats = CallStats()
         var outcome = "failed"
         try {
+            checkKnown(name, arguments, schemaBuilder.names)
             val output = withContext(stats) { handler(Args(arguments, schemaBuilder.bounds)) }
             outcome = "ok"
             // one line per call, to see what the models ask (e.g. the arguments they make up)
@@ -433,6 +437,20 @@ fun Server.motisTool(
             if (upstreamLogger.isInfoEnabled()) stats.endpointLines(name).forEach { upstreamLogger.info { it } }
         }
     }
+}
+
+/**
+ * An argument the tool does not have is an error, not ignored: a model that makes one up (`day` for `time`) would
+ * otherwise get the result of another question (the journeys of today) without knowing it. Told with the arguments of
+ * the tool, for the model to call it again.
+ */
+internal fun checkKnown(tool: String, arguments: JsonObject, names: Set<String>) {
+    val unknown = arguments.keys - names
+    if (unknown.isEmpty()) return
+    val list = unknown.joinToString { "'$it'" }
+    throw MotisToolException(
+        "Invalid argument: $tool has no argument $list (its arguments: ${names.joinToString().ifEmpty { "none" }})",
+    )
 }
 
 /**
