@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
           ref: main
 
-      - uses: Litote/ci/.github/actions/setup-gradle@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
+      - uses: Litote/ci/.github/actions/setup-gradle@f8f35c64a31c39e7532fffd61a662f5c8a178687 # v0.21.0
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -105,7 +105,7 @@ jobs:
 
       # After the generation, which needs no write access. A GitHub App token rather than GITHUB_TOKEN: its pull requests
       # and commits trigger the CI
-      - uses: Litote/ci/.github/actions/app-token@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
+      - uses: Litote/ci/.github/actions/app-token@f8f35c64a31c39e7532fffd61a662f5c8a178687 # v0.21.0
         id: app-token
         if: steps.compare.outputs.action != ''
         with:
@@ -143,7 +143,7 @@ jobs:
 
       - name: Commit the codes
         if: steps.compare.outputs.action == 'commit'
-        uses: Litote/ci/.github/actions/commit-via-api@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
+        uses: Litote/ci/.github/actions/commit-via-api@f8f35c64a31c39e7532fffd61a662f5c8a178687 # v0.21.0
         with:
           token: ${{ steps.app-token.outputs.token }}
           branch: ${{ env.BRANCH }}
