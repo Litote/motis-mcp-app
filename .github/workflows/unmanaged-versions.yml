@@ -21,7 +21,7 @@ jobs:
   update-versions:
     permissions:
       contents: read
-    uses: Litote/ci/.github/workflows/update-versions.yml@fc92e5dd8d7e62c6eb0b2010884b69f61c555a3e # v0.19.0
+    uses: Litote/ci/.github/workflows/update-versions.yml@f8f35c64a31c39e7532fffd61a662f5c8a178687 # v0.21.0
     with:
       script: .github/scripts/update-versions.sh
       paths: Dockerfile native/resvg/Dockerfile
