@@ -168,13 +168,21 @@ class Package:
         files["tensor-cache.json"].write_text(json.dumps(self.cache, indent=4))
 
 
-def sources(rules, mlc):
-    """The Hugging Face tensors of a tensor of MLC; None: not of the text model (e.g. the audio of Gemma 4)."""
+def sources(rules, mlc, base, model):
+    """The Hugging Face tensors, in the base and the model, of a tensor of MLC (its name without suffix); None: not of
+    the text model (e.g. the audio of Gemma 4)."""
     for pattern, parts in rules:
         match = pattern.match(mlc)
         if match:
-            return [p.format(*match.groups()) for p in parts]
-    return None
+            break
+    else:
+        return None
+    names = [p.format(*match.groups()) for p in parts]
+    names = [n + WEIGHT if n + WEIGHT in base else n for n in names]
+    missing = [n for n in names if n not in base or n not in model]
+    if missing:
+        sys.exit(f"{mlc}: {missing} not in the base model or the model")
+    return names
 
 
 def zero_value(scales, weights):
@@ -242,14 +250,10 @@ def main(base_dir, model_dir, ref_dir, out_dir):
 
     writes, unchanged, kept = [], 0, 0
     for mlc, quantized in targets.items():
-        names = sources(rules, mlc if quantized else mlc.removesuffix(WEIGHT))
-        if names is None:
+        parts = sources(rules, mlc if quantized else mlc.removesuffix(WEIGHT), base, model)
+        if parts is None:
             kept += 1
             continue
-        parts = [p + WEIGHT if p + WEIGHT in base else p for p in names]
-        missing = [p for p in parts if p not in base or p not in model]
-        if missing:
-            sys.exit(f"{mlc}: {missing} not in the base model or the model")
         if all(base[p][1] == model[p][1] and raw(base[p]) == raw(model[p]) for p in parts):
             unchanged += 1
             continue
