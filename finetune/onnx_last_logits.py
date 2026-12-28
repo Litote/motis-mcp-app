@@ -17,11 +17,17 @@ from onnx import helper, numpy_helper
 import numpy as np
 
 
+# between lm_head and the logits: a Cast to float32, a softcap (Div, Tanh, Mul)
+AFTER_LM_HEAD = {"Cast", "Div", "Tanh", "Mul"}
+
+
 def last_logits(graph: onnx.GraphProto) -> None:
     producer = {o: n for n in graph.node for o in n.output}
-    node = producer["logits"]
-    while node.op_type != "MatMul":  # a Cast to float32, a softcap
-        node = producer[node.input[0]]
+    node = producer.get("logits")
+    while node is not None and node.op_type in AFTER_LM_HEAD:
+        node = producer.get(node.input[0])
+    if node is None or node.op_type not in ("MatMul", "MatMulNBits"):  # MatMulNBits: lm_head in 4 or 8 bits
+        raise SystemExit(f"lm_head not found before the logits: {node.op_type if node else 'no node'}")
     hidden = node.input[0]
     sliced = hidden + "/last_position"
     constants = {
@@ -49,14 +55,16 @@ def last_logits(graph: onnx.GraphProto) -> None:
 
 def main(src: str, out: str, graphs: list[str]) -> None:
     src_dir, out_dir = Path(src), Path(out)
+    # all patched first: the previous output kept if one cannot be
+    models = {name: onnx.load(src_dir / "onnx" / name, load_external_data=False) for name in graphs}
+    for model in models.values():
+        last_logits(model.graph)
     if out_dir.exists():
         shutil.rmtree(out_dir)
     shutil.copytree(src_dir, out_dir, copy_function=shutil.copyfile,
                     ignore=shutil.ignore_patterns(".cache", ".git*", "README.md", "onnx"))
     (out_dir / "onnx").mkdir()
-    for name in graphs:
-        model = onnx.load(src_dir / "onnx" / name, load_external_data=False)
-        last_logits(model.graph)
+    for name, model in models.items():
         onnx.save(model, out_dir / "onnx" / name)
         for tensor in model.graph.initializer:
             for entry in tensor.external_data:

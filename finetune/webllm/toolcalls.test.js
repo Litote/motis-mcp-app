@@ -17,7 +17,12 @@ test("text and two calls, the end of turn left out", () => {
   const out = parseOutput('Je cherche.<|tool_call>call:departures{stop:<|"|>Lyon Part-Dieu<|"|>}<tool_call|><|tool_call>call:search_places{text:<|"|>Lyon<|"|>}<tool_call|><turn|>');
   assert.equal(out.text, "Je cherche.");
   assert.deepEqual(out.toolCalls.map((c) => c.function.name), ["departures", "search_places"]);
-  assert.equal(out.toolCalls[1].id, "call_2");
+});
+
+test("the ids of the calls differ from one output to the next", () => {
+  const output = "<|tool_call>call:search_places{text:<|\"|>Lyon<|\"|>}<tool_call|>".repeat(2);
+  const ids = [...parseOutput(output).toolCalls, ...parseOutput(output).toolCalls].map((c) => c.id);
+  assert.equal(new Set(ids).size, 4);
 });
 
 test("an answer without call", () => {
@@ -56,4 +61,12 @@ test("functiongemma: a call, the response turn it ends on", () => {
 test("a malformed call: no call, no endless recursion", () => {
   const out = parseOutput("<start_function_call>call:departures{stop<escape>Lyon<escape>,[x<end_function_call>", "functiongemma");
   assert.equal(out.toolCalls.length, 0);
+});
+
+test("a list not closed: no call, no endless loop", () => {
+  const python = (call) => `<|tool_call_start|>[${call}]<|tool_call_end|>`;
+  assert.equal(parseOutput(python("plan_journey(from='A', modes=['TRAM')"), "pythonic").toolCalls.length, 0);
+  assert.equal(parseOutput(python("plan_journey(from='A', modes=('TRAM'])"), "pythonic").toolCalls.length, 0);
+  assert.equal(parseOutput(python("plan_journey(from=, to='B')"), "pythonic").toolCalls.length, 0);
+  assert.equal(parseOutput('<|tool_call>call:plan_journey{modes:[<|"|>TRAM<|"|>}<tool_call|>').toolCalls.length, 0);
 });

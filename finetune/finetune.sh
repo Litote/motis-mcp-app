@@ -5,7 +5,7 @@
 # FINETUNE_HOME (default ~/motis-finetune); the data of train in FINETUNE_DATA (default data/ of the current directory).
 #
 #   ./finetune.sh setup            # Python environment, MLX-LM, llama.cpp (llama-server, llama-quantize): once
-#   ./finetune.sh base             # the model not fine-tuned, converted the same way: models/base.gguf
+#   ./finetune.sh base             # the model not fine-tuned, converted the same way: models/base-BASE_MODEL.gguf
 #   ./finetune.sh train            # LoRA adapters of FINETUNE_DATA (train.jsonl, valid.jsonl) in adapters/
 #   ./finetune.sh gguf NAME        # the adapters fused into the bf16 model: models/NAME.gguf
 #   ./finetune.sh onnx-fused NAME  # the same for Transformers.js (LFM2.5): onnx/NAME, the ONNX export of the base
@@ -19,7 +19,7 @@
 #                                  # the license of the base model
 #   ./finetune.sh onnx SRC REPO GRAPH...  # the ONNX export SRC for Transformers.js with the logits of the last position
 #                                  # only (onnx_last_logits.py), to the public repository REPO (HF_TOKEN), with its card
-#   ./finetune.sh serve NAME PORT  # llama-server of models/NAME.gguf (as the eval runs it)
+#   ./finetune.sh serve NAME PORT  # llama-server of models/NAME.gguf (as the eval runs it); base: the one of BASE_MODEL
 #
 # Prerequisites: Xcode command line tools, cmake, Python >= 3.10 (brew install cmake python).
 # train: ITERS (default 300), LR (default 1e-4), LAYERS (default 16, the last layers adapted).
@@ -52,6 +52,7 @@ lfm2.5-350m)
   exit 1
   ;;
 esac
+BASE_NAME=base-${BASE_MODEL:-gemma-4-e2b}
 PY=$WORK/.venv/bin
 mkdir -p "$WORK/models"
 cd "$WORK"
@@ -76,7 +77,14 @@ setup)
     done
     [ -x "$PY/python" ] || { echo "no Python >= 3.10: brew install python" >&2; exit 1; }
   fi
-  [ -d llama.cpp ] || git clone -q --depth 1 --branch "$LLAMA_CPP_REF" https://github.com/ggml-org/llama.cpp
+  if [ ! -d llama.cpp ]; then
+    git clone -q --depth 1 --branch "$LLAMA_CPP_REF" https://github.com/ggml-org/llama.cpp
+  elif [ "$(git -C llama.cpp rev-parse HEAD)" != "$(git -C llama.cpp rev-parse -q --verify "refs/tags/$LLAMA_CPP_REF^{commit}")" ]; then
+    # LLAMA_CPP_REF changed since the last setup: built again
+    git -C llama.cpp fetch -q --depth 1 origin "refs/tags/$LLAMA_CPP_REF:refs/tags/$LLAMA_CPP_REF"
+    rm -rf llama.cpp/build
+    git -C llama.cpp checkout -q --detach "refs/tags/$LLAMA_CPP_REF"
+  fi
   # the converter pins transformers 4, which cannot read the tokenizer of Gemma 4: then MLX-LM and transformers 5
   "$PY/pip" install -q -U pip
   "$PY/pip" install -q -r llama.cpp/requirements/requirements-convert_hf_to_gguf.txt
@@ -87,8 +95,8 @@ setup)
   fi
   ;;
 base)
-  [ -f models/base.gguf ] && exit 0
-  to_gguf "$("$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$BASE'))")" base
+  [ -f "models/$BASE_NAME.gguf" ] && exit 0
+  to_gguf "$("$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$BASE'))")" "$BASE_NAME"
   ;;
 train)
   rm -rf adapters
@@ -125,16 +133,43 @@ mlc)
   download() { "$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$1'))"; }
   mkdir -p mlc
   "$PY/python" "$REPO/mlc_patch.py" "$(download "$BASE")" fused "$(download "$BASE_MLC")" "mlc/$2"
+  echo "adapters $BASE $BASE_MLC" > "mlc/$2.source" # for the card of upload
   rm -rf fused
   ;;
 convert)
   download() { "$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$1'))"; }
   mkdir -p mlc
   "$PY/python" "$REPO/mlc_patch.py" "$(download "$4")" "$(download "$3")" "$(download "$5")" "mlc/$2"
+  echo "$3 $4 $5" > "mlc/$2.source" # for the card of upload
   ;;
 upload)
+  # what the package was made from, written by mlc and convert: the card never tells another model
+  [ -f "mlc/$2.source" ] || { echo "no mlc/$2.source: make the package again (./finetune.sh mlc or convert)" >&2; exit 1; }
+  read -r MODEL BASE BASE_MLC < "mlc/$2.source"
   # the card: what the package is, from which model, how it was made (Apache 2.0: the changes stated)
-  cat > "mlc/$2/README.md" <<CARD
+  if [ "$MODEL" != adapters ]; then
+    license=$("$PY/python" -c "from huggingface_hub import model_info; print((model_info('$MODEL').card_data or {}).get('license') or 'other')")
+    cat > "mlc/$2/README.md" <<CARD
+---
+license: $license
+base_model: $MODEL
+library_name: mlc-llm
+tags: [web-llm, mlc-llm]
+---
+
+# $2: $MODEL for WebLLM
+
+[$MODEL](https://huggingface.co/$MODEL), a fine-tuning of [$BASE](https://huggingface.co/$BASE), converted for
+[WebLLM](https://github.com/mlc-ai/web-llm) (q4f16_1). The model is not made by the authors of this package: only its
+format is changed.
+
+- Made from [$BASE_MLC](https://huggingface.co/$BASE_MLC): its tensors that differ in the fine-tuning are quantized
+  again, the others are those of the package. It runs with the WebLLM model library of \`${BASE_MLC##*/}\`.
+- Made by [mlc_patch.py](https://github.com/Litote/motis-mcp-app/blob/main/finetune/mlc_patch.py) of
+  [motis-mcp-app](https://github.com/Litote/motis-mcp-app). The license and the terms of use of the original model apply.
+CARD
+  else
+    cat > "mlc/$2/README.md" <<CARD
 ---
 license: apache-2.0
 base_model: $BASE
@@ -157,6 +192,7 @@ transport: journeys, departures, places), quantized q4f16_1 for [WebLLM](https:/
 
 Changed from the original model: the weights of the last layers (LoRA fused). License: Apache 2.0, as the model.
 CARD
+  fi
   "$PY/python" - "$2" "$3" <<'PYTHON'
 import sys
 from huggingface_hub import HfApi
@@ -258,7 +294,9 @@ PYTHON
   ;;
 serve)
   # as on the other machine: the tools in the chat template, no thinking
-  exec llama.cpp/build/bin/llama-server -m "models/$2.gguf" --alias "$2" --jinja -ngl 99 -c 16384 --parallel 1 \
+  file=$2
+  [ "$2" != base ] || file=$BASE_NAME
+  exec llama.cpp/build/bin/llama-server -m "models/$file.gguf" --alias "$2" --jinja -ngl 99 -c 16384 --parallel 1 \
     --chat-template-kwargs '{"enable_thinking":false}' --host 127.0.0.1 --port "$3"
   ;;
 *)

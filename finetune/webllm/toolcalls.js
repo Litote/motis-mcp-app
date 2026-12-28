@@ -40,7 +40,8 @@ export function parseValue(s, i, Q = '<|"|>') {
     return [list, i + 1];
   }
   const match = /^[^,}\]]*/.exec(s.slice(i))[0];
-  if (i >= s.length) throw new Error("unterminated value");
+  // a stray } or ]: read as an empty value, it would never be passed (endless loop of the lists)
+  if (!match.trim()) throw new Error(`no value at ${s.slice(i, i + 20)}`);
   return [scalar(match.trim()), i + match.length];
 }
 
@@ -112,6 +113,8 @@ export function parsePythonCalls(s) {
       return object;
     }
     const word = /^[^,)\]}\s]*/.exec(s.slice(i))[0];
+    // a stray ), ] or }: read as an empty value, it would never be passed (endless loop of the lists)
+    if (!word) throw new Error(`no value at ${s.slice(i, i + 20)}`);
     i += word.length;
     return word === "None" ? null : word === "True" ? true : word === "False" ? false : scalar(word);
   };
@@ -170,7 +173,10 @@ const CALLS = {
   },
 };
 
-/** The text and the tool calls of an output of the model, in the format of its family (see CALLS). */
+/**
+ * The text and the tool calls of an output of the model, in the format of its family (see CALLS). The ids are unique in
+ * the conversation, not only in the output: the results of the tools are matched to their call by them (chat.js).
+ */
 export function parseOutput(output, format = "gemma4") {
   const { pattern, read } = CALLS[format];
   const toolCalls = [];
@@ -182,7 +188,7 @@ export function parseOutput(output, format = "gemma4") {
       continue; // malformed: no call, as llama-server leaves it in the text
     }
     for (const [name, args] of parsed) {
-      toolCalls.push({ id: `call_${toolCalls.length + 1}`, type: "function", function: { name, arguments: JSON.stringify(args) } });
+      toolCalls.push({ id: `call-${crypto.randomUUID()}`, type: "function", function: { name, arguments: JSON.stringify(args) } });
     }
   }
   const text = output.replace(pattern, "")

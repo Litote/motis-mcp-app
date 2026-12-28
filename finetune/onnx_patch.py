@@ -105,11 +105,6 @@ def main(base_dir, fused_dir, onnx_dir, out_dir, graph="model_q4f16"):
         raise SystemExit("no tensor changed: not a fine-tuning of the base")
     print(f"{len(changed)} tensors changed")
 
-    shutil.rmtree(out, ignore_errors=True)
-    shutil.copytree(onnx_dir, out, ignore=shutil.ignore_patterns("onnx", "README.md", ".cache"))
-    shutil.copy(Path(base_dir) / "chat_template.jinja", out / "chat_template.jinja")
-    (out / "onnx").mkdir()
-    shutil.copy(onnx_dir / "onnx" / f"{graph}.onnx", out / "onnx")
     data = {}
     for prefix, (name, w) in changed.items():
         expected = quantize(base[name])
@@ -123,6 +118,12 @@ def main(base_dir, fused_dir, onnx_dir, out_dir, graph="model_q4f16"):
             if expected[part].tobytes() != original or array.nbytes != length:
                 raise SystemExit(f"{prefix}_{part}: the quantization of the base is not the one of the export")
             data[file][offset : offset + length] = array.tobytes()
+    # all checked: only now the previous export replaced
+    shutil.rmtree(out, ignore_errors=True)
+    shutil.copytree(onnx_dir, out, ignore=shutil.ignore_patterns("onnx", "README.md", ".cache"))
+    shutil.copy(Path(base_dir) / "chat_template.jinja", out / "chat_template.jinja")
+    (out / "onnx").mkdir()
+    shutil.copy(onnx_dir / "onnx" / f"{graph}.onnx", out / "onnx")
     for file, content in data.items():
         (out / "onnx" / file).write_bytes(content)
     # the external data of the graph not changed

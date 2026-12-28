@@ -94,6 +94,7 @@ const server = createServer(async (req, res) => {
     return res.end(JSON.stringify(state));
   }
   if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
+    req.setEncoding("utf8"); // a character split between two chunks kept
     let body = "";
     for await (const chunk of req) body += chunk;
     const request = JSON.parse(body);

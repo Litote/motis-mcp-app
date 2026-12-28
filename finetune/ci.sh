@@ -5,7 +5,7 @@
 #
 #   ./ci.sh build-server         # the MCP server (servers.sh start)
 #   ./ci.sh generate             # the data in GEN_OUT (default data/): GEN_COUNT, GEN_SEED, REFRESH_CACHE=true
-#   ./ci.sh generate-summary T   # the cases kept, by kind, in summary.md under the title T
+#   ./ci.sh generate-summary T   # the cases kept (of GEN_OUT), by kind, in summary.md under the title T
 #   ./ci.sh data-pr TITLE        # data/ proposed by a pull request (branch BRANCH) to GITHUB_REF_NAME (GH_TOKEN)
 #   ./ci.sh eval                 # RUNS runs of the scenarios (EVAL_SCENARIOS, empty: all)
 #   ./ci.sh eval-summary TITLE   # the reports of the eval
@@ -27,23 +27,25 @@ generate)
   # calls not asked again to Transitous
   export GEN_CACHE="$WORK/gen-cache.jsonl"
   export GEN_OUT="${GEN_OUT:-$PWD/data}"
+  case "$GEN_OUT" in /*) ;; *) GEN_OUT=$PWD/$GEN_OUT ;; esac # from here, as generate-summary reads it
   if [ "${REFRESH_CACHE:-false}" = true ]; then rm -f "$GEN_CACHE"; fi
   cd "$APP/web"
   npm ci --no-audit --no-fund
   caffeinate -i npm run gen
   ;;
 generate-summary)
-  [ -f data/cases.jsonl ] || exit 0
+  data=${GEN_OUT:-data}
+  [ -f "$data/cases.jsonl" ] || exit 0
   {
     echo "## $2"
-    echo "$(grep -c '"status":"ok"' data/cases.jsonl) kept of $(wc -l < data/cases.jsonl);" \
-      "$(wc -l < data/train.jsonl) train and $(wc -l < data/valid.jsonl) valid samples"
-    if [ -f data/tool-calls.json ]; then
+    echo "$(grep -c '"status":"ok"' "$data/cases.jsonl") kept of $(wc -l < "$data/cases.jsonl");" \
+      "$(wc -l < "$data/train.jsonl") train and $(wc -l < "$data/valid.jsonl") valid samples"
+    if [ -f "$data/tool-calls.json" ]; then
       # a call with a date asked of an old cache: dated from its start, maybe out of the timetables of MOTIS (about a
       # month before today), without real time
       python3 -c '
-import json, datetime
-c = json.load(open("data/tool-calls.json"))
+import json, sys, datetime
+c = json.load(open(sys.argv[1]))
 print("tool calls: %d from the cache, %d to the server" % (c["cache"], c["server"]))
 start = c.get("cacheStart")
 if start and c.get("datedServer"):
@@ -52,22 +54,22 @@ if start and c.get("datedServer"):
         print("")
         print("> [!WARNING]")
         print("> %d calls with a date asked to MOTIS for a cache of %d days: dated then, maybe out of its timetables. Run Generate with refresh_cache for cases with a date." % (c["datedServer"], age))
-'
+' "$data/tool-calls.json"
     fi
     echo
     echo '| kind | kept | of |'
     echo '|---|---|---|'
     python3 -c '
-import json, collections
+import json, sys, collections
 kept, all = collections.Counter(), collections.Counter()
-for line in open("data/cases.jsonl"):
+for line in open(sys.argv[1]):
     case = json.loads(line)
     kind = case["id"].split("-")[1]
     all[kind] += 1
     kept[kind] += case["status"] == "ok"
 for kind in sorted(all):
     print(f"| {kind} | {kept[kind]} | {all[kind]} |")
-'
+' "$data/cases.jsonl"
   } > summary.md
   cat summary.md >> "$SUMMARY"
   ;;
