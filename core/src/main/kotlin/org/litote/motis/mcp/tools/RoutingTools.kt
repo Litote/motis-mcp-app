@@ -172,7 +172,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                 bike.takeIf { it != BikeOption.NONE }?.let { "bike ${it.name}" },
             )
         ToolOutput.of(
-            journeySummary(shownFrom, shownTo, result, options, window?.let { w -> w.label(zoneOfPlaces()) }),
+            journeySummary(shownFrom, shownTo, result, options, window?.label(zoneOfPlaces())),
             JourneyResult.serializer(),
             result,
             ToolOutput.legPolylinesMeta(result.legPolylines()),
@@ -265,7 +265,7 @@ internal fun List<ItineraryDto>.best(): String? {
 }
 
 /**
- * Warning listing the stops of the [itineraries] (with their numbers) when they differ, e.g. "Departure stations differ:
+ * Warning listing the stops of the itineraries (with their numbers) when they differ, e.g. "Departure stations differ:
  * Paris Montparnasse (1, 2), Massy TGV (3)": else the model takes the station of the first one for all of them.
  */
 private fun List<ItineraryDto>.differingStops(label: String, stop: (ItineraryDto) -> String?): String? {

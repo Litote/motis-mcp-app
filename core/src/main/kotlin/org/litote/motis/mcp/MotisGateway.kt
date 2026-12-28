@@ -270,7 +270,7 @@ class MotisGateway(
     )
 
     /**
-     * Geocodings, shared until the next switch of the server to the data it imported in the night ([dataUpdate]: the ids
+     * Geocodings, shared until the next switch of the server to the data it imported in the night (`dataUpdate`: the ids
      * of the stops may change then, MOTIS giving no version of its data to put in the key), 6 hours when unknown: only
      * those of public places, never a query near a position (that of a
      * user), with a number (a house number, before or after the street) or finding an address (that of a user), nor one
@@ -1084,7 +1084,7 @@ class MotisGateway(
         }
     }
 
-    /** Point of the cache of the shapes near the first stop of a [leg], on its tracks (see [nearbyShapesCache]). */
+    /** Point of the cache of the shapes near the first stop of a leg, on its tracks (see [nearbyShapesCache]). */
     private data class NearbyShapesKey(val lat: Double, val lon: Double, val tracks: Set<Mode>)
 
     // coordinates rounded to about 100 m: the same station in several feeds or journeys shares its shapes
@@ -1509,7 +1509,7 @@ class MotisGateway(
                 distanceKm(lat, lon, stop.lat, stop.lon) <= DISTINCT_PLACES_KM
 
         /**
-         * Distance from a candidate to the [near] position beyond which, compared to the closest candidate, it is not
+         * Distance from a candidate to the `near` position beyond which, compared to the closest candidate, it is not
          * the intended place (e.g. Versailles, Kentucky for a journey from Paris): [NEAR_FACTOR] times the distance of
          * the closest candidate, at least [NEAR_MIN_KM].
          */

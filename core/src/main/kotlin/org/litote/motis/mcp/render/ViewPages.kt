@@ -96,7 +96,7 @@ class ViewPages(
             "bot-install" to PageView("viewer.view.botInstall", { null }),
         )
 
-    /** The page of [view] for the URL [parameters], served at [origin] (e.g. `https://errance.litote.org`). */
+    /** The page of [view] for the URL [parameters], served at [publicOrigin], else at [requestOrigin]. */
     fun page(view: String, parameters: Parameters, requestOrigin: String): SharedImages.Answer {
         // the configured origin: not one a request can choose (its headers), in a page cached for everyone
         val origin = publicOrigin ?: requestOrigin

@@ -172,7 +172,7 @@ internal fun FeedMessage.feedTime(): Instant = Instant.fromEpochSeconds(header.t
  * [retryReason]), is downloaded once again after [retryDelay]: the SNCF feeds answer a 503 now and then, or cut their
  * body, the next call a few seconds later answered, and a refresh failing alone would raise the alarm of the refresh (3
  * failures in 15 minutes) for nothing. All the downloads of a refresh end within [downloadBudget] of its start, the
- * trains then written within the time of the refresh ([SncfTrainStore.BUDGET]): a download failing too late, with less
+ * trains then written within the time of the refresh ([SncfTrainPublisher.BUDGET]): a download failing too late, with less
  * than [retryMinimum] left after [retryDelay] (e.g. a server slow, then silent), is not done again.
  * Each failed download is logged with its progress (see [DownloadProgress]).
  *
@@ -302,7 +302,7 @@ internal val SNCF_FEED_RETRY_DELAY: Duration = 3.seconds
 
 /**
  * Time from the start of a refresh within which its downloads end, a second one included: [FEED_CALL_TIMEOUT], that of
- * a single download, leaving 10 s of [SncfTrainStore.BUDGET] (35 s) to the writes of the trains, about 110 units.
+ * a single download, leaving 10 s of [SncfTrainPublisher.BUDGET] (35 s) to the writes of the trains, about 110 units.
  */
 internal val SNCF_FEED_DOWNLOAD_BUDGET: Duration = FEED_CALL_TIMEOUT
 

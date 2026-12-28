@@ -129,7 +129,7 @@ private val STATION_FAMILIES: List<List<Mode>> =
 /** Stop times probed per family: enough to find the lines of a big station, without the next stops of the trips. */
 private const val STATION_PROBE: Int = 40
 
-/** Pages of MOTIS read to find [n] stop times of the requested lines, or through the requested station. */
+/** Pages of MOTIS read to find the stop times asked of the requested lines, or through the requested station. */
 private const val LINE_PAGES: Int = 4
 
 /**

@@ -213,9 +213,7 @@ class SharedImages(
                             if (d.parameters["at"] != null) {
                                 null
                             } else {
-                                localTime(d.parameters)?.let { time ->
-                                    time.atZone(zoneOf(departures.stop.tz) ?: ZoneOffset.UTC).toInstant()
-                                }
+                                localTime(d.parameters)?.atZone(zoneOf(departures.stop.tz) ?: ZoneOffset.UTC)?.toInstant()
                             }
                         DeparturesImage(
                             departures,
@@ -320,9 +318,7 @@ class SharedImages(
                             if (d.parameters["at"] != null) {
                                 null
                             } else {
-                                localTime(d.parameters)?.let { time ->
-                                    time.atZone(zoneOf(JourneyImage.originTimeZone(journey)) ?: ZoneOffset.UTC).toInstant()
-                                }
+                                localTime(d.parameters)?.atZone(zoneOf(JourneyImage.originTimeZone(journey)) ?: ZoneOffset.UTC)?.toInstant()
                             }
                         JourneyImage(
                             journey,
@@ -471,9 +467,7 @@ class SharedImages(
      */
     private fun cacheSeconds(shared: View, parameters: Parameters, at: Instant?, result: CallToolResult): Int {
         val fixed =
-            at ?: localTime(parameters)?.takeIf { shared.localTime }?.let { time ->
-                time.atZone(zoneOf(shared.zone(result)) ?: ZoneOffset.UTC).toInstant()
-            }
+            at ?: localTime(parameters)?.takeIf { shared.localTime }?.atZone(zoneOf(shared.zone(result)) ?: ZoneOffset.UTC)?.toInstant()
         val now = clock()
         if (fixed == null || fixed in now.minus(REAL_TIME_BEFORE)..now.plus(REAL_TIME_AFTER)) return NOW_CACHE_SECONDS
         if (fixed < now) return FIXED_CACHE_SECONDS

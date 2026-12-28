@@ -24,7 +24,7 @@ import kotlin.system.exitProcess
 
 /**
  * Enrols a bot account: generates the keys of its Web Push subscription, subscribes its token to its mentions on
- * [endpoint], and writes its [BotConfig] in [output] (readable by its owner only), to store as a secret.
+ * `--endpoint`, and writes its [BotConfig] in `--output` (readable by its owner only), to store as a secret.
  *
  * `./gradlew :mastodon-bot:run --args="--bot <id> --server <host> --endpoint <url>"`, with the token of the account in
  * `MASTODON_TOKEN` (scopes `read:notifications write:statuses write:media write:notifications profile push`).

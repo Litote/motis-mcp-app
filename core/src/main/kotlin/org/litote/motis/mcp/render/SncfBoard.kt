@@ -85,7 +85,6 @@ internal class SncfBoard(private val image: DeparturesImage) {
     private val result: DeparturesResult = image.result
     private val colors: SncfColors = if (result.arriveBy) ARRIVALS else DEPARTURES
     private val m: SncfMetrics = if (image.layout == Layout.CARD) CARD else FULL
-    private val tz: String? = result.stop.tz
 
     fun svg(): Svg {
         val rows = image.rows

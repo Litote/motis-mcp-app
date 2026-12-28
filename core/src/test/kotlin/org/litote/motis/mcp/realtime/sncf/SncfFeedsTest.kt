@@ -56,14 +56,6 @@ class SncfFeedsTest {
     private val tracksStopTimes: List<StopTime> =
         json.decodeFromString<TimetableClient.StoptimesResponseBody>(resource("/realtime/stoptimes-sncf-tracks.json").decodeToString()).stopTimes
 
-    /** Clock of the tool calls: a minute after the time of the recorded trip updates, before that of the SIRI feed. */
-    private val clock: Clock =
-        object : Clock {
-            var now: Instant = decodeGtfsRt(recordedFeed).feedTime() + 1.minutes
-
-            override fun now(): Instant = now
-        }
-
     /** Clock of the refresh: a minute after the time of the recorded trip updates. */
     private val feedClock: Clock =
         object : Clock {

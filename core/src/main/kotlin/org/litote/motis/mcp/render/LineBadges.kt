@@ -102,7 +102,7 @@ internal class LineBadge(
     private val label: String,
     private val routeColor: String?,
     private val routeTextColor: String?,
-    private val train: TrainDto?,
+    train: TrainDto?,
     private val height: Double,
     maxWidth: Double = height * 7,
     /** The colors of the image: a dark badge outlined on the dark theme. */

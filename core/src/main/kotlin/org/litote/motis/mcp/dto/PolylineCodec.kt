@@ -23,7 +23,7 @@ object PolylineCodec {
     fun decodeMicroDegrees(points: String, precision: Int): IntArray {
         val scale = 10.0.pow(MICRO_DEGREES_PRECISION - precision)
         // a point takes at least 2 characters
-        var result = IntArray(points.length)
+        val result = IntArray(points.length)
         var size = 0
         forEachPoint(points) { lat, lon ->
             result[size++] = (lat * scale).roundToInt()

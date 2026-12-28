@@ -362,7 +362,7 @@ class BotResponderTest {
             assertTrue("{request}" in messages.error, language)
             // the example of a request one item a line: a journey of tomorrow, as the bot reads it
             val example = org.litote.motis.mastodon.grammar.QueryParser().parse(messages.rephrase.lines().drop(1).joinToString("\n"), language)
-            assertTrue(example is BotQuery.Journey && example.time?.dayOffset == 1 && example.time?.time == LocalTime.of(8, 0), "$language: $example")
+            assertTrue(example is BotQuery.Journey && example.time?.dayOffset == 1 && example.time.time == LocalTime.of(8, 0), "$language: $example")
         }
     }
 }
