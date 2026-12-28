@@ -96,9 +96,10 @@ vi.mock("../src/mcp", async (importOriginal) => {
    * A tool called again while the server pauses its calls to MOTIS (30 s after a 429 or a 503 of Transitous, each call
    * failing at once meanwhile): the model judged on its calls, not on the rate limit of the day. Up to 3 times.
    */
-  const callTool: typeof actual.callTool = async (...args) => {
+  const callTool: typeof actual.callTool = async (mcp, name, args, signal) => {
     for (let attempt = 0; ; attempt++) {
-      const result = await actual.callTool(...args);
+      // an argument the tool does not have refused: a mistake of the model, not ignored
+      const result = await actual.callTool(mcp, name, args, signal, actual.STRICT_ARGUMENTS);
       if (!(result.isError === true && /MOTIS server unreachable/.test(actual.resultText(result))) || attempt === 3) return result;
       await new Promise((resolve) => setTimeout(resolve, 35_000));
     }

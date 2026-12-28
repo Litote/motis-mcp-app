@@ -94,7 +94,7 @@ describe("tools", () => {
   });
 
   it("calls the tools, errors included", async () => {
-    const { callTool, connectMcp, resultText } = await import("./mcp");
+    const { callTool, connectMcp, resultText, STRICT_ARGUMENTS } = await import("./mcp");
     const server = await connectMcp();
     client.callTool.mockResolvedValueOnce({ content: [{ type: "text", text: "ok" }, { type: "image", data: "", mimeType: "image/png" }] });
 
@@ -104,6 +104,12 @@ describe("tools", () => {
     const signal = new AbortController().signal;
     await callTool(server, "departures", {}, signal);
     expect(client.callTool).toHaveBeenLastCalledWith({ name: "departures", arguments: {} }, { signal });
+    // the arguments checked by the server (the evaluation)
+    await callTool(server, "departures", {}, undefined, STRICT_ARGUMENTS);
+    expect(client.callTool).toHaveBeenLastCalledWith(
+      { name: "departures", arguments: {}, _meta: { "org.litote.motis/strictArguments": true } },
+      { signal: undefined },
+    );
     expect(resultText(result)).toBe("ok\n[image]");
 
     expect(await callTool(server, "unknown", {})).toEqual({ content: [{ type: "text", text: "Unknown tool: unknown" }], isError: true });
