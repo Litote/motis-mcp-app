@@ -17,6 +17,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 APP=$(dirname "$HERE")
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 WORK=${FINETUNE_HOME:-$HOME/motis-finetune}
+case "$WORK" in /*) ;; *) WORK=$PWD/$WORK ;; esac
 
 case "${1:-}" in
 build-server)

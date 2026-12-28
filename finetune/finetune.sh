@@ -16,7 +16,7 @@
 #                                  # mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC)
 #   ./finetune.sh upload NAME REPO # mlc/NAME to the public Hugging Face repository REPO (HF_TOKEN), with its card
 #   ./finetune.sh upload-onnx NAME REPO  # onnx/NAME (LFM2.5) to the public repository REPO (HF_TOKEN), with its card and
-#                                  # the license of the base model
+#                                  # the license of the base model; EVAL_RESULT: its evaluation in the card (25 of 30 scenarios)
 #   ./finetune.sh onnx SRC REPO GRAPH...  # the ONNX export SRC for Transformers.js with the logits of the last position
 #                                  # only (onnx_last_logits.py), to the public repository REPO (HF_TOKEN), with its card
 #   ./finetune.sh serve NAME PORT  # llama-server of models/NAME.gguf (as the eval runs it); base: the one of BASE_MODEL
@@ -32,6 +32,9 @@ set -eu
 REPO=$(cd "$(dirname "$0")" && pwd)
 DATA=${FINETUNE_DATA:-$PWD/data}
 WORK=${FINETUNE_HOME:-$HOME/motis-finetune}
+# relative: to the directory of the caller, left below
+case "$DATA" in /*) ;; *) DATA=$PWD/$DATA ;; esac
+case "$WORK" in /*) ;; *) WORK=$PWD/$WORK ;; esac
 LLAMA_CPP_REF=b13019
 case "${BASE_MODEL:-gemma-4-e2b}" in
 gemma-4-e2b)
@@ -60,9 +63,11 @@ cd "$WORK"
 # the GGUF of the Hugging Face model in directory $1: models/$2.gguf (Q4_K_M, as the one evaluated before)
 # (on disk at once: the model, its bf16 GGUF, its Q4_K_M: about 22 GB; less, macOS kills the converter for its swap)
 to_gguf() {
-  rm -f models/*-bf16.gguf
+  rm -f models/*-bf16.gguf models/*.gguf.part
   "$PY/python" llama.cpp/convert_hf_to_gguf.py "$1" --outtype bf16 --outfile "models/$2-bf16.gguf"
-  llama.cpp/build/bin/llama-quantize "models/$2-bf16.gguf" "models/$2.gguf" Q4_K_M
+  # under its name once whole: stopped (disk full), it would be taken for the model
+  llama.cpp/build/bin/llama-quantize "models/$2-bf16.gguf" "models/$2.gguf.part" Q4_K_M
+  mv "models/$2.gguf.part" "models/$2.gguf"
   rm "models/$2-bf16.gguf"
 }
 
@@ -95,14 +100,16 @@ setup)
   fi
   ;;
 base)
-  # a conversion stopped (disk full) leaves its bf16 GGUF
-  rm -f models/*-bf16.gguf
+  # a conversion stopped (disk full) leaves its files
+  rm -f models/*-bf16.gguf models/*.gguf.part
   # the GGUF of Gemma 4 made before a base per BASE_MODEL (models/base.gguf): kept, not converted again (22 GB on disk)
   [ "$BASE_NAME" = base-gemma-4-e2b ] && [ -f models/base.gguf ] && [ ! -f "models/$BASE_NAME.gguf" ] && mv models/base.gguf "models/$BASE_NAME.gguf"
   [ -f "models/$BASE_NAME.gguf" ] && exit 0
   to_gguf "$("$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$BASE'))")" "$BASE_NAME"
   ;;
 train)
+  # before the last adapters are removed
+  [ -f "$DATA/train.jsonl" ] || { echo "no $DATA/train.jsonl (FINETUNE_DATA)" >&2; exit 1; }
   rm -rf adapters
   # --mask-prompt: the loss on the last message only (each sample ends with one message of the model)
   # --max-seq-length above the longest sample: a truncated sample can lose its whole answer, then its loss is NaN
@@ -131,7 +138,8 @@ onnx-fused)
   ;;
 mlc)
   adapters=adapters-$2
-  [ -d "$adapters" ] || adapters=adapters
+  # not the last training instead: another model under this name
+  [ -d "$adapters" ] || { echo "no $adapters: ./finetune.sh gguf $2 after its training" >&2; exit 1; }
   rm -rf fused
   "$PY/mlx_lm.fuse" --model "$BASE" --adapter-path "$adapters" --save-path fused
   download() { "$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$1'))"; }
@@ -212,6 +220,10 @@ upload-onnx)
   [ -d "onnx/$2" ] || { echo "no onnx/$2 (./finetune.sh onnx-fused $2)" >&2; exit 1; }
   # the license of the base model, its terms kept (LFM Open License v1.0: the license and the notice of the changes)
   cp "$("$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$BASE', allow_patterns=['LICENSE']))")/LICENSE" "onnx/$2/LICENSE"
+  # the result of the evaluation of this model, told only when given
+  evaluation=
+  [ -z "${EVAL_RESULT:-}" ] || evaluation="
+- Evaluation (the scenarios of the application, \`web/eval\`): $EVAL_RESULT"
   cat > "onnx/$2/README.md" <<CARD
 ---
 license: other
@@ -238,9 +250,7 @@ transport worldwide, from the open data of [Transitous](https://transitous.org))
   each question (\`web/src/agent.ts\`): its state can be computed once.
 - Training data: questions and tool calls from templates in French, English, German, Spanish, Italian, Dutch and
   Portuguese, run on the real MCP server (ambiguous places retried, ids copied from the results), the final answers
-  written by a model and kept when they pass the checks (\`web/eval/finetune\` of the application).
-- Evaluation: about 25 of the 30 scenarios of the application (\`web/eval\`), the first tool call in about 0.3 s on an
-  Apple M4 (prompt prefix in cache).
+  written by a model and kept when they pass the checks (\`web/eval/finetune\` of the application).$evaluation
 
 Changed from the original model: the weights of its layers (LoRA fused, quantized again). License: LFM Open License
 v1.0 ([LICENSE](LICENSE)), as the original model.
@@ -304,7 +314,7 @@ serve)
     --chat-template-kwargs '{"enable_thinking":false}' --host 127.0.0.1 --port "$3"
   ;;
 *)
-  sed -n '2,27p' "$0"
+  sed -n '2,27p' "$REPO/finetune.sh"
   exit 1
   ;;
 esac

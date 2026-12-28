@@ -11,6 +11,7 @@ nothing written.
 
     python mlc_patch.py BASE_DIR MODEL_DIR REF_DIR OUT_DIR
 """
+import hashlib
 import json
 import re
 import shutil
@@ -208,6 +209,12 @@ def main(base_dir, model_dir, ref_dir, out_dir):
         with open(out / shard, "r+b") as f:
             f.seek(offset)
             f.write(data)
+    # the checksums of the shards written, for the clients that check them
+    written = {shard for shard, _, _ in writes}
+    for shard in cache["records"]:
+        if shard["dataPath"] in written and "md5sum" in shard:
+            shard["md5sum"] = hashlib.md5((out / shard["dataPath"]).read_bytes()).hexdigest()
+    (out / "tensor-cache.json").write_text(json.dumps(cache, indent=4))
     print(f"{len(writes)} blocks written in {out}")
 
 

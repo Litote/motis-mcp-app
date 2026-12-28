@@ -11,6 +11,10 @@ import { parsePythonCalls } from "../../web/src/browserModel/toolCalls.ts";
  * are bare. Returns [value, index after it].
  */
 export function parseValue(s, i, Q = '<|"|>') {
+  const skipSpaces = (at) => { while (/\s/.test(s[at] ?? "")) at++; return at; };
+  /** After a value of a list or an object: its comma passed, if any. */
+  const nextItem = (at) => { at = skipSpaces(at); return s[at] === "," ? skipSpaces(at + 1) : at; };
+  i = skipSpaces(i);
   if (s.startsWith(Q, i)) {
     const end = s.indexOf(Q, i + Q.length);
     if (end < 0) throw new Error("unterminated string");
@@ -18,31 +22,31 @@ export function parseValue(s, i, Q = '<|"|>') {
   }
   if (s[i] === "{") {
     const object = {};
-    i++;
+    i = skipSpaces(i + 1);
     while (s[i] !== "}") {
       const colon = s.indexOf(":", i);
       if (colon < 0) throw new Error("key without value");
       const key = s.slice(i, colon).trim();
       const [value, next] = parseValue(s, colon + 1, Q);
       object[key] = value;
-      i = s[next] === "," ? next + 1 : next;
+      i = nextItem(next);
       if (i >= s.length) throw new Error("unterminated object");
     }
     return [object, i + 1];
   }
   if (s[i] === "[") {
     const list = [];
-    i++;
+    i = skipSpaces(i + 1);
     while (s[i] !== "]") {
       const [value, next] = parseValue(s, i, Q);
       list.push(value);
-      i = s[next] === "," ? next + 1 : next;
+      i = nextItem(next);
       if (i >= s.length) throw new Error("unterminated list");
     }
     return [list, i + 1];
   }
   const match = /^[^,}\]]*/.exec(s.slice(i))[0];
-  // a stray } or ]: read as an empty value, it would never be passed (endless loop of the lists)
+  // the end, or a stray } or ]: read as an empty value, it would never be passed (endless loop of the lists)
   if (!match.trim()) throw new Error(`no value at ${s.slice(i, i + 20)}`);
   return [scalar(match.trim()), i + match.length];
 }

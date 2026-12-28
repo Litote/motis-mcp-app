@@ -93,3 +93,8 @@ test("xml: the digits of a string parameter kept as text", () => {
   const tools = [{ type: "function", function: { name: "departures", parameters: { properties: { stop: { type: ["string", "null"] }, count: { type: "integer" } } } } }];
   assert.deepEqual(JSON.parse(parseOutput(output, "xml", tools).toolCalls[0].function.arguments), { stop: "8011160", count: 5 });
 });
+
+test("gemma4: spaces around the values, the keys and the commas", () => {
+  const out = parseOutput('<|tool_call>call:plan_journey{ from: <|"|>Paris, Bercy<|"|> , to: <|"|>Nevers<|"|>, modes: [ <|"|>TRAM<|"|> , <|"|>BUS<|"|> ], maxTransfers: 2 }<tool_call|>');
+  assert.deepEqual(JSON.parse(out.toolCalls[0].function.arguments), { from: "Paris, Bercy", to: "Nevers", modes: ["TRAM", "BUS"], maxTransfers: 2 });
+});

@@ -178,24 +178,34 @@ export function tomorrow(tz: string, now: Date = new Date()): string {
  * "segunda" alone is also "second").
  */
 const WEEKDAY_NAMES: string[][] = [
-  ["dimanche", "sunday", "sonntag", "domingo", "domenica", "zondag"],
+  ["dimanche", "sunday", "sonntag", "domingo", "domenica", "domeniche", "zondag"],
   ["lundi", "monday", "montag", "lunes", "lunedì", "maandag", "segunda-feira"],
   ["mardi", "tuesday", "dienstag", "martes", "martedì", "dinsdag", "terça-feira"],
   ["mercredi", "wednesday", "mittwoch", "miércoles", "mercoledì", "woensdag", "quarta-feira"],
   ["jeudi", "thursday", "donnerstag", "jueves", "giovedì", "donderdag", "quinta-feira"],
   ["vendredi", "friday", "freitag", "viernes", "venerdì", "vrijdag", "sexta-feira"],
-  ["samedi", "saturday", "samstag", "sábado", "sabato", "zaterdag"],
+  ["samedi", "saturday", "samstag", "sábado", "sabato", "sabati", "zaterdag"],
 ];
+
+/** The pattern of [name], and of its plural (lundis, Sundays, sonntags, zondagen, segundas-feiras). */
+const weekdayPattern = (name: string) => new RegExp(`(?<!\\p{L})${name.replace("-", "s?-")}(?:s|e|en)?(?!\\p{L})`, "giu");
 
 /** The days of the week (0: Sunday) named in [text]: whole words, any case. */
 function weekdaysIn(text: string): { name: string; day: number }[] {
   return WEEKDAY_NAMES.flatMap((names, day) =>
-    names.flatMap((name) => [...text.matchAll(new RegExp(`(?<!\\p{L})${name}(?!\\p{L})`, "giu"))].map((m) => ({ name: m[0].toLowerCase(), day }))),
+    names.flatMap((name) => [...text.matchAll(weekdayPattern(name))].map((m) => ({ name: m[0].toLowerCase(), day }))),
   );
 }
 
 /** The day of the week (0: Sunday) of `YYYY-MM-DD`. */
 const weekdayOf = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).getUTCDay();
+
+/** A date, with its time if any, in the results of the tools. */
+const ISO_DATE = /(?<!\d)\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?(?!\d)/g;
+
+/** Today and tomorrow, in the languages of [WEEKDAY_NAMES]. */
+const TODAY = /aujourd['’]hui|nous sommes|on est|\b(?:today|heute|hoy|oggi|vandaag|hoje)\b/i;
+const TOMORROW = /(?<!\p{L})(?:demain|tomorrow|morgen|mañana|domani|amanhã)(?!\p{L})/iu;
 
 /** The date (`YYYY-MM-DD`) [days] after [iso]. */
 function shiftDate(iso: string, days: number): string {
@@ -236,15 +246,23 @@ function callDates({ args, result }: ToolCallRecord, tz: string): string[] {
  * The days of the week named by the answer of [record] that are none of those of its dates: the dates of the calls
  * ([callDates]; those in UTC read in [tz], the time zone of the scenarios), or without any, today (and the day before
  * and after: the time zone of the place is not known).
- * The days named by the results or by [sources] (the question) are allowed (the days a line runs). A model knows the
+ * The days named by the results or by [sources] (the question) are allowed (the days a line runs), those of the dates of
+ * the results too (the end of an alert), and today and tomorrow in a sentence that says so. A model knows the
  * days of today and tomorrow from the context of the question only: one that learnt them by heart, from data of a few
  * days, writes "Sunday 29 December" for a Tuesday.
  */
 export function wrongWeekdays(record: RunRecord, now: Date = new Date(), sources = "", tz = "Europe/Paris"): string[] {
   const dates = record.calls.flatMap((call) => callDates(call, tz));
   const days = dates.length ? dates : [-1, 0, 1].map((offset) => new Date(now.getTime() + offset * 86_400_000).toISOString());
-  const allowed = new Set([...days.map(weekdayOf), ...weekdaysIn([sources, ...record.calls.map((call) => call.result)].join("\n")).map((w) => w.day)]);
-  return [...new Set(weekdaysIn(record.answer).filter((w) => !allowed.has(w.day)).map((w) => w.name))];
+  const results = record.calls.map((call) => call.result).join("\n");
+  const resultDates = [...results.matchAll(ISO_DATE)].map((m) => placeDate(m[0], tz)).filter((date) => date !== undefined);
+  const allowed = new Set([...days, ...resultDates].map(weekdayOf).concat(weekdaysIn(`${sources}\n${results}`).map((w) => w.day)));
+  const today = weekdayOf(localDateTime(now, tz));
+  const wrong = record.answer.split(/[.;!?\n]/).flatMap((sentence) => {
+    const said = [...(TODAY.test(sentence) ? [today] : []), ...(TOMORROW.test(sentence) ? [(today + 1) % 7] : [])];
+    return weekdaysIn(sentence).filter((w) => !allowed.has(w.day) && !said.includes(w.day));
+  });
+  return [...new Set(wrong.map((w) => w.name))];
 }
 
 /** Text of an argument, lower case, for the checks on place names. */

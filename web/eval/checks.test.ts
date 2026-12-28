@@ -93,6 +93,28 @@ describe("evaluation checks", () => {
     expect(day("2026-12-29T00:00:00+01:00", "Mardi, départ à 08:00.")).toEqual([]);
   });
 
+  it("allows the days of the dates of the results, today and tomorrow when said so", () => {
+    // a Monday, the call for Tuesday
+    const day = (answer: string, result = "08:00 → 10:05") =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args: { time: "2026-12-29T08:00" }, isError: false, result }], answer }), new Date("2026-12-28T10:00:00Z"));
+    const alert = "Service alerts:\n- Works, until 2026-12-31T22:00:00Z";
+    expect(day("Travaux jusqu'au jeudi 31 décembre.", alert)).toEqual([]);
+    expect(day("Travaux jusqu'au vendredi 1er janvier.", alert)).toEqual(["vendredi"]);
+    expect(day("Nous sommes lundi ; demain mardi, départ à 08:00.")).toEqual([]);
+    expect(day("Aujourd'hui, lundi, plus de train.")).toEqual([]);
+    expect(day("Aujourd'hui, jeudi, plus de train.")).toEqual(["jeudi"]);
+    expect(day("Demain lundi, départ à 08:00.")).toEqual(["lundi"]);
+  });
+
+  it("reads the plural of the days of the week", () => {
+    const answer = (text: string, question: string) =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args: { time: "2026-12-29T08:00" }, isError: false, result: "ok" }], answer: text }), new Date("2026-12-28T10:00:00Z"), question);
+    expect(answer("No trains on Sunday.", "Do trains run on Sundays?")).toEqual([]);
+    expect(answer("Kein Zug am Sonntag.", "Fahren sonntags Züge?")).toEqual([]);
+    expect(answer("Não há comboios à segunda-feira.", "E às segundas-feiras?")).toEqual([]);
+    expect(answer("Pas de train les dimanches.", "")).toEqual(["dimanches"]);
+  });
+
   it("allows the days of the week of the question", () => {
     const sunday = record({ calls: [{ tool: "plan_journey", args: { time: "2026-12-29T08:00" }, isError: false, result: "ok" }], answer: "Pas de train le dimanche." });
     const label = "days of the week of the dates";

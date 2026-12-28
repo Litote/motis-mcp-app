@@ -6,6 +6,7 @@
 # package WEBLLM_MODEL_URL (a URL, or mlc/NAME of finetune.sh) unless MODEL is base, the chat template of
 # WEBLLM_TEMPLATE (default the one of the base). ENGINE=transformersjs: the same with Transformers.js: WEBLLM_BASE the
 # ONNX repository, WEBLLM_DTYPE its weights, WEBLLM_MODEL_URL onnx/NAME of finetune.sh (onnx-fused) or none.
+# WEBLLM_MODEL_URL is required unless MODEL is base (none: the weights of WEBLLM_BASE under the name MODEL).
 # MODEL base with llama-server: the model not fine-tuned of BASE_MODEL (finetune.sh base).
 #
 #   ./servers.sh start MODEL
@@ -39,10 +40,13 @@ start)
   port_free "$MCP_PORT"
   mkdir -p "$LOGS"
   if [ "${ENGINE:-llama}" = webllm ] || [ "${ENGINE:-llama}" = transformersjs ]; then
+    # the package of MODEL: without it, the base would be evaluated under its name
+    case "$2:$ENGINE:${WEBLLM_MODEL_URL:-}" in
+    base:* | *:none | *:transformersjs:onnx/* | *:webllm:?*) ;;
+    *) echo "::error::WEBLLM_MODEL_URL: the package of $2 (transformersjs: onnx/NAME; webllm: mlc/NAME or a URL), or none"; exit 1 ;;
+    esac
     (cd "$HERE/webllm" && npm ci --no-audit --no-fund -s && npx playwright install chromium)
     url=
-    # Transformers.js: a fine-tuning on the Mac only (onnx/NAME), else the model of WEBLLM_BASE
-    case "$ENGINE:${WEBLLM_MODEL_URL:-}" in transformersjs:onnx/*) ;; transformersjs:*) WEBLLM_MODEL_URL=none ;; esac
     # none: an empty input of a dispatched workflow takes its default
     [ "$2" = base ] || [ "${WEBLLM_MODEL_URL:-}" = none ] || url=${WEBLLM_MODEL_URL:-}
     case "$url" in mlc/* | onnx/*) url=${FINETUNE_HOME:-$HOME/motis-finetune}/$url ;; esac
@@ -87,7 +91,7 @@ stop)
   done
   ;;
 *)
-  sed -n '2,12p' "$0"
+  sed -n '2,13p' "$0"
   exit 1
   ;;
 esac
