@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ completeLogin: vi.fn(), startLogin: vi.fn(), loadConfig: vi.fn() }));
+const mocks = vi.hoisted(() => ({ completeLogin: vi.fn(), startLogin: vi.fn(), loadConfig: vi.fn(), browserModelSupported: false }));
 
 vi.mock("./openrouter", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./openrouter")>()),
@@ -12,6 +12,11 @@ vi.mock("./openrouter", async (importOriginal) => ({
 vi.mock("./config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./config")>()),
   loadConfig: mocks.loadConfig,
+}));
+// WebGPU (shader-f16) or not, as the test says
+vi.mock("./browserModel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./browserModel")>()),
+  useBrowserModelSupported: () => mocks.browserModelSupported,
 }));
 vi.mock("./Chat", () => ({
   default: ({ apiKey, title, loginError }: { apiKey: string | null; title: string; loginError: string | null }) => (
@@ -32,6 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  mocks.browserModelSupported = false;
   sessionStorage.clear();
 });
 
@@ -171,6 +177,23 @@ describe("App", () => {
     expect(folded.map((d) => d.querySelector("summary")?.textContent)).toEqual(["All the views", "How it works"]);
     expect(folded.every((d) => !d.open)).toBe(true);
     expect(screen.getByText("Log in with OpenRouter").closest("details")).toBe(folded[1]);
+  });
+
+  it("offers the model in the browser first where it runs, the model of OpenRouter folded", async () => {
+    mocks.browserModelSupported = true;
+    mocks.completeLogin.mockResolvedValue(false);
+    render(<App />);
+
+    const local = await screen.findByRole("button", { name: "Use a local bot" });
+    expect(local.closest("details")).toBeNull();
+    expect(screen.getByText(/“Add OpenRouter as a backup” connects a free OpenRouter account/)).toBeDefined();
+    expect(screen.getByText("Log in with OpenRouter").closest("details")?.querySelector("summary")?.textContent).toBe(
+      "Use a remote model instead (OpenRouter)",
+    );
+    fireEvent.click(local);
+    expect(await screen.findByText(/^chat with/)).toBeDefined();
+    expect(localStorage.getItem("motis.browserOnly")).toBe("1");
+    localStorage.clear();
   });
 
   it("shows the login errors, unfolded", async () => {

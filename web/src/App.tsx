@@ -75,15 +75,19 @@ function MastodonIntro({ handle, profile }: Readonly<{ handle: string; profile: 
   );
 }
 
-/** The chat with the model in the browser, without an OpenRouter account: offered when the browser can run it. */
+/**
+ * The chat with the model in the browser, without an account: the first choice where the browser can run it, with what
+ * it does not do and the model of OpenRouter that can back it up.
+ */
 function BrowserModelChoice({ onChoose }: Readonly<{ onChoose(): void }>) {
-  if (!useBrowserModelSupported()) return null;
   return (
     <div className="home-browser-model">
-      <p>{t("home.browserModel", { mb: BROWSER_MODEL_MB })}</p>
-      <button type="button" onClick={onChoose}>
+      <button type="button" className="primary" onClick={onChoose}>
         {t("login.browserModel")}
       </button>
+      <p>{t("home.browserModel", { mb: BROWSER_MODEL_MB })}</p>
+      <p>{t("home.browserModel.limits")}</p>
+      <p>{t("home.browserModel.backup", { button: t("browserModel.addOpenRouter") })}</p>
     </div>
   );
 }
@@ -91,6 +95,7 @@ function BrowserModelChoice({ onChoose }: Readonly<{ onChoose(): void }>) {
 function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | null; instance: Instance; onBrowserModel(): void }>) {
   const [pasted, setPasted] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
+  const browserModel = useBrowserModelSupported();
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!pasted.trim()) return;
@@ -168,15 +173,18 @@ function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | n
         <section>
           <h2>{t("home.assistant.title")}</h2>
           <p>{t("home.assistant.intro")}</p>
-          {/* open with a login error, which is shown in it */}
-          <details className="home-more" open={message !== null || undefined}>
-            <summary>{t("home.assistant.more")}</summary>
+          <div>
             <p>{t("home.assistant.forExample")}</p>
             <ul className="home-examples">
               <li>{t("home.example.departures")}</li>
               <li>{t("home.example.journey")}</li>
               <li>{t("home.example.reachable")}</li>
             </ul>
+          </div>
+          {browserModel && <BrowserModelChoice onChoose={onBrowserModel} />}
+          {/* open with a login error, which is shown in it */}
+          <details className="home-more" open={message !== null || undefined}>
+            <summary>{t(browserModel ? "home.assistant.remote" : "home.assistant.more")}</summary>
             {/* the screenshot shows the English interface */}
             {language() === "en" && (
               <img className="home-screenshot" src="/home-journey.png" alt={t("home.screenshotAlt")} width={669} height={864} />
@@ -200,7 +208,7 @@ function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | n
               )}
             </p>
             {message && <p className="login-error">{message}</p>}
-            <button type="button" className="primary" onClick={() => void startLogin()}>
+            <button type="button" className={browserModel ? undefined : "primary"} onClick={() => void startLogin()}>
               {t("login.button")}
             </button>
             <form onSubmit={submit} className="login-key">
@@ -213,7 +221,6 @@ function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | n
               />
               <button type="submit">{t("login.useKey")}</button>
             </form>
-            <BrowserModelChoice onChoose={onBrowserModel} />
           </details>
         </section>
         {instance.bot && (
