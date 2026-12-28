@@ -200,7 +200,7 @@ const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string
  * Parts of the day, from one hour to another: those of a journey asked in a few words ("paris lille ce soir",
  * "lyon grenoble demain matin"), told today or tomorrow.
  */
-const PERIODS = { morning: [6, "11:59"], noon: [11, "13:59"], afternoon: [12, "17:59"], evening: [18, "23:59"] } as const;
+const PERIODS = { morning: [6, "11:59"], noon: [11, "13:59"], afternoon: [14, "17:59"], evening: [18, "23:59"] } as const;
 
 /** A part of the day ([PERIODS]) in [lang]: today, tomorrow. */
 const PERIOD_WORDS: Record<keyof typeof PERIODS, Record<Lang, [string, string]>> = {
