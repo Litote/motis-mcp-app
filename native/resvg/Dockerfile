@@ -12,7 +12,7 @@
 # raster images. The C API needs the system-fonts feature with the text, but the server never loads the system fonts (it
 # loads its own): the feature only adds the code of the search, no library.
 FROM amazonlinux:2023.12.20261217.0@sha256:420626b3a88df1e5f87b9edb925aabe5ba35d1637b7ada340221f84895b61586 AS build
-ARG RUSTUP_VERSION=1.29.3
+ARG RUSTUP_VERSION=1.29.4
 ARG RUST_TOOLCHAIN=1.100.1
 ARG RESVG_VERSION=0.51.0
 ARG RESVG_SHA256=234bf9455fd378575d82e378cd776d3c08b9e9acf7e21f941c79ad2e069eec49
@@ -20,8 +20,8 @@ RUN dnf install -y gcc tar xz && dnf clean all
 RUN set -eu; \
     arch="$(uname -m)"; \
     case "$arch" in \
-      x86_64) sha=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 ;; \
-      aarch64) sha=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282 ;; \
+      x86_64) sha=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 ;; \
+      aarch64) sha=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125 ;; \
       *) echo "unsupported architecture $arch" >&2; exit 1 ;; \
     esac; \
     curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${arch}-unknown-linux-gnu/rustup-init"; \
