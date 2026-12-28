@@ -8,6 +8,7 @@ import { type Feature, labelRules, leafletLayer, LineSymbolizer, linear, type Pa
 import { currentTheme } from "./app";
 import { tileInsideFrance } from "./france";
 import { hostLocale, t, type MessageKey } from "./i18n";
+import { railwayTileExists } from "./railwayTiles";
 
 // protomaps-leaflet extends the global L when its layer is created
 (globalThis as { L?: typeof L }).L ??= L;
@@ -93,25 +94,10 @@ const FRENCH_OVERLAY_BOUNDS: [[number, number], [number, number]] = [
   [71.6, 45],
 ];
 
-/** Islands without railway in this extent, [[south, west], [north, east]]: the IGN answers a 404 for a tile without any. */
-const WITHOUT_RAILWAY: [[number, number], [number, number]][] = [
-  [[34.4, 32], [35.8, 34.7]], // Cyprus
-  [[63, -25], [67, -13]], // Iceland
-  [[35.7, 14], [36.2, 14.8]], // Malta
-  [[34.8, 23.4], [35.8, 26.4]], // Crete
-];
-
-/** True when the web mercator tile [z]/[x]/[y] is entirely in one of the islands [WITHOUT_RAILWAY] (or in the sea around). */
-function withoutRailway({ x, y, z }: { x: number; y: number; z: number }): boolean {
-  const lon = (at: number) => (at / 2 ** z) * 360 - 180;
-  const lat = (at: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * at) / 2 ** z))) * 180) / Math.PI;
-  return WITHOUT_RAILWAY.some(([[south, west], [north, east]]) => lon(x) >= west && lon(x + 1) <= east && lat(y + 1) >= south && lat(y) <= north);
-}
-
-/** The French overlay below the vector maps, its tiles without railway not asked. */
+/** The French overlay below the vector maps, its missing tiles not asked. */
 class EuropeanRailLayer extends L.TileLayer {
   override getTileUrl(coords: L.Coords): string {
-    return withoutRailway(coords) ? L.Util.emptyImageUrl : super.getTileUrl(coords);
+    return railwayTileExists(coords.z, coords.x, coords.y) ? super.getTileUrl(coords) : L.Util.emptyImageUrl;
   }
 }
 

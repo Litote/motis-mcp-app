@@ -121,6 +121,8 @@ describe("railLayer", () => {
     const url = (x: number, y: number) => layer.getTileUrl(Object.assign(L.point(x, y), { z: 10 }) as L.Coords);
     expect(url(606, 405)).toBe(L.Util.emptyImageUrl);
     expect(url(577, 384)).toContain("577");
+    // the Atlantic west of Ireland
+    expect(url(460, 330)).toBe(L.Util.emptyImageUrl);
   });
 
   it("draws a single world overlay everywhere", () => {
