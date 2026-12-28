@@ -1,5 +1,5 @@
 /** Chat screen (loaded once logged in): assistant-ui thread, agent, model picker and quota. */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AssistantRuntimeProvider,
   ComposerPrimitive,
@@ -14,7 +14,7 @@ import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
 import { createAgent, systemPrompt } from "./agent";
 import { DEFAULT_TITLE, privacyPolicy } from "./config";
-import { language, locale, suggestions, t, useLanguage } from "./i18n";
+import { language, locale, suggestions, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { ThemeButton } from "./ThemeButton";
 import { useLocation } from "./location";
@@ -37,10 +37,11 @@ import {
   BROWSER_MODEL_MB,
   BROWSER_MODEL_NAME,
   isBrowserModel,
+  isGpuError,
   isOpenRouterFallback,
   loadBrowserModel,
   setOpenRouterFallback,
-  useBrowserModelSupported,
+  useBrowserModelSupport,
   prepareBrowserModel,
   leaveBrowserOnly,
   useBrowserModelState,
@@ -125,7 +126,32 @@ function AssistantMessage() {
   );
 }
 
-function Thread() {
+/** Whether the main pointer is a finger: the focus of a text field then opens a keyboard over half of the screen. */
+const touchScreen = (): boolean => globalThis.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+
+/**
+ * The text field of the questions: focused by itself with a keyboard, never on a touch screen, whose keyboard is closed
+ * by a question sent (typed or suggested), to leave the screen to the answer.
+ */
+function QuestionInput() {
+  const [touch] = useState(touchScreen);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const messages = useAuiState((s) => s.thread.messages.length);
+  useEffect(() => {
+    if (touch && messages) input.current?.blur();
+  }, [touch, messages]);
+  return (
+    <ComposerPrimitive.Input
+      ref={input}
+      className="composer-input"
+      placeholder={t("composer.placeholder")}
+      autoFocus={!touch}
+    />
+  );
+}
+
+/** The messages and the composer, [notice] between them. */
+function Thread({ notice }: Readonly<{ notice?: ReactNode }>) {
   return (
     <ThreadPrimitive.Root className="thread">
       {/* the question sent goes to the top and the answer is not followed: the text written under a view does not
@@ -149,8 +175,9 @@ function Thread() {
           {({ message }) => (message.role === "user" ? <UserMessage /> : <AssistantMessage />)}
         </ThreadPrimitive.Messages>
       </ThreadPrimitive.Viewport>
+      {notice}
       <ComposerPrimitive.Root className="composer">
-        <ComposerPrimitive.Input className="composer-input" placeholder={t("composer.placeholder")} autoFocus />
+        <QuestionInput />
         <ThreadPrimitive.If running={false}>
           <ComposerPrimitive.Send className="composer-button">{t("composer.send")}</ComposerPrimitive.Send>
         </ThreadPrimitive.If>
@@ -162,7 +189,7 @@ function Thread() {
   );
 }
 
-/** The loading of the model in the browser, while it is not ready. */
+/** The loading of the model in the browser, while it is not ready; a failure of the GPU is told by [GpuFailure]. */
 function BrowserModelStatus() {
   const state = useBrowserModelState();
   if (state.status === "loading") {
@@ -171,7 +198,7 @@ function BrowserModelStatus() {
       <output className="browser-model-status">{t("browserModel.loading", { percent })}</output>
     );
   }
-  if (state.status === "error") {
+  if (state.status === "error" && !isGpuError(state.message)) {
     return (
       <span className="browser-model-status error" role="alert">
         {t("browserModel.error", { message: state.message })}{" "}
@@ -184,16 +211,52 @@ function BrowserModelStatus() {
   return null;
 }
 
+/**
+ * The GPU of the device failed to run the model in the browser: why there is no answer, and OpenRouter offered instead.
+ * Never without the agreement of the user, as the conversation leaves the device: [onSwitch], or the option given
+ * before ([OpenRouterFallback]), OpenRouter then answering already.
+ */
+function GpuFailure({ apiKey, onSwitch }: Readonly<{ apiKey: string | null; onSwitch(): void }>) {
+  const state = useBrowserModelState();
+  const support = useBrowserModelSupport();
+  // chosen before on a device that cannot run it: nothing to retry
+  const unsupported = support !== undefined && support !== "supported";
+  const failure = state.status === "error" && isGpuError(state.message) ? state.message : undefined;
+  if (!unsupported && !failure) return null;
+  const answering = apiKey !== null && isOpenRouterFallback();
+  let offer: MessageKey = "browserModel.gpuError.offer";
+  if (answering) offer = "browserModel.gpuError.answering";
+  else if (!apiKey) offer = "browserModel.gpuError.login";
+  return (
+    <div className="gpu-failure" role="alert" title={failure}>
+      <p>
+        {t("browserModel.gpuError")} {t(offer)}
+      </p>
+      {!answering && (
+        <button type="button" className="primary" onClick={onSwitch}>
+          {t("browserModel.switch")}
+        </button>
+      )}
+      {!unsupported && (
+        <button type="button" onClick={loadBrowserModel}>
+          {t("browserModel.retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** The model in the browser: its download started, then the state after the system prompt and the tools computed. */
 function useBrowserModel(selected: boolean) {
+  const supported = useBrowserModelSupport() === "supported";
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || !supported) return;
     loadBrowserModel();
     connectMcp().then(
       (mcp) => prepareBrowserModel(systemPrompt(mcp.instructions), liteTools(modelTools(mcp), BROWSER_PROFILE)),
       () => {}, // the agent reports it at the first question
     );
-  }, [selected]);
+  }, [selected, supported]);
 }
 
 /**
@@ -240,7 +303,7 @@ function ModelPicker({
 }: Readonly<{ models: Model[]; model: string; onSelect(id: string): void; browserOnly: boolean }>) {
   const [all, setAll] = useState(false);
   // offered where the browser runs it (WebGPU, shader-f16); kept listed while selected, its failure then shown
-  const browserSupported = useBrowserModelSupported();
+  const browserSupported = useBrowserModelSupport() === "supported";
   const free = models.filter((m) => m.free);
   const paid = all ? models.filter((m) => !m.free) : recommendedPaidModels(models);
   const listed = isBrowserModel(model) || [...free, ...paid].some((m) => m.id === model);
@@ -325,6 +388,34 @@ function ExportButton({ messages, model }: Readonly<{ messages(): readonly Threa
   );
 }
 
+/**
+ * The settings and the actions of the header: in line on a wide screen; on a narrow one, folded under a button until
+ * asked (styles.css), and again by a question sent.
+ */
+function HeaderActions({ children }: Readonly<{ children: ReactNode }>) {
+  const [open, setOpen] = useState(false);
+  const messages = useAuiState((s) => s.thread.messages.length);
+  useEffect(() => {
+    if (messages) setOpen(false);
+  }, [messages]);
+  return (
+    <>
+      <button
+        type="button"
+        className="header-menu"
+        aria-expanded={open}
+        aria-controls="header-actions"
+        onClick={() => setOpen(!open)}
+      >
+        {t("menu.options")}
+      </button>
+      <div id="header-actions" className={open ? "header-actions open" : "header-actions"}>
+        {children}
+      </div>
+    </>
+  );
+}
+
 /** Current model settings, read by the agent at each run. */
 const settingsRef: { model: string; models: Model[] } = { model: recommendedModel([]), models: [] };
 
@@ -394,70 +485,89 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
     setChosen(choice);
   };
 
+  // from the model in the browser, that the GPU cannot run, to the recommended model of OpenRouter
+  const switchToOpenRouter = () => {
+    if (!apiKey) {
+      setSelectedModel(null);
+      startLogin().catch((e: unknown) => setStartError(e instanceof Error ? e.message : String(e)));
+      return;
+    }
+    const recommended = recommendedModel(models);
+    selectModel(recommended);
+    // the question left without an answer asked again (the agent reads the model now, before the next render)
+    settingsRef.model = recommended;
+    const { messages, isRunning } = runtime.thread.getState();
+    const last = messages.at(-1);
+    const question = messages.findLast((message) => message.role === "user");
+    if (question && !isRunning && last?.status?.type === "incomplete") runtime.thread.startRun({ parentId: question.id });
+  };
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <AppendMessageContext.Provider value={append}>
         <header className="header">
           <h1>{title}</h1>
-          <ModelPicker models={models} model={model} onSelect={selectModel} browserOnly={!apiKey} />
           <BrowserModelStatus />
-          {isBrowserModel(model) && <OpenRouterFallback apiKey={apiKey} onLoginError={setStartError} />}
           {shownLoginError && (
             <span className="browser-model-status error" role="alert">
               {shownLoginError}
             </span>
           )}
-          <LocationButton />
-          <ExportButton messages={() => runtime.thread.getState().messages} model={model} />
-          <ReportButton
-            context={() =>
-              reportContext(runtime.thread.getState().messages, {
-                page: `${window.location.origin}${window.location.pathname}`,
-                model,
-                locale: locale(),
-                userAgent: navigator.userAgent,
-              })
-            }
-          />
-          {quota && (
-            <span className="quota" title={t("quota.title")}>
-              {t("quota.left", { count: quota.remaining, limit: quota.limit })}
-            </span>
-          )}
-          {legalPages && (
-            <a className="header-link" href={privacyPolicy("chat", language())} target="_blank" rel="noreferrer">
-              {t("legal.privacy")}
-            </a>
-          )}
-          <ThemeButton />
-          <LanguagePicker />
-          {apiKey ? (
-            <button
-              type="button"
-              onClick={() => {
-                forgetKey();
-                window.location.reload();
-              }}
-            >
-              {t("logout")}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                // no account to log out of: back to the choice of the home page (OpenRouter, then its recommended model)
-                leaveBrowserOnly();
-                setSelectedModel(null);
-                window.location.reload();
-              }}
-            >
-              {t("backHome")}
-            </button>
-          )}
+          <HeaderActions>
+            <ModelPicker models={models} model={model} onSelect={selectModel} browserOnly={!apiKey} />
+            {isBrowserModel(model) && <OpenRouterFallback apiKey={apiKey} onLoginError={setStartError} />}
+            <LocationButton />
+            <ExportButton messages={() => runtime.thread.getState().messages} model={model} />
+            <ReportButton
+              context={() =>
+                reportContext(runtime.thread.getState().messages, {
+                  page: `${window.location.origin}${window.location.pathname}`,
+                  model,
+                  locale: locale(),
+                  userAgent: navigator.userAgent,
+                })
+              }
+            />
+            {quota && (
+              <span className="quota" title={t("quota.title")}>
+                {t("quota.left", { count: quota.remaining, limit: quota.limit })}
+              </span>
+            )}
+            {legalPages && (
+              <a className="header-link" href={privacyPolicy("chat", language())} target="_blank" rel="noreferrer">
+                {t("legal.privacy")}
+              </a>
+            )}
+            <ThemeButton />
+            <LanguagePicker />
+            {apiKey ? (
+              <button
+                type="button"
+                onClick={() => {
+                  forgetKey();
+                  window.location.reload();
+                }}
+              >
+                {t("logout")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  // no account to log out of: back to the choice of the home page (OpenRouter, then its recommended model)
+                  leaveBrowserOnly();
+                  setSelectedModel(null);
+                  window.location.reload();
+                }}
+              >
+                {t("backHome")}
+              </button>
+            )}
+          </HeaderActions>
         </header>
         {/* the main landmark of the page, for the screen readers */}
         <main className="chat-main">
-          <Thread />
+          <Thread notice={isBrowserModel(model) && <GpuFailure apiKey={apiKey} onSwitch={switchToOpenRouter} />} />
         </main>
       </AppendMessageContext.Provider>
     </AssistantRuntimeProvider>

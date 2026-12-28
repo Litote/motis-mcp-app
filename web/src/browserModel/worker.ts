@@ -10,10 +10,10 @@ import {
   env,
   InterruptableStoppingCriteria,
   PreTrainedTokenizer,
+  Tensor,
   TextStreamer,
   type PreTrainedModel,
   type ProgressInfo,
-  type Tensor,
 } from "@huggingface/transformers";
 import type { Template } from "@huggingface/jinja";
 // the runtime of ONNX served by the app (script-src 'self'), not by a CDN
@@ -21,6 +21,7 @@ import ortMjs from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import { cutLoop, endsInLoop, REPETITION_PENALTY } from "./loops";
 import { BROWSER_MODEL_REPO, BROWSER_MODEL_REVISION } from "./model";
+import { passEnds } from "./prefill";
 import type { FromWorker, ToWorker } from "./protocol";
 import { chatTemplate, renderPrefix, renderPrompt, type TemplateTokens } from "./template";
 
@@ -98,6 +99,33 @@ function load(): Promise<Loaded> {
   return loading;
 }
 
+/**
+ * The tokens [from, to[ of [ids] read by the model into [cache], in passes the GPU of a phone can do ([passEnds]): each
+ * one a generation of one token, waited for before the next. False when [stopper] interrupted it.
+ */
+async function prefill(
+  model: PreTrainedModel,
+  ids: number[],
+  from: number,
+  to: number,
+  cache: DynamicCache,
+  stopper?: InterruptableStoppingCriteria,
+): Promise<boolean> {
+  for (const end of passEnds(from, to)) {
+    if (stopper?.interrupted) return false;
+    const tensor = (values: number[]) => new Tensor("int64", BigInt64Array.from(values, BigInt), [1, values.length]);
+    const read = ids.slice(0, end);
+    await model.generate({ // NOSONAR each pass starts from the cache of the previous one
+      input_ids: tensor(read),
+      attention_mask: tensor(read.map(() => 1)),
+      max_new_tokens: 1,
+      do_sample: false,
+      past_key_values: cache,
+    });
+  }
+  return !stopper?.interrupted;
+}
+
 /** The state of the model after a prefix of the prompt: its tokens, the tensors of its cache (on the CPU). */
 interface Prefix {
   ids: number[];
@@ -108,7 +136,7 @@ interface Prefix {
 const prefixes = new Map<string, Promise<Prefix>>();
 
 /**
- * The state of the model after [text]: a generation of one token, its cache kept. On the CPU: generate replaces the
+ * The state of the model after [text] ([prefill]), its cache kept. On the CPU: generate replaces the
  * entries of the cache it is given and frees those on the GPU; then each request starts from this one.
  */
 function prefixState({ model, tokenizer }: Loaded, text: string): Promise<Prefix> {
@@ -116,10 +144,11 @@ function prefixState({ model, tokenizer }: Loaded, text: string): Promise<Prefix
   if (!prefix) {
     prefix = (async () => {
       const inputs = tokenizer(text, { add_special_tokens: false });
+      const ids = (inputs.input_ids as Tensor).tolist()[0].map(Number);
       const cache = new DynamicCache({});
-      await model.generate({ ...inputs, max_new_tokens: 1, past_key_values: cache });
+      await prefill(model, ids, 0, ids.length, cache);
       await Promise.all((Object.values(cache) as Tensor[]).map((tensor) => tensor.ort_tensor.getData(true)));
-      return { ids: (inputs.input_ids as Tensor).tolist()[0].map(Number), state: { ...cache } as Record<string, Tensor> };
+      return { ids, state: { ...cache } as Record<string, Tensor> };
     })();
     prefix.catch(() => prefixes.delete(text));
     if (prefixes.size >= 2) prefixes.delete(prefixes.keys().next().value!);
@@ -151,7 +180,7 @@ async function complete(
   const cached = prefixText && prompt.startsWith(prefixText) ? await prefixState(loaded, prefixText) : undefined;
   const reuse = cached && cached.ids.length < ids.length && cached.ids.every((token, i) => token === ids[i]);
   if (stopper.interrupted) return "";
-  const past = reuse ? new DynamicCache({ ...cached.state }) : undefined;
+  const past = new DynamicCache(reuse ? { ...cached.state } : {});
   let output = "";
   const streamer = new TextStreamer(tokenizer, {
     skip_prompt: true,
@@ -163,9 +192,13 @@ async function complete(
     },
   });
   try {
+    // the rest of the prompt (conversation, tool results) but its last pass, which starts the answer
+    const start = reuse ? cached.ids.length : 0;
+    const lastPass = passEnds(start, ids.length).at(-2) ?? start;
+    if (!(await prefill(model, ids, start, lastPass, past, stopper))) return "";
     const sequences = (await model.generate({
       ...inputs,
-      ...(past ? { past_key_values: past } : {}),
+      past_key_values: past,
       max_new_tokens: maxTokens,
       do_sample: false,
       repetition_penalty: REPETITION_PENALTY,
@@ -176,7 +209,7 @@ async function complete(
     return cutLoop(tokenizer.decode(generated, { skip_special_tokens: false }));
   } finally {
     // kept by generate when given: its tensors on the GPU (the state at the end), not those of the prefix (CPU)
-    await past?.dispose();
+    await past.dispose();
   }
 }
 

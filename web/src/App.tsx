@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, setSelectedModel, startLogin } from "./openrouter";
-import { BROWSER_MODEL, BROWSER_MODEL_MB, chooseBrowserOnly, isBrowserOnly, useBrowserModelSupported } from "./browserModel";
+import { BROWSER_MODEL, BROWSER_MODEL_MB, chooseBrowserOnly, isBrowserOnly, useBrowserModelSupport } from "./browserModel";
 import { DEFAULT_TITLE, botHandle, loadConfig, privacyPolicy } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
@@ -95,7 +95,8 @@ function BrowserModelChoice({ onChoose }: Readonly<{ onChoose(): void }>) {
 function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | null; instance: Instance; onBrowserModel(): void }>) {
   const [pasted, setPasted] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
-  const browserModel = useBrowserModelSupported();
+  const support = useBrowserModelSupport();
+  const browserModel = support === "supported";
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!pasted.trim()) return;
@@ -182,6 +183,9 @@ function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | n
             </ul>
           </div>
           {browserModel && <BrowserModelChoice onChoose={onBrowserModel} />}
+          {/* why the local bot is not offered here, although it is elsewhere */}
+          {support === "no-webgpu" && <p>{t("home.browserModel.noWebGpu")}</p>}
+          {support === "unsuitable-gpu" && <p>{t("home.browserModel.unsuitableGpu")}</p>}
           {/* open with a login error, which is shown in it */}
           <details className="home-more" open={message !== null || undefined}>
             <summary>{t(browserModel ? "home.assistant.remote" : "home.assistant.more")}</summary>

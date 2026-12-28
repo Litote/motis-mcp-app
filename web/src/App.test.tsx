@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ completeLogin: vi.fn(), startLogin: vi.fn(), loadConfig: vi.fn(), browserModelSupported: false }));
+const mocks = vi.hoisted(() => ({ completeLogin: vi.fn(), startLogin: vi.fn(), loadConfig: vi.fn(), browserModelSupport: "no-webgpu" }));
 
 vi.mock("./openrouter", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./openrouter")>()),
@@ -16,7 +16,7 @@ vi.mock("./config", async (importOriginal) => ({
 // WebGPU (shader-f16) or not, as the test says
 vi.mock("./browserModel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./browserModel")>()),
-  useBrowserModelSupported: () => mocks.browserModelSupported,
+  useBrowserModelSupport: () => mocks.browserModelSupport,
 }));
 vi.mock("./Chat", () => ({
   default: ({ apiKey, title, loginError }: { apiKey: string | null; title: string; loginError: string | null }) => (
@@ -37,7 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  mocks.browserModelSupported = false;
+  mocks.browserModelSupport = "no-webgpu";
   sessionStorage.clear();
 });
 
@@ -180,7 +180,7 @@ describe("App", () => {
   });
 
   it("offers the model in the browser first where it runs, the model of OpenRouter folded", async () => {
-    mocks.browserModelSupported = true;
+    mocks.browserModelSupport = "supported";
     mocks.completeLogin.mockResolvedValue(false);
     render(<App />);
 
@@ -194,6 +194,17 @@ describe("App", () => {
     expect(await screen.findByText(/^chat with/)).toBeDefined();
     expect(localStorage.getItem("motis.browserOnly")).toBe("1");
     localStorage.clear();
+  });
+
+  it("tells why the local bot is not offered", async () => {
+    mocks.completeLogin.mockResolvedValue(false);
+    const { unmount } = render(<App />);
+    expect(screen.queryByRole("button", { name: "Use a local bot" })).toBeNull();
+    expect(screen.getByText(/but not in this browser/)).toBeDefined();
+    unmount();
+    mocks.browserModelSupport = "unsuitable-gpu";
+    render(<App />);
+    expect(screen.getByText(/but not on this device/)).toBeDefined();
   });
 
   it("shows the login errors, unfolded", async () => {

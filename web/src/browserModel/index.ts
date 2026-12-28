@@ -17,6 +17,11 @@ export type BrowserModelState =
   | { status: "ready" }
   | { status: "error"; message: string };
 
+/** Whether an error of the model comes from the GPU: not given to the browser, or lost (driver reset, memory). */
+export function isGpuError(message: string): boolean {
+  return /gpu|VK_ERROR/i.test(message);
+}
+
 let state: BrowserModelState = { status: "idle" };
 const listeners = new Set<() => void>();
 function setState(next: BrowserModelState) {
@@ -144,22 +149,39 @@ export async function streamBrowserChat(
 
 interface GpuAdapter {
   features: ReadonlySet<string>;
+  info?: { architecture?: string };
 }
 type GpuNavigator = Navigator & { gpu?: { requestAdapter(): Promise<GpuAdapter | null> } };
 
-let support: Promise<boolean> | undefined;
+/** Whether the browser runs the model, else why: no GPU given by the browser (WebGPU), or a GPU that cannot run it. */
+export type BrowserModelSupport = "supported" | "no-webgpu" | "unsuitable-gpu";
 
-/** Whether the browser runs the model: WebGPU with 16-bit floats in the shaders (its weights are q4f16). */
-export function browserModelSupported(): Promise<boolean> {
+/**
+ * GPUs (architectures of WebGPU) with all the model needs but computing it wrong: on an Adreno 643 (Fairphone 5,
+ * Chrome 159, December 2026), its answers are random characters, not the same twice, or the GPU device is lost.
+ */
+const WRONG_GPUS: ReadonlySet<string> = new Set(["adreno-6xx"]);
+
+let support: Promise<BrowserModelSupport> | undefined;
+
+/** WebGPU with 16-bit floats in the shaders (the weights of the model are q4f16), on a GPU not known as wrong. */
+export function browserModelSupport(): Promise<BrowserModelSupport> {
   support ??= (async () => {
     try {
       const adapter = await (navigator as GpuNavigator).gpu?.requestAdapter();
-      return adapter?.features.has("shader-f16") ?? false;
+      if (!adapter) return "no-webgpu";
+      const suitable = adapter.features.has("shader-f16") && !WRONG_GPUS.has(adapter.info?.architecture ?? "");
+      return suitable ? "supported" : "unsuitable-gpu";
     } catch {
-      return false;
+      return "no-webgpu";
     }
   })();
   return support;
+}
+
+/** Whether the browser runs the model. */
+export async function browserModelSupported(): Promise<boolean> {
+  return (await browserModelSupport()) === "supported";
 }
 
 /** Whether the model in the browser can answer now: the browser runs it, and its loading has not failed. */
@@ -193,11 +215,11 @@ export function setOpenRouterFallback(enabled: boolean): void {
   localStorage.setItem(OPENROUTER_FALLBACK_KEY, enabled ? "1" : "0");
 }
 
-/** Whether the browser runs the model, for a view: false until known. */
-export function useBrowserModelSupported(): boolean {
-  const [supported, setSupported] = useState(false);
+/** Whether the browser runs the model, for a view: undefined until known. */
+export function useBrowserModelSupport(): BrowserModelSupport | undefined {
+  const [known, setKnown] = useState<BrowserModelSupport>();
   useEffect(() => {
-    browserModelSupported().then(setSupported, () => setSupported(false));
+    void browserModelSupport().then(setKnown);
   }, []);
-  return supported;
+  return known;
 }
