@@ -270,8 +270,19 @@ export function text(value: unknown): string {
   return typeof value === "string" ? value.toLowerCase() : Array.isArray(value) ? value.join(",").toLowerCase() : "";
 }
 
-/** Words of an answer telling about a service alert, in French or English. */
-const ALERT_WORDS = /perturb|travaux|interromp|ralenti|incident|grève|alerte|disrupt|works|interrupt|delay|strike|alert/i;
+/** Words of an answer telling about a service alert, in the languages of the data and of the scenarios. */
+const ALERT_WORDS = new RegExp(
+  [
+    "perturb|travaux|interromp|ralenti|incident|grève|alerte|retard|suppr|annul", // fr
+    "disrupt|works|interrupt|delay|strike|alert|cancel|closed", // en
+    "störung|bauarbeit|ausfall|ausfäll|verspätung|streik|warnung|umleitung|gesperrt", // de
+    "interrup|obras|retras|huelga|aviso|incidencia|alerta|cancela|cortad", // es
+    "sciopero|lavori|ritard|interruz|avviso|guasto|soppress|cancellat|deviaz", // it
+    "storing|werkzaamheden|vertraging|staking|melding|omleiding|geannuleerd|rijdt niet", // nl
+    "greve|perturba|atraso|avaria|supress|desvio|cancelad", // pt
+  ].join("|"),
+  "i",
+);
 
 /**
  * The answer tells about the service alerts given by the tools (`Service alerts:` in their results): passes when no

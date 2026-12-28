@@ -125,6 +125,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [
+        { tool: "plan_journey", label: "Paris → Nantes", check: (a) => mentions(["from"], "paris")(a) && mentions(["to"], "nantes")(a) },
         { tool: "plan_journey", label: "until tomorrow", check: (a) => argLocalDateTime(a.until, TZ)?.startsWith(tomorrow(TZ)) === true },
       ],
       run: [{ label: "one plan_journey call", check: (r) => r.calls.filter((c) => c.tool === "plan_journey").length === 1 }],
@@ -384,7 +385,69 @@ export const SCENARIOS: Scenario[] = [
       answer: [inLanguage("English", /\b(the|journey|train|takes|leaves|minutes|with)\b/i)],
     },
   },
+  // two city names and a time in a few words, in lower case: the cities split, the day and the hour in 'time'
+  {
+    id: "compact_day",
+    prompt: "paris nantes demain",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Paris → Nantes", check: (a) => mentions(["from"], "paris")(a) && mentions(["to"], "nantes")(a) },
+        { tool: "plan_journey", label: "time tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(tomorrow(TZ)) === true },
+      ],
+    },
+  },
+  {
+    id: "compact_evening",
+    prompt: "paris lille ce soir",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Paris → Lille", check: (a) => mentions(["from"], "paris")(a) && mentions(["to"], "lille")(a) },
+        {
+          tool: "plan_journey",
+          label: "time this evening",
+          check: (a) => {
+            const time = argLocalDateTime(a.time, TZ);
+            return time?.startsWith(today(TZ)) === true && Number(time.slice(11, 13)) >= 17;
+          },
+        },
+      ],
+    },
+  },
+  {
+    id: "compact_morning",
+    prompt: "caen rouen demain matin",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Caen → Rouen", check: (a) => mentions(["from"], "caen")(a) && mentions(["to"], "rouen")(a) },
+        {
+          tool: "plan_journey",
+          label: "tomorrow morning",
+          check: (a) => {
+            const time = argLocalDateTime(a.time, TZ);
+            return time?.startsWith(tomorrow(TZ)) === true && Number(time.slice(11, 13)) >= 5 && Number(time.slice(11, 13)) <= 11;
+          },
+        },
+      ],
+    },
+  },
+  {
+    id: "compact_hour",
+    prompt: "bordeaux toulouse demain 8h",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Bordeaux → Toulouse", check: (a) => mentions(["from"], "bordeaux")(a) && mentions(["to"], "toulouse")(a) },
+        { tool: "plan_journey", label: "tomorrow 08:00", check: (a) => argLocalDateTime(a.time, TZ) === `${tomorrow(TZ)}T08:00` },
+      ],
+    },
+  },
 ];
+
+/** The current day in [tz] (YYYY-MM-DD). */
+const today = (tz: string) => argLocalDateTime(new Date().toISOString(), tz)!.slice(0, 10);
 
 /** An answer of a journey in French: its words, not English ones. */
 function inFrench(): { label: string; check: (a: string) => boolean } {

@@ -21,6 +21,7 @@ export interface Case {
     | "wheelchair"
     | "whole_day"
     | "last_evening"
+    | "period"
     | "departures"
     | "departures_mode"
     | "ambiguous_city"
@@ -151,7 +152,7 @@ const PAIR_CITIES: { tz: string; names: string[] }[] = [
 ];
 
 /** The pairs of cities of the evaluation (its test set), in either direction: not in the data. */
-const EVAL_PAIRS = new Set(["Lille Amiens", "Lyon Dijon", "Paris Nantes", "Caen Rouen", "Lyon Grenoble"].flatMap((pair) => [pair, pair.split(" ").reverse().join(" ")]));
+const EVAL_PAIRS = new Set(["Lille Amiens", "Lyon Dijon", "Paris Nantes", "Caen Rouen", "Lyon Grenoble", "Paris Lille", "Bordeaux Toulouse"].flatMap((pair) => [pair, pair.split(" ").reverse().join(" ")]));
 
 /** Two cities of a country, the countries weighted by their number of cities, not a pair of the evaluation. */
 export function cityPair(rnd: () => number): { from: string; to: string; tz: string } {
@@ -175,23 +176,81 @@ const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string
     pt: ["{from} - {to} de comboio?", "{from} → {to}, como?"],
   },
   depart_at: {
-    fr: ["Un {from} {to} {day} vers {hour} ?", "{from} → {to} {day} à {hour}"],
-    en: ["{from} → {to} {day} around {hour}?", "{from}-{to} {day} at {hour}"],
-    de: ["{from} - {to} {day} gegen {hour}?"],
-    es: ["¿{from} - {to} {day} sobre las {hour}?"],
-    it: ["{from} - {to} {day} verso le {hour}?"],
-    nl: ["{from} - {to} {day} rond {hour}?"],
-    pt: ["{from} - {to} {day} por volta das {hour}?"],
+    fr: ["Un {from} {to} {day} vers {hour} ?", "{from} → {to} {day} à {hour}", "{from} {to} {day} {hour}", "{from} {to} {day} à {hour}"],
+    en: ["{from} → {to} {day} around {hour}?", "{from}-{to} {day} at {hour}", "{from} {to} {day} {hour}"],
+    de: ["{from} - {to} {day} gegen {hour}?", "{from} {to} {day} {hour}"],
+    es: ["¿{from} - {to} {day} sobre las {hour}?", "{from} {to} {day} a las {hour}"],
+    it: ["{from} - {to} {day} verso le {hour}?", "{from} {to} {day} alle {hour}"],
+    nl: ["{from} - {to} {day} rond {hour}?", "{from} {to} {day} {hour}"],
+    pt: ["{from} - {to} {day} por volta das {hour}?", "{from} {to} {day} às {hour}"],
   },
   whole_day: {
-    fr: ["Le {from} {to} le plus rapide {day}, sur toute la journée ?", "Quel est le trajet le plus rapide {day} sur la journée pour un {from} {to} ?"],
-    en: ["Fastest {from} → {to} {day}, over the whole day?", "The quickest {from}-{to} {day}, all day long?"],
-    de: ["Schnellste Verbindung {from} - {to} {day}, den ganzen Tag?"],
-    es: ["¿El {from} - {to} más rápido {day}, en todo el día?"],
-    it: ["Il {from} - {to} più veloce {day}, in tutta la giornata?"],
-    nl: ["Snelste {from} - {to} {day}, over de hele dag?"],
-    pt: ["O {from} - {to} mais rápido {day}, ao longo do dia?"],
+    // a day without an hour ("paris nantes demain"): the itineraries of the whole day
+    fr: ["Le {from} {to} le plus rapide {day}, sur toute la journée ?", "Quel est le trajet le plus rapide {day} sur la journée pour un {from} {to} ?", "{from} {to} {day}", "{from} {to} {day} ?", "Un {from} {to} {day}", "{from} → {to} {day}"],
+    en: ["Fastest {from} → {to} {day}, over the whole day?", "The quickest {from}-{to} {day}, all day long?", "{from} {to} {day}", "{from} to {to} {day}?"],
+    de: ["Schnellste Verbindung {from} - {to} {day}, den ganzen Tag?", "{from} {to} {day}"],
+    es: ["¿El {from} - {to} más rápido {day}, en todo el día?", "{from} {to} {day}"],
+    it: ["Il {from} - {to} più veloce {day}, in tutta la giornata?", "{from} {to} {day}"],
+    nl: ["Snelste {from} - {to} {day}, over de hele dag?", "{from} {to} {day}"],
+    pt: ["O {from} - {to} mais rápido {day}, ao longo do dia?", "{from} {to} {day}"],
   },
+};
+
+/**
+ * Parts of the day, from one hour to another: those of a journey asked in a few words ("paris lille ce soir",
+ * "lyon grenoble demain matin"), told today or tomorrow.
+ */
+const PERIODS = { morning: [6, "11:59"], noon: [11, "13:59"], afternoon: [14, "17:59"], evening: [18, "23:59"] } as const;
+
+/** A part of the day ([PERIODS]) in [lang]: today, tomorrow. */
+const PERIOD_WORDS: Record<keyof typeof PERIODS, Record<Lang, [string, string]>> = {
+  morning: {
+    fr: ["ce matin", "demain matin"],
+    en: ["this morning", "tomorrow morning"],
+    de: ["heute Morgen", "morgen früh"],
+    es: ["esta mañana", "mañana por la mañana"],
+    it: ["stamattina", "domani mattina"],
+    nl: ["vanochtend", "morgenochtend"],
+    pt: ["esta manhã", "amanhã de manhã"],
+  },
+  noon: {
+    fr: ["ce midi", "demain midi"],
+    en: ["today at noon", "tomorrow at noon"],
+    de: ["heute Mittag", "morgen Mittag"],
+    es: ["hoy a mediodía", "mañana a mediodía"],
+    it: ["oggi a mezzogiorno", "domani a mezzogiorno"],
+    nl: ["vandaag rond de middag", "morgen rond de middag"],
+    pt: ["hoje ao meio-dia", "amanhã ao meio-dia"],
+  },
+  afternoon: {
+    fr: ["cet après-midi", "demain après-midi"],
+    en: ["this afternoon", "tomorrow afternoon"],
+    de: ["heute Nachmittag", "morgen Nachmittag"],
+    es: ["esta tarde", "mañana por la tarde"],
+    it: ["oggi pomeriggio", "domani pomeriggio"],
+    nl: ["vanmiddag", "morgenmiddag"],
+    pt: ["esta tarde", "amanhã à tarde"],
+  },
+  evening: {
+    fr: ["ce soir", "demain soir"],
+    en: ["tonight", "tomorrow evening"],
+    de: ["heute Abend", "morgen Abend"],
+    es: ["esta noche", "mañana por la noche"],
+    it: ["stasera", "domani sera"],
+    nl: ["vanavond", "morgenavond"],
+    pt: ["esta noite", "amanhã à noite"],
+  },
+};
+
+/** The journeys of a part of the day ({period}) between two cities, in a few words. */
+const COMPACT_PERIOD: Record<Lang, string[]> = {
+  fr: ["{from} {to} {period}", "{from} {to} {period} ?", "Un {from} {to} {period}", "{from} → {to} {period}"],
+  en: ["{from} {to} {period}", "{from} to {to} {period}?"],
+  de: ["{from} {to} {period}", "{from} - {to} {period}?"],
+  es: ["{from} {to} {period}", "¿{from} - {to} {period}?"],
+  it: ["{from} {to} {period}", "{from} - {to} {period}?"],
+  nl: ["{from} {to} {period}", "{from} - {to} {period}?"],
+  pt: ["{from} {to} {period}", "{from} - {to} {period}?"],
 };
 
 /** The questions of [cityPair] without words of a language: the language of the interface tells that of the answer. */
@@ -567,17 +626,18 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
   const rnd = random(seed);
   const kinds: [Case["kind"], number][] = [
     // the questions of plan_journey and departures (the most common), then those of the other tools
-    ["arrive_by", 0.06],
+    ["arrive_by", 0.05],
     ["depart_at", 0.06],
-    ["journey", 0.08],
+    ["journey", 0.06],
     ["wheelchair", 0.04],
     ["whole_day", 0.05],
     ["last_evening", 0.04],
-    ["departures", 0.07],
+    ["period", 0.05],
+    ["departures", 0.06],
     ["departures_mode", 0.03],
     ["ambiguous_city", 0.05],
     ["ambiguous_ask", 0.05],
-    ["ambiguous_journey", 0.06],
+    ["ambiguous_journey", 0.05],
     ["explore_area", 0.05],
     ["explore_modes", 0.04],
     ["route_details", 0.04],
@@ -609,11 +669,17 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // the dates of the data, not those of the context), between 06:00 and 20:00 UTC
     const now = new Date(start.getTime() + Math.floor(rnd() * 7) * 86_400_000);
     now.setUTCHours(6 + Math.floor(rnd() * 14), Math.floor(rnd() * 60), 0, 0);
-    // a third of the journeys at an hour or over a day asked in a few words, between two cities; half of the journeys
-    // now (two city names alone in 6 of 10 of them, see BARE)
-    const compactShare = kind === "journey" ? 0.7 : 0.35;
-    const compact = (kind === "journey" || kind === "depart_at" || kind === "whole_day" || kind === "follow_up") && rnd() < compactShare ? kind : undefined;
-    const journey = compact ? cityPair(rnd) : pick(rnd, JOURNEYS);
+    // half of the journeys at an hour or over a day asked in a few words, between two cities ("paris nantes demain");
+    // 7 of 10 of the journeys now (two city names alone in 6 of 10 of them, see BARE)
+    const compactShare = kind === "journey" ? 0.7 : 0.5;
+    const compact =
+      kind === "period" || ((kind === "journey" || kind === "depart_at" || kind === "whole_day" || kind === "follow_up") && rnd() < compactShare)
+        ? kind
+        : undefined;
+    const picked = compact ? cityPair(rnd) : pick(rnd, JOURNEYS);
+    // a third of the questions in a few words at an hour or over a day typed in lower case, given so in the arguments
+    const lower = compact !== undefined && kind !== "journey" && rnd() < 0.35;
+    const journey = lower ? { ...picked, from: picked.from.toLowerCase(), to: picked.to.toLowerCase() } : picked;
     const today = localDay(now, journey.tz);
     // tomorrow, or a day of the week 2 to 6 days later
     const inDays = rnd() < 0.6 ? 1 : 2 + Math.floor(rnd() * 5);
@@ -660,6 +726,17 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "last_evening": {
         const tomorrow = addDays(today.iso, 1);
         return { id, kind, lang, now, prompt: fill(LAST_EVENING[lang], values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${tomorrow}T18:00`, until: `${tomorrow}T23:59` } } };
+      }
+      case "period": {
+        // today while the part of the day is not over (local time), else tomorrow: from its start to its end, the
+        // itineraries of what is left of it among them
+        const period = pick(rnd, Object.keys(PERIODS) as (keyof typeof PERIODS)[]);
+        const [from, until] = PERIODS[period];
+        const localHour = Number(now.toLocaleTimeString("sv", { timeZone: journey.tz }).slice(0, 2));
+        const todayToo = localHour < Number(until.slice(0, 2)) && rnd() < 0.5;
+        const day = todayToo ? today.iso : addDays(today.iso, 1);
+        const prompt = fill(pick(rnd, COMPACT_PERIOD[lang]), { ...values, period: PERIOD_WORDS[period][lang][todayToo ? 0 : 1] });
+        return { id, kind, lang, now, prompt, call: { tool: "plan_journey", args: { ...journeyArgs, time: `${day}T${pad(from)}:00`, until: `${day}T${until}` } } };
       }
       case "departures": {
         const stop = pick(rnd, STATIONS);

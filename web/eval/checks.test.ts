@@ -190,6 +190,10 @@ describe("evaluation checks", () => {
 
     expect(mentionsAlerts(alerted("Prenez le RER A, attention il est perturbé."))).toBe(true);
     expect(mentionsAlerts(alerted("Prenez le RER A à 12:04."))).toBe(false);
+    // in the other languages of the data
+    expect(mentionsAlerts(alerted("Die S-Bahn hat eine Störung, rechnen Sie mit Verspätung."))).toBe(true);
+    expect(mentionsAlerts(alerted("Hay obras en la línea.")) && mentionsAlerts(alerted("C'è uno sciopero."))).toBe(true);
+    expect(mentionsAlerts(alerted("Er is een storing.")) && mentionsAlerts(alerted("Há uma greve."))).toBe(true);
     expect(mentionsAlerts(record())).toBe(true);
     expect(failed(alerted("Prenez le RER A."), { tools: ["plan_journey"], run: [{ label: "tells the alerts", check: mentionsAlerts }] })).toEqual([
       "tells the alerts",

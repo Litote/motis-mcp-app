@@ -14,7 +14,7 @@
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, it, vi } from "vitest";
-import { handlesAmbiguity, wrongWeekdays, type RunRecord } from "../checks";
+import { handlesAmbiguity, mentionsAlerts, wrongWeekdays, type RunRecord } from "../checks";
 import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
 import { addDays, ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
 import { ToolCache } from "./toolCache";
@@ -182,6 +182,12 @@ const LANGUAGE_NAMES: Record<Lang, string> = {
   pt: "Portuguese",
 };
 
+/** The kinds of a trip, of which the answer tells the service alerts given by the tools. */
+const TRIP_KINDS: Case["kind"][] = ["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "period", "trip_details", "ambiguous_journey", "follow_up"];
+
+/** The service alerts of the results told, for a trip ([TRIP_KINDS]). */
+const alertsTold = (kind: Case["kind"], r: RunRecord) => (!TRIP_KINDS.includes(kind) || mentionsAlerts(r) ? [] : ["alerts not told"]);
+
 /** What the answer should say, for the model writing it: the language, short, the departure the question asks. */
 function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string {
   const parts = [
@@ -189,6 +195,7 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   ];
   if (kind === "arrive_by") parts.push(`Tell the latest itinerary arriving in time: it leaves at ${expected![0]}.`);
   if (kind === "last_evening") parts.push(`Tell the last departure: ${expected![0]}.`);
+  if (kind === "period") parts.push("Tell a few departures of that part of the day.");
   if (kind === "whole_day") parts.push(`Tell the fastest itinerary of the day, leaving at ${expected!.join(" or ")}.`);
   if (kind === "ambiguous_ask") parts.push("Ask the user which one they mean, naming up to 3 of the candidates.");
   if (kind === "wheelchair") parts.push("Say that these itineraries are the wheelchair accessible ones.");
@@ -201,7 +208,7 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   if (kind === "search_places") parts.push("Give the id of the main stop(s), or name the stations found.");
   if (kind === "data_sources") parts.push("Name the main data feeds or operators and their license.");
   if (kind === "server_info") parts.push("Answer the question with the version, real time and shared mobility as the result gives them.");
-  if (["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "trip_details", "ambiguous_journey", "follow_up"].includes(kind))
+  if (TRIP_KINDS.includes(kind))
     parts.push("If service alerts concern the trip, mention them in one short sentence.");
   return parts.join(" ");
 }
@@ -389,6 +396,7 @@ describe("fine-tuning data", () => {
             ...faithful(a, [earlierCall.text, c.before!.prompt].join("\n")),
             ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
             ...weekdays(record(a), c.before!.prompt),
+            ...alertsTold("journey", record(a)),
           ]);
           if (earlierAnswer === null) return `refused (${refused})`;
           messages.push({ role: "assistant", content: earlierAnswer });
@@ -416,6 +424,8 @@ describe("fine-tuning data", () => {
           ...faithful(a, sources),
           ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
           ...weekdays(record(a), prompt),
+          // the service alerts of the results told (learnt, the model tells them, see the scenario "alerts")
+          ...alertsTold(c.kind, record(a)),
           ...(c.kind !== "ambiguous_ask" || handlesAmbiguity(record(a)) ? [] : ["does not ask"]),
           ...(expected === null || answerTimes(a).some((t) => expected.includes(t)) ? [] : [`none of ${expected.join(" ")}`]),
         ],
