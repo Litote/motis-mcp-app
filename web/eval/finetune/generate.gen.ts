@@ -216,6 +216,9 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
 /** The last answer of the model refused, and the checks it failed, for the report. */
 let refused = "";
 
+/** The requests to the model for the current case and their time, for the comparison of two models (compare.py). */
+let asked = { tries: 0, ms: 0 };
+
 /** The final answer of the model, with the tool results: up to 5 tries until it passes [accept] (the failed checks). */
 async function finalAnswer(
   messages: Message[],
@@ -228,6 +231,7 @@ async function finalAnswer(
   const last = messages.at(-1)!;
   const hinted = [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n[${hint}]` }];
   for (let attempt = 0; attempt < 5; attempt++) {
+    const start = Date.now();
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -235,6 +239,8 @@ async function finalAnswer(
     });
     if (!response.ok) throw new Error(`model: HTTP ${response.status} ${await response.text()}`);
     const message = (await response.json()).choices?.[0]?.message;
+    asked.tries++;
+    asked.ms += Date.now() - start;
     const answer = (message?.content ?? "").trim();
     const failed = message?.tool_calls?.length ? ["tool call"] : answer ? accept(answer) : ["empty"];
     if (!failed.length) return answer;
@@ -284,6 +290,9 @@ describe("fine-tuning data", () => {
     for (const c of cases(count, seed, toolCache.start)) {
       const others = earlier.filter((e) => e.kind !== c.kind);
       const history = !c.before && others.length && rnd() < 0.25 ? others[Math.floor(rnd() * others.length)].messages : [];
+      // drawn for each case, kept or not: the next cases the same whatever the model answers
+      const file = rnd() < 0.1 ? "valid" : "train";
+      asked = { tries: 0, ms: 0 };
       let status: Message[] | string;
       try {
         status = await generate(c, history);
@@ -292,11 +301,11 @@ describe("fine-tuning data", () => {
         failure = e;
         break;
       }
-      write("cases", [JSON.stringify({ id: c.id, prompt: c.prompt, status: typeof status === "string" ? status : "ok" })]);
+      write("cases", [JSON.stringify({ id: c.id, prompt: c.prompt, status: typeof status === "string" ? status : "ok", ...asked, ...(typeof status === "string" ? {} : { answer: status.at(-1)!.content }) })]);
       if (typeof status === "string") continue;
       counts.kept++;
       // the split by case: the samples of a conversation in the same set
-      write(rnd() < 0.1 ? "valid" : "train", samples(status, tools, questionContext(c.now, null, c.ui ?? c.lang), 1 + history.length));
+      write(file, samples(status, tools, questionContext(c.now, null, c.ui ?? c.lang), 1 + history.length));
       // a case of one call, not after another one: an exchange to put before the next ones
       const exchange = status.slice(1 + history.length);
       if (!history.length && exchange.filter((m) => m.role === "tool").length === 1) {
@@ -421,8 +430,8 @@ describe("fine-tuning data", () => {
         if (c.kind === "explore_modes" && !routes(first.text).length) return "no line of the mode";
       }
       // the time of the question too (`à 9h`, `17 uur`), as the arguments give it
-      const asked = typeof c.call.args.time === "string" ? c.call.args.time.slice(11, 16) : "";
-      const sources = [...calls.map((call) => call.result), prompt, asked].join("\n");
+      const askedTime = typeof c.call.args.time === "string" ? c.call.args.time.slice(11, 16) : "";
+      const sources = [...calls.map((call) => call.result), prompt, askedTime].join("\n");
       const found = expectedDepartures(c.kind, lastStructured);
       if (found === undefined) return "no itinerary to tell";
       // only the departures the model sees in its (cut) results: else it would learn to tell times it has not seen
