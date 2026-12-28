@@ -6,6 +6,7 @@ import {
   ErrorPrimitive,
   MessagePrimitive,
   ThreadPrimitive,
+  useAui,
   useAuiState,
   useLocalRuntime,
   type ThreadMessage,
@@ -51,6 +52,13 @@ import { connectMcp, modelTools } from "./mcp";
 import { AppendMessageContext, ToolCall } from "./ToolCall";
 import { ReportButton } from "./ReportDialog";
 import { copyOrDownload, reportContext, transcript } from "./transcript";
+
+/** What a problem report says of the page, whatever it is about. */
+const chatContext = () => ({
+  page: `${window.location.origin}${window.location.pathname}`,
+  locale: locale(),
+  userAgent: navigator.userAgent,
+});
 
 function MarkdownText() {
   return <MarkdownTextPrimitive remarkPlugins={[remarkGfm]} className="markdown" />;
@@ -111,6 +119,27 @@ function AnswerModels() {
   );
 }
 
+/** Report of a problem with this answer, once it ended: the context has its tool calls and the models that answered. */
+function ReportAnswer() {
+  useLanguage();
+  const aui = useAui();
+  const running = useAuiState((s) => s.message.status?.type === "running");
+  if (running) return null;
+  const context = () => {
+    const message = aui.message().getState();
+    const answered = message.metadata?.custom?.models;
+    return reportContext([message], {
+      ...chatContext(),
+      model: Array.isArray(answered) && answered.length ? answered.join(" → ") : settingsRef.model,
+    });
+  };
+  return (
+    <div className="message-report">
+      <ReportButton link context={context} />
+    </div>
+  );
+}
+
 function AssistantMessage() {
   return (
     <MessagePrimitive.Root className="message assistant">
@@ -122,6 +151,7 @@ function AssistantMessage() {
         </ErrorPrimitive.Root>
       </MessagePrimitive.Error>
       <AnswerModels />
+      <ReportAnswer />
     </MessagePrimitive.Root>
   );
 }
@@ -520,12 +550,7 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
             <ExportButton messages={() => runtime.thread.getState().messages} model={model} />
             <ReportButton
               context={() =>
-                reportContext(runtime.thread.getState().messages, {
-                  page: `${window.location.origin}${window.location.pathname}`,
-                  model,
-                  locale: locale(),
-                  userAgent: navigator.userAgent,
-                })
+                reportContext(runtime.thread.getState().messages, { ...chatContext(), model })
               }
             />
             {quota && (

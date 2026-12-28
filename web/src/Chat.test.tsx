@@ -441,6 +441,48 @@ describe("Chat", () => {
     expect(await screen.findByText("a/first:free → b/fallback:free")).toBeDefined();
   });
 
+  it("reports a problem with an answer once it ended: its own tool calls and the models that answered", async () => {
+    let end!: () => void;
+    const ended = new Promise<void>((resolve) => (end = resolve));
+    const answer = (stop: string, model: string) => ({
+      content: [
+        { type: "text", text: `Trains of ${stop}` },
+        { type: "tool-call", toolCallId: stop, toolName: "trip_details", args: { stop }, argsText: "", result: { content: [] } },
+      ],
+      status: { type: "complete", reason: "stop" },
+      metadata: { custom: { models: [model] } },
+    });
+    let runs = 0;
+    mocks.run = async function* () {
+      if (runs++ === 0) yield answer("Lyon", "a/first:free") as unknown as ChatModelRunResult;
+      else {
+        yield { content: [{ type: "text", text: "Wait" }] } as ChatModelRunResult;
+        await ended;
+        yield answer("Paris", "b/second:free") as unknown as ChatModelRunResult;
+      }
+    };
+    render(<Chat apiKey="sk-or-v1-key" />);
+    const reports = () => document.querySelectorAll<HTMLButtonElement>(".message-report button");
+
+    fireEvent.click(screen.getByText("Next departures at Lyon Part-Dieu"));
+    await screen.findByText("Trains of Lyon");
+    await waitFor(() => expect(reports()).toHaveLength(1));
+    fireEvent.change(screen.getByPlaceholderText(/./), { target: { value: "And Paris?" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Send" }));
+    await screen.findByText("Wait");
+    // not under the answer still running
+    expect(reports()).toHaveLength(1);
+    end();
+    await waitFor(() => expect(reports()).toHaveLength(2));
+
+    fireEvent.click(reports()[0]);
+    const context = (screen.getByRole("textbox", { name: /Information sent/ }) as HTMLTextAreaElement).value;
+    expect(context).toContain("model: a/first:free");
+    expect(context).toContain('- trip_details {"stop":"Lyon"}');
+    expect(context).not.toContain("Paris");
+    expect(context).not.toContain("Trains of");
+  });
+
   it("exports the conversation in Markdown, to the clipboard or else as a file", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

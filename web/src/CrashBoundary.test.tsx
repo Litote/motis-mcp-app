@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CrashReport } from "./App";
 import { CrashBoundary } from "./CrashBoundary";
 import { t } from "./i18n";
 
@@ -30,6 +31,19 @@ describe("CrashBoundary", () => {
     expect(screen.getByRole("alert").textContent).toContain(t("crash.chat"));
     expect(screen.getByRole("heading").textContent).toBe(t("crash.title"));
     expect(screen.getByRole("button").textContent).toBe(t("crash.reload"));
+    log.mockRestore();
+  });
+
+  it("offers to report the problem, with the form over the page", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <CrashBoundary page="chat" report={<CrashReport />}>
+        <Broken />
+      </CrashBoundary>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("report.button") }));
+    const context = screen.getByRole("textbox", { name: t("report.context") }) as HTMLTextAreaElement;
+    expect(context.value).toMatch(/^page: .* \(crashed\)$/m);
     log.mockRestore();
   });
 

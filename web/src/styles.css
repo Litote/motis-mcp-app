@@ -94,6 +94,8 @@ a { color: var(--accent); }
 .markdown pre { background: var(--surface); padding: 8px; border-radius: 8px; overflow-x: auto; }
 .message-error { color: var(--error); margin-top: 8px; overflow-wrap: anywhere; }
 .message-models { color: var(--muted); font-size: 0.75rem; margin-top: 6px; overflow-wrap: anywhere; }
+.message-report { font-size: 0.75rem; margin-top: 6px; }
+.message-report .link-button { color: var(--muted); }
 
 .tool-call { margin: 8px 0; }
 .tool-call-header summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; display: flex; align-items: center; gap: 8px; list-style: none; }
@@ -118,6 +120,7 @@ a { color: var(--accent); }
 .crash { max-width: 32rem; margin: 15vh auto 0; padding: 0 16px; text-align: center; }
 .crash h1 { font-size: 1.3rem; }
 .crash button { cursor: pointer; }
+.crash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
 .view { margin-top: 8px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 /* the view loading in its frame: the loader over it until it has its result */
