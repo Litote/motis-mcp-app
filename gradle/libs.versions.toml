@@ -12,7 +12,7 @@ lambda-runtime = "0.9.7"
 graalvm-native = "1.1.21"
 sonarqube = "7.6.0.18749"
 jacoco = "0.8.15"
-aws-sdk-kotlin = "1.9.57"
+aws-sdk-kotlin = "1.9.62"
 mastodon-sdk = "0.4.0"
 
 [libraries]
