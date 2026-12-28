@@ -146,9 +146,6 @@ function QuestionInput() {
       className="composer-input"
       placeholder={t("composer.placeholder")}
       autoFocus={!touch}
-      unstable_focusOnRunStart={!touch}
-      unstable_focusOnScrollToBottom={!touch}
-      unstable_focusOnThreadSwitched={!touch}
     />
   );
 }
