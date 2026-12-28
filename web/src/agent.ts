@@ -156,14 +156,17 @@ export function toChatMessages(messages: readonly ThreadMessage[]): ChatMessage[
 
 /**
  * [chat] with the content of its tool results cut by [liteResult] to the [BROWSER_PROFILE], as the model in the browser
- * was trained on: the earlier exchanges kept, for the follow-up questions ("and the way back?").
+ * was trained on: the earlier exchanges kept, for the follow-up questions ("and the way back?"), without the questions
+ * left without an answer (stopped by the user), which this small model would mix with the next one.
  */
 export function liteHistory(chat: readonly ChatMessage[]): ChatMessage[] {
-  return chat.map((message) =>
-    message.role === "tool" && typeof message.content === "string"
-      ? { ...message, content: liteResult(message.content, BROWSER_PROFILE) }
-      : message,
-  );
+  return chat
+    .filter((message, i) => !(message.role === "user" && chat[i + 1]?.role === "user"))
+    .map((message) =>
+      message.role === "tool" && typeof message.content === "string"
+        ? { ...message, content: liteResult(message.content, BROWSER_PROFILE) }
+        : message,
+    );
 }
 
 /** An assistant turn: text and tool call parts, in order, become assistant(tool_calls) + tool messages. */

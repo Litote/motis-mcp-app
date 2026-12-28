@@ -170,6 +170,17 @@ describe("withContext", () => {
 });
 
 describe("liteHistory", () => {
+  it("leaves out the questions without an answer, stopped by the user", () => {
+    const question = (content: string) => ({ role: "user" as const, content });
+    const answer = { role: "assistant" as const, content: "At 12:04." };
+
+    expect(liteHistory([question("Next trains?"), answer, question("Where in 30 minutes?"), question("Departures?")])).toEqual([
+      question("Next trains?"),
+      answer,
+      question("Departures?"),
+    ]);
+  });
+
   it("keeps the earlier exchanges, their tool results cut to the browser profile", () => {
     const call = { id: "c1", type: "function" as const, function: { name: "departures", arguments: '{"stop":"Lyon"}' } };
     const long = ["Departures from Lyon:", ...Array.from({ length: 200 }, (_, i) => `- 12:${i % 60} T${i}`)].join("\n");

@@ -357,9 +357,10 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
   }, [apiKey]);
 
   useEffect(() => {
-    listModels().then(setModels, () => setModels([]));
+    // without an OpenRouter account, nothing is asked to OpenRouter: its models are not offered
+    if (apiKey) listModels().then(setModels, () => setModels([]));
     refreshQuota();
-  }, [refreshQuota]);
+  }, [apiKey, refreshQuota]);
 
   // The adapter reads the current model through refs to the state, so it is created once
   const settings = useMemo(() => ({ model, models }), [model, models]);

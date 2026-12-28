@@ -138,6 +138,9 @@ describe("Chat", () => {
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;
     expect([...picker.options].map((o) => o.textContent)).toEqual(["LFM2.5 350M MOTIS (in the browser, 260 MB)"]);
     expect(mocks.loadBrowserModel).toHaveBeenCalled();
+    // no request to OpenRouter without an account
+    expect(mocks.listModels).not.toHaveBeenCalled();
+    expect(mocks.getFreeQuota).not.toHaveBeenCalled();
     await waitFor(() => expect(mocks.prepareBrowserModel).toHaveBeenCalledWith(expect.stringContaining("MOTIS server."), []));
     expect(screen.getByRole("button", { name: "Log in with OpenRouter" })).toBeDefined();
     expect(screen.queryByText(/free requests left/)).toBeNull();
