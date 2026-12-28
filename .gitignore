@@ -61,6 +61,10 @@ web/node_modules/
 web/dist/
 web/eval/results/
 web/eval/finetune/out/
+
+### Fine-tuning ###
+finetune/webllm/node_modules/
+finetune/__pycache__/
 *.tsbuildinfo
 
 ### Test coverage ###

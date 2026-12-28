@@ -216,7 +216,7 @@ describe.skipIf(!key)(`agent evaluation (MCP server ${mcpUrl})`, () => {
           const start = Date.now();
           const record = await run(model, scenario);
           errorsInARow.set(model, record.error ? (errorsInARow.get(model) ?? 0) + 1 : 0);
-          const checks = evaluate(record, scenario.expect);
+          const checks = evaluate(record, scenario.expect, [...(scenario.history ?? []), scenario.prompt].join("\n"));
           runs.push({ model, scenario, record, checks, seconds: (Date.now() - start) / 1000 });
           for (const check of checks) expect.soft(check.ok, check.label).toBe(true);
         });

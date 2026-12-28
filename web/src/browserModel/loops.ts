@@ -1,3 +1,11 @@
+// also read by the evaluation of the fine-tuning (finetune/webllm), its types only erased: no import here
+
+/**
+ * The penalty of the tokens already in the prompt or the output, the one recommended by Liquid AI for LFM2: without it,
+ * the model looped on a time ("um 10:43 Uhr um 10:43 Uhr…") until the token limit.
+ */
+export const REPETITION_PENALTY = 1.05;
+
 /**
  * A text that loops: the same piece of 5 to 60 characters 7 times in a row or more (" um 10:43 Uhr", ", 19:38"). The
  * model in the browser looped so on a time until the token limit, even with a repetition penalty.

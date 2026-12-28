@@ -1,0 +1,15 @@
+{
+  "name": "webllm-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "bridge": "node bridge.mjs"
+  },
+  "dependencies": {
+    "@huggingface/jinja": "0.5.13",
+    "@huggingface/transformers": "4.3.2",
+    "@mlc-ai/web-llm": "0.2.89",
+    "playwright": "1.65.2"
+  }
+}

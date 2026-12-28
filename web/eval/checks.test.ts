@@ -10,6 +10,7 @@ import {
   retriesAmbiguity,
   tomorrow,
   toRecord,
+  wrongWeekdays,
   type RunRecord,
 } from "./checks";
 import { SCENARIOS } from "./scenarios";
@@ -49,6 +50,84 @@ describe("evaluation checks", () => {
       steps: 2,
       error: undefined,
     });
+  });
+
+  it("finds the days of the week that are not those of the dates of the calls", () => {
+    // 2026-12-29: a Tuesday
+    const journey = (answer: string, result = "1. Paris → Nantes: 08:00 → 10:05") =>
+      record({ calls: [{ tool: "plan_journey", args: { from: "Paris", to: "Nantes", time: "2026-12-29T08:00" }, isError: false, result }], answer });
+    const monday = new Date("2026-12-28T10:00:00Z");
+    expect(wrongWeekdays(journey("Demain mardi 29 décembre, départ à 08:00."), monday)).toEqual([]);
+    expect(wrongWeekdays(journey("Dimanche 29 décembre, départ à 08:00."), monday)).toEqual(["dimanche"]);
+    expect(wrongWeekdays(journey("Am Montag um 08:00."), monday)).toEqual(["montag"]);
+    expect(wrongWeekdays(journey("Na terça-feira, a segunda opção sai às 08:00."), monday)).toEqual([]);
+    // the days a line runs, in its result or the question
+    expect(wrongWeekdays(journey("From Monday to Friday at 08:00.", "1. 08:00 (Monday to Friday)"), monday)).toEqual([]);
+    expect(wrongWeekdays(journey("Lundi, 08:00."), monday, "Lundi ou mardi ?")).toEqual([]);
+    // no date in the calls: today (and the days around it)
+    expect(wrongWeekdays(record({ answer: "Ce lundi, prochain train à 12:04." }), monday)).toEqual([]);
+    expect(wrongWeekdays(record({ answer: "Ce jeudi, prochain train à 12:04." }), monday)).toEqual(["jeudi"]);
+  });
+
+  it("allows the day after for a trip past midnight, the day before for an arrival asked", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const call = (args: Record<string, unknown>, result: string, answer: string) =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args, isError: false, result }], answer }), now);
+    // 2026-12-29: a Tuesday
+    const evening = { time: "2026-12-29T18:00", until: "2026-12-29T23:59" };
+    expect(call(evening, "1. A → B: 22:40 → 00:35, 115 min", "Dernier départ mardi à 22:40, arrivée mercredi à 00:35.")).toEqual([]);
+    expect(call(evening, "1. A → B: 22:40 → 23:35, 55 min", "Dernier départ mercredi à 22:40.")).toEqual(["mercredi"]);
+    expect(call({ time: "2026-12-29T23:30" }, "00:10 TER → Lyon", "Mercredi à 00:10.")).toEqual([]);
+    // a late train, scheduled just before the time asked: the same day
+    expect(call({ time: "2026-12-29T08:00" }, "1. A → B: 07:55 → 09:00", "Mercredi à 07:55.")).toEqual(["mercredi"]);
+    const arrival = { time: "2026-12-29T07:00", arriveBy: true };
+    expect(call(arrival, "1. A → B: 21:30 → 06:40, 550 min", "Partez lundi à 21:30, arrivée mardi à 06:40.")).toEqual([]);
+    expect(call(arrival, "1. A → B: 05:30 → 06:40, 70 min", "Partez lundi à 05:30.")).toEqual(["lundi"]);
+  });
+
+  it("reads the day of a date in UTC in the time zone of the scenarios", () => {
+    const day = (time: string, answer: string) =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args: { time }, isError: false, result: "08:00 → 10:05" }], answer }), new Date("2026-12-28T10:00:00Z"));
+    expect(day("2026-12-28T23:00:00Z", "Mardi, départ à 08:00.")).toEqual([]);
+    expect(day("2026-12-28T23:00:00Z", "Lundi, départ à 08:00.")).toEqual(["lundi"]);
+    expect(day("2026-12-29T00:00:00+01:00", "Mardi, départ à 08:00.")).toEqual([]);
+  });
+
+  it("allows the days of the dates of the results, today and tomorrow when said so", () => {
+    // a Monday, the call for Tuesday
+    const day = (answer: string, result = "08:00 → 10:05") =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args: { time: "2026-12-29T08:00" }, isError: false, result }], answer }), new Date("2026-12-28T10:00:00Z"));
+    const alert = "Service alerts:\n- Works, until 2026-12-31T22:00:00Z";
+    expect(day("Travaux jusqu'au jeudi 31 décembre.", alert)).toEqual([]);
+    expect(day("Travaux jusqu'au vendredi 1er janvier.", alert)).toEqual(["vendredi"]);
+    expect(day("Nous sommes lundi ; demain mardi, départ à 08:00.")).toEqual([]);
+    expect(day("Aujourd'hui, lundi, plus de train.")).toEqual([]);
+    expect(day("Aujourd'hui, jeudi, plus de train.")).toEqual(["jeudi"]);
+    expect(day("Demain lundi, départ à 08:00.")).toEqual(["lundi"]);
+  });
+
+  it("reads the plural of the days of the week", () => {
+    const answer = (text: string, question: string) =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args: { time: "2026-12-29T08:00" }, isError: false, result: "ok" }], answer: text }), new Date("2026-12-28T10:00:00Z"), question);
+    expect(answer("No trains on Sunday.", "Do trains run on Sundays?")).toEqual([]);
+    expect(answer("Kein Zug am Sonntag.", "Fahren sonntags Züge?")).toEqual([]);
+    expect(answer("Não há comboios à segunda-feira.", "E às segundas-feiras?")).toEqual([]);
+    expect(answer("Pas de train les dimanches.", "")).toEqual(["dimanches"]);
+  });
+
+  it("allows the days of the week of the question", () => {
+    const sunday = record({ calls: [{ tool: "plan_journey", args: { time: "2026-12-29T08:00" }, isError: false, result: "ok" }], answer: "Pas de train le dimanche." });
+    const label = "days of the week of the dates";
+    expect(failed(sunday, { tools: [] })).toContain(label);
+    expect(evaluate(sunday, { tools: [] }, "Y a-t-il des trains le dimanche ?").find((c) => c.label === label)?.ok).toBe(true);
+  });
+
+  it("fails a run naming a day of the week that is not that of its date", () => {
+    const r = record({
+      calls: [{ tool: "plan_journey", args: { from: "Paris", to: "Nantes", time: "2026-12-29T08:00" }, isError: false, result: "08:00" }],
+      answer: "Sunday 29 December at 08:00.",
+    });
+    expect(failed(r, { tools: ["plan_journey"] })).toEqual(["days of the week of the dates"]);
   });
 
   it("expects the tools in order, other calls between them allowed", () => {
@@ -187,7 +266,7 @@ describe("report", () => {
 
     expect(text).toContain("# Agent evaluation — 2026-10-16T21:00");
     expect(text).toContain("| Scenario | a | b |");
-    expect(text).toContain("| departures | ✓ 7/7 · 2 steps · 4 s | ✗ 4/7 · 2 steps · 9 s |");
+    expect(text).toContain("| departures | ✓ 8/8 · 2 steps · 4 s | ✗ 5/8 · 2 steps · 9 s |");
     expect(text).toContain("| **Total** | **1/1 scenarios** | **0/1 scenarios** |");
     expect(text).toContain("## ✗ departures — b");
     expect(text).toContain('- ✗ `departures` `{"stop":"X"}` → No place found');

@@ -19,8 +19,12 @@ const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t" };
 /** A reader of the pythonic calls: a position in [s], a method per kind of value. */
 class PythonReader {
   private i = 0;
+  private readonly s: string;
 
-  constructor(private readonly s: string) {}
+  // not a parameter property: finetune/webllm reads this file with its types only erased
+  constructor(s: string) {
+    this.s = s;
+  }
 
   private skipSpaces(): void {
     while (/\s/.test(this.s[this.i] ?? "")) this.i++;
