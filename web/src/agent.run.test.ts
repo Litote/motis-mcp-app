@@ -7,7 +7,7 @@ const mcp = vi.hoisted(() => ({
   callTool: vi.fn(),
 }));
 const openrouter = vi.hoisted(() => ({ streamChat: vi.fn() }));
-const browserModel = vi.hoisted(() => ({ streamBrowserChat: vi.fn(), browserModelUsable: vi.fn() }));
+const browserModel = vi.hoisted(() => ({ streamBrowserChat: vi.fn(), browserModelUsable: vi.fn(), browserModelSupported: vi.fn(async () => true) }));
 
 vi.mock("./mcp", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./mcp")>()),
@@ -23,6 +23,7 @@ vi.mock("./browserModel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./browserModel")>()),
   streamBrowserChat: browserModel.streamBrowserChat,
   browserModelUsable: browserModel.browserModelUsable,
+  browserModelSupported: browserModel.browserModelSupported,
 }));
 
 const { createAgent } = await import("./agent");
@@ -306,6 +307,18 @@ describe("createAgent", () => {
       expect(request.messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "tool"]);
       expect(request.tools).toHaveLength(1);
       expect(answered(results)).toEqual({ models: [BROWSER_MODEL, "free/model"], fallbackFrom: BROWSER_MODEL });
+    });
+
+    it("tells a failure of the GPU in words for the user, and does not load the model where it cannot run", async () => {
+      mcp.connectMcp.mockResolvedValue(server);
+      const alone = { ...withFallback, browserFallback: () => null };
+      browserModel.streamBrowserChat.mockRejectedValueOnce(new Error("GPU device lost: VK_ERROR_DEVICE_LOST"));
+      await expect(run(alone)).rejects.toThrow("The graphics processor of your device could not run the local model.");
+
+      browserModel.streamBrowserChat.mockClear();
+      browserModel.browserModelSupported.mockResolvedValueOnce(false);
+      await expect(run(alone)).rejects.toThrow("The graphics processor of your device could not run the local model.");
+      expect(browserModel.streamBrowserChat).not.toHaveBeenCalled();
     });
 
     it("does not take over when the option is off, nor when the user stopped the answer", async () => {

@@ -108,18 +108,23 @@ describe("browserModel", () => {
     await expect(streamBrowserChat({ messages: [], tools: [] }, controller.signal, () => {})).rejects.toThrow();
   });
 
-  it("supported with WebGPU and 16-bit floats in the shaders only", async () => {
-    const gpu = (features: string[] | null) => ({ requestAdapter: async () => (features ? { features: new Set(features) } : null) });
+  it("supported with WebGPU, 16-bit floats in the shaders, and a GPU not known as wrong", async () => {
+    const gpu = (features: string[] | null, architecture = "rdna-3") => ({
+      requestAdapter: async () => (features ? { features: new Set(features), info: { architecture } } : null),
+    });
     for (const [value, expected] of [
-      [gpu(["shader-f16"]), true],
-      [gpu([]), false],
-      [gpu(null), false],
-      [{ requestAdapter: () => Promise.reject(new Error("blocked")) }, false],
-      [undefined, false],
+      [gpu(["shader-f16"]), "supported"],
+      [gpu(["shader-f16"], "adreno-7xx"), "supported"],
+      [gpu(["shader-f16"], "adreno-6xx"), "unsuitable-gpu"],
+      [gpu([]), "unsuitable-gpu"],
+      [gpu(null), "no-webgpu"],
+      [{ requestAdapter: () => Promise.reject(new Error("blocked")) }, "no-webgpu"],
+      [undefined, "no-webgpu"],
     ] as const) {
       vi.stubGlobal("navigator", { ...navigator, gpu: value });
-      const { browserModelSupported } = await browserModel();
-      expect(await browserModelSupported()).toBe(expected);
+      const { browserModelSupport, browserModelSupported } = await browserModel();
+      expect(await browserModelSupport()).toBe(expected);
+      expect(await browserModelSupported()).toBe(expected === "supported");
     }
     vi.unstubAllGlobals();
     vi.stubGlobal("Worker", FakeWorker);
@@ -171,5 +176,12 @@ describe("browserModel", () => {
     expect(isOpenRouterFallback()).toBe(true);
     setOpenRouterFallback(false);
     expect(isOpenRouterFallback()).toBe(false);
+  });
+
+  it("tells the errors of the GPU from the others", async () => {
+    const { isGpuError } = await browserModel();
+    expect(isGpuError("GPU device lost: vkQueueSubmit failed with VK_ERROR_DEVICE_LOST")).toBe(true);
+    expect(isGpuError("no available backend found. ERR: [webgpu] Error: Failed to get GPU adapter.")).toBe(true);
+    expect(isGpuError("tokenizer.json: HTTP 503")).toBe(false);
   });
 });

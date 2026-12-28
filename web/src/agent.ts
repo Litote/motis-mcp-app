@@ -15,7 +15,7 @@ import { language, t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
 import { streamChat, type ChatDelta, type ChatMessage, type ChatRequest, type ChatTool, type ChatToolCall } from "./openrouter";
-import { BROWSER_MODEL, browserModelUsable, isBrowserModel, streamBrowserChat } from "./browserModel";
+import { BROWSER_MODEL, browserModelSupported, browserModelUsable, isBrowserModel, isGpuError, streamBrowserChat } from "./browserModel";
 import { BROWSER_PROFILE, cutText, liteResult, liteTools } from "./lite";
 
 /**
@@ -261,7 +261,17 @@ const browserBackend: Backend = {
   tools: (mcp) => liteTools(modelTools(mcp), BROWSER_PROFILE),
   resultText: (result) => liteResult(resultText(result), BROWSER_PROFILE),
   history: liteHistory,
-  complete: streamBrowserChat,
+  complete: async (request, signal, onDelta) => {
+    try {
+      // chosen before on a device that cannot run it: not downloaded
+      if (!(await browserModelSupported())) throw new Error("GPU not suitable");
+      return await streamBrowserChat(request, signal, onDelta);
+    } catch (e) {
+      // in words for the user, not those of the driver (kept by the notice of the chat)
+      if (e instanceof Error && !signal.aborted && isGpuError(e.message)) throw new Error(t("browserModel.gpuError"), { cause: e });
+      throw e;
+    }
+  },
 };
 
 function openRouterBackend(key: string, model: string, fallbacks: string[]): Backend {

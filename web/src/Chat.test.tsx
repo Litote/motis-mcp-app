@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   loadBrowserModel: vi.fn(),
   prepareBrowserModel: vi.fn(),
   browserModelSupported: true,
+  browserModelState: { status: "ready" } as { status: string; message?: string },
   startLogin: vi.fn(),
 }));
 
@@ -35,7 +36,8 @@ vi.mock("./browserModel", async (importOriginal) => ({
   loadBrowserModel: mocks.loadBrowserModel,
   prepareBrowserModel: mocks.prepareBrowserModel,
   // WebGPU (shader-f16) or not, as the test says
-  useBrowserModelSupported: () => mocks.browserModelSupported,
+  useBrowserModelSupport: () => (mocks.browserModelSupported ? "supported" : "unsuitable-gpu"),
+  useBrowserModelState: () => mocks.browserModelState,
 }));
 // the evaluation ranks Nemotron first, then Nemotron Ultra
 vi.mock("./model-scores.json", () => ({
@@ -129,6 +131,7 @@ afterEach(async () => {
   mocks.agentSettings.length = 0;
   mocks.run = undefined;
   mocks.browserModelSupported = true;
+  mocks.browserModelState = { status: "ready" };
 });
 
 describe("Chat", () => {
@@ -201,6 +204,99 @@ describe("Chat", () => {
     expect(screen.getByRole("alert").textContent).toBe("Login expired: please try again.");
     fireEvent.click(screen.getByRole("button", { name: "Add OpenRouter as a backup" }));
     expect(await screen.findByText("no crypto")).toBeDefined();
+  });
+
+  describe("the GPU failing to run the model in the browser", () => {
+    const lost = { status: "error", message: "GPU device lost: VK_ERROR_DEVICE_LOST" };
+    const offer = { name: "Continue with OpenRouter" };
+    beforeEach(() => {
+      mocks.connectMcp.mockResolvedValue({ instructions: "MOTIS server.", tools: new Map(), resources: new Map() });
+      localStorage.setItem("openrouter-model", BROWSER_MODEL);
+      mocks.browserModelState = lost;
+    });
+
+    it("with an OpenRouter key: explained, then the question asked again to OpenRouter once the user agrees", async () => {
+      const askedTo: string[] = [];
+      mocks.run = async function* () {
+        const model = mocks.agentSettings[0].model();
+        askedTo.push(model);
+        if (model === BROWSER_MODEL) throw new Error(lost.message);
+        yield { content: [{ type: "text", text: "At 12:04." }], status: { type: "complete", reason: "stop" } } as ChatModelRunResult;
+      };
+      render(<Chat apiKey="sk-or-v1-key" />);
+      await waitFor(() => expect((screen.getByLabelText("Model") as HTMLSelectElement).options.length).toBe(6));
+      fireEvent.change(screen.getByPlaceholderText(/./), { target: { value: "Next trains at Lyon?" } });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(askedTo).toEqual([BROWSER_MODEL]));
+      expect(screen.getByText(/could not run the local model.*will be sent to it/)).toBeDefined();
+      await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeDefined());
+      fireEvent.click(screen.getByRole("button", offer));
+      expect(await screen.findByText("At 12:04.")).toBeDefined();
+      expect(askedTo).toEqual([BROWSER_MODEL, RECOMMENDED]);
+      expect(getSelectedModel()).toBeNull();
+      expect(screen.queryByRole("button", offer)).toBeNull();
+    });
+
+    it("without an account: the login, then a model of OpenRouter", () => {
+      mocks.startLogin.mockResolvedValue(undefined);
+      render(<Chat apiKey={null} />);
+      expect(screen.getByText(/ask your question again/)).toBeDefined();
+      fireEvent.click(screen.getByRole("button", offer));
+      expect(mocks.startLogin).toHaveBeenCalled();
+      expect(getSelectedModel()).toBeNull();
+    });
+
+    it("with OpenRouter as the backup already chosen: explained only", () => {
+      localStorage.setItem("motis.browserFallback", "1");
+      render(<Chat apiKey="sk-or-v1-key" />);
+      expect(screen.getByText(/As you chose, OpenRouter answers instead/)).toBeDefined();
+      expect(screen.queryByRole("button", offer)).toBeNull();
+    });
+
+    it("on a device that cannot run it, chosen before: nothing downloaded, nothing to retry", () => {
+      mocks.browserModelSupported = false;
+      mocks.browserModelState = { status: "idle" };
+      render(<Chat apiKey={null} />);
+      expect(screen.getByRole("button", offer)).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+      expect(mocks.loadBrowserModel).not.toHaveBeenCalled();
+    });
+
+    it("not for another failure of the model", () => {
+      mocks.browserModelState = { status: "error", message: "tokenizer.json: HTTP 503" };
+      render(<Chat apiKey={null} />);
+      expect(screen.queryByRole("button", offer)).toBeNull();
+      expect(screen.getByRole("alert").textContent).toContain("HTTP 503");
+    });
+  });
+
+  it("folds the settings of the header under a button, again once a question is sent", async () => {
+    render(<Chat apiKey="sk-or-v1-key" />);
+    const menu = screen.getByRole("button", { name: "Options" });
+    expect(menu.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(menu);
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.change(screen.getByPlaceholderText(/./), { target: { value: "Next trains at Lyon?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(menu.getAttribute("aria-expanded")).toBe("false"));
+  });
+
+  it("closes the keyboard of a touch screen when a question is sent, and does not open it by itself", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)", addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    let finish = () => {};
+    mocks.run = async function* () {
+      await new Promise<void>((resolve) => (finish = resolve));
+      yield { content: [{ type: "text", text: "At 12:04." }], status: { type: "complete", reason: "stop" } } as ChatModelRunResult;
+    };
+    render(<Chat apiKey="sk-or-v1-key" />);
+    const input = screen.getByPlaceholderText(/./);
+    expect(document.activeElement).not.toBe(input);
+    input.focus();
+    fireEvent.click(document.querySelector(".suggestion")!);
+    await waitFor(() => expect(document.activeElement).not.toBe(input));
+    finish();
+    expect(await screen.findByText("At 12:04.")).toBeDefined();
+    expect(document.activeElement).not.toBe(input);
   });
 
   it("shows the models, the free quota and the suggestions", async () => {
