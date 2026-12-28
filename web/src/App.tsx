@@ -55,9 +55,15 @@ const HOME_VIEWS: { view: HomeView; title: MessageKey; description: MessageKey }
 const viewLink = (view: string, args: Record<string, unknown> = {}) =>
   (import.meta.env.DEV ? devLink : permalink)(window.location.origin, view, args, language());
 
-/** Context of a problem report from the home page: the page, the language and the browser. */
-const homeReportContext = (): string =>
-  [`page: ${window.location.origin}${window.location.pathname} (home)`, `language: ${locale()}`, `browser: ${navigator.userAgent}`].join("\n");
+/** Context of a problem report outside of the conversation: the page ([where] in it), the language and the browser. */
+const pageReportContext = (where: string): string =>
+  [`page: ${window.location.origin}${window.location.pathname} (${where})`, `language: ${locale()}`, `browser: ${navigator.userAgent}`].join("\n");
+
+const homeReportContext = (): string => pageReportContext("home");
+const crashReportContext = (): string => pageReportContext("crashed");
+
+/** Report offered when the rendering of the page failed: what the user was doing, the error being sent by itself. */
+export const CrashReport = () => <ReportButton context={crashReportContext} />;
 
 /**
  * The sentence telling to mention the bot, its address linking its profile. Isolated by <bdi> rather than by the

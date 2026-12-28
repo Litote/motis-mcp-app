@@ -1,6 +1,6 @@
 import "./zod-config";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { App, CrashReport } from "./App";
 import { CrashBoundary } from "./CrashBoundary";
 import { reportRenderError, trackErrors } from "./errorReport";
 import { applyLanguage, loadLanguage } from "./i18n";
@@ -19,7 +19,7 @@ await loadLanguage();
 // No StrictMode: its double effects would set up each view twice (one AppBridge per tool call)
 // an error of the rendering: reported, and a message rather than a blank page
 createRoot(document.getElementById("root")!, { onCaughtError: reportRenderError, onUncaughtError: reportRenderError }).render(
-  <CrashBoundary page="chat">
+  <CrashBoundary page="chat" report={<CrashReport />}>
     <App />
   </CrashBoundary>,
 );
