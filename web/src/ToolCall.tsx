@@ -1,12 +1,13 @@
-import { Suspense, createContext, lazy, useContext, useEffect, useState } from "react";
+import { Suspense, createContext, useContext, useEffect, useState } from "react";
 import type { ToolCallMessagePartProps } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { connectMcp } from "./mcp";
 import { t, useLanguage } from "./i18n";
+import { lazyRetry } from "./lazyRetry";
 import { toolUiResourceUri } from "./mcp-apps";
 
-// AppBridge loaded with the first view
-const McpAppView = lazy(() => import("./McpAppView").then((module) => ({ default: module.McpAppView })));
+// AppBridge loaded with the first view; the page is not reloaded if it fails, the conversation would be lost
+const McpAppView = lazyRetry(() => import("./McpAppView").then((module) => module.McpAppView));
 
 /** Sends a user message to the thread: used by the views (ui/message). */
 export const AppendMessageContext = createContext<(text: string) => void>(() => undefined);

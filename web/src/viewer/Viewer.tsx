@@ -4,11 +4,12 @@
  * iframe of another site: its height is sent to the parent page (`errance:resize`). Opened by a URL with a search, the page
  * shows the view only too, its result at once: a button of the view shows the form (see [opensWithForm]).
  */
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { DEFAULT_TITLE, loadConfig } from "../config";
 import { language, resolveLanguage, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
+import { lazyRetry } from "../lazyRetry";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
 import { useTheme } from "../theme";
@@ -16,7 +17,9 @@ import { PlaceInput } from "./PlaceInput";
 import { toolErrorMessage } from "./toolErrors";
 import { VIEWS, carriedArguments, complete, expectsCall, imageUrl, localDateTime, opensWithForm, pageTitle, permalink, placeName, query, replacedField, resultTimeZone, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
 
-const McpAppView = lazy(() => import("../McpAppView").then((module) => ({ default: module.McpAppView })));
+const loadView = () => import("../McpAppView").then((module) => module.McpAppView);
+// the page may be reloaded: the search of the view shown is in its URL
+const McpAppView = lazyRetry(loadView, { reload: true });
 
 /** Parameter of the URL of a page opened without its form nor its options (`form=0`), or with them (`form=1`): see [opensWithForm]. */
 export const FORM_PARAMETER = "form";
@@ -520,6 +523,10 @@ export function Viewer() {
   const state = useRef({ call, name, params, mcp });
   state.current = { call, name, params, mcp };
   useParentResize(embedded);
+  // downloaded without waiting for the first result; a failure is left to the new attempts of McpAppView
+  useEffect(() => {
+    loadView().catch(() => undefined);
+  }, []);
   const source = useDataSource(mcp, embedded);
 
   const runRef = useRef<((server: McpServer, callView: string, definition: ViewDefinition, urlParams: URLSearchParams) => Promise<void>) | null>(null);

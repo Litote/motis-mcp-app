@@ -1,16 +1,17 @@
-import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
+import { Suspense, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, setSelectedModel, startLogin } from "./openrouter";
 import { BROWSER_MODEL, BROWSER_MODEL_MB, chooseBrowserOnly, isBrowserOnly, useBrowserModelSupport } from "./browserModel";
 import { DEFAULT_TITLE, botHandle, loadConfig, privacyPolicy } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
+import { lazyRetry } from "./lazyRetry";
 import { ReportButton } from "./ReportDialog";
 import { homeExamples, type HomeView } from "./homeExamples";
 import { ThemeButton } from "./ThemeButton";
 import { devLink, permalink } from "./viewer/views";
 
 // The chat (assistant-ui, MCP client, markdown) is loaded after the login only
-const Chat = lazy(() => import("./Chat"));
+const Chat = lazyRetry(() => import("./Chat").then((module) => module.default));
 
 interface Instance {
   title: string;
