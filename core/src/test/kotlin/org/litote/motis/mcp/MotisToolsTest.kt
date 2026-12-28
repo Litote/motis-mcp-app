@@ -1016,7 +1016,7 @@ class MotisToolsTest {
     fun `trip_details gives the run of a train closest to the time asked, and the other trains of its number`() {
         val stopTimes = json.parseToJsonElement(fixture("stoptimes")).jsonObject
         val train = stopTimes.getValue("stopTimes").jsonArray.first().jsonObject
-        fun JsonObject.with(vararg fields: Pair<String, String>) = JsonObject(this + fields.map { (k, v) -> k to JsonPrimitive(v) })
+        fun JsonObject.with(vararg fields: Pair<String, String>) = JsonObject(this + fields.map { [k, v] -> k to JsonPrimitive(v) })
         val place = train.getValue("place").jsonObject
         // the same train the next day, and another train of this number (another operator and destination)
         val tomorrow = JsonObject(train.with("tripId" to "tomorrow") + ("place" to place.with("departure" to "2026-10-13T21:16:00Z", "scheduledDeparture" to "2026-10-13T21:16:00Z")))
@@ -1453,7 +1453,7 @@ class MotisToolsTest {
 
     @Test
     fun `plan_journey between addresses or points of interest goes door to door`() {
-        listOf("ADDRESS" to null, "PLACE" to "museum_16", "PLACE" to "place_of_worship_16").forEach { (type, category) ->
+        listOf("ADDRESS" to null, "PLACE" to "museum_16", "PLACE" to "place_of_worship_16").forEach { [type, category] ->
             withMcpClient(citiesMotis(type, category)) { client ->
                 val result = client.callTool("plan_journey", mapOf("from" to "Paris", "to" to "Nantes"))
 
@@ -2371,7 +2371,7 @@ class MotisToolsTest {
             when (request.url.encodedPath) {
                 "/api/v1/geocode" ->
                     respondJson(
-                        matches.joinToString(",", "[", "]") { (area, coordinates) ->
+                        matches.joinToString(",", "[", "]") { [area, coordinates] ->
                             val (lat, lon) = coordinates.split(",")
                             """{"type":"PLACE","name":"Versailles","id":"$area","lat":$lat,"lon":$lon,"score":-10.0,""" +
                                 """"tokens":[],"areas":[{"name":"$area","adminLevel":8,"matched":false,"default":true}]}"""

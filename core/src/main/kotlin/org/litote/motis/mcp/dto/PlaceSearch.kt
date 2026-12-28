@@ -52,7 +52,7 @@ data class CityAddress(val street: String, val city: String, val postcode: Strin
 /** The address of a [text] with a number and a city after a comma or a postcode, its street without abbreviation; null for another text. */
 fun cityAddress(text: String): CityAddress? {
     val parts = text.split(',').map(String::trim).filter { it.isNotEmpty() }
-    val (typed, end) =
+    val [typed, end] =
         if (parts.size > 1) {
             parts[0] to parts.drop(1).firstOrNull { part -> part.any(Char::isLetter) }
         } else {

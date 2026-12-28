@@ -20,7 +20,7 @@ class GenerateStationNamesTest {
 
     @Test
     fun `the city part is translated, the rest keeps its punctuation`() {
-        val (city, names) = localize(
+        val [city, names] = localize(
             "Figueres – Vilafant",
             listOf(mapOf("ca" to "Figueres", "es" to "Figueras", "fr" to "Figueres")),
         )
@@ -32,7 +32,7 @@ class GenerateStationNamesTest {
 
     @Test
     fun `the longest label wins and an area is never the city`() {
-        val (city, names) = localize(
+        val [city, names] = localize(
             "Barcelona Sants",
             listOf(
                 mapOf("en" to "Barcelona metropolitan area", "fr" to "Barcelone"),
@@ -47,7 +47,7 @@ class GenerateStationNamesTest {
 
     @Test
     fun `the qualifier of the city is replaced by its translation`() {
-        val (city, names) = localize(
+        val [city, names] = localize(
             "Frankfurt (Main) Hbf",
             listOf(mapOf("en" to "Frankfurt", "de" to "Frankfurt am Main", "fr" to "Francfort-sur-le-Main")),
         )
@@ -60,7 +60,7 @@ class GenerateStationNamesTest {
 
     @Test
     fun `the label of a district named after the city is not a translation`() {
-        val (_, names) = localize("Neustadt Bahnhof", listOf(mapOf("de" to "Neustadt", "fr" to "Hambourg-Neustadt")))
+        val [_, names] = localize("Neustadt Bahnhof", listOf(mapOf("de" to "Neustadt", "fr" to "Hambourg-Neustadt")))
         assertEquals("Neustadt Bahnhof", names["fr"])
     }
 

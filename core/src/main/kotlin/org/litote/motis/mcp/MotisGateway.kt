@@ -357,7 +357,7 @@ class MotisGateway(
             name = "country",
             keep = { it.isNotEmpty() },
             // shared 30 days: the coordinates of stations
-            shared = SharedTier(sharedCache, ttl = { 30.days }, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }),
+            shared = SharedTier(sharedCache, ttl = { 30.days }, String.serializer(), key = { [lat, lon] -> "country:v1:$lat,$lon" }),
         )
 
     /**
@@ -675,8 +675,8 @@ class MotisGateway(
         near: String? = null,
         language: List<String>? = null,
     ): ResolvedPlace {
-        parseCoordinates(input)?.let { (lat, lon) -> return ResolvedPlace(latLon(lat, lon), input, lat, lon, isStop = false) }
-        parseNamedCoordinates(input)?.let { (name, coordinates) -> return resolvePlaceAt(name, coordinates, stopsOnly, language) }
+        parseCoordinates(input)?.let { [lat, lon] -> return ResolvedPlace(latLon(lat, lon), input, lat, lon, isStop = false) }
+        parseNamedCoordinates(input)?.let { [name, coordinates] -> return resolvePlaceAt(name, coordinates, stopsOnly, language) }
         if (GEOCODER_ID.matches(input)) {
             throw MotisToolException(
                 "\"$input\" ('$argument') is the id of an address or point of interest, unknown to this tool: " +
@@ -793,14 +793,14 @@ class MotisGateway(
                 "\"$input\" ('$argument') is ambiguous, candidates:\n",
                 "\nCall this tool again with the argument of the intended candidate (no other tool is needed), or " +
                     "ask the user which one they mean when the conversation does not tell.",
-            ) { (m, dto) ->
+            ) { [m, dto] ->
                 // a place other than a stop keeps its name: a city is still a city (journeys from/to its stations)
                 val retry = if (m.type == LocationType.STOP) "$stopArgument=\"${m.id}\"" else "$argument=\"${m.name}@${latLon(m.lat, m.lon)}\""
                 "- ${dto.name}${dto.area?.let { " — $it" } ?: ""} (${latLon(m.lat, m.lon)}): $retry"
             },
             input,
             argument,
-            candidates.zip(dtos).map { (m, dto) ->
+            candidates.zip(dtos).map { [m, dto] ->
                 PlaceCandidate(
                     dto.name,
                     dto.area,
@@ -821,7 +821,7 @@ class MotisGateway(
         stopsOnly: Boolean,
         language: List<String>?,
     ): ResolvedPlace {
-        val (lat, lon) = coordinates
+        val [lat, lon] = coordinates
         val matches =
             geocode(
                 name,
@@ -849,7 +849,7 @@ class MotisGateway(
      */
     private fun List<Match>.toDistinctDtos(): List<PlaceMatchDto> {
         val dtos = map { it.toDto() }
-        return zip(dtos).map { (m, dto) ->
+        return zip(dtos).map { [m, dto] ->
             val homonym = dtos.count { it.name == dto.name && it.area == dto.area } > 1
             if (homonym) dto.copy(area = m.regionalAreaName()) else dto
         }
@@ -1518,7 +1518,7 @@ class MotisGateway(
 
         /** The candidates not much farther from [near] than the closest one, all of them without [near]. */
         private fun List<Match>.closeTo(near: String?): List<Match> {
-            val (lat, lon) = near?.let { parseCoordinates(it) } ?: return this
+            val [lat, lon] = near?.let { parseCoordinates(it) } ?: return this
             val distances = associateWith { distanceKm(it.lat, it.lon, lat, lon) }
             val limit = NEAR_FACTOR * maxOf(distances.values.min(), NEAR_MIN_KM)
             return filter { distances.getValue(it) <= limit }

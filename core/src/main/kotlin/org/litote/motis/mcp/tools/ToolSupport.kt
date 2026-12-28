@@ -122,7 +122,7 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
             val full = localTimes(dtoJson.encodeToJsonElement(serializer, value), null).jsonObject
             val view = JsonObject(full.filterKeys { it in viewFields })
             val modelPart = JsonObject(full.mapNotNull { (key, v) -> (if (key in viewFields) modelFields[key] else v)?.let { key to it } }.toMap())
-            val (structured, patch) = split(modelPart, VIEW_KEYS)
+            val [structured, patch] = split(modelPart, VIEW_KEYS)
             val viewMeta =
                 listOfNotNull(
                     (VIEW_META to view).takeIf { viewFields.isNotEmpty() },
@@ -145,7 +145,7 @@ class ToolOutput(val text: String, val structured: JsonObject? = null, val meta:
                             patch[key] = value
                             continue
                         }
-                        val (rest, sub) = split(value, keys)
+                        val [rest, sub] = split(value, keys)
                         kept[key] = rest
                         sub?.let { patch[key] = it }
                     }

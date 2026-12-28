@@ -40,7 +40,7 @@ internal suspend fun findTrain(
 ): FoundTrain {
     val wanted = trainKey(number) ?: throw MotisToolException("Invalid argument: 'train' must be a train number (e.g. 8414) or the mission code of a RER or Transilien train (e.g. JUJU)")
     val asked = time ?: now()
-    for ((from, length) in TRAIN_WINDOWS) {
+    for ([from, length] in TRAIN_WINDOWS) {
         for (arriveBy in listOf(false, true)) {
             val stopTimes =
                 gateway

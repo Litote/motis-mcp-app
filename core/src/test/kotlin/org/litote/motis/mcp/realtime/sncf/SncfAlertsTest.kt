@@ -47,7 +47,7 @@ class SncfAlertsTest {
 
     private var requests: Int = 0
 
-    private fun translated(vararg texts: Pair<String, String>) = TranslatedString(texts.map { (lang, text) -> Translation(text, lang) })
+    private fun translated(vararg texts: Pair<String, String>) = TranslatedString(texts.map { [lang, text] -> Translation(text, lang) })
 
     /** Alert of the feed of the SNCF for the trains [numbers], as it names them (e.g. `OCESN886865F`), with 2 stops. */
     private fun alert(vararg numbers: String, header: TranslatedString = translated("fr" to "Voitures hors quai", "en" to "Coaches off platform")) =

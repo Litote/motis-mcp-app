@@ -273,7 +273,7 @@ class SncfFeedsTest {
                     },
                 )
 
-            val (error, duration) =
+            val [error, duration] =
                 measureTimedValue {
                     assertFailsWith<SncfFeedTimeoutException> {
                         refresher(slow, downloadBudget = 500.milliseconds, retryMinimum = 100.milliseconds).refresh(SncfFeed.TRIP_UPDATES)
@@ -385,7 +385,7 @@ class SncfFeedsTest {
                 }
                 val client = HttpClient(FEED_ENGINE)
 
-                val (result, duration) =
+                val [result, duration] =
                     measureTimedValue {
                         withTimeoutOrNull(500.milliseconds) { readSncfTracks(client, "http://localhost:${server.localPort}/siri", null) }
                     }
@@ -401,7 +401,7 @@ class SncfFeedsTest {
         assertFailsWith<IllegalArgumentException> { SncfFeed.byId("siri") }
     }
 
-    private val sncfStopTimes: Set<Int> get() = stopTimes.withIndex().filter { (_, st) -> st.tripId.contains("_fr-horaires-sncf_") }.map { it.index }.toSet()
+    private val sncfStopTimes: Set<Int> get() = stopTimes.withIndex().filter { [_, st] -> st.tripId.contains("_fr-horaires-sncf_") }.map { it.index }.toSet()
 
     @Test
     fun `the overlay downloads the feeds, kept 1 and 3 minutes, then downloaded again in the background while served stale`() =

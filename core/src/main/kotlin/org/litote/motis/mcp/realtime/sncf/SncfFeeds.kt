@@ -151,7 +151,7 @@ internal suspend fun readSncfTracks(
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ): TrackIndex =
     requestSncfFeed(httpClient, url, userAgent, progress) { body ->
-        val (index, duration) = withContext(ioDispatcher) { measureTimedValue { body.use(TrackIndex::parse) } }
+        val [index, duration] = withContext(ioDispatcher) { measureTimedValue { body.use(TrackIndex::parse) } }
         logger.info { "SNCF tracks: ${index.size} journeys, read in $duration" }
         index
     }

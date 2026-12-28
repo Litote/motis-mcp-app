@@ -161,7 +161,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                 .withoutWalksInStations(fromStop = from.isStop && bike == BikeOption.NONE, toStop = to.isStop && bike != BikeOption.ON_BOARD)
                 .leavingBy(window?.endInclusive)
         // the country of the two ends, the same one, tells nothing: Lyon from Paris, Amsterdam (Pays-Bas) from Paris
-        val (shownFrom, shownTo) = from.withoutCountryOf(to) to to.withoutCountryOf(from)
+        val [shownFrom, shownTo] = from.withoutCountryOf(to) to to.withoutCountryOf(from)
         val named = journeys.withEndNames(from.askedName(), to.askedName(), shownFrom.area, shownTo.area).withStops()
         val result = (LocalizedNames.of(language)?.journey(named) ?: named).withAlerts().withTrains().copy(maxWalkMinutes = query.maxWalkMinutes)
         val options =
@@ -257,8 +257,8 @@ internal fun List<ItineraryDto>.best(): String? {
         val min = minOf(selector)
         return withIndex().filter { selector(it.value) == min }.map { it.index + 1 } to min
     }
-    val (fastest, duration) = numbers { it.durationSeconds }
-    val (fewest, transfers) = numbers { it.transfers }
+    val [fastest, duration] = numbers { it.durationSeconds }
+    val [fewest, transfers] = numbers { it.transfers }
     val fastestTransfers = fastest.minOf { this[it - 1].transfers }
     val fewestTransfers = if (fastestTransfers == transfers) "" else " Fewest transfers: ${fewest.joinToString()} ($transfers)."
     return "Fastest: ${fastest.joinToString()} (${duration / 60} min).$fewestTransfers"
@@ -269,7 +269,7 @@ internal fun List<ItineraryDto>.best(): String? {
  * Paris Montparnasse (1, 2), Massy TGV (3)": else the model takes the station of the first one for all of them.
  */
 private fun List<ItineraryDto>.differingStops(label: String, stop: (ItineraryDto) -> String?): String? {
-    val numbers = withIndex().mapNotNull { (i, it) -> stop(it)?.let { name -> name to i + 1 } }.groupBy({ it.first }, { it.second })
+    val numbers = withIndex().mapNotNull { [i, it] -> stop(it)?.let { name -> name to i + 1 } }.groupBy({ it.first }, { it.second })
     if (numbers.size < 2) return null
     return "$label differ: ${numbers.entries.joinToString { (name, n) -> "$name (${n.joinToString()})" }}: give the station of each itinerary."
 }

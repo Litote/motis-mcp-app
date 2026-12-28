@@ -19,7 +19,7 @@ class QueryParserTest {
     private fun cuts(text: String, language: String? = "fr") = (parser.parse(text, language) as BotQuery.Departures).journeys
 
     private fun journey(vararg routes: Pair<String, String>, time: QueryTime? = null, arriveBy: Boolean = false) =
-        BotQuery.Journey(routes.map { (from, to) -> Route(from, to) }, time, arriveBy)
+        BotQuery.Journey(routes.map { [from, to] -> Route(from, to) }, time, arriveBy)
 
     @Test
     fun `a place alone asks its departures, in any language`() {
@@ -356,7 +356,7 @@ class QueryParserTest {
                 Triple("zh", "北京南 线路 1 开往 上海", BotQuery.Departures("北京南", line = "1", via = "上海")),
                 Triple("zh-TW", "台北 線路 1 開往 高雄", BotQuery.Departures("台北", line = "1", via = "高雄")),
             )
-        examples.forEach { (language, text, query) ->
+        examples.forEach { [language, text, query] ->
             assertEquals(query, parse(text, language), language)
             val help = Lexicon.of(language)!!.messages.help
             assertTrue(text in help, "$language: $help")

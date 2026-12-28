@@ -61,7 +61,7 @@ class SsmBotConfigsTest {
                 put("Name", name)
                 stored[name]?.let { put("Value", it) }
             }
-            val (status, body) =
+            val [status, body] =
                 when (exchange.requestHeaders.getFirst("X-Amz-Target")) {
                     "AmazonSSM.GetParametersByPath" -> {
                         val start = (request["NextToken"] as? JsonPrimitive)?.content?.toInt() ?: 0

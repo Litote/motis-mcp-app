@@ -159,7 +159,7 @@ class SncfRealtimeOverlayTest {
         runBlocking {
             val patched = overlay { recordedFeed }.patch(stopTimes)
 
-            val sncf = stopTimes.withIndex().filter { (_, st) -> st.tripId.contains("_fr-horaires-sncf_") }
+            val sncf = stopTimes.withIndex().filter { [_, st] -> st.tripId.contains("_fr-horaires-sncf_") }
             assertEquals(11, sncf.size)
             assertEquals(sncf.map { it.index }.toSet(), patched.keys)
             patched.values.forEach { st ->
@@ -504,7 +504,7 @@ class SncfRealtimeOverlayTest {
 
             val departures = gateway.stopTimes(StopTimesQuery(stopId = stopTimes.first().place.stopId!!)).toDto(arriveBy = false)
 
-            val (overlaid, motisOnly) = departures.stopTimes.partition { it.realTimeSource != null }
+            val [overlaid, motisOnly] = departures.stopTimes.partition { it.realTimeSource != null }
             assertEquals(11, overlaid.size)
             assertTrue(overlaid.all { it.realTime && it.realTimeSource == "SNCF GTFS-RT" })
             assertNull(motisOnly.single().realTimeSource)

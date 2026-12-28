@@ -102,7 +102,7 @@ private val PATHS: LegPolylines =
             ),
     )
 
-private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { (name, value) -> name to listOf(value) })
+private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { [name, value] -> name to listOf(value) })
 
 class JourneyImageTest {
     private val resvg: Resvg? by lazy { Resvg.load() }

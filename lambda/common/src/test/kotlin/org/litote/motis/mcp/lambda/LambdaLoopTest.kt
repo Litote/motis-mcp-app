@@ -30,7 +30,7 @@ class LambdaLoopTest {
                         while (true) {
                             val request = read(input) ?: break
                             requests += request
-                            val (status, headers, body) =
+                            val [status, headers, body] =
                                 when {
                                     request.line.startsWith("GET") && pending.isEmpty() -> Triple(500, "", "{}")
                                     request.line.startsWith("GET") ->
@@ -78,7 +78,7 @@ class LambdaLoopTest {
 
     @Test
     fun `an invocation failed, the next ones are served`() {
-        val (port, requests) = runtimeApi("fail", "ok")
+        val [port, requests] = runtimeApi("fail", "ok")
 
         assertFailsWith<IllegalArgumentException> {
             serveLambda({ event -> if (event == "fail") error("SNCF tracks not refreshed") else "done $event" }, "127.0.0.1:$port")
@@ -98,7 +98,7 @@ class LambdaLoopTest {
 
     @Test
     fun `an invocation failed by an exception without name nor message, its error told by default`() {
-        val (port, requests) = runtimeApi("fail")
+        val [port, requests] = runtimeApi("fail")
         val anonymous = object : RuntimeException() {}
 
         assertFailsWith<IllegalArgumentException> { serveLambda({ throw anonymous }, "127.0.0.1:$port") }

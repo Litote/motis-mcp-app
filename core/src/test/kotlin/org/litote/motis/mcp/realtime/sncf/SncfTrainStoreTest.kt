@@ -127,7 +127,7 @@ class SncfTrainStoreTest {
         assertEquals(items.keys, SncfTrainItems.alerts(feed).keys)
     }
 
-    private fun items(vararg values: Pair<String, String>) = values.associate { (number, value) -> attribute(number, SncfTrainItems.TRIP_UPDATES) to value.encodeToByteArray() }
+    private fun items(vararg values: Pair<String, String>) = values.associate { [number, value] -> attribute(number, SncfTrainItems.TRIP_UPDATES) to value.encodeToByteArray() }
 
     private fun stored() = trains.attributes.mapValues { it.value.decodeToString() }
 

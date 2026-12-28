@@ -146,8 +146,8 @@ class JourneyImage(
         when (selected) {
             null -> null
             is ChosenItinerary.Ranked -> transit.getOrNull(selected.rank - 1)
-            is ChosenItinerary.Transit -> transit.firstOrNull { (itinerary, _) -> ChosenItinerary.Transit.of(itinerary) == selected }
-            is ChosenItinerary.Direct -> direct.firstOrNull { (itinerary, _) -> ChosenItinerary.Direct.of(itinerary) == selected }
+            is ChosenItinerary.Transit -> transit.firstOrNull { [itinerary, _] -> ChosenItinerary.Transit.of(itinerary) == selected }
+            is ChosenItinerary.Direct -> direct.firstOrNull { [itinerary, _] -> ChosenItinerary.Direct.of(itinerary) == selected }
         }
 
     /**
@@ -265,8 +265,8 @@ class JourneyImage(
             text(m.padding, m.padding + m.title * 0.9 + m.subtitle * 1.6, heading, TextStyle(m.subtitle, colors.secondary))
             rect(m.padding, m.headerHeight - 2, right - m.padding, 2.0, colors.border)
             if (itineraries.isEmpty()) text(m.padding, m.headerHeight + m.rowHeight * 0.6, none, TextStyle(m.time * 0.8, colors.secondary))
-            itineraries.forEachIndexed { index, (itinerary, _) -> row(m.headerHeight + index * m.rowHeight, index, itinerary) }
-            detail?.let { (itinerary, paths) ->
+            itineraries.forEachIndexed { index, [itinerary, _] -> row(m.headerHeight + index * m.rowHeight, index, itinerary) }
+            detail?.let { [itinerary, paths] ->
                 val top = m.headerHeight + listHeight + Detail.GAP
                 val sectionHeight = maxOf(Detail.MIN_HEIGHT, timelineHeight(itinerary))
                 map(m.padding, top, Detail.MAP_WIDTH, sectionHeight, itinerary, paths)
@@ -291,7 +291,7 @@ class JourneyImage(
         val center = top + m.rowHeight * 0.74
         var badgeX = m.padding
         val badges = badges(itinerary, m.badge * 0.85)
-        for ((i, badge) in badges.withIndex()) {
+        for ([i, badge] in badges.withIndex()) {
             val rest = badges.size - i - 1
             val more = if (rest > 0) Fonts.bold.width("+$rest", m.info) + m.info else 0.0
             if (badgeX + badge.width + more > right) {
@@ -439,7 +439,7 @@ class JourneyImage(
         // the ends of the legs: the start and the destination bigger
         val ends = legs.flatMap { listOf(it.first(), it.last()) }
         ends.forEachIndexed { i, p ->
-            val (x, y) = project(p)
+            val [x, y] = project(p)
             val end = i == 0 || i == ends.size - 1
             circle(x, y, if (end) 8.0 else 5.0, if (end) colors.text else colors.background, Stroke(colors.text, 2.5))
         }
@@ -447,9 +447,9 @@ class JourneyImage(
         val named = mutableListOf<Pair<Double, Double>>()
         itinerary.legs.forEachIndexed { i, leg ->
             if (!transit(leg)) return@forEachIndexed
-            listOf(legs[i].first() to name(leg.from), legs[i].last() to name(leg.to)).forEach { (point, name) ->
-                val (x, y) = project(point)
-                if (named.any { (nx, ny) -> Math.abs(nx - x) < MAP_LABEL_SPACING && Math.abs(ny - y) < MAP_LABEL * 1.6 }) return@forEach
+            listOf(legs[i].first() to name(leg.from), legs[i].last() to name(leg.to)).forEach { [point, name] ->
+                val [x, y] = project(point)
+                if (named.any { [nx, ny] -> Math.abs(nx - x) < MAP_LABEL_SPACING && Math.abs(ny - y) < MAP_LABEL * 1.6 }) return@forEach
                 named += x to y
                 mapLabel(x, y, name, left, left + width)
             }
@@ -480,7 +480,7 @@ class JourneyImage(
             yield(title())
             yield(heading)
             if (itineraries.isEmpty()) yield(none)
-            itineraries.forEach { (itinerary, _) ->
+            itineraries.forEach { [itinerary, _] ->
                 yield(times(itinerary))
                 yield(summary(itinerary))
                 badges(itinerary, m.badge).forEach { yieldAll(it.texts) }
@@ -509,7 +509,7 @@ class JourneyImage(
             append(title(ARROW)).append(" · ").append(heading)
             if (itineraries.isEmpty()) append('\n').append(none)
             val lines =
-                itineraries.map { (itinerary, _) ->
+                itineraries.map { [itinerary, _] ->
                     val lines = itinerary.legs.filter(::transit).mapNotNull { leg -> listOfNotNull(leg.line, leg.train?.mission ?: trainNumber(leg)).joinToString(" ").ifEmpty { null } }
                     listOf(times(itinerary, ARROW), summary(itinerary))
                         .plus(lines.joinToString(", ").ifEmpty { null })

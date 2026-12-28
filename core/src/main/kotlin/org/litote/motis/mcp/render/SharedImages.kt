@@ -437,7 +437,7 @@ class SharedImages(
 
     /** Calls the tool of [shared] with the arguments of [parameters], and builds the image of its result. */
     private suspend fun draw(shared: View, parameters: Parameters): Drawn {
-        val (image, result) =
+        val [image, result] =
             try {
                 val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
                 val theme = Theme.of(parameters["theme"]) ?: throw InvalidShareRequest("invalid theme: 'light' or 'dark'")
@@ -499,7 +499,7 @@ class SharedImages(
             }
             return drawn.answer
         }
-        val (image, cache) = (drawn as Drawn.Ready).let { it.image to it.cacheSeconds }
+        val [image, cache] = (drawn as Drawn.Ready).let { it.image to it.cacheSeconds }
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         // the image is drawn here (DeparturesImage) to check its texts: on the render dispatcher, as its rasterizing
         withContext(renderDispatcher) { image.undrawableText() }?.let {

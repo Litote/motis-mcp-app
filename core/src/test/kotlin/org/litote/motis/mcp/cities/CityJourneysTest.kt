@@ -42,7 +42,7 @@ private class ParisNantes(
             when (request.url.encodedPath) {
                 "/api/v1/geocode" -> {
                     val text = request.url.parameters["text"]!!
-                    val (lat, lon) = if (text == "Paris") 48.853 to 2.348 else 47.218 to -1.554
+                    val [lat, lon] = if (text == "Paris") 48.853 to 2.348 else 47.218 to -1.554
                     respondJson(
                         """[{"type":"PLACE","category":"place_6","name":"$text","id":"node/$text","lat":$lat,"lon":$lon,""" +
                             """"score":0.0,"tokens":[],"areas":[],"tz":"Europe/Paris"}]""",
@@ -225,7 +225,7 @@ class CityJourneysTest {
             val journey = client.callTool("plan_journey", PARIS_NANTES + ("maxTransfers" to 0)).journey()
 
             assertEquals(listOf(listOf("tgv-a"), listOf("tgv-b")), listOf(journey).trips())
-            val (center, stations) = paris.motis.plans().partition { it.url.parameters["fromPlace"] == "48.853,2.348" }
+            val [center, stations] = paris.motis.plans().partition { it.url.parameters["fromPlace"] == "48.853,2.348" }
             assertNull(center.single().url.parameters["maxTransfers"])
             assertEquals(setOf("0"), stations.map { it.url.parameters["maxTransfers"] }.toSet())
         }

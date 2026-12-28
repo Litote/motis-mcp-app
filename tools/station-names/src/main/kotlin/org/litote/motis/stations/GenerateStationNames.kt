@@ -290,7 +290,7 @@ private fun writeStations(out: File, rows: List<Map<String, String>>, labels: Ma
         f.write("# uic\tlat\tlon\tmain\tname\tcity\t" + LANGUAGES.joinToString("\t") + "\t(empty: same as name)\n")
         for (r in rows.sortedBy { it.uic() }.filter { seen.add(it.uic()) }) {
             val name = r.stationName()
-            val (city, names) = localize(name, labels[r.uic()].orEmpty())
+            val [city, names] = localize(name, labels[r.uic()].orEmpty())
             val cells = listOf(
                 r.uic(), fiveDecimals(r.getValue("latitude")), fiveDecimals(r.getValue("longitude")),
                 if (r["is_main_station"] == "t") "1" else "0", name, city,

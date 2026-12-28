@@ -84,7 +84,7 @@ class BotLambdaTest {
     @Test
     fun `the pushes of an unknown bot are sent again later, those to no bot or not posted are not found`() =
         runBlocking {
-            val (lambda) = lambda()
+            val [lambda] = lambda()
             assertEquals(503, lambda.push(event("POST", "/bot/push/other")).statusCode)
             assertEquals(404, lambda.push(event("POST", "/bot/push/Other")).statusCode)
             assertEquals(404, lambda.push(event("GET", "/bot/push/test")).statusCode)
@@ -100,7 +100,7 @@ class BotLambdaTest {
     @Test
     fun `a push of its server, in the JSON of a function URL event, is answered`() {
         val mastodon = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))
-        val (lambda, config) = lambda(mastodon)
+        val [lambda, config] = lambda(mastodon)
 
         val response = lambdaJson.decodeFromString<FunctionUrlResponse>(lambda.handle(lambdaJson.encodeToString(push(config, "3"))))
 
@@ -112,7 +112,7 @@ class BotLambdaTest {
     fun `a push that fails is answered as handled, for the sweep to answer it`() =
         runBlocking {
             val mastodon = MockMastodon(mutableMapOf("3" to MockMastodon.mention("3", "Lyon")))
-            val (lambda, config) = lambda(mastodon, FailingStore())
+            val [lambda, config] = lambda(mastodon, FailingStore())
 
             assertEquals(201, lambda.push(push(config, "3")).statusCode)
             assertEquals(0, mastodon.posted.size)

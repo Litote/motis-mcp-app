@@ -92,7 +92,7 @@ private fun List<StopTimeDto>.withoutTwins(): List<StopTimeDto> {
     fun StopTimeDto.passage() = tripId to scheduledTime
     val kept = groupBy { it.number() }.flatMap { (number, trains) -> if (number != null && trains.size > 1) trains.twinsOnce() else trains }
     if (kept.size == size) return this
-    val order = withIndex().associate { (index, train) -> train.passage() to index }
+    val order = withIndex().associate { [index, train] -> train.passage() to index }
     return kept.sortedBy { order[it.passage()] }
 }
 
@@ -156,7 +156,7 @@ private fun StopTimeDto.mergedWith(twin: StopTimeDto): StopTimeDto {
 private fun StopTimeDto.hasStopsOf(other: StopTimeDto): Boolean {
     val feed = feedOfTrip(tripId)
     if (feed == null || feed == feedOfTrip(other.tripId) || !mayBeTwinOf(other)) return false
-    val (number, otherNumber) = longNumber() to other.longNumber()
+    val [number, otherNumber] = longNumber() to other.longNumber()
     if (number != null && otherNumber != null && number != otherNumber) return false
     val common = commonStops(other, gap = 1.minutes)
     val sameTerminus = other.stops?.lastOrNull()?.let { last -> stops?.lastOrNull()?.let { isSameStop(tripId, it.name, other.tripId, last.name) } } == true
@@ -247,7 +247,7 @@ private fun isClose(a: String?, b: String?, gap: Duration): Boolean = delay(a, b
 private fun isSameStop(tripId: String, name: String, otherTripId: String, otherName: String): Boolean {
     val code = StationCodes.default.codeInTrip(tripId, name)
     if (code != null && code == StationCodes.default.codeInTrip(otherTripId, otherName)) return true
-    val (words, others) = properWords(name) to properWords(otherName)
+    val [words, others] = properWords(name) to properWords(otherName)
     return words.isNotEmpty() && others.isNotEmpty() && (others.containsAll(words) || words.containsAll(others))
 }
 

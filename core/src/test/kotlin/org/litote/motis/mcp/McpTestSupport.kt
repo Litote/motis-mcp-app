@@ -70,7 +70,7 @@ fun withMcpClient(
                 )
             // every structured result of the tests matches the outputSchema of its tool
             val schemaCheck = OutputSchemaCheck(server)
-            val (clientTransport, serverTransport) = InMemoryTransport.pair()
+            val [clientTransport, serverTransport] = InMemoryTransport.pair()
             server.createSession(serverTransport)
             val client = Client(Implementation("tests", "1.0"))
             client.connect(clientTransport)

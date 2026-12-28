@@ -52,7 +52,7 @@ class ReportToolsTest {
                         Implementation("tests", "1.0"),
                         ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
                     ).apply { addReportTools(reports, "https://api.transitous.org/") }
-                val (clientTransport, serverTransport) = InMemoryTransport.pair()
+                val [clientTransport, serverTransport] = InMemoryTransport.pair()
                 server.createSession(serverTransport)
                 val client = Client(Implementation("tests", "1.0"))
                 client.connect(clientTransport)

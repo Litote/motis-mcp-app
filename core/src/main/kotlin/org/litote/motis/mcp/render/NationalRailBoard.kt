@@ -41,7 +41,7 @@ internal class NationalRailBoard(image: DeparturesImage) :
                 theoretical(st) -> t("departures.theoretical") to TextStyle(u * 0.7, GREY)
                 else -> null
             }
-        expected?.let { (value, style) -> text(right, first, value.replaceFirstChar { it.uppercaseChar() }, style, anchor = Anchor.END, maxWidth = expectedWidth) }
+        expected?.let { [value, style] -> text(right, first, value.replaceFirstChar { it.uppercaseChar() }, style, anchor = Anchor.END, maxWidth = expectedWidth) }
         val plat = right - expectedWidth - u * 0.5 - u
         st.track?.takeIf { it.isNotBlank() }?.let { text(plat, first, it, TextStyle(u, NAVY, bold = true), anchor = Anchor.MIDDLE, maxWidth = u * 2) }
 

@@ -234,17 +234,17 @@ internal object SncfTrainItems {
         val entities = feed.entity.mapNotNull { e -> e.alert?.let { e.id to it } }
         val counts = entities.groupingBy { it.first }.eachCount()
         val alerts =
-            entities.map { (id, alert) ->
+            entities.map { [id, alert] ->
                 val bytes = ProtoBuf.encodeToByteArray(GtfsAlert.serializer(), alert)
                 val unique = if (id.isNotEmpty() && counts.getValue(id) == 1) id else "$id~${"%016x".format(hashOf(bytes))}"
                 Triple(unique, alert, bytes)
             }
         val byTrain =
             alerts
-                .flatMap { (id, alert, _) -> alert.informedEntity.mapNotNull { s -> s.trip?.let { SncfTrains.feedNumber(it.tripId) } }.distinct().map { it to id } }
+                .flatMap { [id, alert, _] -> alert.informedEntity.mapNotNull { s -> s.trip?.let { SncfTrains.feedNumber(it.tripId) } }.distinct().map { it to id } }
                 .groupBy({ it.first }, { it.second })
         val informing = byTrain.values.flatten().toSet()
-        return alerts.filter { it.first in informing }.associate { (id, _, bytes) -> SncfTrainAttribute(alertKey(id), ALERT) to bytes } +
+        return alerts.filter { it.first in informing }.associate { [id, _, bytes] -> SncfTrainAttribute(alertKey(id), ALERT) to bytes } +
             byTrain.map { (number, ids) ->
                 SncfTrainAttribute(trainKey(number), ALERT_IDS) to ProtoBuf.encodeToByteArray(AlertIds.serializer(), AlertIds(ids.distinct()))
             }
@@ -422,13 +422,13 @@ class SncfTrainPublisher(
         hashes: Map<SncfTrainAttribute, Long>,
         now: Instant,
     ): Plan {
-        val (removedAlerts, removedTrains) = (written.keys - items.keys).sortedWith(BY_KEY).partition(::isAlert)
-        val (kept, changed) =
+        val [removedAlerts, removedTrains] = (written.keys - items.keys).sortedWith(BY_KEY).partition(::isAlert)
+        val [kept, changed] =
             items.keys
                 .filter { a -> written[a]?.let { it.hash != hashes[a] || now - it.at > rewriteAfter } ?: true }
                 .sortedWith(compareBy<SncfTrainAttribute> { written[it]?.at }.then(BY_KEY))
                 .partition { written[it]?.hash == hashes[it] }
-        val (changedAlerts, changedTrains) = changed.partition(::isAlert)
+        val [changedAlerts, changedTrains] = changed.partition(::isAlert)
         return Plan(
             steps =
                 listOf(
@@ -477,7 +477,7 @@ class SncfTrainPublisher(
             val result =
                 withTimeoutOrNull(remaining) {
                     trains.write(
-                        chunk.mapNotNull { (a, v) -> v?.let { a to it } }.toMap(),
+                        chunk.mapNotNull { [a, v] -> v?.let { a to it } }.toMap(),
                         chunk.filter { it.second == null }.map { it.first }.toSet(),
                         now + ttl,
                     )

@@ -15,7 +15,7 @@ class PolylineCodecTest {
 
     private fun assertClose(expected: List<Pair<Double, Double>>, actual: List<Pair<Double, Double>>) {
         assertEquals(expected.size, actual.size)
-        expected.zip(actual).forEach { (e, a) ->
+        expected.zip(actual).forEach { [e, a] ->
             assertTrue(abs(e.first - a.first) < 1e-6 && abs(e.second - a.second) < 1e-6, "$e != $a")
         }
     }
@@ -78,7 +78,7 @@ class PolylineCodecTest {
         assertEquals(points.first(), kept.first())
         assertEquals(points.last(), kept.last())
         // every point of the path is within the tolerance of the simplified line (and the rounding of the encoding)
-        val farthest = points.maxOf { p -> kept.zipWithNext().minOf { (a, b) -> distanceMeters(p, a, b) } }
+        val farthest = points.maxOf { p -> kept.zipWithNext().minOf { [a, b] -> distanceMeters(p, a, b) } }
         assertTrue(farthest <= PolylineCodec.MAP_TOLERANCE_METERS + 0.2, "$farthest m")
     }
 

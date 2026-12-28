@@ -91,12 +91,12 @@ fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
             string("language", LANGUAGE_DESCRIPTION)
         },
     ) { args ->
-        val (title, bbox) = args.area(gateway)
+        val [title, bbox] = args.area(gateway)
         val zoom = BoundingBox.zoomFor(bbox.radiusKm)
         val language = args.stringList("language")
         // RAIL: the rail network, its metros included
         val modes = args.modes("modes", railIsTrains = false)
-        val (stops, routes) = gateway.area(bbox, zoom, modes, language)
+        val [stops, routes] = gateway.area(bbox, zoom, modes, language)
         // filtered here as well: the routes of MOTIS have no filter on the modes
         val area = routes.toAreaResult(title, bbox, zoom, stops, modes)
         val result = LocalizedNames.of(language)?.area(area) ?: area

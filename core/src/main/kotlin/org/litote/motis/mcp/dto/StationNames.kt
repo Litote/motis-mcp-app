@@ -220,7 +220,7 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
             val prefix = words.take(count).joinToString(" ")
             val key = normalizeName(prefix)
             val known = byCity[key] ?: byTranslatedCity[key] ?: continue
-            val (sameCity, rest) = inCity(known, trimmed.substring(prefix.length), candidates) ?: continue
+            val [sameCity, rest] = inCity(known, trimmed.substring(prefix.length), candidates) ?: continue
             return nameInCity(sameCity, separator(prefix), rest, index) ?: name
         }
         if (lat != null && lon != null) cityStop(trimmed, words, lat, lon, index)?.let { return it }
@@ -295,7 +295,7 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
         hypot((station.lat - lat) * METERS_PER_DEGREE, (station.lon - lon) * METERS_PER_DEGREE * cos(Math.toRadians(lat)))
 
     private fun nearby(lat: Double, lon: Double): Set<Station> {
-        val (row, column) = cell(lat, lon)
+        val [row, column] = cell(lat, lon)
         return (row - 1..row + 1).flatMap { r -> (column - 1..column + 1).flatMap { c -> grid[r to c].orEmpty() } }
             .filter { distance(it, lat, lon) <= RADIUS_M }
             .toSet()
@@ -317,7 +317,7 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
 
         /** The stations of the application, empty when the resource is missing. */
         val default: StationNames by lazy {
-            val (names, elapsed) =
+            val [names, elapsed] =
                 measureTimedValue {
                     StationNames(resource("/stations/stations.tsv"), CityNames(resource("/stations/cities.tsv")), resource("/stations/station-aliases.tsv"))
                 }

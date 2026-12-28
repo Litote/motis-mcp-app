@@ -36,7 +36,7 @@ class StationLinesTest {
     @Test
     fun `a train named by an internal id in the national feed of Japan is left out when the city has it`() {
         fun train(feed: String, line: String, vararg stops: Pair<String, String>) =
-            st("20261228_10:00_$feed", "17:30", "REGIONAL_RAIL", line, "JR").copy(stops = stops.map { (name, hhmm) -> StopCallDto(name, at(hhmm), at(hhmm)) })
+            st("20261228_10:00_$feed", "17:30", "REGIONAL_RAIL", line, "JR").copy(stops = stops.map { [name, hhmm] -> StopCallDto(name, at(hhmm), at(hhmm)) })
         val yamanote = train("jp-tokyo-rail_JR-East.Yamanote.901G", "JY", "Shinagawa" to "17:43", "Ōsaki" to "17:46", "Gotanda" to "17:48")
         // beside it until Shinagawa
         val keihinTohoku = train("jp-tokyo-rail_JR-East.KeihinTohokuNegishi.973C", "JK", "Shinagawa" to "17:43", "Ōimachi" to "17:46")

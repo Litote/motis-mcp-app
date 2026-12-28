@@ -125,7 +125,7 @@ data class Lexicon(
         val idle: String,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
-            values.fold(template) { text, (name, value) -> text.replace("{$name}", value) }
+            values.fold(template) { text, [name, value] -> text.replace("{$name}", value) }
     }
 
     /** The language of a post (ISO 639-1, as Mastodon takes it): `zh` for both scripts of Chinese. */

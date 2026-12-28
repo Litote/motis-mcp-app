@@ -37,7 +37,7 @@ class UpstreamGuardTest {
                     MockEngine {
                         requests.incrementAndGet()
                         gate?.await()
-                        val (status, retryAfter) = synchronized(answers) { answers.removeFirstOrNull() }?.invoke() ?: (HttpStatusCode.OK to null)
+                        val [status, retryAfter] = synchronized(answers) { answers.removeFirstOrNull() }?.invoke() ?: (HttpStatusCode.OK to null)
                         respond("{}", status, retryAfter?.let { headersOf(HttpHeaders.RetryAfter, it) } ?: headersOf())
                     },
                 ),

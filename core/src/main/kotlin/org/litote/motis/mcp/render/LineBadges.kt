@@ -83,7 +83,7 @@ internal object LineColors {
         return legs.map { leg ->
             val base = line(leg.mode, leg.routeColor, leg.train)
             if (!leg.transit) return@map base
-            val shaded = previous?.let { (color, wasShaded) -> color.equals(base, ignoreCase = true) && !wasShaded } ?: false
+            val shaded = previous?.let { [color, wasShaded] -> color.equals(base, ignoreCase = true) && !wasShaded } ?: false
             previous = base to shaded
             if (!shaded) base else shade(base, if (textOn(base) == DARK) -0.3 else 0.35)
         }

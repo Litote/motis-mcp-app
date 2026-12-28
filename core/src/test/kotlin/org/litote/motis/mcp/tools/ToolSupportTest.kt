@@ -145,7 +145,7 @@ class ToolSupportTest {
                         output = OutputSchema(SearchResult.serializer()),
                     ) { error("secret details") }
                 }
-            val (clientTransport, serverTransport) = InMemoryTransport.pair()
+            val [clientTransport, serverTransport] = InMemoryTransport.pair()
             server.createSession(serverTransport)
             val client = Client(Implementation("tests", "1.0"))
             client.connect(clientTransport)

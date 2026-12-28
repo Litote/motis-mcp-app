@@ -79,7 +79,7 @@ object PolylineCodec {
             }
             out.append((value.toInt() + 63).toChar())
         }
-        for ((lat, lon) in coordinates) {
+        for ([lat, lon] in coordinates) {
             val iLat = (lat * factor).roundToLong()
             val iLon = (lon * factor).roundToLong()
             write(iLat - lastLat)
@@ -108,7 +108,7 @@ object PolylineCodec {
         // iterative: a long path would overflow the stack of a recursion
         val ranges = ArrayDeque<Pair<Int, Int>>().apply { add(0 to coordinates.lastIndex) }
         while (ranges.isNotEmpty()) {
-            val (first, last) = ranges.removeLast()
+            val [first, last] = ranges.removeLast()
             var farthest = -1
             var maxDistance = toleranceMeters
             for (i in first + 1 until last) {

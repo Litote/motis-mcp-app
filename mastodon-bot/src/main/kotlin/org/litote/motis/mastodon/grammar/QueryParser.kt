@@ -121,7 +121,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val kindLines = items.kindLines
         // a destination with a word of a journey: a filter of departures asked explicitly, else a place
         val explicit = arrival != null || filters.line != null || filters.via != null
-        val places = entries.map { (line, via) -> if (via != null && explicit) null else line }.filterNotNull()
+        val places = entries.map { [line, via] -> if (via != null && explicit) null else line }.filterNotNull()
         if (explicit) entries.mapNotNull { it.second }.firstOrNull()?.let { via -> filters = filters.and(Filters(via = via)) }
         val whenText = whens.joinToString(" ")
         // the lines of a day or a kind understood: the words of this language
@@ -230,7 +230,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             return if (place.isEmpty()) null else FilterLine(Filters(via = place), ambiguous = false)
         }
         val words = lexicon.line.map { it to true } + lexicon.towards.map { it to false }
-        for ((word, isLine) in words.sortedByDescending { it.first.length }) {
+        for ([word, isLine] in words.sortedByDescending { it.first.length }) {
             val folded = fold(word)
             if (!phrase.folded.startsWith(folded) || !phrase.boundaryAt(folded.length, folded)) continue
             val value = trimPunctuation(phrase.text.substring(folded.length).trim())
@@ -252,7 +252,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val words = lexicon.line.map { it to true } + towards.map { it to false }
         // the longest word at each place ("en direction de" rather than "direction")
         val markers =
-            words.flatMap { (word, isLine) -> fold(word).let { folded -> rest.occurrences(folded).filter { atStart || it > 0 }.map { Triple(it, folded.length, isLine) } } }
+            words.flatMap { [word, isLine] -> fold(word).let { folded -> rest.occurrences(folded).filter { atStart || it > 0 }.map { Triple(it, folded.length, isLine) } } }
                 .sortedWith(compareBy({ it.first }, { -it.second }))
                 .fold(emptyList<Triple<Int, Int, Boolean>>()) { kept, marker ->
                     if (kept.none { marker.first < it.first + it.second }) kept + marker else kept
@@ -261,7 +261,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val stop = trimPunctuation(rest.text.substring(0, markers.first().first).trim())
         if (stop.isEmpty() && !atStart) return null
         var filters = Filters()
-        markers.forEachIndexed { index, (start, length, isLine) ->
+        markers.forEachIndexed { index, [start, length, isLine] ->
             val end = markers.getOrNull(index + 1)?.first ?: rest.text.length
             val value = trimPunctuation(rest.text.substring(start + length, end).trim()).takeIf { it.isNotEmpty() }
             filters = filters.and(if (isLine) Filters(line = value) else Filters(via = value))
@@ -387,7 +387,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     private fun pointJourney(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?): Parsed? {
         val points = rest.text.indices.filter { rest.text[it] in POINTS }
         if (points.isEmpty()) return null
-        val (likely, unlikely) =
+        val [likely, unlikely] =
             points.partition { index ->
                 val before = rest.folded.substring(0, index)
                 val after = rest.folded.substring(index + 1)
@@ -419,7 +419,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     /** `départs Gare de Lyon`, `departures from Lyon`, `Gare de Lyon départs`. */
     private fun departures(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?): Parsed? {
         val kinds = lexicon.departures.map { it to false } + lexicon.arrivals.map { it to true }
-        for ((word, arrivals) in kinds.sortedByDescending { it.first.length }) {
+        for ([word, arrivals] in kinds.sortedByDescending { it.first.length }) {
             val phrase = fold(word)
             val stop =
                 when {
@@ -433,14 +433,14 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             if (name.isEmpty()) return Parsed(BotQuery.Help, structured = true)
             val query = BotQuery.Departures(name, arrival ?: arrivals, timed.time)
             val split = splitFilters(Phrase(lexicon.spaced, name), lexicon, explicit = true)
-            return Parsed(split?.let { (place, filters) -> filters.timed(lexicon).applyTo(query.copy(stop = place)) } ?: query, structured = true)
+            return Parsed(split?.let { [place, filters] -> filters.timed(lexicon).applyTo(query.copy(stop = place)) } ?: query, structured = true)
         }
         return null
     }
 
     /** The departures of a stop with filters (see [splitFilters]), when [explicit] or without the words of a journey. */
     private fun filtered(rest: Phrase, lexicon: Lexicon, timed: Timed, arrival: Boolean?, explicit: Boolean): Parsed? {
-        val (stop, filters) = splitFilters(rest, lexicon, explicit) ?: return null
+        val [stop, filters] = splitFilters(rest, lexicon, explicit) ?: return null
         return Parsed(filters.timed(lexicon).applyTo(BotQuery.Departures(stop, arrival == true, timed.time)), structured = true)
     }
 
@@ -452,7 +452,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
                 rest.occurrences(phrase).filter { it > 0 }.map { it to phrase.length }
             }.sortedBy { it.first }
         val routes =
-            cuts.mapNotNull { (start, length) ->
+            cuts.mapNotNull { [start, length] ->
                 val from = stripLeading(Phrase(lexicon.spaced, trimPunctuation(rest.text.substring(0, start).trim())), lexicon.from)
                 val to = trimPunctuation(rest.text.substring(start + length).trim())
                 Route(from, to).takeIf { from.isNotEmpty() && to.isNotEmpty() }
@@ -508,7 +508,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val days =
             (lexicon.dayAfterTomorrow.map { it to 2 } + lexicon.tomorrow.map { it to 1 } + lexicon.today.map { it to 0 })
                 .sortedByDescending { it.first.length }
-        for ((word, offset) in days) {
+        for ([word, offset] in days) {
             val start = current.occurrences(fold(word)).firstOrNull() ?: continue
             dayOffset = offset
             dayGiven = true
@@ -540,9 +540,9 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         }
         var time: LocalTime? = null
         var arriveBy = false
-        hourMatch(current, lexicon)?.let { (hour, range) ->
+        hourMatch(current, lexicon)?.let { [hour, range] ->
             time = hour
-            val (start, isArrival) = precedingWords(current, range.first, lexicon)
+            val [start, isArrival] = precedingWords(current, range.first, lexicon)
             arriveBy = isArrival
             current = current.remove(start, range.last + 1)
         }
@@ -612,7 +612,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val before = phrase.folded.substring(0, end).trimEnd()
         if (before.endsWith(ARRIVE_BY)) return before.length - 1 to true
         val words = lexicon.arriveBy.map { it to true } + lexicon.departAt.map { it to false } + lexicon.at.map { it to false }
-        for ((word, arrival) in words.sortedByDescending { it.first.length }) {
+        for ([word, arrival] in words.sortedByDescending { it.first.length }) {
             val folded = fold(word)
             if (before.endsWith(folded) && phrase.boundaryBefore(before.length - folded.length)) return before.length - folded.length to arrival
         }

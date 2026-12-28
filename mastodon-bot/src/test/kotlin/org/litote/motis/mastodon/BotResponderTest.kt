@@ -52,7 +52,7 @@ class BotResponderTest {
                 ),
                 reply,
             )
-            val (view, parameters) = asked.single()
+            val [view, parameters] = asked.single()
             assertEquals(listOf(true), images)
             assertEquals("departures", view)
             assertEquals("full", parameters["layout"])
@@ -268,7 +268,7 @@ class BotResponderTest {
                     .reply(BotQuery.Train("8414", "Bordeaux"), fr)
             val link = "https://errance.example.org/v/trip?tripId=trip+1&lang=fr&embed=1"
             assertEquals(BotReply("$text\nAutres trains 8414 : 06:12 Lyon Part-Dieu\n$link"), reply)
-            val (view, parameters) = asked.single()
+            val [view, parameters] = asked.single()
             assertEquals("trip", view)
             assertEquals("8414", parameters["train"])
             assertEquals("Bordeaux", parameters["stop"])

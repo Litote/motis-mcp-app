@@ -276,7 +276,7 @@ private fun areaResult(
     val kept =
         routes.filterIndexed { i, route -> (drawn == null || i.toLong() in drawn) && keepMode?.invoke(route.mode) ?: true }
     val keptStops = if (keepMode == null) stops else stops.filter { it.modes?.any(keepMode) == true }
-    val (routeDtos, representative) = groupRoutes(kept)
+    val [routeDtos, representative] = groupRoutes(kept)
     return AreaResult(
         kind = frame.kind,
         title = frame.title,
@@ -566,7 +566,7 @@ private val STATION_NAME_TAG: Regex = Regex("^\\*[^*]+\\*\\s*-\\s*")
  * whose declared service area is wrong (e.g. a provider of Konstanz in Paris).
  */
 fun MapClient.RentalsResponseBody.toDto(title: String, bbox: BoundingBox?, dropEmptyProviders: Boolean = false): RentalsResult {
-    val (areaStations, stations) = stations.partition { it.numVehiclesAvailable > AREA_STATION_MIN_VEHICLES }
+    val [areaStations, stations] = stations.partition { it.numVehiclesAvailable > AREA_STATION_MIN_VEHICLES }
     val byDistance: (Double, Double) -> Double = { lat, lon -> bbox?.let { distanceKm(it.centerLat, it.centerLon, lat, lon) } ?: 0.0 }
     // the vehicles in the street: those at a station shown are counted there (not those of an area-wide virtual station)
     val stationIds = stations.map { it.providerId to it.id }.toSet()

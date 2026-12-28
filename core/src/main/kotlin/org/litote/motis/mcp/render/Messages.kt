@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 class Messages private constructor(val language: String, private val messages: Map<String, String>, private val fallback: Map<String, String>) {
     /** The text of [key], its `{name}` placeholders replaced by [params]. */
     fun t(key: String, vararg params: Pair<String, Any>): String =
-        params.fold(messages[key] ?: fallback[key] ?: key) { text, (name, value) -> text.replace("{$name}", value.toString()) }
+        params.fold(messages[key] ?: fallback[key] ?: key) { text, [name, value] -> text.replace("{$name}", value.toString()) }
 
     /** The text of [key], or null when no language has it. */
     fun optional(key: String): String? = messages[key] ?: fallback[key]

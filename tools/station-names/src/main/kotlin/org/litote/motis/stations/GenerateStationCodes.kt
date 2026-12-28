@@ -166,8 +166,8 @@ internal class StationCoder(references: List<Reference>, private val decisions: 
         }
         // a feed does not have a station twice under two names: the other one is a neighbor ("Lausanne-Flon")
         val known = coded.mapTo(HashSet()) { it.station.feed to it.uic }
-        doubtful.filter { (station, reference) -> (station.feed to reference.uic) !in known }
-            .mapTo(toReview) { (station, reference) -> ToReview("name", station, reference) }
+        doubtful.filter { [station, reference] -> (station.feed to reference.uic) !in known }
+            .mapTo(toReview) { [station, reference] -> ToReview("name", station, reference) }
         reviewFarStations()
     }
 
@@ -211,7 +211,7 @@ internal class StationCoder(references: List<Reference>, private val decisions: 
     }
 
     private fun around(station: FeedStation): List<Pair<Reference, Double>> {
-        val (row, column) = cell(station.lat, station.lon)
+        val [row, column] = cell(station.lat, station.lon)
         return (row - 1..row + 1).flatMap { r -> (column - 1..column + 1).flatMap { c -> grid[r to c].orEmpty() } }
             .map { it to distance(station.lat, station.lon, it.lat, it.lon) }
             .filter { it.second <= AROUND_M }
