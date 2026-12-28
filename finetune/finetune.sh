@@ -95,6 +95,10 @@ setup)
   fi
   ;;
 base)
+  # a conversion stopped (disk full) leaves its bf16 GGUF
+  rm -f models/*-bf16.gguf
+  # the GGUF of Gemma 4 made before a base per BASE_MODEL (models/base.gguf): kept, not converted again (22 GB on disk)
+  [ "$BASE_NAME" = base-gemma-4-e2b ] && [ -f models/base.gguf ] && [ ! -f "models/$BASE_NAME.gguf" ] && mv models/base.gguf "models/$BASE_NAME.gguf"
   [ -f "models/$BASE_NAME.gguf" ] && exit 0
   to_gguf "$("$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$BASE'))")" "$BASE_NAME"
   ;;
