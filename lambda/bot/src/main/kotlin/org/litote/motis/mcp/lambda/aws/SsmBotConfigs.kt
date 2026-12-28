@@ -33,7 +33,7 @@ class SsmBotConfigs(
 ) : BotConfigs {
     override suspend fun all(): List<BotConfig> {
         val configs =
-            parameters(prefix.trimEnd('/')).mapNotNull { (name, value) ->
+            parameters(prefix.trimEnd('/')).mapNotNull { [name, value] ->
                 BotConfig.parseOrNull(value, name, name.removePrefix(prefix))
             }
         val ids = configs.map { it.id }.toSet()

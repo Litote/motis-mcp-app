@@ -30,7 +30,7 @@ internal fun requestLine(event: FunctionUrlEvent, statusCode: Int, durationMs: L
 private fun clientFields(message: JsonObject): String? {
     val params = message["params"] as? JsonObject ?: return null
     val meta = params["_meta"] as? JsonObject
-    val (info, protocol) =
+    val [info, protocol] =
         when {
             message.string("method") == "initialize" -> params["clientInfo"] to params.string("protocolVersion")
             meta?.get(PROTOCOL_VERSION_META) != null -> meta[CLIENT_INFO_META] to meta.string(PROTOCOL_VERSION_META)

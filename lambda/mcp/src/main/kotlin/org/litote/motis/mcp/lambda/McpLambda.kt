@@ -43,8 +43,6 @@ class McpLambda internal constructor(
     pages: ViewPages? = null,
     createServer: RoutingContext.() -> Server,
 ) {
-    constructor(createServer: RoutingContext.() -> Server) : this(null, null, null, createServer)
-
     private val server: EmbeddedServer<LambdaEngine, LambdaEngine.Configuration> =
         embeddedServer(LambdaEngine) {
             rejectUnknownMcpHosts()

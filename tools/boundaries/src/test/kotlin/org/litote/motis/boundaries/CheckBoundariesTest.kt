@@ -248,12 +248,12 @@ class RunTest {
 
     @Test
     fun `the plan read from the input passes or fails`() {
-        var (status, out) = run(plan(policy(allow("dynamodb:UpdateItem"))), boundaries())
+        var [status, out] = run(plan(policy(allow("dynamodb:UpdateItem"))), boundaries())
         assertEquals(0, status, out)
         assertContains(out, "1 permissions of the role policies allowed")
 
         val beyond = plan(policy(allow("dynamodb:GetItem")), attachments = listOf("arn:aws:iam::aws:policy/x"))
-        run(beyond, boundaries()).let { (s, o) -> status = s; out = o }
+        run(beyond, boundaries()).let { [s, o] -> status = s; out = o }
         assertEquals(1, status)
         assertContains(out, "::error::aws_iam_role_policy.p0")
         assertContains(out, "skipped: aws_iam_role_policy_attachment.a0")
@@ -261,14 +261,14 @@ class RunTest {
 
         val applied = plan(null)
             .with("resource_changes", 1, "change", "before", "policy", value = policy(allow("dynamodb:UpdateItem")))
-        run(applied, boundaries()).let { (s, o) -> status = s; out = o }
+        run(applied, boundaries()).let { [s, o] -> status = s; out = o }
         assertEquals(0, status, out)
         assertContains(out, "as applied: aws_iam_role_policy.p0")
     }
 
     @Test
     fun `a boundary not read fails`() {
-        val (status, out) = run(plan(policy(allow("s3:GetObject", "*")))) { throw BoundaryNotRead("AccessDenied") }
+        val [status, out] = run(plan(policy(allow("s3:GetObject", "*")))) { throw BoundaryNotRead("AccessDenied") }
 
         assertEquals(1, status)
         assertContains(out, "::error::boundary not read: AccessDenied")
@@ -277,7 +277,7 @@ class RunTest {
     @Test
     fun `a boundary is read once per role`() {
         var reads = 0
-        val (status, _) = run(plan(policy(allow("dynamodb:UpdateItem")), policy(allow("dynamodb:UpdateItem")))) {
+        val [status, _] = run(plan(policy(allow("dynamodb:UpdateItem")), policy(allow("dynamodb:UpdateItem")))) {
             reads++
             boundaries()(it)
         }

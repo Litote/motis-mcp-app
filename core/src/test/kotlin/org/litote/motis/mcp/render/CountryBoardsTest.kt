@@ -131,7 +131,7 @@ class CountryBoardsTest {
 
     @Test
     fun `the railway station of each country gets its board, its trains by scheduled time`() {
-        STATIONS.forEach { (station, board) ->
+        STATIONS.forEach { [station, board] ->
             assertEquals(board, station.board)
             val image = DeparturesImage(station, Layout.FULL, Messages.of("en"), AT, "Errance", "Transitous")
             assertTrue(image.rows.none { it.mode == "BUS" }, board)
@@ -296,7 +296,7 @@ class CountryBoardsTest {
             AMSTERDAM to departure("13:15", 0, "REGIONAL_RAIL", "Sprinter", far, listOf("Weesp", "Hilversum"), "5745", track = "11a"),
             MADRID to departure("13:10", 0, "HIGHSPEED_RAIL", "AVE", far, listOf("Zaragoza Delicias", "Barcelona Sants"), "03063", track = "4"),
             ROMA to departure("13:22", 0, "REGIONAL_RAIL", "S5", far, listOf("Treviglio"), track = "21"),
-        ).forEach { (station, train) ->
+        ).forEach { [station, train] ->
             val image = DeparturesImage(station.copy(stopTimes = listOf(train)).withTrains(), Layout.FULL, Messages.of("en"), AT, null, null)
             assertNull(image.undrawableText(), station.stop.name)
             assertFalse(image.svg().content.contains(far), station.stop.name)
@@ -311,7 +311,7 @@ class CountryBoardsTest {
         val resvg = resvg
         assumeTrue(resvg != null, "libresvg.so not built (./gradlew :core:buildResvg)")
         File("build/render").mkdirs()
-        STATIONS.forEach { (station, board) ->
+        STATIONS.forEach { [station, board] ->
             val card = resvg!!.png(DeparturesImage(station, Layout.CARD, Messages.of("en"), AT, "errance.litote.org", "Transitous").svg())
             val image = ImageIO.read(card.inputStream())
             assertEquals(1200, image.width)

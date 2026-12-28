@@ -210,7 +210,7 @@ internal object LegGeometry {
     private fun cut(path: List<Pair<Double, Double>>, stops: List<Pair<Double, Double>>): List<Pair<Double, Double>>? {
         val matches = matchStops(path, stops)
         val served =
-            matches.withIndex().all { (i, match) ->
+            matches.withIndex().all { [i, match] ->
                 match.distanceKm <= if (i == 0 || i == matches.lastIndex) MAX_END_DISTANCE_KM else MAX_STOP_DISTANCE_KM
             }
         if (!served || matches.first().index >= matches.last().index) return null
@@ -221,7 +221,7 @@ internal object LegGeometry {
             }
         if (detour) return null
         val part = path.subList(matches.first().index, matches.last().index + 1)
-        if (part.zipWithNext().any { (a, b) -> distance(a, b) > MAX_SEGMENT_KM }) return null
+        if (part.zipWithNext().any { [a, b] -> distance(a, b) > MAX_SEGMENT_KM }) return null
         return listOf(stops.first()) + part + stops.last()
     }
 

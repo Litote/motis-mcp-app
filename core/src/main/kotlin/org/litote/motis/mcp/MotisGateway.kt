@@ -270,7 +270,7 @@ class MotisGateway(
     )
 
     /**
-     * Geocodings, shared until the next switch of the server to the data it imported in the night ([dataUpdate]: the ids
+     * Geocodings, shared until the next switch of the server to the data it imported in the night (`dataUpdate`: the ids
      * of the stops may change then, MOTIS giving no version of its data to put in the key), 6 hours when unknown: only
      * those of public places, never a query near a position (that of a
      * user), with a number (a house number, before or after the street) or finding an address (that of a user), nor one
@@ -357,7 +357,7 @@ class MotisGateway(
             name = "country",
             keep = { it.isNotEmpty() },
             // shared 30 days: the coordinates of stations
-            shared = SharedTier(sharedCache, ttl = { 30.days }, String.serializer(), key = { (lat, lon) -> "country:v1:$lat,$lon" }),
+            shared = SharedTier(sharedCache, ttl = { 30.days }, String.serializer(), key = { [lat, lon] -> "country:v1:$lat,$lon" }),
         )
 
     /**
@@ -675,8 +675,8 @@ class MotisGateway(
         near: String? = null,
         language: List<String>? = null,
     ): ResolvedPlace {
-        parseCoordinates(input)?.let { (lat, lon) -> return ResolvedPlace(latLon(lat, lon), input, lat, lon, isStop = false) }
-        parseNamedCoordinates(input)?.let { (name, coordinates) -> return resolvePlaceAt(name, coordinates, stopsOnly, language) }
+        parseCoordinates(input)?.let { [lat, lon] -> return ResolvedPlace(latLon(lat, lon), input, lat, lon, isStop = false) }
+        parseNamedCoordinates(input)?.let { [name, coordinates] -> return resolvePlaceAt(name, coordinates, stopsOnly, language) }
         if (GEOCODER_ID.matches(input)) {
             throw MotisToolException(
                 "\"$input\" ('$argument') is the id of an address or point of interest, unknown to this tool: " +
@@ -793,14 +793,14 @@ class MotisGateway(
                 "\"$input\" ('$argument') is ambiguous, candidates:\n",
                 "\nCall this tool again with the argument of the intended candidate (no other tool is needed), or " +
                     "ask the user which one they mean when the conversation does not tell.",
-            ) { (m, dto) ->
+            ) { [m, dto] ->
                 // a place other than a stop keeps its name: a city is still a city (journeys from/to its stations)
                 val retry = if (m.type == LocationType.STOP) "$stopArgument=\"${m.id}\"" else "$argument=\"${m.name}@${latLon(m.lat, m.lon)}\""
                 "- ${dto.name}${dto.area?.let { " — $it" } ?: ""} (${latLon(m.lat, m.lon)}): $retry"
             },
             input,
             argument,
-            candidates.zip(dtos).map { (m, dto) ->
+            candidates.zip(dtos).map { [m, dto] ->
                 PlaceCandidate(
                     dto.name,
                     dto.area,
@@ -821,7 +821,7 @@ class MotisGateway(
         stopsOnly: Boolean,
         language: List<String>?,
     ): ResolvedPlace {
-        val (lat, lon) = coordinates
+        val [lat, lon] = coordinates
         val matches =
             geocode(
                 name,
@@ -849,7 +849,7 @@ class MotisGateway(
      */
     private fun List<Match>.toDistinctDtos(): List<PlaceMatchDto> {
         val dtos = map { it.toDto() }
-        return zip(dtos).map { (m, dto) ->
+        return zip(dtos).map { [m, dto] ->
             val homonym = dtos.count { it.name == dto.name && it.area == dto.area } > 1
             if (homonym) dto.copy(area = m.regionalAreaName()) else dto
         }
@@ -1084,7 +1084,7 @@ class MotisGateway(
         }
     }
 
-    /** Point of the cache of the shapes near the first stop of a [leg], on its tracks (see [nearbyShapesCache]). */
+    /** Point of the cache of the shapes near the first stop of a leg, on its tracks (see [nearbyShapesCache]). */
     private data class NearbyShapesKey(val lat: Double, val lon: Double, val tracks: Set<Mode>)
 
     // coordinates rounded to about 100 m: the same station in several feeds or journeys shares its shapes
@@ -1509,7 +1509,7 @@ class MotisGateway(
                 distanceKm(lat, lon, stop.lat, stop.lon) <= DISTINCT_PLACES_KM
 
         /**
-         * Distance from a candidate to the [near] position beyond which, compared to the closest candidate, it is not
+         * Distance from a candidate to the `near` position beyond which, compared to the closest candidate, it is not
          * the intended place (e.g. Versailles, Kentucky for a journey from Paris): [NEAR_FACTOR] times the distance of
          * the closest candidate, at least [NEAR_MIN_KM].
          */
@@ -1518,7 +1518,7 @@ class MotisGateway(
 
         /** The candidates not much farther from [near] than the closest one, all of them without [near]. */
         private fun List<Match>.closeTo(near: String?): List<Match> {
-            val (lat, lon) = near?.let { parseCoordinates(it) } ?: return this
+            val [lat, lon] = near?.let { parseCoordinates(it) } ?: return this
             val distances = associateWith { distanceKm(it.lat, it.lon, lat, lon) }
             val limit = NEAR_FACTOR * maxOf(distances.values.min(), NEAR_MIN_KM)
             return filter { distances.getValue(it) <= limit }

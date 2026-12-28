@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
@@ -33,7 +31,7 @@ val sonarProjectKey = "Litote_motis-mcp-app"
 val coveredProjects = listOf("core", "docker", "lambda", "lambda/bot", "lambda/common", "lambda/feeds", "lambda/mcp", "mastodon-bot", "tools/boundaries")
 
 // Coverage of the Kotlin modules (tests of core, docker and the lambda modules), used by SonarCloud
-val jacocoAggregatedReport by tasks.registering(JacocoReport::class) {
+tasks.register<JacocoReport>("jacocoAggregatedReport") {
     group = "verification"
     description = "Generates the JaCoCo coverage report of the core, docker and lambda modules tests, used by SonarCloud."
     dependsOn(coveredProjects.map { ":${it.replace('/', ':')}:test" })

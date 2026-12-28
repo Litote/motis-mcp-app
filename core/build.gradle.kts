@@ -23,7 +23,7 @@ dependencies {
 // APP_VERSION (MCP serverInfo, User-Agent sent to MOTIS): MOTIS_APP_VERSION when set, else the project version. The
 // Lambda receives its version (release and commit) from Terraform at run time: built from the same code, its native
 // image is the same from one deploy to the next, and is restored from the cache of the CI (deploy-lambda.yml)
-val generateAppInfo by tasks.registering {
+val generateAppInfo = tasks.register("generateAppInfo") {
     group = "build"
     description = "Generates APP_VERSION: MOTIS_APP_VERSION when set, else the project version."
     val appVersion = version.toString()
@@ -67,7 +67,7 @@ val npm: String =
 val buildPath: String =
     listOfNotNull(File(npm).takeIf { it.isAbsolute }?.parent, invocationPath.ifEmpty { null }).joinToString(File.pathSeparator)
 
-val npmInstall by tasks.registering(Exec::class) {
+val npmInstall = tasks.register<Exec>("npmInstall") {
     group = "ui"
     description = "Installs the UI dependencies."
     workingDir = uiDir.asFile
@@ -77,7 +77,7 @@ val npmInstall by tasks.registering(Exec::class) {
     outputs.dir(uiDir.dir("node_modules"))
 }
 
-val buildUi by tasks.registering(Exec::class) {
+val buildUi = tasks.register<Exec>("buildUi") {
     group = "ui"
     description = "Bundles the MCP App views into single HTML files."
     dependsOn(npmInstall)

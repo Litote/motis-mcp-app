@@ -161,7 +161,7 @@ class BotResponder(
                 empty = messages.format(if (query.arrivals) messages.noArrivals else messages.noDepartures, "stop" to query.stop.take(MAX_PLACE), "when" to asked),
                 noMatch = { noMatch(it.unmatched, query, filter, messages) },
             )
-        val (reply, failure) = replyOrFailure("departures", parameters, query.time, context, texts)
+        val [reply, failure] = replyOrFailure("departures", parameters, query.time, context, texts)
         // not a stop, or an ambiguous one: perhaps two places of a journey ("paris nantes"), the reply when found
         val placeFailure = failure == HttpStatusCode.NotFound || failure == HttpStatusCode.BadRequest
         if (!placeFailure || query.journeys.isEmpty()) return reply

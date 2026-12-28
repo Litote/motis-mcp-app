@@ -49,10 +49,10 @@ class Font(val data: ByteArray) {
                 Triple(platform, encoding, offset)
             }
         val format = { offset: Int -> buffer.getShort(offset).toUnsignedInt() }
-        val full = subtables.firstOrNull { (platform, encoding, offset) -> (platform == 3 && encoding == 10 || platform == 0) && format(offset) == 12 }
+        val full = subtables.firstOrNull { [platform, encoding, offset] -> (platform == 3 && encoding == 10 || platform == 0) && format(offset) == 12 }
         if (full != null) return readFormat12(full.third)
         val basic =
-            subtables.firstOrNull { (platform, encoding, offset) -> (platform == 3 && encoding == 1 || platform == 0) && format(offset) == 4 }
+            subtables.firstOrNull { [platform, encoding, offset] -> (platform == 3 && encoding == 1 || platform == 0) && format(offset) == 4 }
                 ?: error("no Unicode cmap in the font")
         return readFormat4(basic.third)
     }

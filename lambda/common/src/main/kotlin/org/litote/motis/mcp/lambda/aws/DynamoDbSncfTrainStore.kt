@@ -96,7 +96,7 @@ class DynamoDbSncfTrainStore(
         val results =
             coroutineScope {
                 (set.map { (a, v) -> a to v } + removed.map { it to null })
-                    .map { (attribute, value) -> async { permits.withPermit { update(attribute, value, expiresAt) } } }
+                    .map { [attribute, value] -> async { permits.withPermit { update(attribute, value, expiresAt) } } }
                     .awaitAll()
             }
         val failed = results.filter { it.error != null }

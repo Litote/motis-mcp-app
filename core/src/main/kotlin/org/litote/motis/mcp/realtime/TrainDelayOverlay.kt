@@ -62,10 +62,10 @@ abstract class TrainDelayOverlay internal constructor(
     internal abstract fun read(feed: FeedMessage): TrainDelays
 
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {
-        val candidates = stopTimes.withIndex().filter { (_, st) -> !st.realTime && covers(st.tripId, st.places()) }
+        val candidates = stopTimes.withIndex().filter { [_, st] -> !st.realTime && covers(st.tripId, st.places()) }
         if (candidates.isEmpty()) return emptyMap()
         val delays = feed.get() ?: return emptyMap()
-        val patched = candidates.mapNotNull { (i, st) -> delays.patch(st)?.let { i to it } }.toMap()
+        val patched = candidates.mapNotNull { [i, st] -> delays.patch(st)?.let { i to it } }.toMap()
         logger.info { "$source: ${candidates.size} stop times without real time, ${patched.size} with delays" }
         return patched
     }

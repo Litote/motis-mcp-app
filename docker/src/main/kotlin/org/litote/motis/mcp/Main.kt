@@ -120,7 +120,7 @@ internal fun start(args: Array<String>, env: Map<String, String>, input: Source,
         return 0
     }
     if (args.firstOrNull() == "enroll") return runBlocking { enroll(args.drop(1), env) }
-    val (options, config) =
+    val [options, config] =
         try {
             parseArguments(args) to MotisMcpConfig.fromEnv(env)
         } catch (e: IllegalArgumentException) {
@@ -182,7 +182,7 @@ internal fun serve(
     val create = { createMotisMcpServer(gateway, config, views[null], stores) }
 
     if (options.http) {
-        val (_, port, host) = options
+        val [_, port, host] = options
         logger.info { "MCP server listening on http://$host:$port$MCP_PATH (MOTIS: ${config.baseUrl})" }
         embeddedServer(CIO, host = host, port = port) {
             install(CORS) {

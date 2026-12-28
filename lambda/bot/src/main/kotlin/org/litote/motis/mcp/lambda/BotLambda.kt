@@ -33,7 +33,6 @@ import okio.Buffer
 import okio.ForwardingSource
 import okio.buffer
 import java.io.IOException
-import java.net.InetAddress
 import java.net.UnknownHostException
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages

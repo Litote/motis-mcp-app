@@ -77,7 +77,7 @@ class EnrollTest {
     fun `the command without its options or its token tells how to use it`() =
         runBlocking {
             val args = listOf("--bot", "errance", "--server", "example.social", "--endpoint", config.endpoint)
-            for ((arguments, token) in listOf(args to null, args to " ", args.dropLast(1) to "token", emptyList<String>() to "token")) {
+            for ([arguments, token] in listOf(args to null, args to " ", args.dropLast(1) to "token", emptyList<String>() to "token")) {
                 val err = ByteArrayOutputStream()
                 val code = enrollCommand(arguments, token, PrintStream(ByteArrayOutputStream()), PrintStream(err)) { _, _, _, _ -> error("not enrolled") }
                 assertEquals(2, code)

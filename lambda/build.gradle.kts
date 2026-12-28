@@ -77,7 +77,7 @@ graalvmNative {
 
 // Records the reflection/resources metadata of the native image: `./gradlew :lambda:tracing :lambda:tracingBot -Pagent`
 // then `./gradlew :lambda:metadataCopy` (in the GraalVM image, see infra/Makefile `trace`)
-val tracing by tasks.registering(JavaExec::class) {
+tasks.register<JavaExec>("tracing") {
     group = "graalvm"
     description = "Replays MCP requests through the Lambda handler (with -Pagent: under the native-image agent)."
     mainClass.set("org.litote.motis.mcp.lambda.TracingRunnerKt")
@@ -86,7 +86,7 @@ val tracing by tasks.registering(JavaExec::class) {
 }
 
 // The same for the Mastodon bots: a push and a sweep against a mock of a Mastodon server, without MOTIS
-val tracingBot by tasks.registering(JavaExec::class) {
+tasks.register<JavaExec>("tracingBot") {
     group = "graalvm"
     description = "Replays a push and a sweep through the bot handler (with -Pagent: under the native-image agent)."
     mainClass.set("org.litote.motis.mcp.lambda.BotTracingRunnerKt")
@@ -104,7 +104,7 @@ val resvgLibrary = rootProject.layout.projectDirectory.file("native/build/$nativ
 // the classpath (the reproducible jars of Gradle, the directories by relative path), the options of the binary, the
 // GraalVM (its release file) and the versions of the build (plugin, metadata repository). Coarser than the inputs of
 // the task, never finer: a change may miss the cache, not restore a stale executable.
-val nativeCompileKey by tasks.registering {
+tasks.register("nativeCompileKey") {
     group = "graalvm"
     description = "Writes the hash of the inputs of nativeCompile, the key of its executable in the cache of the CI."
     val binary = graalvmNative.binaries.named("main")
@@ -173,7 +173,7 @@ val nativeCompileKey by tasks.registering {
     }
 }
 
-val packageNative by tasks.registering(Zip::class) {
+tasks.register<Zip>("packageNative") {
     // when both are asked: the zip with the library just built
     mustRunAfter(":core:buildResvg")
     group = "build"
@@ -194,7 +194,7 @@ val packageNative by tasks.registering(Zip::class) {
 }
 
 // After :lambda:packageNative, with DynamoDB Local on localhost:8000 (see lambda/smoke-test/smoke-test.sh)
-val smokeTest by tasks.registering(JavaExec::class) {
+tasks.register<JavaExec>("smokeTest") {
     group = "verification"
     description = "Runs the native executable in the Lambda runtime image, with MOTIS mocked."
     mainClass.set("org.litote.motis.mcp.lambda.MockMotisServerKt")

@@ -139,7 +139,7 @@ internal class CapturedBody : ByteWriteChannel {
 internal class LambdaConnectionPoint(
     override val uri: String,
     override val method: HttpMethod,
-    private val hostHeader: String?,
+    hostHeader: String?,
 ) : RequestConnectionPoint {
     override val scheme: String = "https"
     override val version: String = "HTTP/1.1"

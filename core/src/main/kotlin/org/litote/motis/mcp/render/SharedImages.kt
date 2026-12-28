@@ -213,9 +213,7 @@ class SharedImages(
                             if (d.parameters["at"] != null) {
                                 null
                             } else {
-                                localTime(d.parameters)?.let { time ->
-                                    time.atZone(zoneOf(departures.stop.tz) ?: ZoneOffset.UTC).toInstant()
-                                }
+                                localTime(d.parameters)?.atZone(zoneOf(departures.stop.tz) ?: ZoneOffset.UTC)?.toInstant()
                             }
                         DeparturesImage(
                             departures,
@@ -320,9 +318,7 @@ class SharedImages(
                             if (d.parameters["at"] != null) {
                                 null
                             } else {
-                                localTime(d.parameters)?.let { time ->
-                                    time.atZone(zoneOf(JourneyImage.originTimeZone(journey)) ?: ZoneOffset.UTC).toInstant()
-                                }
+                                localTime(d.parameters)?.atZone(zoneOf(JourneyImage.originTimeZone(journey)) ?: ZoneOffset.UTC)?.toInstant()
                             }
                         JourneyImage(
                             journey,
@@ -437,7 +433,7 @@ class SharedImages(
 
     /** Calls the tool of [shared] with the arguments of [parameters], and builds the image of its result. */
     private suspend fun draw(shared: View, parameters: Parameters): Drawn {
-        val (image, result) =
+        val [image, result] =
             try {
                 val layout = Layout.of(parameters["layout"]) ?: throw InvalidShareRequest("invalid layout")
                 val theme = Theme.of(parameters["theme"]) ?: throw InvalidShareRequest("invalid theme: 'light' or 'dark'")
@@ -471,9 +467,7 @@ class SharedImages(
      */
     private fun cacheSeconds(shared: View, parameters: Parameters, at: Instant?, result: CallToolResult): Int {
         val fixed =
-            at ?: localTime(parameters)?.takeIf { shared.localTime }?.let { time ->
-                time.atZone(zoneOf(shared.zone(result)) ?: ZoneOffset.UTC).toInstant()
-            }
+            at ?: localTime(parameters)?.takeIf { shared.localTime }?.atZone(zoneOf(shared.zone(result)) ?: ZoneOffset.UTC)?.toInstant()
         val now = clock()
         if (fixed == null || fixed in now.minus(REAL_TIME_BEFORE)..now.plus(REAL_TIME_AFTER)) return NOW_CACHE_SECONDS
         if (fixed < now) return FIXED_CACHE_SECONDS
@@ -499,7 +493,7 @@ class SharedImages(
             }
             return drawn.answer
         }
-        val (image, cache) = (drawn as Drawn.Ready).let { it.image to it.cacheSeconds }
+        val [image, cache] = (drawn as Drawn.Ready).let { it.image to it.cacheSeconds }
         if (extension == "txt") return Answer.text(HttpStatusCode.OK, image.altText(), cache)
         // the image is drawn here (DeparturesImage) to check its texts: on the render dispatcher, as its rasterizing
         withContext(renderDispatcher) { image.undrawableText() }?.let {

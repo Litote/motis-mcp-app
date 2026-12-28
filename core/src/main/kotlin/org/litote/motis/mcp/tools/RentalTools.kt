@@ -35,7 +35,7 @@ fun Server.addRentalTools(gateway: MotisGateway, view: AppView) {
             string("language", "Preferred language of the place name, as ISO 639-1 code (e.g. fr, de).")
         },
     ) { args ->
-        val (title, bbox) = args.area(gateway)
+        val [title, bbox] = args.area(gateway)
         val providers = args.stringList("providers")
         val withVehicles = args.boolean("withVehicles") ?: true
         val body = gateway.rentals(bbox = bbox, providers = providers, withVehicles = withVehicles)

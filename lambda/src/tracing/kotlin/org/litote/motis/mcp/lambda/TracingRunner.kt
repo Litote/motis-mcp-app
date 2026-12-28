@@ -66,7 +66,7 @@ fun main() {
             buildJsonObject {
                 put("name", name)
                 putJsonObject("arguments") {
-                    arguments.forEach { (key, value) ->
+                    arguments.forEach { [key, value] ->
                         when (value) {
                             is Number -> put(key, value)
                             is Boolean -> put(key, value)
@@ -108,7 +108,7 @@ fun main() {
         request(
             method,
             buildJsonObject {
-                params.forEach { (key, value) -> put(key, value) }
+                params.forEach { [key, value] -> put(key, value) }
                 putJsonObject("_meta") {
                     put("io.modelcontextprotocol/protocolVersion", "2026-07-28")
                     putJsonObject("io.modelcontextprotocol/clientCapabilities") {}

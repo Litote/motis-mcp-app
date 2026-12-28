@@ -57,7 +57,7 @@ class SncfTrainReaderTest {
         )
 
     private suspend fun publishAlerts(vararg alerts: Pair<String, GtfsAlert>) {
-        val feed = FeedMessage(entity = alerts.map { (id, alert) -> FeedEntity(id = id, alert = alert) })
+        val feed = FeedMessage(entity = alerts.map { [id, alert] -> FeedEntity(id = id, alert = alert) })
         publisher.publish(SncfFeed.ALERTS, SncfTrainItems.alerts(feed), clock.now())
     }
 

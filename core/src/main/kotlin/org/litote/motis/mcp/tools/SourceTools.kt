@@ -219,7 +219,7 @@ fun Server.addSourceTools(gateway: MotisGateway, config: MotisMcpConfig) {
             if (args.string("place") == null && args.double("minLat") == null) {
                 DataSourcesResult(sources = sources)
             } else {
-                val (area, bbox) = args.area(gateway)
+                val [area, bbox] = args.area(gateway)
                 areaSources(gateway, area, bbox, sources)
             }
         ToolOutput.of(result.summary(), DataSourcesResult.serializer(), result)

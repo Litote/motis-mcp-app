@@ -179,7 +179,7 @@ private fun checkPolicy(change: JsonObject, role: JsonObject, readBoundary: (Str
             continue
         }
         if (s.effect != "Allow") continue
-        for ((action, resource) in s.actions.flatMap { a -> s.resources.map { a to it } }) {
+        for ([action, resource] in s.actions.flatMap { a -> s.resources.map { a to it } }) {
             report.checked++
             if (!allowed(boundary, action, resource)) {
                 report.errors += "${change.address} (${role.address}): $action on $resource not allowed by $boundaryArn"

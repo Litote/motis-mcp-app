@@ -248,7 +248,7 @@ class MastodonBot(
             count > limits.requestsPerHour + 1 -> Outcome.Ignored("too many requests")
             count == limits.requestsPerHour + 1L -> send(status, BotReply(lexicon.messages.tooMany), lexicon)
             else -> {
-                val (text, imageFlag) = parser.imageFlag(StatusText.of(status.content, botAccount(status)))
+                val [text, imageFlag] = parser.imageFlag(StatusText.of(status.content, botAccount(status)))
                 val query = parser.parse(text, status.language)
                 // text by default: the images for the accounts that asked them (/image)
                 val preference = "pref#image#$botId#$acct"

@@ -79,7 +79,7 @@ class CityJourneys(
         }
     }
 
-    private fun CityStations.pairs(): List<StationPair> = stationPairs(from, to).map { (f, t) -> StationPair(f, t) }
+    private fun CityStations.pairs(): List<StationPair> = stationPairs(from, to).map { [f, t] -> StationPair(f, t) }
 
     /**
      * Journeys from the stations found by the journeys between the centers, added to the [known] ones for the next journeys.
@@ -94,7 +94,7 @@ class CityJourneys(
         query: PlanQuery,
     ): JourneyResult {
         val journeys = centerJourneys(from, to, query)
-        val (fromStations, toStations) = journeys.stations(from, to)
+        val [fromStations, toStations] = journeys.stations(from, to)
         if (fromStations.isEmpty() || toStations.isEmpty()) {
             // the transfers asked were left out of the discovery (see centerJourneys)
             return if (query.maxTransfers == null) journeys else gateway.plan(query).toDto().fromMainLineStations(from.cityCenter(), to.cityCenter())
@@ -113,7 +113,7 @@ class CityJourneys(
 
     /** The stations of the two ends used by the journeys (see [cityStations]): an end asked as a station is its only one. */
     private fun JourneyResult.stations(from: ResolvedPlace, to: ResolvedPlace): Pair<List<String>, List<String>> {
-        val (fromStations, toStations) = cityStations(Coordinates(from.lat, from.lon), Coordinates(to.lat, to.lon))
+        val [fromStations, toStations] = cityStations(Coordinates(from.lat, from.lon), Coordinates(to.lat, to.lon))
         // no train at an end: none at the other one either
         if (fromStations.isEmpty() && toStations.isEmpty()) return fromStations to toStations
         return (if (from.isCity) fromStations else listOf(from.id)) to (if (to.isCity) toStations else listOf(to.id))
@@ -125,7 +125,7 @@ class CityJourneys(
      */
     private suspend fun addStations(key: String, known: CityStations, from: ResolvedPlace, to: ResolvedPlace, query: PlanQuery) {
         try {
-            val (fromStations, toStations) = centerJourneys(from, to, query).stations(from, to)
+            val [fromStations, toStations] = centerJourneys(from, to, query).stations(from, to)
             val stations = known.copy(from = added(fromStations, known.from), to = added(toStations, known.to))
             if (stations != known) save(key, stations)
         } catch (e: MotisToolException) {
@@ -165,21 +165,21 @@ class CityJourneys(
                         }
                     }.awaitAll()
             }
-        val succeeded = results.mapNotNull { (pair, result) -> result.getOrNull()?.let { pair to it.toDto() } }
+        val succeeded = results.mapNotNull { [pair, result] -> result.getOrNull()?.let { pair to it.toDto() } }
         if (succeeded.isEmpty()) throw results.first().second.exceptionOrNull()!!
-        results.forEach { (pair, result) ->
+        results.forEach { [pair, result] ->
             result.exceptionOrNull()?.let { logger.warn { "Journeys from ${pair.from} to ${pair.to} left out: ${it.message}" } }
         }
         fun cursor(of: (JourneyResult) -> String?): String? =
             succeeded
-                .mapNotNull { (pair, journeys) -> of(journeys)?.let { pair.copy(cursor = it) } }
+                .mapNotNull { [pair, journeys] -> of(journeys)?.let { pair.copy(cursor = it) } }
                 .takeIf { it.isNotEmpty() }
                 ?.let { StationPairsCursor(it).encode() }
         return JourneyResult(
             from = PlaceDto(from.name, from.lat, from.lon),
             to = PlaceDto(to.name, to.lat, to.lon),
             // cut too: a journey from a station may take a local train to another one (e.g. Montparnasse to Massy)
-            itineraries = succeeded.flatMap { (_, journeys) -> journeys.fromMainLineStations(fromCity, toCity).itineraries }.merged(),
+            itineraries = succeeded.flatMap { [_, journeys] -> journeys.fromMainLineStations(fromCity, toCity).itineraries }.merged(),
             direct = emptyList(),
             nextPageCursor = cursor { it.nextPageCursor },
             previousPageCursor = cursor { it.previousPageCursor },

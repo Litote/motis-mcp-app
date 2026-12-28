@@ -136,7 +136,7 @@ private val COUNTRY_BOARDS: List<Triple<String, String, String>> =
  */
 private fun DeparturesResult.countryBoard(): String? {
     if (stopTimes.none { it.mode in RAIL_MODE_LABELS }) return null
-    return COUNTRY_BOARDS.firstOrNull { (_, country, tz) -> if (stop.country != null) stop.country == country else stop.tz == tz }?.first
+    return COUNTRY_BOARDS.firstOrNull { [_, country, tz] -> if (stop.country != null) stop.country == country else stop.tz == tz }?.first
 }
 
 /**

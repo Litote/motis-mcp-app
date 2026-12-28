@@ -85,7 +85,6 @@ internal class SncfBoard(private val image: DeparturesImage) {
     private val result: DeparturesResult = image.result
     private val colors: SncfColors = if (result.arriveBy) ARRIVALS else DEPARTURES
     private val m: SncfMetrics = if (image.layout == Layout.CARD) CARD else FULL
-    private val tz: String? = result.stop.tz
 
     fun svg(): Svg {
         val rows = image.rows
@@ -245,7 +244,7 @@ internal class SncfBoard(private val image: DeparturesImage) {
         val radius = m.second * 0.225
         val space = m.second * 0.35
         var x = start
-        for ((index, stop) in st.stops.orEmpty().withIndex()) {
+        for ([index, stop] in st.stops.orEmpty().withIndex()) {
             if (index > 0) {
                 if (x + space * 2 + radius * 2 + m.second * 2 > end) break
                 circle(x + space + radius, baseline - m.second * 0.32, radius, YELLOW)

@@ -93,7 +93,7 @@ internal class RfiBoard(image: DeparturesImage) :
         rect(0.0, top, width.toDouble(), u * 0.1, WHITE)
         val baseline = middle(top + u * 0.05, u)
         val style = TextStyle(u, ink)
-        val (brand, category, number) = columns(st)
+        val [brand, category, number] = columns(st)
         text(lefts[0], middle(top + u * 0.05, u * 0.75), brand, TextStyle(u * 0.75, ink, bold = true), maxWidth = columnWidth(0))
         text(lefts[1], baseline, category, style, maxWidth = columnWidth(1))
         text(lefts[2], baseline, number, style, maxWidth = columnWidth(2))

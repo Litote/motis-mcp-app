@@ -25,13 +25,13 @@ internal class NsBoard(image: DeparturesImage) :
         val below = listOfNotNull(dayShift(st)?.let { it to PALE }, if (!st.cancelled && delay > 0) "+$delay" to LATE else null)
         text(side, if (below.isEmpty()) middle(top, u) else first, scheduled(st), TextStyle(u, WHITE, bold = true))
         var belowX = side
-        below.forEach { (value, color) -> belowX += text(belowX, second, value, TextStyle(u * 0.75, color, bold = true)) + u * 0.3 }
+        below.forEach { [value, color] -> belowX += text(belowX, second, value, TextStyle(u * 0.75, color, bold = true)) + u * 0.3 }
 
         // the type of train ("Intercity", "Sprinter", "ICE") and its operator, at the right
         val trein = right - u * 5
         // without an operator, the type alone centered in the row
         val operator = agency(st)
-        val (type, agencyBaseline) = if (operator.isBlank()) middle(top, u * 0.78) to null else twoLines(top, u * 0.78, u * 0.68)
+        val [type, agencyBaseline] = if (operator.isBlank()) middle(top, u * 0.78) to null else twoLines(top, u * 0.78, u * 0.68)
         text(trein, type, category(st) ?: st.line, TextStyle(u * 0.78, WHITE, bold = true), maxWidth = u * 5)
         agencyBaseline?.let { text(trein, it, operator, TextStyle(u * 0.68, PALE), maxWidth = u * 5) }
 

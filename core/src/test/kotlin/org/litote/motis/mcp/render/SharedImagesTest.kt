@@ -40,7 +40,7 @@ class SharedImagesTest {
         return SharedImages(server, resvg, "Errance", "Transitous", sharedCache = sharedCache ?: NoSharedCache) { now }
     }
 
-    private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { (name, value) -> name to listOf(value) })
+    private fun parameters(vararg values: Pair<String, String>) = parametersOf(values.associate { [name, value] -> name to listOf(value) })
 
     @Test
     fun `the text alternative of a departures board comes from the departures tool, in the language asked`() =
@@ -111,7 +111,7 @@ class SharedImagesTest {
                 .flatMap { line -> (0 until n).map { i -> line to start.plusSeconds(i * line.every + 30) } }
                 .sortedBy { it.second }
                 .take(n)
-                .mapIndexed { i, (line, time) ->
+                .mapIndexed { i, [line, time] ->
                     val place = template.getValue("place").jsonObject
                     val number = if (line.mode == "HIGHSPEED_RAIL") "66${10 + i}" else ""
                     JsonObject(
@@ -143,7 +143,7 @@ class SharedImagesTest {
         val trains = (0 until n).map { i -> Triple("Train $i", "REGIONAL_RAIL", start.plusSeconds(i * 900L + 60)) }
         val buses = if (trainsOnly) emptyList() else (0 until n).map { i -> Triple("Bus $i", "BUS", start.plusSeconds(i * 120L)) }
         val stopTimes =
-            (trains + buses).sortedBy { it.third }.take(n).map { (name, mode, time) ->
+            (trains + buses).sortedBy { it.third }.take(n).map { [name, mode, time] ->
                 val place = template.getValue("place").jsonObject
                 JsonObject(
                     template + mapOf(

@@ -74,7 +74,7 @@ class SncfRealtimeOverlay(
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {
         val candidates = sncfWithoutRealTime(stopTimes)
         if (candidates.isEmpty()) return emptyMap()
-        val (trips, tracks) =
+        val [trips, tracks] =
             coroutineScope {
                 val trips = async { tripUpdates.get() }
                 val tracks = async { tracks.get() }
@@ -102,7 +102,7 @@ class SncfRealtimeOverlay(
 
 /** The stop times of SNCF trains without real time in MOTIS, with their index. */
 internal fun sncfWithoutRealTime(stopTimes: List<StopTime>): List<IndexedValue<StopTime>> =
-    stopTimes.withIndex().filter { (_, st) -> !st.realTime && SncfTrains.isSncfTrip(st.tripId) }
+    stopTimes.withIndex().filter { [_, st] -> !st.realTime && SncfTrains.isSncfTrip(st.tripId) }
 
 /** The [candidates] (see [sncfWithoutRealTime]) patched by the times of [trips] and the tracks of [tracks], by index. */
 internal fun patchSncf(candidates: List<IndexedValue<StopTime>>, trips: TrainIndex?, tracks: TrackIndex?): Map<Int, StopTime> {
@@ -111,7 +111,7 @@ internal fun patchSncf(candidates: List<IndexedValue<StopTime>>, trips: TrainInd
     var withTracks = 0
     val patched =
         candidates
-            .mapNotNull { (i, st) ->
+            .mapNotNull { [i, st] ->
                 val timed = trips?.patch(st)?.also { times++ } ?: st
                 val tracked = tracks?.patch(timed)?.also { withTracks++ } ?: timed
                 tracked.takeIf { it !== st }?.let { i to it }

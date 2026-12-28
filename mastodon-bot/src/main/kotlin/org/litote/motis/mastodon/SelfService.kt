@@ -176,7 +176,7 @@ class SelfService(
     private val redirectUri: String = "$publicUrl$CALLBACK_PATH"
 
     private fun page(vararg parameters: Pair<String, String>): String =
-        URLBuilder("$publicUrl$PAGE_PATH").apply { parameters.forEach { (name, value) -> this.parameters.append(name, value) } }.buildString()
+        URLBuilder("$publicUrl$PAGE_PATH").apply { parameters.forEach { [name, value] -> this.parameters.append(name, value) } }.buildString()
 
     /** [refusal], told to the page of the installation. */
     fun refused(refusal: Refusal): Outcome.Refused = Outcome.Refused(refusal, page("error" to refusal.code))
@@ -219,7 +219,7 @@ class SelfService(
      */
     private suspend fun finger(host: String, account: String, hops: Int = 1): Finger? {
         val statement = http.prepareGet("https://$host/.well-known/webfinger") { parameter("resource", "acct:$account") }
-        val (location, finger) =
+        val [location, finger] =
             attempt {
                 statement.execute { response ->
                     if (response.status.value in 300..399) {

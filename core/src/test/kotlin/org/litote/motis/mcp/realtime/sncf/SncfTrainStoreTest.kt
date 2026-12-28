@@ -119,7 +119,7 @@ class SncfTrainStoreTest {
         assertEquals(listOf("a1"), ids("886865"))
         val noId = ids("1234").single()
         assertTrue(noId.startsWith("~"), noId)
-        assertEquals(listOf(ids("5").single(), ids("6").single()).distinct().size, 2)
+        assertEquals(2, listOf(ids("5").single(), ids("6").single()).distinct().size)
         assertTrue(ids("5").single().startsWith("d~"))
         // an alert informing no train is not written
         assertEquals(5, items.keys.count { it.attribute == SncfTrainItems.ALERT })
@@ -127,7 +127,7 @@ class SncfTrainStoreTest {
         assertEquals(items.keys, SncfTrainItems.alerts(feed).keys)
     }
 
-    private fun items(vararg values: Pair<String, String>) = values.associate { (number, value) -> attribute(number, SncfTrainItems.TRIP_UPDATES) to value.encodeToByteArray() }
+    private fun items(vararg values: Pair<String, String>) = values.associate { [number, value] -> attribute(number, SncfTrainItems.TRIP_UPDATES) to value.encodeToByteArray() }
 
     private fun stored() = trains.attributes.mapValues { it.value.decodeToString() }
 

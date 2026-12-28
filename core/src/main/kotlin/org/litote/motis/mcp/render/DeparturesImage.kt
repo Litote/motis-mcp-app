@@ -229,7 +229,7 @@ class DeparturesImage(
         }
 
         // state: cancelled, delay, on time (real time only)
-        val (state, stateColor) = state(st) ?: (null to null)
+        val [state, stateColor] = state(st) ?: (null to null)
         if (state != null && stateColor != null) {
             end -= text(end, center + m.status * 0.36, state, TextStyle(m.status, stateColor, bold = st.cancelled || delay(st) > 0), anchor = Anchor.END) + m.status
         }
