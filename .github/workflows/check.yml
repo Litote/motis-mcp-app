@@ -61,7 +61,7 @@ jobs:
         if: inputs.sonar-on-code-changes-only
         id: detect-changes
         with:
-          pattern: '\.(kt|kts|gradle|yml|yaml|toml|ts|tsx|mjs|cjs|html|css|tf)$'
+          pattern: '\.(kt|kts|gradle|yml|yaml|toml|ts|tsx|js|mjs|cjs|py|sh|html|css|tf)$'
 
       # libresvg.so, the rasterizer of the images (native/resvg): without it, the tests of the rasterization are skipped
       # (RenderTest, SharedImagesTest). Its Dockerfile pins everything: the cache is keyed on it. Only a push to main

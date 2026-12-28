@@ -62,19 +62,22 @@ sonar {
             "sonar.coverage.jacoco.xmlReportPaths",
             layout.buildDirectory.file("reports/jacoco/jacocoAggregatedReport/jacocoAggregatedReport.xml").get().asFile.absolutePath,
         )
-        // Root module: the views (ui/), the web chat (web/) and the Terraform (infra/), without the vitest tests and
-        // their fixtures. The Kotlin modules (core, docker, lambda and its modules) are analysed from their Gradle source sets.
-        property("sonar.sources", "ui/src,web/src,infra")
+        // Root module: the views (ui/), the web chat (web/), the Terraform (infra/) and the fine-tuning (finetune/: Python,
+        // shell, JavaScript), without the tests and their fixtures. The Kotlin modules (core, docker, lambda and its modules) are analysed from their Gradle source sets.
+        property("sonar.sources", "ui/src,web/src,infra,finetune")
         // web/src/DevHost.tsx, dev.tsx: dev host of the views (dev.html), served by the Vite dev server only, not deployed
         property(
             "sonar.exclusions",
-            "**/*.test.ts,**/*.test.tsx,ui/src/test/**,**/.terraform/**,web/src/DevHost.tsx,web/src/dev.tsx",
+            "**/*.test.ts,**/*.test.tsx,**/*.test.js,**/node_modules/**,ui/src/test/**,**/.terraform/**,web/src/DevHost.tsx,web/src/dev.tsx",
         )
         // Translations: the dictionaries of each language have the same keys; jpeg.ts, pageError.ts: the same file in ui/
         // and web/, built apart
         property("sonar.cpd.exclusions", "**/i18n.ts,**/jpeg.ts,**/pageError.ts")
         // the worker of the model in the browser: Transformers.js on WebGPU, run in a browser only (checked there)
-        property("sonar.coverage.exclusions", "web/src/browserModel/worker.ts")
+        // finetune/: run by hand on the Mac (MLX, WebGPU), out of the coverage of the tests
+        property("sonar.coverage.exclusions", "web/src/browserModel/worker.ts,finetune/**")
+        // the versions finetune.sh accepts
+        property("sonar.python.version", "3.10,3.11,3.12,3.13,3.14")
         // vitest coverage (npm run coverage in ui/ and web/)
         property("sonar.javascript.lcov.reportPaths", "ui/coverage/lcov.info,web/coverage/lcov.info")
         // Access logs of the buckets and CloudFront distributions: a log bucket billed for a public demo, not needed
