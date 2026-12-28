@@ -14,7 +14,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@assistant-ui/react": "0.15.40",
+    "@assistant-ui/react": "0.15.44",
     "@assistant-ui/react-markdown": "0.14.26",
     "@huggingface/jinja": "0.5.13",
     "@huggingface/transformers": "4.3.2",
