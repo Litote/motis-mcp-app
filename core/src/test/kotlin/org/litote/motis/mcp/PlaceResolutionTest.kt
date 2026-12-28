@@ -1,5 +1,6 @@
 package org.litote.motis.mcp
 
+import io.ktor.http.HttpStatusCode
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.serialization.json.Json
@@ -145,6 +146,51 @@ class PlaceResolutionTest {
         withMcpClient(motis) { client ->
             client.callTool("plan_journey", mapOf("from" to "45.76,4.86", "to" to "12 rue Victor Hugo, Lyon")).assertSucceeded()
             assertEquals("45.752,4.828", motis.toPlace())
+        }
+    }
+
+    @Test
+    fun `an address whose municipality is not known is the one near its city`() {
+        fun address(id: String, lat: Double, lon: Double, area: String, level: Int) =
+            match("ADDRESS", id, "1600 Pennsylvania Avenue Northwest", lat, lon, area = area).replace("\"adminLevel\":8", "\"adminLevel\":$level")
+        val motis =
+            motis(
+                stops = listOf(match("PLACE", "city", "Washington", 38.895, -77.036, area = "District of Columbia")),
+                places = listOf(match("ADDRESS", "roslyn", "Pennsylvania Lane", 47.2, -121.0, area = "Roslyn")),
+                near =
+                    listOf(
+                        address("arlington", 38.88, -77.1, "Arlington", 8),
+                        address("atlanta", 33.78, -84.4, "Fulton County", 6),
+                        address("house", 38.8975, -77.0365, "Ward 2", 9),
+                    ),
+            )
+        withMcpClient(motis) { client ->
+            client.callTool("plan_journey", mapOf("from" to "38.9,-77.0", "to" to "1600 Pennsylvania Avenue NW, Washington")).assertSucceeded()
+            assertEquals("38.8975,-77.0365", motis.toPlace())
+        }
+    }
+
+    @Test
+    fun `an address with all its words is kept without another search`() {
+        val westminster =
+            match("ADDRESS", "ten", "10 Downing Street", 51.5033, -0.1276)
+                .replace("""{"name":"x","adminLevel":8,"matched":false,"default":true}""", """{"name":"Greater London","adminLevel":5,"matched":true},{"name":"City of Westminster","adminLevel":8,"matched":true}""")
+        val motis = motis(places = listOf(westminster))
+        withMcpClient(motis) { client ->
+            assertEquals(listOf("10 Downing Street"), client.callTool("search_places", mapOf("text" to "10 Downing Street, London")).names())
+            assertEquals(1, motis.requests.size)
+        }
+    }
+
+    @Test
+    fun `the first matches of an address are given when the search around its city fails`() {
+        val givors = match("ADDRESS", "givors", "12 Rue Victor Hugo", 45.588, 4.771, area = "Givors")
+        val motis =
+            MockMotis { request ->
+                if (request.url.parameters["type"] == null) respondJson("[$givors]") else respondJson("{}", HttpStatusCode.InternalServerError)
+            }
+        withMcpClient(motis) { client ->
+            assertEquals(listOf("12 Rue Victor Hugo"), client.callTool("search_places", mapOf("text" to "12 rue Victor Hugo, Lyon")).names())
         }
     }
 
