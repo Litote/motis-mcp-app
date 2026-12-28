@@ -94,7 +94,8 @@ export function inOrder(expected: string[], actual: string[]): boolean {
   return i === expected.length;
 }
 
-export function evaluate(record: RunRecord, expectation: Expectation): CheckResult[] {
+/** The checks of [record]; [question]: the messages of the user, whose days of the week the answer may repeat. */
+export function evaluate(record: RunRecord, expectation: Expectation, question = ""): CheckResult[] {
   const tools = record.calls.map((call) => call.tool);
   const results: CheckResult[] = [
     { label: "completed", ok: record.complete && !record.error },
@@ -106,7 +107,7 @@ export function evaluate(record: RunRecord, expectation: Expectation): CheckResu
   }
   const maxChars = expectation.maxAnswerChars ?? 1500;
   results.push({ label: `answer ≤ ${maxChars} chars`, ok: record.answer.length <= maxChars });
-  results.push({ label: "days of the week of the dates", ok: wrongWeekdays(record).length === 0 });
+  results.push({ label: "days of the week of the dates", ok: wrongWeekdays(record, new Date(), question).length === 0 });
   for (const { tool, label, check } of expectation.args ?? []) {
     const calls = record.calls.filter((call) => call.tool === tool);
     const call = calls.find((c) => !c.isError) ?? calls[0];
@@ -196,17 +197,51 @@ function weekdaysIn(text: string): { name: string; day: number }[] {
 /** The day of the week (0: Sunday) of `YYYY-MM-DD`. */
 const weekdayOf = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).getUTCDay();
 
+/** The date (`YYYY-MM-DD`) [days] after [iso]. */
+function shiftDate(iso: string, days: number): string {
+  const date = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Minutes since midnight of `HH:mm`. */
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** A date argument in the local time of the place: one in UTC converted to [tz], another offset is that of the place. */
+function placeDate(value: unknown, tz: string): string | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value.trim()) || Number.isNaN(Date.parse(value.trim().slice(0, 10)))) return undefined;
+  return (/(Z|[+-]00:?00)$/i.test(value.trim()) && argLocalDateTime(value, tz)) || value.trim();
+}
+
+/**
+ * The dates of a call: those asked (`time`, `until`), and the next one when its results, times without a date, go past
+ * midnight (an arrival before its departure, or a time before the one asked); the one before for an arrival asked
+ * (`arriveBy`). A time a little out of what is asked (up to an hour: a late train) is of the same day.
+ */
+function callDates({ args, result }: ToolCallRecord, tz: string): string[] {
+  const time = placeDate(args.time, tz);
+  const until = placeDate(args.until, tz);
+  const dates = [time, until].filter((date) => date !== undefined);
+  if (!dates.length) return [];
+  const asked = time && time.length >= 16 ? minutesOf(time.slice(11)) : undefined;
+  const times = [...result.matchAll(/(?<![\d:+])\d{2}:\d{2}(?![\d:])/g)].map((m) => minutesOf(m[0]));
+  const overnight =
+    [...result.matchAll(/(\d{2}:\d{2}) → (\d{2}:\d{2})/g)].some((m) => minutesOf(m[2]) < minutesOf(m[1])) ||
+    (asked !== undefined && times.some((t) => (args.arriveBy === true ? t > asked + 60 : t < asked - 60)));
+  if (overnight) dates.push(args.arriveBy === true ? shiftDate(dates[0], -1) : shiftDate(dates[dates.length - 1], 1));
+  return dates;
+}
+
 /**
  * The days of the week named by the answer of [record] that are none of those of its dates: the dates of the calls
- * (`time`, `until`), or without any, today (and the day before and after: the time zone of the place is not known).
+ * ([callDates]; those in UTC read in [tz], the time zone of the scenarios), or without any, today (and the day before
+ * and after: the time zone of the place is not known).
  * The days named by the results or by [sources] (the question) are allowed (the days a line runs). A model knows the
  * days of today and tomorrow from the context of the question only: one that learnt them by heart, from data of a few
  * days, writes "Sunday 29 December" for a Tuesday.
  */
-export function wrongWeekdays(record: RunRecord, now: Date = new Date(), sources = ""): string[] {
-  const dates = record.calls.flatMap((call) =>
-    [call.args.time, call.args.until].filter((value): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)),
-  );
+export function wrongWeekdays(record: RunRecord, now: Date = new Date(), sources = "", tz = "Europe/Paris"): string[] {
+  const dates = record.calls.flatMap((call) => callDates(call, tz));
   const days = dates.length ? dates : [-1, 0, 1].map((offset) => new Date(now.getTime() + offset * 86_400_000).toISOString());
   const allowed = new Set([...days.map(weekdayOf), ...weekdaysIn([sources, ...record.calls.map((call) => call.result)].join("\n")).map((w) => w.day)]);
   return [...new Set(weekdaysIn(record.answer).filter((w) => !allowed.has(w.day)).map((w) => w.name))];

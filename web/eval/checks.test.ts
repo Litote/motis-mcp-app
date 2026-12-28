@@ -69,6 +69,37 @@ describe("evaluation checks", () => {
     expect(wrongWeekdays(record({ answer: "Ce jeudi, prochain train à 12:04." }), monday)).toEqual(["jeudi"]);
   });
 
+  it("allows the day after for a trip past midnight, the day before for an arrival asked", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const call = (args: Record<string, unknown>, result: string, answer: string) =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args, isError: false, result }], answer }), now);
+    // 2026-12-29: a Tuesday
+    const evening = { time: "2026-12-29T18:00", until: "2026-12-29T23:59" };
+    expect(call(evening, "1. A → B: 22:40 → 00:35, 115 min", "Dernier départ mardi à 22:40, arrivée mercredi à 00:35.")).toEqual([]);
+    expect(call(evening, "1. A → B: 22:40 → 23:35, 55 min", "Dernier départ mercredi à 22:40.")).toEqual(["mercredi"]);
+    expect(call({ time: "2026-12-29T23:30" }, "00:10 TER → Lyon", "Mercredi à 00:10.")).toEqual([]);
+    // a late train, scheduled just before the time asked: the same day
+    expect(call({ time: "2026-12-29T08:00" }, "1. A → B: 07:55 → 09:00", "Mercredi à 07:55.")).toEqual(["mercredi"]);
+    const arrival = { time: "2026-12-29T07:00", arriveBy: true };
+    expect(call(arrival, "1. A → B: 21:30 → 06:40, 550 min", "Partez lundi à 21:30, arrivée mardi à 06:40.")).toEqual([]);
+    expect(call(arrival, "1. A → B: 05:30 → 06:40, 70 min", "Partez lundi à 05:30.")).toEqual(["lundi"]);
+  });
+
+  it("reads the day of a date in UTC in the time zone of the scenarios", () => {
+    const day = (time: string, answer: string) =>
+      wrongWeekdays(record({ calls: [{ tool: "plan_journey", args: { time }, isError: false, result: "08:00 → 10:05" }], answer }), new Date("2026-12-28T10:00:00Z"));
+    expect(day("2026-12-28T23:00:00Z", "Mardi, départ à 08:00.")).toEqual([]);
+    expect(day("2026-12-28T23:00:00Z", "Lundi, départ à 08:00.")).toEqual(["lundi"]);
+    expect(day("2026-12-29T00:00:00+01:00", "Mardi, départ à 08:00.")).toEqual([]);
+  });
+
+  it("allows the days of the week of the question", () => {
+    const sunday = record({ calls: [{ tool: "plan_journey", args: { time: "2026-12-29T08:00" }, isError: false, result: "ok" }], answer: "Pas de train le dimanche." });
+    const label = "days of the week of the dates";
+    expect(failed(sunday, { tools: [] })).toContain(label);
+    expect(evaluate(sunday, { tools: [] }, "Y a-t-il des trains le dimanche ?").find((c) => c.label === label)?.ok).toBe(true);
+  });
+
   it("fails a run naming a day of the week that is not that of its date", () => {
     const r = record({
       calls: [{ tool: "plan_journey", args: { from: "Paris", to: "Nantes", time: "2026-12-29T08:00" }, isError: false, result: "08:00" }],

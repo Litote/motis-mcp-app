@@ -42,18 +42,24 @@ export function renderPrompt(template, request, bosToken, eosToken) {
 
 /**
  * The start of the prompt the same from one question to the next: the system message and the tools (the context of
- * the question in the user message), when the prompt starts with it; else undefined.
+ * the question in the user message), when the prompt starts with it; else undefined, as with a template refusing a
+ * conversation without a question (Qwen3.5).
  */
 export function renderPrefix(template, request, bosToken, eosToken) {
   const [system] = request.messages;
   if (system?.role !== "system") return undefined;
-  const prefix = template.render({
-    messages: [system],
-    tools: request.tools?.length ? request.tools : undefined,
-    add_generation_prompt: false,
-    enable_thinking: false,
-    bos_token: bosToken,
-    eos_token: eosToken,
-  });
+  let prefix;
+  try {
+    prefix = template.render({
+      messages: [system],
+      tools: request.tools?.length ? request.tools : undefined,
+      add_generation_prompt: false,
+      enable_thinking: false,
+      bos_token: bosToken,
+      eos_token: eosToken,
+    });
+  } catch {
+    return undefined;
+  }
   return renderPrompt(template, request, bosToken, eosToken).startsWith(prefix) ? prefix : undefined;
 }

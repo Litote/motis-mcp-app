@@ -70,3 +70,26 @@ test("a list not closed: no call, no endless loop", () => {
   assert.equal(parseOutput(python("plan_journey(from=, to='B')"), "pythonic").toolCalls.length, 0);
   assert.equal(parseOutput('<|tool_call>call:plan_journey{modes:[<|"|>TRAM<|"|>}<tool_call|>').toolCalls.length, 0);
 });
+
+test("pythonic: a call with a character missing left out, as the application does", () => {
+  assert.equal(parseOutput('<|tool_call_start|>[departures(stop "A")]<|tool_call_end|>', "pythonic").toolCalls.length, 0);
+});
+
+test("a call cut by the token limit: neither a call nor text", () => {
+  const cut = {
+    pythonic: '<|tool_call_start|>[departures(stop="A"',
+    gemma4: '<|tool_call>call:departures{stop:<|"|>A',
+    functiongemma: "<start_function_call>call:departures{stop:<escape>A",
+    json: '<tool_call>\n{"name": "departures", "argum',
+    xml: "<tool_call>\n<function=departures>\n<parameter=stop>\nA",
+  };
+  for (const [format, call] of Object.entries(cut)) {
+    assert.deepEqual(parseOutput(`Je cherche.${call}`, format), { text: "Je cherche.", toolCalls: [] }, format);
+  }
+});
+
+test("xml: the digits of a string parameter kept as text", () => {
+  const output = "<tool_call>\n<function=departures>\n<parameter=stop>\n8011160\n</parameter>\n<parameter=count>\n5\n</parameter>\n</function>\n</tool_call>";
+  const tools = [{ type: "function", function: { name: "departures", parameters: { properties: { stop: { type: ["string", "null"] }, count: { type: "integer" } } } } }];
+  assert.deepEqual(JSON.parse(parseOutput(output, "xml", tools).toolCalls[0].function.arguments), { stop: "8011160", count: 5 });
+});

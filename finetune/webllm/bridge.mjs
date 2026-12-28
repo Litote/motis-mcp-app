@@ -18,7 +18,7 @@
 import { createServer } from "node:http";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { createRequire } from "node:module";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -40,6 +40,8 @@ const query = new URLSearchParams({
   ...(process.env.WEBLLM_CACHE === "0" ? { cache: "0" } : {}),
   ...(process.env.WEBLLM_DTYPE ? { dtype: process.env.WEBLLM_DTYPE } : {}),
 });
+// a module of the application, its types erased: at the URL its import has from a page (../../web/... at the root)
+const appModule = (path) => [`/${path}`, ["text/javascript", stripTypeScriptTypes(readFileSync(join(here, "../..", path), "utf8"))]];
 const script = tjs ? "tjs.js" : "page.js";
 const files = {
   "/index.html": ["text/html", `<!DOCTYPE html><html><head><meta charset="utf-8"><title>bridge</title></head><body><script type="module" src="${script}"></script></body></html>`],
@@ -49,6 +51,7 @@ const files = {
   // the bundle with ONNX Runtime Web in it (its wasm from the CDN of jsDelivr)
   "/transformers.js": ["text/javascript", readFileSync(join(dirname(require.resolve("@huggingface/transformers")), "transformers.js"))],
   "/toolcalls.js": ["text/javascript", readFileSync(join(here, "toolcalls.js"))],
+  ...Object.fromEntries(["web/src/browserModel/toolCalls.ts", "web/src/browserModel/loops.ts"].map(appModule)),
   "/web-llm.js": ["text/javascript", readFileSync(join(dirname(require.resolve("@mlc-ai/web-llm")), "index.js"))],
   "/jinja.js": ["text/javascript", readFileSync(join(dirname(require.resolve("@huggingface/jinja")), "index.js"))],
 };
@@ -81,7 +84,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const localFile = localDir && url.pathname.startsWith("/local/resolve/main/") && url.pathname.slice("/local/resolve/main/".length);
   if (req.method === "GET" && localFile && !localFile.includes("..") && existsSync(join(localDir, localFile))) {
-    res.writeHead(200, { "Content-Length": statSync(join(localDir, localFile)).size });
+    res.writeHead(200, { "Content-Length": statSync(join(localDir, localFile)).size, "Cache-Control": "no-store" });
     return createReadStream(join(localDir, localFile)).pipe(res);
   }
   if (req.method === "GET" && files[url.pathname]) {
@@ -95,9 +98,16 @@ const server = createServer(async (req, res) => {
   }
   if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
     req.setEncoding("utf8"); // a character split between two chunks kept
-    let body = "";
-    for await (const chunk of req) body += chunk;
-    const request = JSON.parse(body);
+    let request;
+    try {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      request = JSON.parse(body);
+    } catch (e) { // not JSON, or the client gone: this request only, not the server
+      console.log(`[bad request] ${e.message}`);
+      res.writeHead(400, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: { code: 400, message: e.message } }));
+    }
     let reply;
     try {
       reply = await complete(request);

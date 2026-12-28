@@ -29,6 +29,20 @@ const FAMILIES = [
 
 const status = (text) => console.log(`[status] ${text}`);
 
+/**
+ * The packages served by bridge.mjs out of the cache of WebLLM, kept in the browser profile: all have the same URL, so
+ * the weights of the package evaluated before would run in place of those of this one.
+ */
+async function forgetLocalPackages() {
+  for (const name of await caches.keys()) {
+    const cache = await caches.open(name);
+    for (const request of await cache.keys()) {
+      const url = new URL(request.url);
+      if (url.origin === location.origin && url.pathname.startsWith("/local/")) await cache.delete(request);
+    }
+  }
+}
+
 async function load() {
   const adapter = await navigator.gpu?.requestAdapter();
   if (!adapter) throw new Error("no WebGPU adapter");
@@ -43,6 +57,7 @@ async function load() {
   // a package of mlc_patch.py: the same parameters as the base, so the same model library
   const url = params.get("model");
   const record = url ? { ...prebuilt, model: url, model_id: `${baseId}+${url}` } : prebuilt;
+  await forgetLocalPackages();
   const template = await chatTemplate(templateRepo);
   status(`model ${record.model}, template ${templateRepo}, tool calls ${family.calls}`);
   // the CDN of Hugging Face fails a download now and then: again, the files already in the cache kept
@@ -169,5 +184,5 @@ window.complete = async (request) => {
   };
   const useCache = params.get("cache") !== "0" && request.prefix_cache !== false;
   const reply = await generate(loaded, prompt, genConfig, useCache);
-  return { ...parseOutput(reply.output, loaded.family.calls), ...reply, seconds: (performance.now() - started) / 1000 };
+  return { ...parseOutput(reply.output, loaded.family.calls, request.tools), ...reply, seconds: (performance.now() - started) / 1000 };
 };

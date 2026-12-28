@@ -7,9 +7,11 @@
 // model, the URL of a fine-tuning of base in the same layout (onnx_patch.py: bridge.mjs serves it at /local), its files
 // instead of those of base (the tool call format and the template still of base); cache=0, no cache of the prompt
 // prefix (else the state of the model after the system message and the tools kept, the same for each question).
-import { AutoModelForCausalLM, AutoTokenizer, DynamicCache, env } from "./transformers.js";
+import { AutoModelForCausalLM, AutoTokenizer, DynamicCache, env, InterruptableStoppingCriteria, TextStreamer } from "./transformers.js";
 import { chatTemplate, renderPrefix, renderPrompt } from "./chat.js";
 import { parseOutput } from "./toolcalls.js";
+// the generation as the application runs it (worker.ts): the loops cut, the penalty of LFM2
+import { cutLoop, endsInLoop, REPETITION_PENALTY } from "../../web/src/browserModel/loops.ts";
 
 const params = new URLSearchParams(location.search);
 const status = (text) => console.log(`[status] ${text}`);
@@ -101,7 +103,21 @@ window.complete = async (request) => {
     const prefillStarted = performance.now();
     let firstToken; // the time of the first generated token: the prefill done
     let puts = 0;
-    const streamer = { put: () => { if (++puts === 2) firstToken = performance.now(); }, end: () => {} };
+    const stopper = new InterruptableStoppingCriteria();
+    let streamed = "";
+    const streamer = new TextStreamer(tokenizer, {
+      skip_prompt: true,
+      skip_special_tokens: false,
+      callback_function: (text) => {
+        streamed += text;
+        if (endsInLoop(streamed)) stopper.interrupt();
+      },
+    });
+    const put = streamer.put.bind(streamer);
+    streamer.put = (value) => {
+      if (++puts === 2) firstToken = performance.now();
+      put(value);
+    };
     const temperature = request.temperature ?? 0;
     let sequences;
     try {
@@ -111,7 +127,9 @@ window.complete = async (request) => {
         max_new_tokens: request.max_tokens ?? 1024,
         do_sample: temperature > 0,
         ...(temperature > 0 ? { temperature } : {}),
+        ...(calls === "pythonic" ? { repetition_penalty: REPETITION_PENALTY } : {}),
         streamer,
+        stopping_criteria: stopper,
       });
     } finally {
       // kept by generate when given: its tensors of the GPU (the state at the end), not those of the prefix (CPU)
@@ -119,11 +137,11 @@ window.complete = async (request) => {
     }
     const ended = performance.now();
     const generated = sequences.tolist()[0].slice(promptTokens).map(Number);
-    const output = tokenizer.decode(generated, { skip_special_tokens: false });
+    const output = cutLoop(tokenizer.decode(generated, { skip_special_tokens: false }));
     const prefillEnd = firstToken ?? ended;
     return {
       output,
-      finish: eos.includes(generated.at(-1)) ? "stop" : "length",
+      finish: stopper.interrupted || eos.includes(generated.at(-1)) ? "stop" : "length",
       usage: {
         prompt_tokens: promptTokens,
         completion_tokens: generated.length,
@@ -137,5 +155,5 @@ window.complete = async (request) => {
   });
   queue = run.catch(() => {});
   const reply = await run;
-  return { ...parseOutput(reply.output, calls), ...reply };
+  return { ...parseOutput(reply.output, calls, request.tools), ...reply };
 };
