@@ -11,7 +11,7 @@
 # From the release archive of resvg, its dependencies vendored (no network for cargo), with SVG text, without SVGZ nor
 # raster images. The C API needs the system-fonts feature with the text, but the server never loads the system fonts (it
 # loads its own): the feature only adds the code of the search, no library.
-FROM amazonlinux:2023.12.20261204.0@sha256:386e13524bda53c8d004bb94298afa46ed683b5af2ffbda75f73912de14d6fb9 AS build
+FROM amazonlinux:2023.12.20261217.0@sha256:420626b3a88df1e5f87b9edb925aabe5ba35d1637b7ada340221f84895b61586 AS build
 ARG RUSTUP_VERSION=1.29.3
 ARG RUST_TOOLCHAIN=1.100.1
 ARG RESVG_VERSION=0.51.0
