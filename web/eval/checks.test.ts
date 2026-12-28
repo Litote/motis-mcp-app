@@ -10,6 +10,7 @@ import {
   retriesAmbiguity,
   tomorrow,
   toRecord,
+  wrongWeekdays,
   type RunRecord,
 } from "./checks";
 import { SCENARIOS } from "./scenarios";
@@ -49,6 +50,31 @@ describe("evaluation checks", () => {
       steps: 2,
       error: undefined,
     });
+  });
+
+  it("finds the days of the week that are not those of the dates of the calls", () => {
+    // 2026-12-29: a Tuesday
+    const journey = (answer: string, result = "1. Paris → Nantes: 08:00 → 10:05") =>
+      record({ calls: [{ tool: "plan_journey", args: { from: "Paris", to: "Nantes", time: "2026-12-29T08:00" }, isError: false, result }], answer });
+    const monday = new Date("2026-12-28T10:00:00Z");
+    expect(wrongWeekdays(journey("Demain mardi 29 décembre, départ à 08:00."), monday)).toEqual([]);
+    expect(wrongWeekdays(journey("Dimanche 29 décembre, départ à 08:00."), monday)).toEqual(["dimanche"]);
+    expect(wrongWeekdays(journey("Am Montag um 08:00."), monday)).toEqual(["montag"]);
+    expect(wrongWeekdays(journey("Na terça-feira, a segunda opção sai às 08:00."), monday)).toEqual([]);
+    // the days a line runs, in its result or the question
+    expect(wrongWeekdays(journey("From Monday to Friday at 08:00.", "1. 08:00 (Monday to Friday)"), monday)).toEqual([]);
+    expect(wrongWeekdays(journey("Lundi, 08:00."), monday, "Lundi ou mardi ?")).toEqual([]);
+    // no date in the calls: today (and the days around it)
+    expect(wrongWeekdays(record({ answer: "Ce lundi, prochain train à 12:04." }), monday)).toEqual([]);
+    expect(wrongWeekdays(record({ answer: "Ce jeudi, prochain train à 12:04." }), monday)).toEqual(["jeudi"]);
+  });
+
+  it("fails a run naming a day of the week that is not that of its date", () => {
+    const r = record({
+      calls: [{ tool: "plan_journey", args: { from: "Paris", to: "Nantes", time: "2026-12-29T08:00" }, isError: false, result: "08:00" }],
+      answer: "Sunday 29 December at 08:00.",
+    });
+    expect(failed(r, { tools: ["plan_journey"] })).toEqual(["days of the week of the dates"]);
   });
 
   it("expects the tools in order, other calls between them allowed", () => {
@@ -187,7 +213,7 @@ describe("report", () => {
 
     expect(text).toContain("# Agent evaluation — 2026-10-16T21:00");
     expect(text).toContain("| Scenario | a | b |");
-    expect(text).toContain("| departures | ✓ 7/7 · 2 steps · 4 s | ✗ 4/7 · 2 steps · 9 s |");
+    expect(text).toContain("| departures | ✓ 8/8 · 2 steps · 4 s | ✗ 5/8 · 2 steps · 9 s |");
     expect(text).toContain("| **Total** | **1/1 scenarios** | **0/1 scenarios** |");
     expect(text).toContain("## ✗ departures — b");
     expect(text).toContain('- ✗ `departures` `{"stop":"X"}` → No place found');

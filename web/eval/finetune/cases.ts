@@ -605,8 +605,9 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
   function caseOf(i: number): Case {
     const kind = kindOf();
     const lang = pick(rnd, LANGS);
-    // the current date: from now to 2 days later, between 06:00 and 20:00 UTC
-    const now = new Date(start.getTime() + Math.floor(rnd() * 3) * 86_400_000);
+    // the current date: from now to 6 days later (each day of the week: else the model learns the days of the week of
+    // the dates of the data, not those of the context), between 06:00 and 20:00 UTC
+    const now = new Date(start.getTime() + Math.floor(rnd() * 7) * 86_400_000);
     now.setUTCHours(6 + Math.floor(rnd() * 14), Math.floor(rnd() * 60), 0, 0);
     // a third of the journeys at an hour or over a day asked in a few words, between two cities; half of the journeys
     // now (two city names alone in 6 of 10 of them, see BARE)

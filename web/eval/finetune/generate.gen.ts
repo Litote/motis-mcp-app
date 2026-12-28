@@ -14,7 +14,7 @@
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, it, vi } from "vitest";
-import { handlesAmbiguity, type RunRecord } from "../checks";
+import { handlesAmbiguity, wrongWeekdays, type RunRecord } from "../checks";
 import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
 import { addDays, ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
 import { ToolCache } from "./toolCache";
@@ -328,6 +328,9 @@ describe("fine-tuning data", () => {
       };
       let lastStructured: unknown;
       let prompt = c.prompt;
+      const record = (answer: string): RunRecord => ({ calls: [...calls], answer, complete: true, steps: calls.length + 1 });
+      // a day of the week told that is not the one of the date: learnt, the model names the days of the data
+      const weekdays = (r: RunRecord, question: string) => wrongWeekdays(r, c.now, question).map((name) => `weekday ${name}`);
       if (c.kind === "ambiguous_city" || c.kind === "ambiguous_journey") {
         // the city of the question: one of the candidates of the server, then retried with it
         const probe = await callPaced(mcp, c.call.tool, c.call.args);
@@ -383,6 +386,7 @@ describe("fine-tuning data", () => {
           const earlierAnswer = await finalAnswer(withContext(messages, context()), tools, hint("journey", c.lang, null), (a) => [
             ...faithful(a, [earlierCall.text, c.before!.prompt].join("\n")),
             ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
+            ...weekdays(record(a), c.before!.prompt),
           ]);
           if (earlierAnswer === null) return `refused (${refused})`;
           messages.push({ role: "assistant", content: earlierAnswer });
@@ -397,7 +401,6 @@ describe("fine-tuning data", () => {
         // no line of the mode asked around the place: nothing to learn
         if (c.kind === "explore_modes" && !routes(first.text).length) return "no line of the mode";
       }
-      const record = (answer: string): RunRecord => ({ calls, answer, complete: true, steps: calls.length + 1 });
       // the time of the question too (`à 9h`, `17 uur`), as the arguments give it
       const asked = typeof c.call.args.time === "string" ? c.call.args.time.slice(11, 16) : "";
       const sources = [...calls.map((call) => call.result), prompt, asked].join("\n");
@@ -410,6 +413,7 @@ describe("fine-tuning data", () => {
         [
           ...faithful(a, sources),
           ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
+          ...weekdays(record(a), prompt),
           ...(c.kind !== "ambiguous_ask" || handlesAmbiguity(record(a)) ? [] : ["does not ask"]),
           ...(expected === null || answerTimes(a).some((t) => expected.includes(t)) ? [] : [`none of ${expected.join(" ")}`]),
         ],

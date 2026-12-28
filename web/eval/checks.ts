@@ -106,6 +106,7 @@ export function evaluate(record: RunRecord, expectation: Expectation): CheckResu
   }
   const maxChars = expectation.maxAnswerChars ?? 1500;
   results.push({ label: `answer ≤ ${maxChars} chars`, ok: record.answer.length <= maxChars });
+  results.push({ label: "days of the week of the dates", ok: wrongWeekdays(record).length === 0 });
   for (const { tool, label, check } of expectation.args ?? []) {
     const calls = record.calls.filter((call) => call.tool === tool);
     const call = calls.find((c) => !c.isError) ?? calls[0];
@@ -169,6 +170,46 @@ export function tomorrow(tz: string, now: Date = new Date()): string {
   const today = new Date(`${localDateTime(now, tz).slice(0, 10)}T12:00:00Z`);
   today.setUTCDate(today.getUTCDate() + 1);
   return today.toISOString().slice(0, 10);
+}
+
+/**
+ * The names of the days of the week, Sunday first, in the languages of the questions (Portuguese with -feira:
+ * "segunda" alone is also "second").
+ */
+const WEEKDAY_NAMES: string[][] = [
+  ["dimanche", "sunday", "sonntag", "domingo", "domenica", "zondag"],
+  ["lundi", "monday", "montag", "lunes", "lunedì", "maandag", "segunda-feira"],
+  ["mardi", "tuesday", "dienstag", "martes", "martedì", "dinsdag", "terça-feira"],
+  ["mercredi", "wednesday", "mittwoch", "miércoles", "mercoledì", "woensdag", "quarta-feira"],
+  ["jeudi", "thursday", "donnerstag", "jueves", "giovedì", "donderdag", "quinta-feira"],
+  ["vendredi", "friday", "freitag", "viernes", "venerdì", "vrijdag", "sexta-feira"],
+  ["samedi", "saturday", "samstag", "sábado", "sabato", "zaterdag"],
+];
+
+/** The days of the week (0: Sunday) named in [text]: whole words, any case. */
+function weekdaysIn(text: string): { name: string; day: number }[] {
+  return WEEKDAY_NAMES.flatMap((names, day) =>
+    names.flatMap((name) => [...text.matchAll(new RegExp(`(?<!\\p{L})${name}(?!\\p{L})`, "giu"))].map((m) => ({ name: m[0].toLowerCase(), day }))),
+  );
+}
+
+/** The day of the week (0: Sunday) of `YYYY-MM-DD`. */
+const weekdayOf = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).getUTCDay();
+
+/**
+ * The days of the week named by the answer of [record] that are none of those of its dates: the dates of the calls
+ * (`time`, `until`), or without any, today (and the day before and after: the time zone of the place is not known).
+ * The days named by the results or by [sources] (the question) are allowed (the days a line runs). A model knows the
+ * days of today and tomorrow from the context of the question only: one that learnt them by heart, from data of a few
+ * days, writes "Sunday 29 December" for a Tuesday.
+ */
+export function wrongWeekdays(record: RunRecord, now: Date = new Date(), sources = ""): string[] {
+  const dates = record.calls.flatMap((call) =>
+    [call.args.time, call.args.until].filter((value): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)),
+  );
+  const days = dates.length ? dates : [-1, 0, 1].map((offset) => new Date(now.getTime() + offset * 86_400_000).toISOString());
+  const allowed = new Set([...days.map(weekdayOf), ...weekdaysIn([sources, ...record.calls.map((call) => call.result)].join("\n")).map((w) => w.day)]);
+  return [...new Set(weekdaysIn(record.answer).filter((w) => !allowed.has(w.day)).map((w) => w.name))];
 }
 
 /** Text of an argument, lower case, for the checks on place names. */
