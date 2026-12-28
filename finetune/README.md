@@ -54,6 +54,51 @@ back), told in the summary.
 - **MLC**, **ONNX**: the MLC package of a fine-tuned Gemma for WebLLM, an ONNX export with the logits of the last
   position, uploaded to Hugging Face.
 
+## Improving the model
+
+A generation and a training take about 15 hours of the Mac: not the answer to each case that fails.
+
+1. **A scenario first.** A case that fails becomes a scenario of [web/eval/scenarios.ts](../web/eval/scenarios.ts),
+   checked to fail with the current model, before any fix: it tells whether the fix works and whether the problem
+   comes back. Scenarios differ from the templates of the generator (other cities, other wordings), so the evaluation
+   measures what the model generalizes, not what it learnt by heart.
+2. **The cause before the training.**
+
+   | Cause | Fix | Training |
+   |---|---|---|
+   | the server or the app answers badly (an argument ignored, an unclear error) | code | no |
+   | the context or the prompt misleads the model | code (the prompt is part of the data) | yes |
+   | something the app can do instead of the model (cut a loop, chain `route_details` after `explore_area`, show the day of the week in the view) | code of the app | no |
+   | a behaviour the model has not learnt (days of the week by heart, language of the answer) | templates and checks of the generator | yes |
+
+   The code fixes come first: they work at once, for every model (OpenRouter included).
+3. **A template and a check.** For a behaviour, the generator gets cases of the situation and a check refusing the
+   wrong answers of the base model (as `wrongWeekdays` of [web/eval/checks.ts](../web/eval/checks.ts)): without the
+   check, the base model teaches its own mistake.
+4. **Several fixes per cycle.** Generate, Train and a 3-run Eval when there is enough to learn, about once a week. A
+   model is published (Publish ONNX, then its revision in `web/src/browserModel/model.ts`) when it is above the
+   reference and makes no scenario that passed fail.
+5. **The real cases.** The server logs each tool call (`Tool name(args)`): its tool errors, places not found and
+   unexpected arguments are the cases to look for. Later, a "wrong answer" button of the web chat could share the
+   conversation, with the consent of the user.
+6. **The limits of a 350M model.** What resists from one training to the next (two tools chained, an answer in
+   Japanese) is better done by the app: the two calls chained when the case is clear, OpenRouter for the languages the
+   model does not cover.
+
+### Reference
+
+`motis-lfm350m-tools6` (the model of the web chat), Eval of `main` on 2026-12-28 (3 runs, the same each time:
+greedy decoding): **29/35 scenarios**. The scores of an earlier evaluation are not comparable: the decoding and the
+checks changed.
+
+| Scenario | Check failed | Cause |
+|---|---|---|
+| `nl_arrive_by`, `follow_up_morning` | days of the week of the dates ("zondag 2026-12-29" for a Tuesday) | learnt by heart: the data of tools6 dated over 3 days only (generator fixed: a week, wrong days refused) |
+| `route_details` | `explore_area` without `route_details` after it | two tools chained (data, or the app) |
+| `trip_details` | `departures` without `trip_details` after it | two tools chained (data, or the app) |
+| `station line` | "14" given as the stop | the line of a stop not filtered (data) |
+| `ja_journey` | the answer in English | language not covered by the model (OpenRouter) |
+
 ## The runner on the Mac
 
 1. Prerequisites: Xcode command line tools (`xcode-select --install`), [Homebrew](https://brew.sh), then
