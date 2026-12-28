@@ -23,6 +23,7 @@
 5102780	pl-Polish-Trains	Zielona Góra Główna	51.94733	15.51204	
 5103350	hu-mav	Warszawa Zachodnia	52.22000	20.96528	
 5103350	pl-Polish-Trains	Warszawa Zachodnia	52.22006	20.96524	
+5103350	pl-Warszawa	Warszawa Zachodnia	52.22014	20.96498	
 5103350	pl-Warszawska-Kolej-Dojazdowa	Warszawa Zachodnia WKD	52.21944	20.96556	
 5103350	sk-zsr	Warszawa Zachodnia	52.22102	20.96518	
 5104120	de-VBB	Zagan (PL), Bahnhof	51.60425	15.31562	
@@ -3828,6 +3829,10 @@
 8821063	be-sncb	Antwerpen-Luchtbal / Anvers-Luchtbal	51.24413	4.42503	
 8821063	be-sncb	Anvers-Luchtbal	51.24413	4.42503	
 8821063	be-sncb	Anvers-Luchtbal / Antwerpen-Luchtbal	51.24413	4.42503	
+8821089	be-sncb	Antwerpen-Noorderdokken	51.26164	4.42791	
+8821089	be-sncb	Antwerpen-Noorderdokken / Anvers-Noorderdokken	51.26164	4.42791	
+8821089	be-sncb	Anvers-Noorderdokken	51.26164	4.42791	
+8821089	be-sncb	Anvers-Noorderdokken / Antwerpen-Noorderdokken	51.26164	4.42791	
 8821105	be-sncb	Noorderkempen (Brecht)	51.35683	4.63220	
 8821105	nl-OpenOV	Noorderkempen	51.35722	4.63292	
 8821121	be-sncb	Antwerpen-Berchem	51.19923	4.43222	
