@@ -116,7 +116,8 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
             example && (
               <li key={view}>
                 <span className="home-quick-view">{t(title)}</span>
-                <a href={viewLink(view, example.args)}>{example.label}</a>
+                {/* with its form, to show that the example can be changed */}
+                <a href={viewLink(view, { ...example.args, form: 1 })}>{example.label}</a>
               </li>
             )
           );

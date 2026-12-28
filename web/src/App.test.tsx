@@ -134,8 +134,9 @@ describe("App", () => {
     const journeys = screen.getAllByText("London Kings Cross → Edinburgh");
     expect(journeys).toHaveLength(2);
     expect(journeys[0].getAttribute("href")).toBe(
-      `${window.location.origin}/viewer.html?view=journey&from=London+Kings+Cross&to=Edinburgh&lang=en`,
+      `${window.location.origin}/viewer.html?view=journey&from=London+Kings+Cross&to=Edinburgh&form=1&lang=en`,
     );
+    expect(journeys[1].getAttribute("href")).not.toContain("form=");
     expect(screen.getAllByText("London Waterloo, 30 min")[0].getAttribute("href")).toContain("maxTravelTimeMinutes=30");
   });
 
