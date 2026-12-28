@@ -183,7 +183,7 @@ const LANGUAGE_NAMES: Record<Lang, string> = {
 };
 
 /** The kinds of a trip, of which the answer tells the service alerts given by the tools. */
-const TRIP_KINDS: Case["kind"][] = ["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "evening", "trip_details", "ambiguous_journey", "follow_up"];
+const TRIP_KINDS: Case["kind"][] = ["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "period", "trip_details", "ambiguous_journey", "follow_up"];
 
 /** The service alerts of the results told, for a trip ([TRIP_KINDS]). */
 const alertsTold = (kind: Case["kind"], r: RunRecord) => (!TRIP_KINDS.includes(kind) || mentionsAlerts(r) ? [] : ["alerts not told"]);
@@ -195,7 +195,7 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   ];
   if (kind === "arrive_by") parts.push(`Tell the latest itinerary arriving in time: it leaves at ${expected![0]}.`);
   if (kind === "last_evening") parts.push(`Tell the last departure: ${expected![0]}.`);
-  if (kind === "evening") parts.push("Tell a few departures of the evening.");
+  if (kind === "period") parts.push("Tell a few departures of that part of the day.");
   if (kind === "whole_day") parts.push(`Tell the fastest itinerary of the day, leaving at ${expected!.join(" or ")}.`);
   if (kind === "ambiguous_ask") parts.push("Ask the user which one they mean, naming up to 3 of the candidates.");
   if (kind === "wheelchair") parts.push("Say that these itineraries are the wheelchair accessible ones.");

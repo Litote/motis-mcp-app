@@ -416,6 +416,24 @@ export const SCENARIOS: Scenario[] = [
     },
   },
   {
+    id: "compact_morning",
+    prompt: "caen rouen demain matin",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Caen → Rouen", check: (a) => mentions(["from"], "caen")(a) && mentions(["to"], "rouen")(a) },
+        {
+          tool: "plan_journey",
+          label: "tomorrow morning",
+          check: (a) => {
+            const time = argLocalDateTime(a.time, TZ);
+            return time?.startsWith(tomorrow(TZ)) === true && Number(time.slice(11, 13)) >= 5 && Number(time.slice(11, 13)) <= 11;
+          },
+        },
+      ],
+    },
+  },
+  {
     id: "compact_hour",
     prompt: "bordeaux toulouse demain 8h",
     expect: {
