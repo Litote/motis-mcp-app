@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} gratis forespørgsel tilbage",
   "quota.left_other": "{count}/{limit} gratis forespørgsler tilbage",
   "logout": "Log ud",
+  "backHome": "Tilbage til forsiden",
   "language.label": "Sprog",
   "language.browser": "Browserens sprog",
   "theme.title": "Tema: {theme} (klik for at skifte)",

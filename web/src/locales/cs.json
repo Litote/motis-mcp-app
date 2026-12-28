@@ -69,6 +69,7 @@
   "quota.left_few": "Zbývají {count}/{limit} bezplatné požadavky",
   "quota.left_other": "Zbývá {count}/{limit} bezplatných požadavků",
   "logout": "Odhlásit se",
+  "backHome": "Zpět na úvodní stránku",
   "language.label": "Jazyk",
   "language.browser": "Jazyk prohlížeče",
   "theme.title": "Motiv: {theme} (kliknutím změníte)",

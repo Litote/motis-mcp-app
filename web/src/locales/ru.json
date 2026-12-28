@@ -70,6 +70,7 @@
   "quota.left_many": "Осталось {count}/{limit} бесплатных запросов",
   "quota.left_other": "Осталось {count}/{limit} бесплатного запроса",
   "logout": "Выйти",
+  "backHome": "Вернуться на главную",
   "language.label": "Язык",
   "language.browser": "Язык браузера",
   "theme.title": "Тема: {theme} (нажмите, чтобы сменить)",

@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} maksuton pyyntö jäljellä",
   "quota.left_other": "{count}/{limit} maksutonta pyyntöä jäljellä",
   "logout": "Kirjaudu ulos",
+  "backHome": "Takaisin etusivulle",
   "language.label": "Kieli",
   "language.browser": "Selaimen kieli",
   "theme.title": "Teema: {theme} (vaihda napsauttamalla)",

@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} free request left",
   "quota.left_other": "{count}/{limit} free requests left",
   "logout": "Log out",
+  "backHome": "Back to the home page",
   "language.label": "Language",
   "language.browser": "Browser language",
   "theme.title": "Theme: {theme} (click to change)",

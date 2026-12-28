@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} requête gratuite restante",
   "quota.left_other": "{count}/{limit} requêtes gratuites restantes",
   "logout": "Se déconnecter",
+  "backHome": "Retour à l'accueil",
   "language.label": "Langue",
   "language.browser": "Langue du navigateur",
   "theme.title": "Thème : {theme} (cliquer pour changer)",

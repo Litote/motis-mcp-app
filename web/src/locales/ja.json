@@ -67,6 +67,7 @@
   "quota.title": "今日の無料モデルへのリクエスト",
   "quota.left_other": "無料リクエスト残り {count}/{limit}",
   "logout": "ログアウト",
+  "backHome": "ホームに戻る",
   "language.label": "言語",
   "language.browser": "ブラウザの言語",
   "theme.title": "テーマ：{theme}（クリックで変更）",

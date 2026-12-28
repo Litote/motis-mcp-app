@@ -445,13 +445,13 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
             <button
               type="button"
               onClick={() => {
-                // back to the home page, to log in with OpenRouter (then its recommended model)
+                // no account to log out of: back to the choice of the home page (OpenRouter, then its recommended model)
                 leaveBrowserOnly();
                 setSelectedModel(null);
                 window.location.reload();
               }}
             >
-              {t("login.button")}
+              {t("backHome")}
             </button>
           )}
         </header>

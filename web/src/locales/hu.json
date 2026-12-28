@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} ingyenes kérés maradt",
   "quota.left_other": "{count}/{limit} ingyenes kérés maradt",
   "logout": "Kijelentkezés",
+  "backHome": "Vissza a kezdőlapra",
   "language.label": "Nyelv",
   "language.browser": "A böngésző nyelve",
   "theme.title": "Téma: {theme} (kattintson a váltáshoz)",

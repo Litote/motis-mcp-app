@@ -68,6 +68,7 @@
   "quota.left_one": "Απομένει {count}/{limit} δωρεάν αίτημα",
   "quota.left_other": "Απομένουν {count}/{limit} δωρεάν αιτήματα",
   "logout": "Αποσύνδεση",
+  "backHome": "Επιστροφή στην αρχική σελίδα",
   "language.label": "Γλώσσα",
   "language.browser": "Γλώσσα του προγράμματος περιήγησης",
   "theme.title": "Θέμα: {theme} (κάντε κλικ για αλλαγή)",

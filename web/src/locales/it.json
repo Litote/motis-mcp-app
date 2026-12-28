@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} richiesta gratuita rimasta",
   "quota.left_other": "{count}/{limit} richieste gratuite rimaste",
   "logout": "Esci",
+  "backHome": "Torna alla pagina iniziale",
   "language.label": "Lingua",
   "language.browser": "Lingua del browser",
   "theme.title": "Tema: {theme} (clic per cambiare)",

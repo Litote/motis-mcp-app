@@ -68,6 +68,7 @@
   "quota.left_one": "Queda {count}/{limit} solicitud gratuita",
   "quota.left_other": "Quedan {count}/{limit} solicitudes gratuitas",
   "logout": "Cerrar sesión",
+  "backHome": "Volver al inicio",
   "language.label": "Idioma",
   "language.browser": "Idioma del navegador",
   "theme.title": "Tema: {theme} (clic para cambiar)",

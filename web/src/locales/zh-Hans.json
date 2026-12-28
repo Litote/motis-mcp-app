@@ -67,6 +67,7 @@
   "quota.title": "今天对免费模型的请求",
   "quota.left_other": "剩余 {count}/{limit} 次免费请求",
   "logout": "退出登录",
+  "backHome": "返回首页",
   "language.label": "语言",
   "language.browser": "浏览器语言",
   "theme.title": "主题：{theme}（点击切换）",

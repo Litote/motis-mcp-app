@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} solicitação gratuita restante",
   "quota.left_other": "{count}/{limit} solicitações gratuitas restantes",
   "logout": "Sair",
+  "backHome": "Voltar à página inicial",
   "language.label": "Idioma",
   "language.browser": "Idioma do navegador",
   "theme.title": "Tema: {theme} (clique para mudar)",

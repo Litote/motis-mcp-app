@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} gratis förfrågan kvar",
   "quota.left_other": "{count}/{limit} gratis förfrågningar kvar",
   "logout": "Logga ut",
+  "backHome": "Tillbaka till startsidan",
   "language.label": "Språk",
   "language.browser": "Webbläsarens språk",
   "theme.title": "Tema: {theme} (klicka för att byta)",

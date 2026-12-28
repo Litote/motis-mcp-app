@@ -89,7 +89,8 @@ vi.mock("./agent", () => ({
 
 const { default: Chat } = await import("./Chat");
 const RECOMMENDED = "nvidia/nemotron-3.5-super-vl:free";
-const { BROWSER_MODEL } = await import("./browserModel");
+const { BROWSER_MODEL, chooseBrowserOnly, isBrowserOnly } = await import("./browserModel");
+const { getSelectedModel, setSelectedModel } = await import("./openrouter");
 const { chooseLanguage } = await import("./i18n");
 
 const MODELS = [
@@ -131,7 +132,7 @@ afterEach(async () => {
 });
 
 describe("Chat", () => {
-  it("without an OpenRouter account: the model in the browser only, loaded and prepared, a link to log in", async () => {
+  it("without an OpenRouter account: the model in the browser only, loaded and prepared", async () => {
     mocks.connectMcp.mockResolvedValue({ instructions: "MOTIS server.", tools: new Map(), resources: new Map() });
     render(<Chat apiKey={null} />);
 
@@ -142,9 +143,20 @@ describe("Chat", () => {
     expect(mocks.listModels).not.toHaveBeenCalled();
     expect(mocks.getFreeQuota).not.toHaveBeenCalled();
     await waitFor(() => expect(mocks.prepareBrowserModel).toHaveBeenCalledWith(expect.stringContaining("MOTIS server."), []));
-    expect(screen.getByRole("button", { name: "Log in with OpenRouter" })).toBeDefined();
     expect(screen.queryByText(/free requests left/)).toBeNull();
     expect(mocks.getFreeQuota).not.toHaveBeenCalled();
+  });
+
+  it("without an OpenRouter account: goes back to the home page, the choice of the model in the browser forgotten", () => {
+    chooseBrowserOnly();
+    setSelectedModel(BROWSER_MODEL);
+    render(<Chat apiKey={null} />);
+    expect(screen.queryByText("Log out")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to the home page" }));
+
+    expect(isBrowserOnly()).toBe(false);
+    expect(getSelectedModel()).toBeNull();
   });
 
   it("offers the model in the browser only where the browser runs it", async () => {

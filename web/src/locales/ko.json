@@ -67,6 +67,7 @@
   "quota.title": "오늘 무료 모델 요청",
   "quota.left_other": "무료 요청 {count}/{limit}회 남음",
   "logout": "로그아웃",
+  "backHome": "홈으로 돌아가기",
   "language.label": "언어",
   "language.browser": "브라우저 언어",
   "theme.title": "테마: {theme} (클릭하여 변경)",

@@ -69,6 +69,7 @@
   "quota.left_few": "{count}/{limit} cereri gratuite rămase",
   "quota.left_other": "{count}/{limit} de cereri gratuite rămase",
   "logout": "Deconectare",
+  "backHome": "Înapoi la pagina principală",
   "language.label": "Limbă",
   "language.browser": "Limba browserului",
   "theme.title": "Temă: {theme} (clic pentru a schimba)",

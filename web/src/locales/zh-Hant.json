@@ -67,6 +67,7 @@
   "quota.title": "今天對免費模型的請求",
   "quota.left_other": "剩餘 {count}/{limit} 次免費請求",
   "logout": "登出",
+  "backHome": "返回首頁",
   "language.label": "語言",
   "language.browser": "瀏覽器語言",
   "theme.title": "主題：{theme}（點選切換）",

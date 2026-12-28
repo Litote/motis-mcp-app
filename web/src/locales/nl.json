@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} gratis verzoek over",
   "quota.left_other": "{count}/{limit} gratis verzoeken over",
   "logout": "Uitloggen",
+  "backHome": "Terug naar de startpagina",
   "language.label": "Taal",
   "language.browser": "Taal van de browser",
   "theme.title": "Thema: {theme} (klik om te wijzigen)",

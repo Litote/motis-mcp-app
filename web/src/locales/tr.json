@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} ücretsiz istek kaldı",
   "quota.left_other": "{count}/{limit} ücretsiz istek kaldı",
   "logout": "Çıkış yap",
+  "backHome": "Ana sayfaya dön",
   "language.label": "Dil",
   "language.browser": "Tarayıcı dili",
   "theme.title": "Tema: {theme} (değiştirmek için tıklayın)",

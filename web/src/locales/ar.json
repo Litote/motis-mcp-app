@@ -72,6 +72,7 @@
   "quota.left_many": "الطلبات المجانية المتبقية: {count}/{limit}",
   "quota.left_other": "الطلبات المجانية المتبقية: {count}/{limit}",
   "logout": "تسجيل الخروج",
+  "backHome": "العودة إلى الصفحة الرئيسية",
   "language.label": "اللغة",
   "language.browser": "لغة المتصفح",
   "theme.title": "المظهر: {theme} (انقر للتغيير)",

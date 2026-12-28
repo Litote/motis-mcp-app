@@ -68,6 +68,7 @@
   "quota.left_one": "{count}/{limit} kostenlose Anfrage übrig",
   "quota.left_other": "{count}/{limit} kostenlose Anfragen übrig",
   "logout": "Abmelden",
+  "backHome": "Zurück zur Startseite",
   "language.label": "Sprache",
   "language.browser": "Sprache des Browsers",
   "theme.title": "Design: {theme} (klicken zum Ändern)",
