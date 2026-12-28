@@ -23,6 +23,7 @@ import numpy as np
 
 GROUP = 32  # q4f16_1: groups of 32 values, a float16 scale each, 8 values of 4 bits in an uint32
 MAX_INT = 7
+WEIGHT = ".weight"
 
 # Hugging Face tensors of a tensor of MLC (its name without .q_weight, .q_scale or .weight), per model type
 RULES = {
@@ -100,59 +101,152 @@ def nibbles(packed):
     return np.stack([(packed >> (4 * i)) & 15 for i in range(8)], -1)
 
 
-def main(base_dir, model_dir, ref_dir, out_dir):
-    base = safetensors(base_dir)
-    model = {hf_name(n): e for n, e in safetensors(model_dir).items()}
-    model_type = json.loads((Path(ref_dir) / "mlc-chat-config.json").read_text())["model_type"]
-    rules = [(re.compile(pattern), parts) for pattern, parts in RULES[model_type]]
-    cache = json.loads((Path(ref_dir) / "tensor-cache.json").read_text())
-    records = {r["name"]: (shard["dataPath"], r) for shard in cache["records"] for r in shard["records"]}
+def bf16_stored(record):
+    """A float32 tensor stored as bfloat16 (format f32-to-bf16: 2 bytes a value)."""
+    return record["dtype"] == "float32" and record.get("format") == "f32-to-bf16"
 
-    def sources(mlc):
-        for pattern, parts in rules:
-            match = pattern.match(mlc)
-            if match:
-                return [p.format(*match.groups()) for p in parts]
-        return None  # not of the text model (e.g. the audio of Gemma 4): kept as in the package
 
-    def bf16_stored(record):
-        """A float32 tensor stored as bfloat16 (format f32-to-bf16: 2 bytes a value)."""
-        return record["dtype"] == "float32" and record.get("format") == "f32-to-bf16"
+def stored(value, record):
+    """The bytes of a value as the package stores it (bfloat16: rounded to the nearest, ties to even)."""
+    if bf16_stored(record):
+        bits = value.astype(np.float32).view(np.uint32)
+        return ((bits + 0x7FFF + ((bits >> 16) & 1)) >> 16).astype(np.uint16).tobytes()
+    return value.astype(record["dtype"]).tobytes()
 
-    def ref_value(name):
-        shard, record = records[name]
-        with open(Path(ref_dir) / shard, "rb") as f:
+
+def tensor(source, names, shape):
+    values = [load(source[n]) for n in names]
+    value = np.concatenate(values) if len(values) > 1 else values[0]
+    return value.reshape(shape)
+
+
+class Package:
+    """The MLC package of the base model: its tensors, by name, in its shards."""
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+        # the shards by name: a name of tensor-cache.json is never a path out of the package
+        self.files = {path.name: path for path in self.directory.iterdir()}
+        self.model_type = json.loads(self.files["mlc-chat-config.json"].read_text())["model_type"]
+        self.cache = json.loads(self.files["tensor-cache.json"].read_text())
+        self.records = {r["name"]: (shard["dataPath"], r) for shard in self.cache["records"] for r in shard["records"]}
+
+    def value(self, name):
+        shard, record = self.records[name]
+        with open(self.files[shard], "rb") as f:
             f.seek(record["byteOffset"])
             data = f.read(record["nbytes"])
         if bf16_stored(record):
             return (np.frombuffer(data, dtype=np.uint16).astype(np.uint32) << 16).view(np.float32).reshape(record["shape"])
         return np.frombuffer(data, dtype=record["dtype"]).reshape(record["shape"])
 
-    def stored(value, record):
-        """The bytes of a value as the package stores it (bfloat16: rounded to the nearest, ties to even)."""
-        if bf16_stored(record):
-            bits = value.astype(np.float32).view(np.uint32)
-            return ((bits + 0x7FFF + ((bits >> 16) & 1)) >> 16).astype(np.uint16).tobytes()
-        return value.astype(record["dtype"]).tobytes()
+    def targets(self):
+        """The tensors: name without suffix -> quantized or not."""
+        targets = {}
+        for name in self.records:
+            stem = re.sub(r"\.(q_weight|q_scale)$", "", name)
+            targets[stem] = stem != name
+        return targets
 
-    def tensor(source, names, shape):
-        values = [load(source[n]) for n in names]
-        value = np.concatenate(values) if len(values) > 1 else values[0]
-        return value.reshape(shape)
+    def write(self, out, writes):
+        """The package copied to [out], with the blocks of [writes]: (shard, offset, bytes)."""
+        if out.exists():
+            shutil.rmtree(out)
+        # copyfile: not the read-only mode of the files of the Hugging Face cache
+        shutil.copytree(self.directory, out, ignore=shutil.ignore_patterns(".cache", ".git*", "README.md"),
+                        copy_function=shutil.copyfile)
+        files = {path.name: path for path in out.iterdir()}
+        for shard, offset, data in writes:
+            with open(files[shard], "r+b") as f:
+                f.seek(offset)
+                f.write(data)
+        # the checksums of the shards written, for the clients that check them
+        written = {shard for shard, _, _ in writes}
+        for shard in self.cache["records"]:
+            if shard["dataPath"] in written and "md5sum" in shard:
+                shard["md5sum"] = hashlib.md5(files[shard["dataPath"]].read_bytes(), usedforsecurity=False).hexdigest()
+        files["tensor-cache.json"].write_text(json.dumps(self.cache, indent=4))
 
-    # the tensors of MLC: name without suffix -> quantized or not
-    targets = {}
-    for name in records:
-        stem = re.sub(r"\.(q_weight|q_scale)$", "", name)
-        targets[stem if stem != name else name] = stem != name
+
+def sources(rules, mlc):
+    """The Hugging Face tensors of a tensor of MLC; None: not of the text model (e.g. the audio of Gemma 4)."""
+    for pattern, parts in rules:
+        match = pattern.match(mlc)
+        if match:
+            return [p.format(*match.groups()) for p in parts]
+    return None
+
+
+def zero_value(scales, weights):
+    """The 4-bit value of the package in its groups of zeros."""
+    zeros = scales == 0
+    if not zeros.any():
+        return MAX_INT
+    return int(np.bincount(nibbles(weights[np.repeat(zeros, GROUP // 8, -1)]).ravel()).argmax())
+
+
+def quantize_as(weight, scales, candidates, zero):
+    """[weight] quantized with the first scaling of [candidates] that gives [scales]: (scaling, q_weight), else None."""
+    for candidate in candidates:
+        q_weight, q_scale = quantize(weight, candidate, zero)
+        if (q_scale == scales).all():
+            return candidate, q_weight
+    return None
+
+
+def quantized_writes(mlc, parts, base, model, package):
+    """The blocks of a quantized tensor of the model, that of the base checked against the package."""
+    (w_shard, w_record), (s_shard, s_record) = package.records[mlc + ".q_weight"], package.records[mlc + ".q_scale"]
+    rows, columns = w_record["shape"][0], w_record["shape"][1] * 8
+    base_weight, model_weight = tensor(base, parts, [rows, columns]), tensor(model, parts, [rows, columns])
+    ref_scale, ref_weight = package.value(mlc + ".q_scale"), package.value(mlc + ".q_weight")
+    zero = zero_value(ref_scale, ref_weight)
+    writes, scalings = [], ("divide", "multiply")
+    compared, equal, worst = 0, 0, 0
+    step = max(1, 2_000_000 // columns)  # by blocks of rows: the memory of an embedding of 250k rows
+    for start in range(0, rows, step):
+        block = slice(start, start + step)
+        same = quantize_as(base_weight[block], ref_scale[block], scalings, zero)
+        if same is None:
+            sys.exit(f"{mlc}: the scales of the base model quantized here differ from the MLC model")
+        scaling, q_weight = same
+        scalings = (scaling,)
+        difference = np.abs(nibbles(q_weight).astype(np.int8) - nibbles(ref_weight[block]).astype(np.int8))
+        compared, equal, worst = compared + difference.size, equal + int((difference == 0).sum()), max(worst, int(difference.max()))
+        q_weight, q_scale = quantize(model_weight[block], scaling, zero)
+        writes.append((w_shard, w_record["byteOffset"] + start * q_weight.shape[1] * 4, q_weight.astype(np.uint32).tobytes()))
+        writes.append((s_shard, s_record["byteOffset"] + start * q_scale.shape[1] * 2, q_scale.astype(np.float16).tobytes()))
+    if worst > 1 or equal / compared < 0.99:
+        sys.exit(f"{mlc}: the base model quantized here differs from the MLC model "
+                 f"(4-bit values equal {equal / compared:.4f}, difference up to {worst})")
+    return writes
+
+
+def plain_write(mlc, parts, base, model, package):
+    """The block of a tensor of the model not quantized, that of the base checked against the package."""
+    shard, record = package.records[mlc]
+    # as is, or + 1: the norms of Qwen3.5 (1 + w) stored with their 1 added
+    base_value, reference = tensor(base, parts, record["shape"]), package.value(mlc)
+    offset = next((o for o in (0, 1) if stored(base_value + o, record) == stored(reference, record)), None)
+    if offset is None:
+        sys.exit(f"{mlc}: the base model differs from the MLC model")
+    return shard, record["byteOffset"], stored(tensor(model, parts, record["shape"]) + offset, record)
+
+
+def main(base_dir, model_dir, ref_dir, out_dir):
+    base = safetensors(base_dir)
+    model = {hf_name(n): e for n, e in safetensors(model_dir).items()}
+    package = Package(ref_dir)
+    rules = [(re.compile(pattern), parts) for pattern, parts in RULES[package.model_type]]
+    targets = package.targets()
 
     writes, unchanged, kept = [], 0, 0
     for mlc, quantized in targets.items():
-        names = sources(mlc if quantized else mlc.removesuffix(".weight"))
+        names = sources(rules, mlc if quantized else mlc.removesuffix(WEIGHT))
         if names is None:
             kept += 1
             continue
-        parts = [p + ".weight" if p + ".weight" in base else p for p in names]
+        parts = [p + WEIGHT if p + WEIGHT in base else p for p in names]
         missing = [p for p in parts if p not in base or p not in model]
         if missing:
             sys.exit(f"{mlc}: {missing} not in the base model or the model")
@@ -160,62 +254,14 @@ def main(base_dir, model_dir, ref_dir, out_dir):
             unchanged += 1
             continue
         if quantized:
-            (w_shard, w_record), (s_shard, s_record) = records[mlc + ".q_weight"], records[mlc + ".q_scale"]
-            rows, columns = w_record["shape"][0], w_record["shape"][1] * 8
-            base_weight, model_weight = tensor(base, parts, [rows, columns]), tensor(model, parts, [rows, columns])
-            ref_scale_all, ref_weight_all = ref_value(mlc + ".q_scale"), ref_value(mlc + ".q_weight")
-            zeros = ref_scale_all == 0
-            zero = MAX_INT
-            if zeros.any():  # the value of the package in its groups of zeros
-                zero = int(np.bincount(nibbles(ref_weight_all[np.repeat(zeros, GROUP // 8, -1)]).ravel()).argmax())
-            scaling, compared, equal, worst = None, 0, 0, 0
-            step = max(1, 2_000_000 // columns)  # by blocks of rows: the memory of an embedding of 250k rows
-            for start in range(0, rows, step):
-                block = slice(start, start + step)
-                ref_scale, ref_weight = ref_scale_all[block], nibbles(ref_weight_all[block]).astype(np.int8)
-                for candidate in ((scaling,) if scaling else ("divide", "multiply")):
-                    q_weight, q_scale = quantize(base_weight[block], candidate, zero)
-                    if (q_scale == ref_scale).all():
-                        scaling = candidate
-                        break
-                else:
-                    sys.exit(f"{mlc}: the scales of the base model quantized here differ from the MLC model")
-                difference = np.abs(nibbles(q_weight).astype(np.int8) - ref_weight)
-                compared, equal, worst = compared + difference.size, equal + int((difference == 0).sum()), max(worst, int(difference.max()))
-                q_weight, q_scale = quantize(model_weight[block], scaling, zero)
-                writes.append((w_shard, w_record["byteOffset"] + start * q_weight.shape[1] * 4, q_weight.astype(np.uint32).tobytes()))
-                writes.append((s_shard, s_record["byteOffset"] + start * q_scale.shape[1] * 2, q_scale.astype(np.float16).tobytes()))
-            if worst > 1 or equal / compared < 0.99:
-                sys.exit(f"{mlc}: the base model quantized here differs from the MLC model "
-                         f"(4-bit values equal {equal / compared:.4f}, difference up to {worst})")
+            writes += quantized_writes(mlc, parts, base, model, package)
         else:
-            shard, record = records[mlc]
-            # as is, or + 1: the norms of Qwen3.5 (1 + w) stored with their 1 added
-            base_value, reference = tensor(base, parts, record["shape"]), ref_value(mlc)
-            offset = next((o for o in (0, 1) if stored(base_value + o, record) == stored(reference, record)), None)
-            if offset is None:
-                sys.exit(f"{mlc}: the base model differs from the MLC model")
-            writes.append((shard, record["byteOffset"], stored(tensor(model, parts, record["shape"]) + offset, record)))
+            writes.append(plain_write(mlc, parts, base, model, package))
         print(f"{mlc}: checked")
     print(f"{len(targets)} tensors of MLC: {len(targets) - unchanged - kept} changed, {unchanged} the same, {kept} not of the text model")
 
-    out = Path(out_dir)
-    if out.exists():
-        shutil.rmtree(out)
-    # copyfile: not the read-only mode of the files of the Hugging Face cache
-    shutil.copytree(ref_dir, out, ignore=shutil.ignore_patterns(".cache", ".git*", "README.md"),
-                    copy_function=shutil.copyfile)
-    for shard, offset, data in writes:
-        with open(out / shard, "r+b") as f:
-            f.seek(offset)
-            f.write(data)
-    # the checksums of the shards written, for the clients that check them
-    written = {shard for shard, _, _ in writes}
-    for shard in cache["records"]:
-        if shard["dataPath"] in written and "md5sum" in shard:
-            shard["md5sum"] = hashlib.md5((out / shard["dataPath"]).read_bytes()).hexdigest()
-    (out / "tensor-cache.json").write_text(json.dumps(cache, indent=4))
-    print(f"{len(writes)} blocks written in {out}")
+    package.write(Path(out_dir), writes)
+    print(f"{len(writes)} blocks written in {out_dir}")
 
 
 if __name__ == "__main__":

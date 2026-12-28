@@ -75,8 +75,21 @@ async function load() {
   }
 }
 
-const ready = load();
-ready.then(() => { window.ready = true; status("ready"); }, (e) => { window.failed = String(e?.stack || e); status(`failed: ${window.failed}`); });
+/** [load], its end told to bridge.mjs (GET /health). */
+async function loadTold() {
+  try {
+    const loaded = await load();
+    window.ready = true;
+    status("ready");
+    return loaded;
+  } catch (e) {
+    window.failed = String(e?.stack || e);
+    status(`failed: ${window.failed}`);
+    throw e;
+  }
+}
+
+const ready = loadTold();
 
 /**
  * The cache of the prefix (families whose cache can be cut): the system prompt and the tools (all before the first
@@ -111,7 +124,7 @@ function allowTextAfterPrefix(pipeline) {
   const inputData = pipeline.getInputData;
   pipeline.getInputData = async function () {
     const filled = this.filledKVCacheLength;
-    if (!this.conversation.isTextCompletion || filled === 0) return inputData.call(this);
+    if (!this.conversation.isTextCompletion || !filled) return inputData.call(this);
     this.filledKVCacheLength = 0; // the check passed; nothing else of it in a text completion but the context
     try {
       const result = await inputData.call(this);

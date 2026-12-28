@@ -86,12 +86,8 @@ def same(a, b):
     return a.shape == b.shape and np.array_equal(a, b) or a.ndim > 1 and a.shape == b.swapaxes(-1, -2).shape and np.array_equal(a, b.swapaxes(-1, -2))
 
 
-def main(base_dir, fused_dir, onnx_dir, out_dir, graph="model_q4f16"):
-    base, fused = safetensors(base_dir), safetensors(fused_dir)
-    onnx_dir, out = Path(onnx_dir), Path(out_dir)
-    model = onnx.load(onnx_dir / "onnx" / f"{graph}.onnx", load_external_data=False)
-    inits = {t.name: t for t in model.graph.initializer}
-
+def changed_tensors(base, fused):
+    """The tensors changed by the fine-tuning: prefix of their names in the export -> (name, weight)."""
     changed = {}
     for name, w in fused.items():
         b = base.get(name)
@@ -103,21 +99,41 @@ def main(base_dir, fused_dir, onnx_dir, out_dir, graph="model_q4f16"):
         changed[f"model_layers_{m.group(1)}_{LINEAR[m.group(2)]}_MatMul_weight"] = (name, w)
     if not changed:
         raise SystemExit("no tensor changed: not a fine-tuning of the base")
-    print(f"{len(changed)} tensors changed")
+    return changed
 
+
+def external(tensor):
+    """Where the data of a tensor of the graph is: location, offset, length."""
+    return {e.key: e.value for e in tensor.external_data}
+
+
+def patched_data(changed, base, inits, directory):
+    """The data files of the export with the tensors changed, each one checked first on the base: file -> bytes."""
     data = {}
     for prefix, (name, w) in changed.items():
         expected = quantize(base[name])
         for part, array in quantize(w).items():
-            t = inits[f"{prefix}_{part}"]
-            location = {e.key: e.value for e in t.external_data}
+            location = external(inits[f"{prefix}_{part}"])
             file, offset, length = location["location"], int(location.get("offset", 0)), int(location["length"])
             if file not in data:
-                data[file] = bytearray((onnx_dir / "onnx" / file).read_bytes())
+                data[file] = bytearray((directory / file).read_bytes())
             original = bytes(data[file][offset : offset + length])
             if expected[part].tobytes() != original or array.nbytes != length:
                 raise SystemExit(f"{prefix}_{part}: the quantization of the base is not the one of the export")
             data[file][offset : offset + length] = array.tobytes()
+    return data
+
+
+def main(base_dir, fused_dir, onnx_dir, out_dir, graph="model_q4f16"):
+    base, fused = safetensors(base_dir), safetensors(fused_dir)
+    onnx_dir, out = Path(onnx_dir), Path(out_dir)
+    model = onnx.load(onnx_dir / "onnx" / f"{graph}.onnx", load_external_data=False)
+    inits = {t.name: t for t in model.graph.initializer}
+
+    changed = changed_tensors(base, fused)
+    print(f"{len(changed)} tensors changed")
+    data = patched_data(changed, base, inits, onnx_dir / "onnx")
+
     # all checked: only now the previous export replaced
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(onnx_dir, out, ignore=shutil.ignore_patterns("onnx", "README.md", ".cache"))
@@ -127,10 +143,8 @@ def main(base_dir, fused_dir, onnx_dir, out_dir, graph="model_q4f16"):
     for file, content in data.items():
         (out / "onnx" / file).write_bytes(content)
     # the external data of the graph not changed
-    for t in inits.values():
-        location = {e.key: e.value for e in t.external_data}.get("location")
-        if location and not (out / "onnx" / location).exists():
-            shutil.copy(onnx_dir / "onnx" / location, out / "onnx")
+    for location in {external(t).get("location") for t in inits.values()} - {None, *data}:
+        shutil.copy(onnx_dir / "onnx" / location, out / "onnx")
     print(f"{out}: {graph} with {len(changed)} tensors of {fused_dir}")
 
 

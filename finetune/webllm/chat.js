@@ -22,10 +22,13 @@ export async function chatTemplate(repoAtRevision) {
  */
 export function templateMessages(messages) {
   const names = new Map(messages.flatMap((m) => m.tool_calls?.map((c) => [c.id, c.function.name]) ?? []));
-  return messages.map((m) => m.role === "assistant" && m.tool_calls
-    ? { ...m, tool_calls: m.tool_calls.map((c) => ({ ...c, function: { ...c.function,
-        arguments: typeof c.function.arguments === "string" ? JSON.parse(c.function.arguments || "{}") : c.function.arguments } })) }
-    : m.role === "tool" && !m.name && names.has(m.tool_call_id) ? { ...m, name: names.get(m.tool_call_id) } : m);
+  const parsed = (args) => typeof args === "string" ? JSON.parse(args || "{}") : args;
+  return messages.map((m) => {
+    if (m.role === "assistant" && m.tool_calls) {
+      return { ...m, tool_calls: m.tool_calls.map((c) => ({ ...c, function: { ...c.function, arguments: parsed(c.function.arguments) } })) };
+    }
+    return m.role === "tool" && !m.name && names.has(m.tool_call_id) ? { ...m, name: names.get(m.tool_call_id) } : m;
+  });
 }
 
 /** The prompt of an OpenAI chat completion request. */

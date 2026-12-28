@@ -63,7 +63,8 @@ sonar {
             layout.buildDirectory.file("reports/jacoco/jacocoAggregatedReport/jacocoAggregatedReport.xml").get().asFile.absolutePath,
         )
         // Root module: the views (ui/), the web chat (web/), the Terraform (infra/) and the fine-tuning (finetune/: Python,
-        // shell, JavaScript), without the tests and their fixtures. The Kotlin modules (core, docker, lambda and its modules) are analysed from their Gradle source sets.
+        // shell, JavaScript), without the tests and their fixtures. The Kotlin modules (core, docker, lambda and its
+        // modules) are analysed from their Gradle source sets.
         property("sonar.sources", "ui/src,web/src,infra,finetune")
         // web/src/DevHost.tsx, dev.tsx: dev host of the views (dev.html), served by the Vite dev server only, not deployed
         property(
@@ -81,9 +82,15 @@ sonar {
         // vitest coverage (npm run coverage in ui/ and web/)
         property("sonar.javascript.lcov.reportPaths", "ui/coverage/lcov.info,web/coverage/lcov.info")
         // Access logs of the buckets and CloudFront distributions: a log bucket billed for a public demo, not needed
-        property("sonar.issue.ignore.multicriteria", "logs")
+        property("sonar.issue.ignore.multicriteria", "logs,paths,requests")
         property("sonar.issue.ignore.multicriteria.logs.ruleKey", "terraform:S6258")
         property("sonar.issue.ignore.multicriteria.logs.resourceKey", "infra/**/*.tf")
+        // finetune/: scripts run by hand, whose arguments are the directories to read and write, and the repository of
+        // Hugging Face (the host is fixed) to fetch the chat template from
+        property("sonar.issue.ignore.multicriteria.paths.ruleKey", "*:S8707")
+        property("sonar.issue.ignore.multicriteria.paths.resourceKey", "finetune/**")
+        property("sonar.issue.ignore.multicriteria.requests.ruleKey", "*:S8476")
+        property("sonar.issue.ignore.multicriteria.requests.resourceKey", "finetune/**")
     }
 }
 

@@ -20,14 +20,15 @@ MCP_PORT=${MCP_PORT:-3101}
 
 # the port $1 free (curl: 7, connection refused): a server left by another run would be evaluated in place of the new one
 port_free() {
-  code=0
-  curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$1/" || code=$?
-  [ "$code" = 7 ] || { echo "::error::port $1 already in use: stop the server left on it"; exit 1; }
+  port=$1 code=0
+  curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$port/" || code=$?
+  [ "$code" = 7 ] || { echo "::error::port $port already in use: stop the server left on it"; exit 1; }
 }
 
 # the servers not ready: why, the logs, none left running
 fail() {
-  echo "::error::$1"
+  message=$1
+  echo "::error::$message"
   tail -n 20 "$LOGS"/*.log || true
   "$HERE/servers.sh" stop
   exit 1
@@ -45,11 +46,14 @@ start)
     base:* | *:none | *:transformersjs:onnx/* | *:webllm:?*) ;;
     *) echo "::error::WEBLLM_MODEL_URL: the package of $2 (transformersjs: onnx/NAME; webllm: mlc/NAME or a URL), or none"; exit 1 ;;
     esac
-    (cd "$HERE/webllm" && npm ci --no-audit --no-fund -s && npx playwright install chromium)
+    (cd "$HERE/webllm" && npm ci --ignore-scripts --no-audit --no-fund -s && node_modules/.bin/playwright install chromium)
     url=
     # none: an empty input of a dispatched workflow takes its default
     [ "$2" = base ] || [ "${WEBLLM_MODEL_URL:-}" = none ] || url=${WEBLLM_MODEL_URL:-}
-    case "$url" in mlc/* | onnx/*) url=${FINETUNE_HOME:-$HOME/motis-finetune}/$url ;; esac
+    case "$url" in
+    mlc/* | onnx/*) url=${FINETUNE_HOME:-$HOME/motis-finetune}/$url ;;
+    *) ;; # a URL, or none
+    esac
     BRIDGE_ENGINE=$ENGINE WEBLLM_MODEL=$url nohup node "$HERE/webllm/bridge.mjs" "$LLAMA_PORT" > "$LOGS/llama-server.log" 2>&1 &
     wait_s=1800 # the first time, the download of the model (2.8 GB)
   else
@@ -68,7 +72,10 @@ start)
     kill -0 "$model_pid" 2> /dev/null || fail "the server of the model stopped"
     kill -0 "$mcp_pid" 2> /dev/null || fail "the MCP server stopped"
     # bridge.mjs: {"failed": ...} when the model cannot be loaded, no need to wait
-    case "$(curl -s "http://127.0.0.1:$LLAMA_PORT/health" || true)" in *'"failed":'*) fail "the model not loaded" ;; esac
+    case "$(curl -s "http://127.0.0.1:$LLAMA_PORT/health" || true)" in
+    *'"failed":'*) fail "the model not loaded" ;;
+    *) ;;
+    esac
     if curl -sf "http://127.0.0.1:$LLAMA_PORT/health" > /dev/null &&
       [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$MCP_PORT/mcp")" != 000 ]; then
       exit 0

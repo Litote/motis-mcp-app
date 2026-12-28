@@ -45,7 +45,8 @@ async function load() {
   // tool call without text)
   const lfm = /LFM2\.5-(350M|1\.2B-Instruct)/.exec(repo);
   const templateRepo = params.get("template") || (lfm ? `LiquidAI/LFM2.5-${lfm[1]}` : repo);
-  status(`model ${repo}${files ? ` from ${files}` : ""} (${dtype}), template ${templateRepo}, tool calls ${calls}, Transformers.js ${env.version}`);
+  const from = files ? ` from ${files}` : "";
+  status(`model ${repo}${from} (${dtype}), template ${templateRepo}, tool calls ${calls}, Transformers.js ${env.version}`);
   const template = await chatTemplate(templateRepo);
   const progress = (p) => p.status === "progress" ? status(`${p.file} ${Math.round(p.progress)}%`) : p.status === "done" && status(`${p.file} done`);
   // the CDN of Hugging Face fails a download now and then: again, the files already in the cache kept
@@ -62,8 +63,21 @@ async function load() {
   }
 }
 
-const ready = load();
-ready.then(() => { window.ready = true; status("ready"); }, (e) => { window.failed = String(e?.stack || e); status(`failed: ${window.failed}`); });
+/** [load], its end told to bridge.mjs (GET /health). */
+async function loadTold() {
+  try {
+    const loaded = await load();
+    window.ready = true;
+    status("ready");
+    return loaded;
+  } catch (e) {
+    window.failed = String(e?.stack || e);
+    status(`failed: ${window.failed}`);
+    throw e;
+  }
+}
+
+const ready = loadTold();
 
 let queue = Promise.resolve();
 

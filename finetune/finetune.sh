@@ -63,12 +63,19 @@ cd "$WORK"
 # the GGUF of the Hugging Face model in directory $1: models/$2.gguf (Q4_K_M, as the one evaluated before)
 # (on disk at once: the model, its bf16 GGUF, its Q4_K_M: about 22 GB; less, macOS kills the converter for its swap)
 to_gguf() {
+  source=$1 gguf=models/$2
   rm -f models/*-bf16.gguf models/*.gguf.part
-  "$PY/python" llama.cpp/convert_hf_to_gguf.py "$1" --outtype bf16 --outfile "models/$2-bf16.gguf"
+  "$PY/python" llama.cpp/convert_hf_to_gguf.py "$source" --outtype bf16 --outfile "$gguf-bf16.gguf"
   # under its name once whole: stopped (disk full), it would be taken for the model
-  llama.cpp/build/bin/llama-quantize "models/$2-bf16.gguf" "models/$2.gguf.part" Q4_K_M
-  mv "models/$2.gguf.part" "models/$2.gguf"
-  rm "models/$2-bf16.gguf"
+  llama.cpp/build/bin/llama-quantize "$gguf-bf16.gguf" "$gguf.gguf.part" Q4_K_M
+  mv "$gguf.gguf.part" "$gguf.gguf"
+  rm "$gguf-bf16.gguf"
+}
+
+# the Hugging Face repository $1 downloaded: its directory ($2: more arguments, in Python)
+download() {
+  hf_repo=$1 options=${2:-}
+  "$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$hf_repo'$options))"
 }
 
 case "${1:-}" in
@@ -129,7 +136,6 @@ onnx-fused)
   [ -n "${BASE_ONNX:-}" ] || { echo "no ONNX export of $BASE" >&2; exit 1; }
   rm -rf fused
   "$PY/mlx_lm.fuse" --model "$BASE" --adapter-path adapters --save-path fused
-  download() { "$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$1'${2:-}))"; }
   mkdir -p onnx
   "$PY/python" "$REPO/onnx_patch.py" "$(download "$BASE")" fused \
     "$(download "$BASE_ONNX" ", allow_patterns=['*.json', '*.jinja', 'onnx/model_q4f16.onnx*']")" "onnx/$2"
@@ -142,14 +148,12 @@ mlc)
   [ -d "$adapters" ] || { echo "no $adapters: ./finetune.sh gguf $2 after its training" >&2; exit 1; }
   rm -rf fused
   "$PY/mlx_lm.fuse" --model "$BASE" --adapter-path "$adapters" --save-path fused
-  download() { "$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$1'))"; }
   mkdir -p mlc
   "$PY/python" "$REPO/mlc_patch.py" "$(download "$BASE")" fused "$(download "$BASE_MLC")" "mlc/$2"
   echo "adapters $BASE $BASE_MLC" > "mlc/$2.source" # for the card of upload
   rm -rf fused
   ;;
 convert)
-  download() { "$PY/python" -c "from huggingface_hub import snapshot_download; print(snapshot_download('$1'))"; }
   mkdir -p mlc
   "$PY/python" "$REPO/mlc_patch.py" "$(download "$4")" "$(download "$3")" "$(download "$5")" "mlc/$2"
   echo "$3 $4 $5" > "mlc/$2.source" # for the card of upload

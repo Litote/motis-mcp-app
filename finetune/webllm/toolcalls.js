@@ -6,15 +6,29 @@
 // The pythonic format: read by the application itself (its model is LFM2), for the same calls in the evaluation.
 import { parsePythonCalls } from "../../web/src/browserModel/toolCalls.ts";
 
+/** The index of the first character of [s] from [i] that is not a space. */
+function skipSpaces(s, i) {
+  while (/\s/.test(s[i] ?? "")) i++;
+  return i;
+}
+
+/** Reads the items of a list or an object from [i] to [close]: [item] reads one, returns the index after it. */
+function parseItems(s, i, close, item) {
+  i = skipSpaces(s, i);
+  while (s[i] !== close) {
+    i = skipSpaces(s, item(i));
+    if (s[i] === ",") i = skipSpaces(s, i + 1);
+    if (i >= s.length) throw new Error(`unterminated, ${close} expected`);
+  }
+  return i + 1;
+}
+
 /**
  * A value of a tool call of Gemma 4: strings between <|"|>, numbers, true, false, null, [lists] and {objects} whose keys
  * are bare. Returns [value, index after it].
  */
 export function parseValue(s, i, Q = '<|"|>') {
-  const skipSpaces = (at) => { while (/\s/.test(s[at] ?? "")) at++; return at; };
-  /** After a value of a list or an object: its comma passed, if any. */
-  const nextItem = (at) => { at = skipSpaces(at); return s[at] === "," ? skipSpaces(at + 1) : at; };
-  i = skipSpaces(i);
+  i = skipSpaces(s, i);
   if (s.startsWith(Q, i)) {
     const end = s.indexOf(Q, i + Q.length);
     if (end < 0) throw new Error("unterminated string");
@@ -22,28 +36,23 @@ export function parseValue(s, i, Q = '<|"|>') {
   }
   if (s[i] === "{") {
     const object = {};
-    i = skipSpaces(i + 1);
-    while (s[i] !== "}") {
-      const colon = s.indexOf(":", i);
+    const end = parseItems(s, i + 1, "}", (at) => {
+      const colon = s.indexOf(":", at);
       if (colon < 0) throw new Error("key without value");
-      const key = s.slice(i, colon).trim();
       const [value, next] = parseValue(s, colon + 1, Q);
-      object[key] = value;
-      i = nextItem(next);
-      if (i >= s.length) throw new Error("unterminated object");
-    }
-    return [object, i + 1];
+      object[s.slice(at, colon).trim()] = value;
+      return next;
+    });
+    return [object, end];
   }
   if (s[i] === "[") {
     const list = [];
-    i = skipSpaces(i + 1);
-    while (s[i] !== "]") {
-      const [value, next] = parseValue(s, i, Q);
+    const end = parseItems(s, i + 1, "]", (at) => {
+      const [value, next] = parseValue(s, at, Q);
       list.push(value);
-      i = nextItem(next);
-      if (i >= s.length) throw new Error("unterminated list");
-    }
-    return [list, i + 1];
+      return next;
+    });
+    return [list, end];
   }
   const match = /^[^,}\]]*/.exec(s.slice(i))[0];
   // the end, or a stray } or ]: read as an empty value, it would never be passed (endless loop of the lists)
@@ -51,10 +60,12 @@ export function parseValue(s, i, Q = '<|"|>') {
   return [scalar(match.trim()), i + match.length];
 }
 
+const WORDS = new Map([["true", true], ["false", false], ["null", null]]);
+
 /** A bare value: true, false, null, a number, else the text. */
 function scalar(word) {
-  return word === "true" ? true : word === "false" ? false : word === "null" ? null
-    : word !== "" && !Number.isNaN(Number(word)) ? Number(word) : word;
+  if (WORDS.has(word)) return WORDS.get(word);
+  return Number.isNaN(Number(word)) ? word : Number(word);
 }
 
 /**

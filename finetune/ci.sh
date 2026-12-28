@@ -31,7 +31,7 @@ generate)
   case "$GEN_OUT" in /*) ;; *) GEN_OUT=$PWD/$GEN_OUT ;; esac # from here, as generate-summary reads it
   if [ "${REFRESH_CACHE:-false}" = true ]; then rm -f "$GEN_CACHE"; fi
   cd "$APP/web"
-  npm ci --no-audit --no-fund
+  npm ci --ignore-scripts --no-audit --no-fund
   caffeinate -i npm run gen
   ;;
 generate-summary)
@@ -101,7 +101,7 @@ data-pr)
   ;;
 eval)
   cd "$APP/web"
-  npm ci --no-audit --no-fund
+  npm ci --ignore-scripts --no-audit --no-fund
   # no sleep of the Mac while the runs go on
   caffeinate -i -w $$ &
   [ -n "${EVAL_SCENARIOS:-}" ] || unset EVAL_SCENARIOS

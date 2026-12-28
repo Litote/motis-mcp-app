@@ -16,10 +16,10 @@
 // The browser profile (the model in its cache) in WEBLLM_PROFILE (default ~/motis-finetune/chrome-profile).
 // Needs a Chromium for Playwright (npx playwright install chromium) and a GPU for WebGPU.
 import { createServer } from "node:http";
-import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { createRequire, stripTypeScriptTypes } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
@@ -32,6 +32,11 @@ const tjs = process.env.BRIDGE_ENGINE === "transformersjs";
 const localDir = model && !/^https?:/.test(model) ? model : undefined;
 const marker = tjs ? "config.json" : "mlc-chat-config.json";
 if (localDir && !existsSync(join(localDir, marker))) throw new Error(`no ${marker} in ${localDir}`);
+// its files by URL, listed once: a request reads one of them, never a path of its own
+const localFiles = new Map((localDir ? readdirSync(localDir, { recursive: true, withFileTypes: true }) : [])
+  .filter((entry) => !entry.isDirectory())
+  .map((entry) => join(entry.parentPath, entry.name))
+  .map((path) => [`/local/resolve/main/${relative(localDir, path)}`, path]));
 const modelUrl = localDir ? `http://127.0.0.1:${port}/local` : model;
 const query = new URLSearchParams({
   ...(process.env.WEBLLM_BASE ? { base: process.env.WEBLLM_BASE } : {}),
@@ -80,63 +85,96 @@ const complete = (request) => {
   return run;
 };
 
+const sendJson = (res, status, body) => {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(body));
+};
+
+async function health(res) {
+  const state = await page.evaluate(() => ({ ready: window.ready === true, failed: window.failed })).catch(() => ({}));
+  sendJson(res, state.ready ? 200 : 503, state);
+}
+
+/** The JSON body of a request. */
+async function readJson(req) {
+  req.setEncoding("utf8"); // a character split between two chunks kept
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  return JSON.parse(body);
+}
+
+function logCompletion({ usage: u, seconds, finish, output }) {
+  const times = `${seconds.toFixed(1)}s (prefill ${u.prefill_seconds.toFixed(1)}s, decode ${u.decode_seconds.toFixed(1)}s)`;
+  console.log(`[completion] ${u.prompt_tokens} (${u.cached_tokens} cached) + ${u.completion_tokens} tokens, ${times}, ${finish}: ${JSON.stringify(output.slice(0, 160))}`);
+}
+
+/** The [reply] of the page as an OpenAI chat completion, streamed (in one chunk) or not. */
+function sendCompletion(res, request, reply) {
+  const calls = reply.toolCalls.length > 0;
+  const finish = calls ? "tool_calls" : reply.finish;
+  const base = { id: tjs ? "transformersjs" : "webllm", created: Math.floor(Date.now() / 1000), model: request.model };
+  if (!request.stream) {
+    const message = { role: "assistant", content: reply.text || null, ...(calls ? { tool_calls: reply.toolCalls } : {}) };
+    sendJson(res, 200, { ...base, object: "chat.completion", usage: reply.usage, choices: [{ index: 0, message, finish_reason: finish }] });
+    return;
+  }
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+  const send = (choice) => {
+    const chunk = JSON.stringify({ ...base, object: "chat.completion.chunk", choices: [choice] });
+    res.write(`data: ${chunk}\n\n`);
+  };
+  const toolCalls = reply.toolCalls.map((c, index) => ({ index, ...c }));
+  send({ index: 0, delta: { role: "assistant", content: reply.text, ...(calls ? { tool_calls: toolCalls } : {}) }, finish_reason: null });
+  send({ index: 0, delta: {}, finish_reason: finish });
+  res.end("data: [DONE]\n\n");
+}
+
+async function chatCompletion(req, res) {
+  let request;
+  try {
+    request = await readJson(req);
+  } catch (e) { // not JSON, or the client gone: this request only, not the server
+    console.log(`[bad request] ${e.message}`);
+    sendJson(res, 400, { error: { code: 400, message: e.message } });
+    return;
+  }
+  try {
+    const reply = await complete(request);
+    logCompletion(reply);
+    sendCompletion(res, request, reply);
+  } catch (e) {
+    console.log(`[error] ${e.message}`);
+    if (res.headersSent) res.end();
+    else sendJson(res, 500, { error: { code: 500, message: e.message } });
+  }
+}
+
+/** A file of the pages, or of the model on disk; false: none at [path]. */
+function sendFile(res, path) {
+  const local = localFiles.get(path);
+  if (local) {
+    res.writeHead(200, { "Content-Length": statSync(local).size, "Cache-Control": "no-store" });
+    createReadStream(local).pipe(res);
+    return true;
+  }
+  if (!files[path]) return false;
+  res.writeHead(200, { "Content-Type": files[path][0] });
+  res.end(files[path][1]);
+  return true;
+}
+
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url, "http://localhost");
-  const localFile = localDir && url.pathname.startsWith("/local/resolve/main/") && url.pathname.slice("/local/resolve/main/".length);
-  if (req.method === "GET" && localFile && !localFile.includes("..") && existsSync(join(localDir, localFile))) {
-    res.writeHead(200, { "Content-Length": statSync(join(localDir, localFile)).size, "Cache-Control": "no-store" });
-    return createReadStream(join(localDir, localFile)).pipe(res);
-  }
-  if (req.method === "GET" && files[url.pathname]) {
-    res.writeHead(200, { "Content-Type": files[url.pathname][0] });
-    return res.end(files[url.pathname][1]);
-  }
-  if (req.method === "GET" && url.pathname === "/health") {
-    const state = await page.evaluate(() => ({ ready: window.ready === true, failed: window.failed })).catch(() => ({}));
-    res.writeHead(state.ready ? 200 : 503, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify(state));
-  }
-  if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
-    req.setEncoding("utf8"); // a character split between two chunks kept
-    let request;
-    try {
-      let body = "";
-      for await (const chunk of req) body += chunk;
-      request = JSON.parse(body);
-    } catch (e) { // not JSON, or the client gone: this request only, not the server
-      console.log(`[bad request] ${e.message}`);
-      res.writeHead(400, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: { code: 400, message: e.message } }));
-    }
-    let reply;
-    try {
-      reply = await complete(request);
-    } catch (e) {
-      console.log(`[error] ${e.message}`);
-      res.writeHead(500, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: { code: 500, message: e.message } }));
-    }
-    const u = reply.usage;
-    console.log(`[completion] ${u.prompt_tokens} (${u.cached_tokens} cached) + ${u.completion_tokens} tokens, ${reply.seconds.toFixed(1)}s (prefill ${u.prefill_seconds.toFixed(1)}s, decode ${u.decode_seconds.toFixed(1)}s), ${reply.finish}: ${JSON.stringify(reply.output.slice(0, 160))}`);
-    const toolCalls = reply.toolCalls.map((c, index) => ({ index, ...c }));
-    const finish = toolCalls.length ? "tool_calls" : reply.finish;
-    const message = { role: "assistant", content: reply.text || null, ...(toolCalls.length ? { tool_calls: reply.toolCalls } : {}) };
-    const base = { id: tjs ? "transformersjs" : "webllm", created: Math.floor(Date.now() / 1000), model: request.model };
-    if (!request.stream) {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ ...base, object: "chat.completion", usage: reply.usage,
-        choices: [{ index: 0, message, finish_reason: finish }] }));
-    }
-    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
-    const send = (choice) => res.write(`data: ${JSON.stringify({ ...base, object: "chat.completion.chunk", choices: [choice] })}\n\n`);
-    send({ index: 0, delta: { role: "assistant", content: reply.text, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) }, finish_reason: null });
-    send({ index: 0, delta: {}, finish_reason: finish });
-    return res.end("data: [DONE]\n\n");
-  }
+  const { pathname } = new URL(req.url, "http://localhost");
+  if (req.method === "POST" && pathname === "/v1/chat/completions") return chatCompletion(req, res);
+  if (req.method === "GET" && pathname === "/health") return health(res);
+  if (req.method === "GET" && sendFile(res, pathname)) return;
   res.writeHead(404);
   res.end();
 });
-server.listen(port, "127.0.0.1", () => console.log(`[bridge] http://127.0.0.1:${port}, ${tjs ? "Transformers.js" : "WebLLM"}, ${query}${localDir ? `, ${localDir} at /local` : ""}`));
+server.listen(port, "127.0.0.1", () => {
+  const local = localDir ? `, ${localDir} at /local` : "";
+  console.log(`[bridge] http://127.0.0.1:${port}, ${tjs ? "Transformers.js" : "WebLLM"}, ${query}${local}`);
+});
 await page.goto(`http://127.0.0.1:${port}/index.html?${query}`);
 
 const stop = async () => { server.close(); await context.close(); process.exit(0); };
