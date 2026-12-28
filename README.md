@@ -41,8 +41,7 @@ Try it on the [demo site](https://errance.litote.org/), without an account:
   ([documentation](docs/EMBED.md)).
 - **Web chat**: ask in natural language, with either model:
   - **in the browser**: a small model fine-tuned for the tools of the server
-    ([LFM2.5-350M](https://huggingface.co/Litote/LFM2.5-350M-motis-ONNX), 260 MB, needs WebGPU; trained by
-    [finetune/](finetune)). OpenRouter can take
+    ([LFM2.5-350M](https://huggingface.co/Litote/LFM2.5-350M-motis-ONNX), 260 MB, needs WebGPU). OpenRouter can take
     over when it fails, if the user wants it;
   - **from [OpenRouter](https://openrouter.ai)**: more capable, with the user's own account (free models are available,
     50 requests a day without credits).
