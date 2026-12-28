@@ -247,6 +247,12 @@ class MotisToolsTest {
             assertEquals("2026-10-12T12:30:00Z", motis.request("/api/v6/one-to-all").url.parameters["time"])
             assertTrue(motis.requests.none { it.url.encodedPath == "/api/v1/reverse-geocode" })
 
+            // a date in an argument made up: from 8:00, told to the view
+            motis.requests.clear()
+            val dated = client.callTool("plan_journey", mapOf("from" to "Lyon Part-Dieu", "to" to "Lyon Perrache", "day" to "2026-10-12"))
+            assertEquals("2026-10-12T06:00:00Z", motis.request("/api/v6/plan").url.parameters["time"])
+            assertEquals("\"2026-10-12T08:00\"", dated.meta?.get("resolvedTime").toString())
+
             val invalid = client.callTool("reachability", mapOf("place" to "45.7605,4.8597", "time" to "tomorrow 8am"))
             assertEquals("Invalid argument: 'time' must be an ISO-8601 date-time, e.g. 2026-10-09T08:00:00+02:00", invalid.text())
         }

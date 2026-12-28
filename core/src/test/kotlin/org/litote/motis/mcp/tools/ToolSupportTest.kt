@@ -15,6 +15,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -32,6 +33,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private fun stopTime(mode: String, line: String, agency: String) =
     StopTimeDto(time = null, scheduledTime = null, realTime = false, cancelled = false, mode = mode, line = line, headsign = "A", agency = agency, tripId = line)
@@ -113,6 +115,75 @@ class ToolSupportTest {
         val error = assertFailsWith<MotisToolException> { modes("WALK") }
         assertTrue(error.message!!.startsWith("Invalid argument: unknown mode 'WALK'"), error.message)
     }
+
+    private fun checkDate(vararg arguments: Pair<String, String>, declared: Set<String> = setOf("from", "to", "time", "until", "language")) =
+        checkNoUnknownDate("plan_journey", JsonObject(arguments.toMap().mapValues { JsonPrimitive(it.value) }), declared)
+
+    @Test
+    fun `a date in an argument that does not exist is refused, not ignored for now`() {
+        val error = assertFailsWith<MotisToolException> { checkDate("from" to "paris", "departureTime" to "2026-12-29T18:00") }
+        assertEquals(
+            "Invalid argument: 'departureTime' is not an argument of plan_journey: give the date and the hour in 'time', ISO-8601, e.g. 2026-12-29T08:00",
+            error.message,
+        )
+        // the date known, no date, or a tool without time: the unknown arguments stay ignored
+        checkDate("day" to "2026-12-29")
+        checkDate("departureTime" to "2026-12-29", "time" to "2026-12-29T08:00")
+        checkDate("from" to "2026-12-29", "limit" to "5")
+        checkDate("departureTime" to "2026-12-29", declared = setOf("text"))
+    }
+
+    @Test
+    fun `a date without hour is from 8 o'clock, from now when it is today at the place`() =
+        runBlocking {
+            // the 29th already in Tokyo, still the 28th in Paris
+            val now = Instant.parse("2026-12-28T20:00:00Z")
+            suspend fun time(zone: String, vararg arguments: Pair<String, String>): Pair<String?, String?> {
+                val args = Args(JsonObject(arguments.toMap().mapValues { JsonPrimitive(it.value) }))
+                return args.time(now) { zone }?.toString() to args.resolvedTime
+            }
+            for (name in listOf("day", "date", "time")) {
+                assertEquals("2026-12-29T07:00:00Z" to "2026-12-29T08:00", time("Europe/Paris", name to "2026-12-29"))
+                assertEquals(null to "", time("Asia/Tokyo", name to "2026-12-29"))
+            }
+            assertEquals("2026-12-29T17:00:00Z" to "2026-12-29T18:00", time("Europe/Paris", "day" to "2026-12-29T18:00"))
+            assertEquals("2026-12-30T17:00:00Z" to null, time("Europe/Paris", "day" to "2026-12-29", "time" to "2026-12-30T18:00"))
+            assertEquals(null to null, time("Europe/Paris", "from" to "paris"))
+            assertFailsWith<MotisToolException> { time("Europe/Paris", "day" to "tomorrow") }
+            Unit
+        }
+
+    @Test
+    fun `an unknown date is a tool error, the tool not called`() =
+        runBlocking {
+            withTimeout(30.seconds) {
+                val server =
+                    Server(
+                        Implementation("tests", "1.0"),
+                        ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
+                    ).apply {
+                        motisTool(
+                            name = "dated",
+                            labels = ToolLabels("Dated", "Running…", "Done"),
+                            description = "Has a time.",
+                            output = OutputSchema(SearchResult.serializer()),
+                            schema = { string("time", "Date-time.") },
+                        ) { error("called") }
+                    }
+                val (clientTransport, serverTransport) = InMemoryTransport.pair()
+                server.createSession(serverTransport)
+                val client = Client(Implementation("tests", "1.0"))
+                client.connect(clientTransport)
+                try {
+                    val result = client.callTool("dated", mapOf("departureTime" to "2026-12-29"))
+
+                    assertEquals(true, result.isError)
+                    assertTrue((result.content.single() as TextContent).text.startsWith("Invalid argument: 'departureTime' is not an argument of dated"))
+                } finally {
+                    client.close()
+                }
+            }
+        }
 
     @Test
     fun `unexpected exceptions are generic tool errors, reported with their arguments`() =

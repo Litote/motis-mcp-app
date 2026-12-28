@@ -75,6 +75,17 @@ export function structuredData(result: ToolResultLike): Record<string, unknown> 
   return merged;
 }
 
+/**
+ * The arguments [args] of the call of [result], with the time that the server took for a date without hour, or in an
+ * argument made up by the model (see core/.../ToolSupport.kt Args.time): without time when it is now.
+ */
+function withResolvedTime(args: Args, result: ToolResultLike): Args {
+  const resolved = result._meta?.resolvedTime;
+  if (typeof resolved !== "string") return args;
+  const { day: _day, date: _date, time: _time, ...rest } = args;
+  return resolved ? { ...rest, time: resolved } : rest;
+}
+
 export interface ViewHandlers {
   /** Data of a tool result (structuredContent), and the arguments of the call when known. */
   render(data: { kind: string } & Record<string, unknown>, args: Args): void;
@@ -444,6 +455,7 @@ export function startView(name: string, handlers: ViewHandlers): App {
       setStatus(failureText(r), "error");
     } else if (r.structuredContent && typeof r.structuredContent.kind === "string") {
       setStatus("");
+      lastArgs = withResolvedTime(lastArgs, r);
       // before the rendering: a view may hide it for what it shows
       if (handlers.refresh) showRefresh(true);
       // a new call of the host: what the view shows is its call again, until the user acts

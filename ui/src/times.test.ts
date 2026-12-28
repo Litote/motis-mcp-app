@@ -49,6 +49,21 @@ describe("times and notices of the views", () => {
     expect($("#subtitle").textContent).toBe("Mon 12 Oct · 23:00");
   });
 
+  it("shows the time taken by the server for a date without hour", async () => {
+    const app = await loadView("itinerary");
+    const search = async (args: Record<string, unknown>, resolvedTime: string) => {
+      app.ontoolinput?.({ arguments: args });
+      app.ontoolresult?.({ content: [], structuredContent: fixture("journey"), _meta: { resolvedTime } });
+      await flush();
+    };
+    await search({ from: "paris", to: "marseille", day: "2026-10-13" }, "2026-10-13T08:00");
+    expect($("#subtitle").textContent).toBe("Tue 13 Oct · 08:00");
+    expect($<HTMLInputElement>("#options [name=time]").value).toBe("2026-10-13T08:00");
+    // today: from now, as without time
+    await search({ from: "paris", to: "marseille", time: "2026-10-12" }, "");
+    expect($("#subtitle").textContent).toBe("Mon 12 Oct");
+  });
+
   it("marks the times of another time zone, and a change in the same station", async () => {
     const app = await loadView("itinerary");
     const journey = fixture<JourneyResult>("journey");

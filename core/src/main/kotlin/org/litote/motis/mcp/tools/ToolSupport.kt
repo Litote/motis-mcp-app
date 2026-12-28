@@ -45,6 +45,7 @@ import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.LEG_POLYLINES_META
 import org.litote.motis.mcp.dto.LegPolylines
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
@@ -222,6 +223,9 @@ class SchemaBuilder {
     /** Bounds of the integer arguments: the SDK does not validate the arguments against the schema, [Args] does. */
     val bounds: MutableMap<String, LongRange> = mutableMapOf()
 
+    /** Names of the arguments. */
+    val names: Set<String> get() = properties.keys
+
     private fun property(name: String, type: String, description: String, required: Boolean, extra: JsonObjectBuilder.() -> Unit = {}) {
         properties[name] =
             buildJsonObject {
@@ -308,8 +312,34 @@ class Args(private val arguments: JsonObject, private val bounds: Map<String, Lo
      * ISO-8601 date-time: an instant (`2026-10-09T08:00:00Z` or with offset), or a local date-time (`2026-10-09T08:00`)
      * in the time zone given by [zone]. The models often omit the offset: [zone] is only called then (it may call MOTIS).
      */
-    suspend fun instant(name: String, zone: suspend () -> String?): Instant? {
-        val value = string(name) ?: return null
+    suspend fun instant(name: String, zone: suspend () -> String?): Instant? = string(name)?.let { instant(name, it, zone) }
+
+    /** The time resolved by [time] from a date without hour, as a local date-time; empty for now. Null for another call. */
+    var resolvedTime: String? = null
+        private set
+
+    /**
+     * The `time` of the search (see [instant]), null for now. The models also give a date without hour, in `time` or in
+     * a `day` or `date` that they make up: from [DEFAULT_HOUR] on that day, from [now] when it is today at the place.
+     */
+    suspend fun time(now: Instant = Clock.System.now(), zone: suspend () -> String?): Instant? {
+        val value = string("time") ?: DATE_ARGUMENTS.firstNotNullOfOrNull { string(it) } ?: return null
+        val date = runCatching { java.time.LocalDate.parse(value) }.getOrNull()
+        if (date == null) {
+            // a date-time in 'day' or 'date': the views only know 'time'
+            return instant("time", value, zone).also { if (string("time") == null) resolvedTime = value }
+        }
+        val tz = zone()
+        val today = tz?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() }?.let { java.time.Instant.ofEpochMilli(now.toEpochMilliseconds()).atZone(it).toLocalDate() }
+        if (date == today) {
+            resolvedTime = ""
+            return null
+        }
+        val local = "${date}T$DEFAULT_HOUR"
+        return instant("time", local) { tz }.also { resolvedTime = local }
+    }
+
+    private suspend fun instant(name: String, value: String, zone: suspend () -> String?): Instant {
         runCatching { Instant.parse(value) }.getOrNull()?.let { return it }
         val local =
             runCatching { java.time.LocalDateTime.parse(value.replace(' ', 'T')) }.getOrNull()
@@ -345,6 +375,14 @@ class Args(private val arguments: JsonObject, private val bounds: Map<String, Lo
 
     @PublishedApi
     internal fun invalid(message: String): Nothing = throw MotisToolException("Invalid argument: $message")
+
+    internal companion object {
+        /** Hour of a search for a date without hour. */
+        const val DEFAULT_HOUR: String = "08:00"
+
+        /** Names the models make up for the date of a search, out of the schemas: read as `time` (see [time]). */
+        val DATE_ARGUMENTS: List<String> = listOf("day", "date")
+    }
 }
 
 /**
@@ -410,11 +448,14 @@ fun Server.motisTool(
         val stats = CallStats()
         var outcome = "failed"
         try {
-            val output = withContext(stats) { handler(Args(arguments, schemaBuilder.bounds)) }
+            checkNoUnknownDate(name, arguments, schemaBuilder.names)
+            val args = Args(arguments, schemaBuilder.bounds)
+            val output = withContext(stats) { handler(args) }
+            val meta = args.resolvedTime?.let { JsonObject(output.meta.orEmpty() + (RESOLVED_TIME_META to JsonPrimitive(it))) } ?: output.meta
             outcome = "ok"
             // one line per call, to see what the models ask (e.g. the arguments they make up)
             logger.info { "Tool $name(${arguments.forLog()}) in ${start.elapsedNow().inWholeMilliseconds} ms: ${output.text.lineSequence().first().take(LOGGED_LENGTH)}" }
-            CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = output.meta?.let(::ResultMeta))
+            CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = meta?.let(::ResultMeta))
         } catch (e: MotisToolException) {
             outcome = "error"
             currentCoroutineContext()[ToolErrorRecorder]?.kind = e.kind
@@ -432,6 +473,27 @@ fun Server.motisTool(
             timingLogger.info { "$name $outcome in ${start.elapsedNow().inWholeMilliseconds} ms ${stats.summary()}" }
             if (upstreamLogger.isInfoEnabled()) stats.endpointLines(name).forEach { upstreamLogger.info { it } }
         }
+    }
+}
+
+/** A date at the start of the value of an argument (`2026-12-29`, `2026-12-29T08:00`). */
+private val DATE_VALUE: Regex = Regex("""(\d{4}-\d{2}-\d{2})(?!\d).*""")
+
+/**
+ * Fails when the date of a call of [tool] is in an argument out of its schema ([declared]), e.g. `departureTime`
+ * instead of `time` (`day` and `date` are read, see [Args.time]): ignored like the other unknown arguments, the result would be the one of now, without the model nor the user knowing it.
+ */
+internal fun checkNoUnknownDate(tool: String, arguments: JsonObject, declared: Set<String>) {
+    val args = Args(arguments)
+    if ("time" !in declared || args.string("time") != null || Args.DATE_ARGUMENTS.any { args.string(it) != null }) return
+    for ((name, element) in arguments) {
+        if (name in declared) continue
+        val value = (element as? JsonPrimitive)?.contentOrNull?.trim() ?: continue
+        val date = DATE_VALUE.matchEntire(value)?.groupValues?.get(1) ?: continue
+        throw MotisToolException(
+            "Invalid argument: '$name' is not an argument of $tool: give the date and the hour in 'time', " +
+                "ISO-8601, e.g. ${date}T${Args.DEFAULT_HOUR}",
+        )
     }
 }
 
@@ -485,6 +547,9 @@ const val NOT_FOUND_META: String = "notFound"
 
 /** Key of the server unavailable in the `_meta` of an error (see [errorMeta]). */
 const val UNAVAILABLE_META: String = "unavailable"
+
+/** Key of [Args.resolvedTime] in the `_meta` of a result: the views show it, only knowing the arguments of the model. */
+const val RESOLVED_TIME_META: String = "resolvedTime"
 
 /** Longest argument value, or first line of a result, in the logs. */
 private const val LOGGED_LENGTH: Int = 100

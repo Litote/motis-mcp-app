@@ -176,7 +176,7 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
 
     private suspend fun departures(stop: ResolvedPlace): DeparturesResult {
         // a time without offset is in the time zone of the stop
-        val time = args.instant("time") { gateway.timeZone(stop) }
+        val time = args.time { gateway.timeZone(stop) }
         val board = Board(time)
         val result = if (station) board.stationStopTimes(stop.id) else board.stopStopTimes(stop.id)
         // nothing at all, not only for the station or the lines asked: maybe a time without timetables
@@ -467,7 +467,7 @@ private suspend fun findTrain(gateway: MotisGateway, args: Args, language: List<
             ?: args.string("stop")?.let { gateway.resolvePlace(it, "stop", stopArgument = "stopId", stopsOnly = true, language = language) }
             ?: throw MotisToolException("Invalid argument: 'stop' (a station where the train stops) is required with 'train'")
     // a time without offset is in the time zone of the stop
-    val time = args.instant("time") { gateway.timeZone(stop) }
+    val time = args.time { gateway.timeZone(stop) }
     return findTrain(gateway, number, stop, time, language)
 }
 

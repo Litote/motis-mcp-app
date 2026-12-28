@@ -154,7 +154,7 @@ fun Server.addAreaTools(gateway: MotisGateway, view: AppView) {
         val language = args.stringList("language")
         val origin = gateway.resolvePlace(args.requireString("place"), "place", language = language)
         val maxTravelTime = args.int("maxTravelTimeMinutes") ?: 30
-        val time = args.instant("time") { gateway.timeZone(origin) }
+        val time = args.time { gateway.timeZone(origin) }
         val reachable =
             gateway.oneToAll(
                 one = origin.id,

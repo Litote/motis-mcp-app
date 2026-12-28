@@ -131,7 +131,7 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
         val toPlace = if (bike == BikeOption.ON_BOARD) to.coordinates() else to.id
         var zone: String? = null
         val zoneOfPlaces: suspend () -> String? = { zone ?: (gateway.timeZone(from) ?: gateway.timeZone(to)).also { zone = it } }
-        val time = args.instant("time", zoneOfPlaces)
+        val time = args.time(zone = zoneOfPlaces)
         val arriveBy = args.boolean("arriveBy") ?: false
         val window = departureWindow(time, args.instant("until", zoneOfPlaces), arriveBy, pageCursor)
         val query =
