@@ -625,19 +625,21 @@ const LANGS: Lang[] = ["fr", "fr", "fr", "en", "en", "de", "es", "it", "nl", "pt
 export function cases(count: number, seed: number, start: Date = new Date()): Case[] {
   const rnd = random(seed);
   const kinds: [Case["kind"], number][] = [
-    // the questions of plan_journey and departures (the most common), then those of the other tools
-    ["arrive_by", 0.05],
+    // the questions of plan_journey and departures (the most common), then those of the other tools; weights relative
+    // to their sum: a new kind does not take the share of the others (fewer journeys of two cities alone, the model
+    // calls departures for "Lille Amiens")
+    ["arrive_by", 0.06],
     ["depart_at", 0.06],
-    ["journey", 0.06],
+    ["journey", 0.08],
     ["wheelchair", 0.04],
     ["whole_day", 0.05],
     ["last_evening", 0.04],
     ["period", 0.05],
-    ["departures", 0.06],
+    ["departures", 0.07],
     ["departures_mode", 0.03],
     ["ambiguous_city", 0.05],
     ["ambiguous_ask", 0.05],
-    ["ambiguous_journey", 0.05],
+    ["ambiguous_journey", 0.06],
     ["explore_area", 0.05],
     ["explore_modes", 0.04],
     ["route_details", 0.04],
@@ -650,8 +652,9 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // a journey, then a question following it
     ["follow_up", 0.05],
   ];
+  const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
   const kindOf = () => {
-    let r = rnd();
+    let r = rnd() * total;
     for (const [kind, weight] of kinds) if ((r -= weight) < 0) return kind;
     return kinds[0][0];
   };
@@ -732,6 +735,8 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         // itineraries of what is left of it among them
         const period = pick(rnd, Object.keys(PERIODS) as (keyof typeof PERIODS)[]);
         const [from, until] = PERIODS[period];
+        // the evening asked late too (21:00-22:59 in Paris in winter): still tonight
+        if (period === "evening" && rnd() < 0.3) now.setUTCHours(20 + Math.floor(rnd() * 2), Math.floor(rnd() * 60));
         const localHour = Number(now.toLocaleTimeString("sv", { timeZone: journey.tz }).slice(0, 2));
         const todayToo = localHour < Number(until.slice(0, 2)) && rnd() < 0.5;
         const day = todayToo ? today.iso : addDays(today.iso, 1);

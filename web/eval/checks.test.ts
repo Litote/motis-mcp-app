@@ -251,6 +251,12 @@ describe("scenarios", () => {
       expect(tools, tool).toContain(tool);
     }
   });
+
+  it("expects the two cities of a journey split", () => {
+    const fastest = SCENARIOS.find((s) => s.id === "fastest_of_day")!.expect.args!.find((a) => a.label === "Paris → Nantes")!;
+    expect(fastest.check({ from: "Paris", to: "Nantes" })).toBe(true);
+    expect(fastest.check({ from: "Paris Nantes", to: "Paris Nantes" })).toBe(false);
+  });
 });
 
 describe("report", () => {
