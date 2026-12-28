@@ -20,6 +20,8 @@ import { addDays, ambiguousCityPrompt, cases, random, type Case, type Lang } fro
 import { ToolCache } from "./toolCache";
 
 vi.mock("../../src/config", () => ({
+  // the name of the MCP client (connectMcp)
+  instanceTitle: () => Promise.resolve("MOTIS explorer"),
   loadConfig: () => Promise.resolve({ mcpUrl: process.env.EVAL_MCP_URL ?? "http://localhost:3001/mcp", sandboxUrl: "", hostOrigins: [] }),
 }));
 vi.stubGlobal("window", { location: new URL("http://localhost:5173/") });
