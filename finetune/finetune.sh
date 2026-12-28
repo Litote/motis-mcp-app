@@ -330,7 +330,7 @@ teacher-setup)
   mkdir -p teacher
   if [ ! -x "teacher/swiftlm-$SWIFTLM_REF/SwiftLM" ]; then
     rm -rf teacher/swiftlm-* teacher/swiftlm.tar.gz
-    curl -fsSL -o teacher/swiftlm.tar.gz \
+    curl --proto '=https' -fsSL -o teacher/swiftlm.tar.gz \
       "https://github.com/SharpAI/SwiftLM/releases/download/$SWIFTLM_REF/SwiftLM-$SWIFTLM_REF-macos-arm64.tar.gz"
     echo "$SWIFTLM_SHA256  teacher/swiftlm.tar.gz" | shasum -a 256 -c -
     mkdir "teacher/swiftlm-$SWIFTLM_REF"

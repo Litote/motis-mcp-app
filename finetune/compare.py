@@ -17,7 +17,7 @@ DEFECTS = {
     # REGIONAL_RAIL, HIGHSPEED_RAIL: the modes of MOTIS, not words for a user
     "raw mode": re.compile(r"\b[A-Z]+_[A-Z_]+\b"),
     # 294 minutes: 4 h 54
-    "long minutes": re.compile(r"\b(?:9[1-9]|[1-9]\d{2,})\s?(?:min\b|minut)", re.I),
+    "long minutes": re.compile(r"\b[1-9]\d{2,}\s?min(?:ut\w*)?\b", re.I),
     "markdown bold": re.compile(r"\*\*"),
 }
 
