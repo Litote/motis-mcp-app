@@ -413,7 +413,7 @@ fun Server.motisTool(
         val stats = CallStats()
         var outcome = "failed"
         try {
-            checkKnown(name, arguments, schemaBuilder.names)
+            if (request.meta?.get(STRICT_ARGUMENTS_META) == JsonPrimitive(true)) checkKnown(name, arguments, schemaBuilder.names)
             val output = withContext(stats) { handler(Args(arguments, schemaBuilder.bounds)) }
             outcome = "ok"
             // one line per call, to see what the models ask (e.g. the arguments they make up)
@@ -440,9 +440,15 @@ fun Server.motisTool(
 }
 
 /**
- * An argument the tool does not have is an error, not ignored: a model that makes one up (`day` for `time`) would
- * otherwise get the result of another question (the journeys of today) without knowing it. Told with the arguments of
- * the tool, for the model to call it again.
+ * `_meta` of a `tools/call` request whose arguments the tool does not have are refused ([checkKnown]): set by the
+ * evaluation and the fine-tuning data of the web chat, not by the clients, whose extra arguments are ignored.
+ */
+const val STRICT_ARGUMENTS_META: String = "org.litote.motis/strictArguments"
+
+/**
+ * With [STRICT_ARGUMENTS_META], an argument the tool does not have is an error, not ignored: a model that makes one up
+ * (`day` for `time`) would otherwise get the result of another question (the journeys of today) without knowing it.
+ * Told with the arguments of the tool, for the model to call it again.
  */
 internal fun checkKnown(tool: String, arguments: JsonObject, names: Set<String>) {
     val unknown = arguments.keys - names

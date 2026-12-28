@@ -24,7 +24,7 @@ vi.mock("../../src/config", () => ({
 }));
 vi.stubGlobal("window", { location: new URL("http://localhost:5173/") });
 
-const { connectMcp, callTool, modelTools, resultText } = await import("../../src/mcp");
+const { connectMcp, callTool, modelTools, resultText, STRICT_ARGUMENTS } = await import("../../src/mcp");
 const { questionContext, systemPrompt, withContext } = await import("../../src/agent");
 
 const env = process.env;
@@ -123,7 +123,7 @@ async function callPaced(mcp: Parameters<typeof callTool>[0], tool: string, args
     args,
     async () => {
       for (let attempt = 0; ; attempt++) {
-        const result = await callTool(mcp, tool, args);
+        const result = await callTool(mcp, tool, args, undefined, STRICT_ARGUMENTS);
         if (!unavailable(result) || attempt === 10) return result;
         await new Promise((resolve) => setTimeout(resolve, 35_000));
       }

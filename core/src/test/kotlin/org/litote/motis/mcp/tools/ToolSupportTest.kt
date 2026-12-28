@@ -143,7 +143,6 @@ class ToolSupportTest {
                         labels = ToolLabels("Broken", "Failing…", "Failed"),
                         description = "Fails.",
                         output = OutputSchema(SearchResult.serializer()),
-                        schema = { string("stop", "A stop.") },
                     ) { error("secret details") }
                 }
             val (clientTransport, serverTransport) = InMemoryTransport.pair()

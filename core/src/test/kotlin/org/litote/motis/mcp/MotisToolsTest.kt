@@ -27,6 +27,7 @@ import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.StopCallDto
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.hasNonLatinLetters
+import org.litote.motis.mcp.tools.STRICT_ARGUMENTS_META
 import org.litote.motis.mcp.tools.feedOf
 import org.litote.motis.mcp.tools.isUnknownOrigin
 import kotlin.test.Test
@@ -273,19 +274,22 @@ class MotisToolsTest {
     }
 
     @Test
-    fun `an argument the tool does not have is a tool error, with the arguments of the tool`() {
+    fun `with strict arguments, an argument the tool does not have is a tool error, with the arguments of the tool`() {
         val motis = transitous()
         withMcpClient(motis) { client ->
+            val strict = mapOf(STRICT_ARGUMENTS_META to true)
             // a model writing day for time: not the journeys of today without knowing it
-            val journey = client.callTool("plan_journey", mapOf("from" to "Lyon Part-Dieu", "to" to "Lyon Perrache", "day" to "2026-12-29"))
+            val journey = client.callTool("plan_journey", mapOf("from" to "Lyon Part-Dieu", "to" to "Lyon Perrache", "day" to "2026-12-29"), meta = strict)
             assertEquals(true, journey.isError)
             assertTrue(journey.text().startsWith("Invalid argument: plan_journey has no argument 'day' (its arguments: "), journey.text())
             assertTrue(journey.text().contains("time"), journey.text())
 
-            val info = client.callTool("server_info", mapOf("verbose" to true))
+            val info = client.callTool("server_info", mapOf("verbose" to true), meta = strict)
             assertEquals("Invalid argument: server_info has no argument 'verbose' (its arguments: none)", info.text())
-
             assertEquals(emptyList(), motis.requests)
+
+            // without it, ignored (the clients)
+            assertNotEquals(true, client.callTool("server_info", mapOf("verbose" to true)).isError)
         }
     }
 

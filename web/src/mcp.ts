@@ -101,18 +101,25 @@ export function modelTools(mcp: McpServer): ChatTool[] {
     }));
 }
 
-/** Calls a tool: failures, and cancellations by [signal], become error results. */
+/**
+ * `_meta` of a tool call whose arguments the tool does not have are refused by the server, not ignored: for the
+ * evaluation and the fine-tuning data, where a made-up argument (`day` for `time`) is a mistake of the model.
+ */
+export const STRICT_ARGUMENTS = { "org.litote.motis/strictArguments": true };
+
+/** Calls a tool: failures, and cancellations by [signal], become error results. [meta]: the `_meta` of the request. */
 export async function callTool(
   mcp: McpServer,
   name: string,
   args: Record<string, unknown>,
   signal?: AbortSignal,
+  meta?: Record<string, unknown>,
 ): Promise<CallToolResult> {
   if (!mcp.tools.has(name)) {
     return { content: [{ type: "text", text: `Unknown tool: ${name}` }], isError: true };
   }
   try {
-    return (await mcp.client.callTool({ name, arguments: args }, { signal })) as CallToolResult;
+    return (await mcp.client.callTool({ name, arguments: args, ...(meta ? { _meta: meta } : {}) }, { signal })) as CallToolResult;
   } catch (e) {
     return { content: [{ type: "text", text: `Tool call failed: ${e instanceof Error ? e.message : e}` }], isError: true };
   }
