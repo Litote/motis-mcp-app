@@ -138,7 +138,10 @@ export function streamedText(output: string): string {
   return (start < 0 ? output : output.slice(0, start)).replace(SPECIAL, "").replace(/<\|?\w*$/, "").trim();
 }
 
-/** The text and the tool calls of an output of the model (a malformed call left out, as llama-server does). */
+/**
+ * The text and the tool calls of an output of the model: a malformed call left out, as llama-server does, and one not
+ * closed too (cut by the token limit or by a loop).
+ */
 export function parseOutput(output: string): { text: string; toolCalls: ChatToolCall[] } {
   const toolCalls: ChatToolCall[] = [];
   for (const match of output.matchAll(CALLS)) {
@@ -152,5 +155,6 @@ export function parseOutput(output: string): { text: string; toolCalls: ChatTool
       toolCalls.push({ id: `call-${crypto.randomUUID()}`, type: "function", function: { name, arguments: JSON.stringify(args) } });
     }
   }
-  return { text: output.replace(CALLS, "").replace(SPECIAL, "").trim(), toolCalls };
+  const [text] = output.replace(CALLS, "").split(CALLS_START);
+  return { text: text.replace(SPECIAL, "").trim(), toolCalls };
 }

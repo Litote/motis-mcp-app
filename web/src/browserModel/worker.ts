@@ -23,7 +23,6 @@ import { cutLoop, endsInLoop } from "./loops";
 import { BROWSER_MODEL_REPO, BROWSER_MODEL_REVISION } from "./model";
 import type { FromWorker, ToWorker } from "./protocol";
 import { chatTemplate, renderPrefix, renderPrompt, type TemplateTokens } from "./template";
-import type { ChatMessage, ChatTool } from "../openrouter";
 
 declare const self: DedicatedWorkerGlobalScope;
 const post = (message: FromWorker) => self.postMessage(message);
@@ -54,17 +53,22 @@ function retried<T>(load: () => Promise<T>, attempts = 5): Promise<T> {
 /** A file of the model, at its revision, on Hugging Face. */
 const fileUrl = (file: string) => `https://huggingface.co/${BROWSER_MODEL_REPO}/resolve/${BROWSER_MODEL_REVISION}/${file}`;
 
+/** A file of the model, read by [read]; asked again when its download fails ([retried]). */
+function modelFile<T>(file: string, read: (response: Response) => Promise<T>): Promise<T> {
+  return retried(async () => {
+    const response = await fetch(fileUrl(file));
+    if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+    return read(response);
+  });
+}
+
 /**
  * The tokenizer of the model, from the files of its revision. Not AutoTokenizer.from_pretrained: it looks for
  * tokenizer_config.json at the revision "main" whatever the revision asked (Transformers.js 4.3.2), so the tokenizer
  * could follow main; its class (TokenizersBackend) is PreTrainedTokenizer.
  */
 async function loadTokenizer(): Promise<PreTrainedTokenizer> {
-  const json = async (file: string) => {
-    const response = await fetch(fileUrl(file));
-    if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
-    return response.json();
-  };
+  const json = (file: string) => modelFile(file, (response) => response.json());
   const [tokenizerJson, tokenizerConfig] = await Promise.all([json("tokenizer.json"), json("tokenizer_config.json")]);
   return new PreTrainedTokenizer(tokenizerJson, tokenizerConfig);
 }
@@ -78,19 +82,18 @@ async function watchDevice(): Promise<void> {
 
 function load(): Promise<Loaded> {
   loading ??= (async () => {
-    const template = await fetch(fileUrl("chat_template.jinja"));
-    if (!template.ok) throw new Error(`chat template: HTTP ${template.status}`);
+    const template = await modelFile("chat_template.jinja", (response) => response.text());
     const progress = (p: ProgressInfo) => {
       if (p.status === "progress_total") post({ type: "progress", loaded: p.loaded, total: p.total });
     };
     const options = { revision: BROWSER_MODEL_REVISION, progress_callback: progress };
     const [tokenizer, model] = await Promise.all([
-      retried(loadTokenizer),
+      loadTokenizer(),
       retried(() => AutoModelForCausalLM.from_pretrained(BROWSER_MODEL_REPO, { ...options, device: "webgpu", dtype: "q4f16" })),
     ]);
     await watchDevice().catch(() => {});
     const tokens = { bos: tokenizer.bos_token ?? "", eos: tokenizer.eos_token ?? "" };
-    return { tokenizer, model, template: chatTemplate(await template.text()), tokens };
+    return { tokenizer, model, template: chatTemplate(template), tokens };
   })();
   return loading;
 }
@@ -133,10 +136,17 @@ function prefixState({ model, tokenizer }: Loaded, text: string): Promise<Prefix
 
 /** One generation at a time (one model on the GPU). */
 let queue: Promise<unknown> = Promise.resolve();
+/** The completions asked, from their request (waiting for the model or for another one) to their end: to stop them. */
 const stoppers = new Map<number, InterruptableStoppingCriteria>();
 
-async function complete(id: number, messages: ChatMessage[], tools: ChatTool[], maxTokens: number): Promise<string> {
+/** The output of the model; empty when stopped before its generation (the page no longer waits for it). */
+async function complete(
+  { id, messages, tools, maxTokens }: Extract<ToWorker, { type: "complete" }>,
+  stopper: InterruptableStoppingCriteria,
+): Promise<string> {
+  if (stopper.interrupted) return "";
   const loaded = await load();
+  if (stopper.interrupted) return "";
   const { tokenizer, model, template, tokens } = loaded;
   const prompt = renderPrompt(template, messages, tools, tokens);
   const inputs = tokenizer(prompt, { add_special_tokens: false });
@@ -146,9 +156,8 @@ async function complete(id: number, messages: ChatMessage[], tools: ChatTool[], 
   const prefixText = system?.role === "system" ? renderPrefix(template, system.content, tools, tokens) : undefined;
   const cached = prefixText && prompt.startsWith(prefixText) ? await prefixState(loaded, prefixText) : undefined;
   const reuse = cached && cached.ids.length < ids.length && cached.ids.every((token, i) => token === ids[i]);
+  if (stopper.interrupted) return "";
   const past = reuse ? new DynamicCache({ ...cached.state }) : undefined;
-  const stopper = new InterruptableStoppingCriteria();
-  stoppers.set(id, stopper);
   let output = "";
   const streamer = new TextStreamer(tokenizer, {
     skip_prompt: true,
@@ -172,7 +181,6 @@ async function complete(id: number, messages: ChatMessage[], tools: ChatTool[], 
     const generated = (sequences.tolist()[0] as bigint[]).slice(ids.length).map(Number);
     return cutLoop(tokenizer.decode(generated, { skip_special_tokens: false }));
   } finally {
-    stoppers.delete(id);
     // kept by generate when given: its tensors on the GPU (the state at the end), not those of the prefix (CPU)
     await past?.dispose();
   }
@@ -195,7 +203,9 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => {
       }).catch(() => {});
       break;
     case "complete": {
-      const run = queue.then(() => complete(data.id, data.messages, data.tools, data.maxTokens));
+      const stopper = new InterruptableStoppingCriteria();
+      stoppers.set(data.id, stopper);
+      const run = queue.then(() => complete(data, stopper)).finally(() => stoppers.delete(data.id));
       queue = run.catch(() => {});
       run.then(
         (output) => post({ type: "done", id: data.id, output }),

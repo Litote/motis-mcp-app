@@ -16,7 +16,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { describe, it, vi } from "vitest";
 import { handlesAmbiguity, type RunRecord } from "../checks";
 import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
-import { ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
+import { addDays, ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
 import { ToolCache } from "./toolCache";
 
 vi.mock("../../src/config", () => ({
@@ -236,7 +236,7 @@ async function finalAnswer(
 
 /** The day after [date] in the time zone of the user, as questionContext tells it ("tomorrow"). */
 function dayAfter(date: Date): string {
-  return new Date(date.getTime() + 86_400_000).toLocaleDateString("sv");
+  return addDays(date.toLocaleDateString("sv"), 1);
 }
 
 /**

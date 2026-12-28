@@ -14,10 +14,8 @@ vi.mock("./config", async (importOriginal) => ({
   loadConfig: mocks.loadConfig,
 }));
 vi.mock("./Chat", () => ({
-  default: ({ apiKey, title }: { apiKey: string; title: string }) => (
-    <p>
-      chat with {apiKey} in {title}
-    </p>
+  default: ({ apiKey, title, loginError }: { apiKey: string | null; title: string; loginError: string | null }) => (
+    <p>{loginError ?? `chat with ${apiKey} in ${title}`}</p>
   ),
 }));
 
@@ -181,6 +179,14 @@ describe("App", () => {
 
     const error = await screen.findByText("Login expired: please try again.");
     expect(error.closest("details")?.open).toBe(true);
+  });
+
+  it("gives the login errors to the chat of the model in the browser", async () => {
+    localStorage.setItem("motis.browserOnly", "1");
+    mocks.completeLogin.mockRejectedValue(new Error("Login expired: please try again."));
+    render(<App />);
+    expect(await screen.findByText("Login expired: please try again.")).toBeDefined();
+    localStorage.removeItem("motis.browserOnly");
   });
 
   it("opens the chat with a stored key", async () => {

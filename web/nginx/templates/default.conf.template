@@ -45,6 +45,14 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
 
+    # the ONNX runtime of the model in the browser: .mjs is not in the mime.types of nginx, and a browser refuses a
+    # module that is not served as JavaScript
+    location ~ ^/assets/.+\.mjs$ {
+        types {}
+        default_type text/javascript;
+        add_header   Cache-Control "public, max-age=31536000, immutable";
+    }
+
     # served by the sandbox origin only
     location = /sandbox.html {
         return 404;

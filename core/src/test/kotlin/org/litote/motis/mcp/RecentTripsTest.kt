@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class RecentTripsTest {
-    private val id = "20261210_11:00_fr-horaires-sncf_FR:ServiceJourney::SN6611FERRE_12908916"
+    private val id: String = "20261210_11:00_fr-horaires-sncf_FR:ServiceJourney::SN6611FERRE_12908916"
 
     @Test
     fun `a trip id copied with another start time is the one given`() {
@@ -19,6 +19,16 @@ class RecentTripsTest {
         assertNull(trips.resolve(id))
         assertNull(trips.resolve("20261211_11:44_fr-horaires-sncf_FR:ServiceJourney::SN6611FERRE_12908916"))
         assertNull(trips.resolve("node/1"))
+    }
+
+    @Test
+    fun `nothing for a trip given with several start times`() {
+        val trips = RecentTrips().apply { remember(sequenceOf("20261210_11:00_feed_T1", "20261210_11:10_feed_T1", "20261210_11:10_feed_T1")) }
+        assertNull(trips.resolve("20261210_11:00_feed_T1"))
+        assertNull(trips.resolve("20261210_11:04_feed_T1"))
+        // the same id given again: still a single trip
+        trips.remember(sequenceOf(id, id))
+        assertEquals(id, trips.resolve("20261210_11:44_fr-horaires-sncf_FR:ServiceJourney::SN6611FERRE_12908916"))
     }
 
     @Test

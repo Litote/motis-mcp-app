@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ThreadAssistantMessagePart, ThreadMessage } from "@assistant-ui/react";
 import {
   assistantMessages,
@@ -128,6 +128,18 @@ describe("questionContext", () => {
 
   it("tells the days of today and tomorrow", () => {
     expect(questionContext(new Date("2026-12-12T12:00:00Z"), null)).toContain("Today: Saturday 2026-12-12, tomorrow: Sunday 2026-12-13.");
+  });
+
+  it("tells tomorrow when the clocks change: a day of 25 or 23 hours", () => {
+    const resolved = Intl.DateTimeFormat().resolvedOptions();
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({ ...resolved, timeZone: "Europe/Paris" });
+    try {
+      // 00:30 then 23:30 in Paris
+      expect(questionContext(new Date("2026-10-24T22:30:00Z"), null)).toContain("Today: Sunday 2026-10-25, tomorrow: Monday 2026-10-26.");
+      expect(questionContext(new Date("2027-03-27T22:30:00Z"), null)).toContain("Today: Saturday 2027-03-27, tomorrow: Sunday 2027-03-28.");
+    } finally {
+      zone.mockRestore();
+    }
   });
 
   it("gives the position of the user when shared", () => {

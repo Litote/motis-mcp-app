@@ -22,6 +22,11 @@ curl -sfI "$app/" | grep -i '^content-security-policy:' | grep -q "connect-src '
   || fail "app CSP"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$app/sandbox.html")" = 404 ] || fail "sandbox.html served by the app"
 curl -sf "$app/viewer/viewer.js" -o /dev/null || fail "viewer.js"
+# the module of the ONNX runtime (model in the browser): refused by the browsers if not served as JavaScript
+mjs=$(docker exec "$container" sh -c 'cd /usr/share/nginx/html && ls assets/*.mjs') || fail "no .mjs asset"
+for module in $mjs; do
+  curl -sfI "$app/$module" | grep -qi '^content-type: text/javascript' || fail "content type of $module"
+done
 # pages of the views (no MCP server here: 502), embeddable, without the CSP of the chat
 views=$(curl -sI "$app/v/departures?stop=x" | grep -i '^content-security-policy:') || fail "views CSP missing"
 echo "$views" | grep -q "frame-ancestors \*" || fail "views CSP: $views"

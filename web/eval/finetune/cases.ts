@@ -547,7 +547,8 @@ function localDay(date: Date, tz: string): { iso: string; weekday: number } {
   return { iso, weekday: new Date(`${iso}T12:00:00Z`).getUTCDay() };
 }
 
-const addDays = (iso: string, days: number) => {
+/** The day [days] after [iso] (YYYY-MM-DD). */
+export const addDays = (iso: string, days: number) => {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);

@@ -75,7 +75,7 @@ export function questionContext(
   // the days told: a small model does not reckon them from the UTC time ("tomorrow")
   const parts = [
     `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}). ` +
-      `Today: ${localDay(now, timeZone)}, tomorrow: ${localDay(new Date(now.getTime() + 86_400_000), timeZone)}. ` +
+      `Today: ${localDay(now, timeZone)}, tomorrow: ${localDay(now, timeZone, 1)}. ` +
       `Language of the user interface: ${lang}.`,
   ];
   if (position) {
@@ -90,9 +90,14 @@ export function questionContext(
   return `[${parts.join("\n")}]`;
 }
 
-/** The day of [date] in [timeZone]: "Saturday 2026-12-12". */
-function localDay(date: Date, timeZone: string): string {
-  return `${date.toLocaleDateString("en-US", { weekday: "long", timeZone })} ${date.toLocaleDateString("sv", { timeZone })}`;
+/**
+ * The day of [date] in [timeZone], or [days] after it: "Saturday 2026-12-12". Calendar days, not 24 hours: a day lasts
+ * 23 or 25 hours when the clocks change.
+ */
+function localDay(date: Date, timeZone: string, days = 0): string {
+  const day = new Date(`${date.toLocaleDateString("sv", { timeZone })}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return `${day.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })} ${day.toISOString().slice(0, 10)}`;
 }
 
 /** [chat] with [context] before the text of its last user message (the earlier ones as they were written). */

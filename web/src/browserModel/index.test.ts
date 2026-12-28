@@ -97,8 +97,9 @@ describe("browserModel", () => {
     const id = (worker.sent.find((m) => m.type === "complete") as { id: number }).id;
     controller.abort();
     expect(worker.sent.at(-1)).toEqual({ type: "abort", id });
-    worker.answer({ type: "done", id, output: "partial" });
+    // at once: the worker may still be loading the model, its answer then ignored
     await expect(stopped).rejects.toThrow();
+    worker.answer({ type: "done", id, output: "partial" });
 
     const failed = streamBrowserChat({ messages: [], tools: [] }, new AbortController().signal, () => {});
     const next = (worker.sent.at(-1) as { id: number }).id;

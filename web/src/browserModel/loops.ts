@@ -2,19 +2,24 @@
  * A text that loops: the same piece of 5 to 60 characters 7 times in a row or more (" um 10:43 Uhr", ", 19:38"). The
  * model in the browser looped so on a time until the token limit, even with a repetition penalty.
  */
-const LOOP = /([\s\S]{5,60}?)\1{6,}/;
+const LOOP = /([\s\S]{5,60}?)\1{6,}/g;
+
+/** The first loop of [text]; not the lines of Markdown (the separators of a table, a rule): no letter nor digit. */
+function findLoop(text: string): RegExpExecArray | undefined {
+  return [...text.matchAll(LOOP)].find((loop) => /[\p{L}\p{N}]/u.test(loop[1]));
+}
 
 /** The characters of the end of a streamed text searched for a loop, at each token. */
 const TAIL = 600;
 
 /** If the end of [text] loops. */
 export function endsInLoop(text: string): boolean {
-  return LOOP.test(text.slice(-TAIL));
+  return findLoop(text.slice(-TAIL)) !== undefined;
 }
 
 /** [text] up to its first loop, the piece repeated kept once, then "…"; [text] itself if it does not loop. */
 export function cutLoop(text: string): string {
-  const loop = LOOP.exec(text);
+  const loop = findLoop(text);
   if (!loop) return text;
   let end = loop.index + loop[1].length;
   while (end > 0 && SEPARATORS.has(text[end - 1])) end--;

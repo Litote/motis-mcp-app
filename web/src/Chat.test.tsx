@@ -179,6 +179,15 @@ describe("Chat", () => {
     expect(mocks.startLogin).toHaveBeenCalled();
   });
 
+  it("without an OpenRouter account: shows the login that failed, on the way back or before leaving", async () => {
+    mocks.connectMcp.mockResolvedValue({ instructions: "MOTIS server.", tools: new Map(), resources: new Map() });
+    mocks.startLogin.mockRejectedValue(new Error("no crypto"));
+    render(<Chat apiKey={null} loginError="Login expired: please try again." />);
+    expect(screen.getByRole("alert").textContent).toBe("Login expired: please try again.");
+    fireEvent.click(screen.getByRole("button", { name: "Add OpenRouter as a backup" }));
+    expect(await screen.findByText("no crypto")).toBeDefined();
+  });
+
   it("shows the models, the free quota and the suggestions", async () => {
     render(<Chat apiKey="sk-or-v1-key" />);
 

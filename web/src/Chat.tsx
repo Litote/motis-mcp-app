@@ -200,7 +200,7 @@ function useBrowserModel(selected: boolean) {
  * OpenRouter answering when the model in the browser cannot: an option with an OpenRouter key, else the login to
  * OpenRouter (the model in the browser kept selected).
  */
-function OpenRouterFallback({ apiKey }: Readonly<{ apiKey: string | null }>) {
+function OpenRouterFallback({ apiKey, onLoginError }: Readonly<{ apiKey: string | null; onLoginError(message: string): void }>) {
   const [enabled, setEnabled] = useState(isOpenRouterFallback);
   if (!apiKey) {
     return (
@@ -209,7 +209,7 @@ function OpenRouterFallback({ apiKey }: Readonly<{ apiKey: string | null }>) {
         title={t("model.browserFallbackTitle")}
         onClick={() => {
           setOpenRouterFallback(true);
-          startLogin().catch(() => {});
+          startLogin().catch((e: unknown) => onLoginError(e instanceof Error ? e.message : String(e)));
         }}
       >
         {t("browserModel.addOpenRouter")}
@@ -328,8 +328,17 @@ function ExportButton({ messages, model }: Readonly<{ messages(): readonly Threa
 /** Current model settings, read by the agent at each run. */
 const settingsRef: { model: string; models: Model[] } = { model: recommendedModel([]), models: [] };
 
-/** [legalPages]: with the link to the privacy policy of the chat (see WebConfig). */
-export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false }: Readonly<{ apiKey: string | null; title?: string; legalPages?: boolean }>) {
+interface ChatProps {
+  /** Null without an OpenRouter account: the model in the browser only. */
+  apiKey: string | null;
+  title?: string;
+  /** With the link to the privacy policy of the chat (see WebConfig). */
+  legalPages?: boolean;
+  /** The login to OpenRouter that failed on the way back to the chat, without an account until then. */
+  loginError?: string | null;
+}
+
+export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false, loginError = null }: Readonly<ChatProps>) {
   // the header and the thread (not memoized) follow the language chosen; the messages subscribe themselves
   useLanguage();
   const [models, setModels] = useState<Model[]>([]);
@@ -338,6 +347,9 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
   // without an OpenRouter account: the model in the browser only
   const model = apiKey ? (chosen ?? recommendedModel(models)) : BROWSER_MODEL;
   useBrowserModel(isBrowserModel(model));
+  // the login started from the chat, that failed before leaving the page
+  const [startError, setStartError] = useState<string | null>(null);
+  const shownLoginError = startError ?? loginError;
   const [quota, setQuota] = useState<FreeQuota | null>(null);
 
   const refreshQuota = useCallback(() => {
@@ -388,7 +400,12 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
           <h1>{title}</h1>
           <ModelPicker models={models} model={model} onSelect={selectModel} browserOnly={!apiKey} />
           <BrowserModelStatus />
-          {isBrowserModel(model) && <OpenRouterFallback apiKey={apiKey} />}
+          {isBrowserModel(model) && <OpenRouterFallback apiKey={apiKey} onLoginError={setStartError} />}
+          {shownLoginError && (
+            <span className="browser-model-status error" role="alert">
+              {shownLoginError}
+            </span>
+          )}
           <LocationButton />
           <ExportButton messages={() => runtime.thread.getState().messages} model={model} />
           <ReportButton

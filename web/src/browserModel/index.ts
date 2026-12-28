@@ -113,7 +113,12 @@ export async function streamBrowserChat(
   loadBrowserModel();
   const id = nextId++;
   const output = await new Promise<string>((resolve, reject) => {
-    const abort = () => post({ type: "abort", id });
+    // stopped by the user: at once for the page, even while the model loads or answers another question
+    const abort = () => {
+      pending.delete(id);
+      post({ type: "abort", id });
+      reject(signal.reason);
+    };
     signal.addEventListener("abort", abort, { once: true });
     const done = () => signal.removeEventListener("abort", abort);
     pending.set(id, {
@@ -129,7 +134,7 @@ export async function streamBrowserChat(
     });
     post({ type: "complete", id, messages, tools, maxTokens: MAX_TOKENS });
   });
-  // stopped by the user: the generation interrupted, its output not an answer
+  // stopped by the user just after the end of the generation: its output not an answer
   signal.throwIfAborted();
   const { text, toolCalls } = parseOutput(output);
   const result = { text, toolCalls, model: BROWSER_MODEL };

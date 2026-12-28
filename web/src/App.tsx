@@ -271,7 +271,7 @@ export function App() {
   };
   return key || browserOnly ? (
     <Suspense fallback={<div className="loading">{t("loading")}</div>}>
-      <Chat apiKey={key} title={instance.title} legalPages={instance.legalPages} />
+      <Chat apiKey={key} title={instance.title} legalPages={instance.legalPages} loginError={error} />
     </Suspense>
   ) : (
     <Login error={error} instance={instance} onBrowserModel={chooseBrowserModel} />

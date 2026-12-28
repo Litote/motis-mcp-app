@@ -28,7 +28,8 @@ const env = process.env;
  * EVAL_DUMP: prefix of the files its requests are written to, numbered (to measure the prompts, in tokens, with the server).
  */
 const baseUrl = env.EVAL_BASE_URL?.replace(/\/$/, "");
-const key = env.OPENROUTER_API_KEY ?? (baseUrl ? "local" : undefined);
+// the key of OpenRouter never sent to another server
+const key = baseUrl ? "local" : env.OPENROUTER_API_KEY;
 if (baseUrl) {
   const realFetch = globalThis.fetch;
   let requests = 0;

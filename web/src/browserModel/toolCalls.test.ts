@@ -32,6 +32,15 @@ describe("toolCalls", () => {
     expect(toolCalls).toEqual([]);
   });
 
+  it("leaves out a call that is not closed (token limit, loop), the closed ones kept", () => {
+    expect(parseOutput("<|tool_call_start|>[departures(stop='Ly…")).toEqual({ text: "", toolCalls: [] });
+    const { text, toolCalls } = parseOutput(
+      "Je cherche.<|tool_call_start|>[departures(stop='Lyon')]<|tool_call_end|><|tool_call_start|>[departures(stop='Par",
+    );
+    expect(text).toBe("Je cherche.");
+    expect(toolCalls.map((c) => c.function.arguments)).toEqual(['{"stop":"Lyon"}']);
+  });
+
   it("an answer without call, the special tokens left out", () => {
     expect(parseOutput("Le prochain train part à 17:57.<|im_end|>")).toEqual({ text: "Le prochain train part à 17:57.", toolCalls: [] });
   });
