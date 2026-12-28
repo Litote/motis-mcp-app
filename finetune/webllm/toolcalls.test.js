@@ -1,0 +1,59 @@
+// The reading of the tool calls of Gemma 4 (toolcalls.js), on outputs of the model.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { parseOutput } from "./toolcalls.js";
+
+test("a tool call: strings, numbers, booleans, lists and objects", () => {
+  const out = parseOutput('<|tool_call>call:plan_journey{from:<|"|>Paris Bercy<|"|>,to:<|"|>Nevers, gare<|"|>,wheelchair:true,maxTransfers:2,modes:[<|"|>TRAM<|"|>,<|"|>BUS<|"|>],via:{lat:48.8,lon:2.3}}<tool_call|>');
+  assert.equal(out.text, "");
+  assert.equal(out.toolCalls.length, 1);
+  assert.equal(out.toolCalls[0].function.name, "plan_journey");
+  assert.deepEqual(JSON.parse(out.toolCalls[0].function.arguments),
+    { from: "Paris Bercy", to: "Nevers, gare", wheelchair: true, maxTransfers: 2, modes: ["TRAM", "BUS"], via: { lat: 48.8, lon: 2.3 } });
+});
+
+test("text and two calls, the end of turn left out", () => {
+  const out = parseOutput('Je cherche.<|tool_call>call:departures{stop:<|"|>Lyon Part-Dieu<|"|>}<tool_call|><|tool_call>call:search_places{text:<|"|>Lyon<|"|>}<tool_call|><turn|>');
+  assert.equal(out.text, "Je cherche.");
+  assert.deepEqual(out.toolCalls.map((c) => c.function.name), ["departures", "search_places"]);
+  assert.equal(out.toolCalls[1].id, "call_2");
+});
+
+test("an answer without call", () => {
+  assert.deepEqual(parseOutput("Le prochain train part à 17:57.<turn|>"), { text: "Le prochain train part à 17:57.", toolCalls: [] });
+});
+
+test("json (Qwen3): a call after an empty thought", () => {
+  const out = parseOutput('<think>\n\n</think>\n\n<tool_call>\n{"name": "departures", "arguments": {"stop": "Lyon Part-Dieu", "language": "fr"}}\n</tool_call><|im_end|>', "json");
+  assert.equal(out.text, "");
+  assert.equal(out.toolCalls[0].function.name, "departures");
+  assert.deepEqual(JSON.parse(out.toolCalls[0].function.arguments), { stop: "Lyon Part-Dieu", language: "fr" });
+});
+
+test("xml (Qwen3.5): text, numbers, booleans and lists of the parameters", () => {
+  const out = parseOutput("Je cherche.\n<tool_call>\n<function=plan_journey>\n<parameter=from>\nParis Bercy\n</parameter>\n<parameter=wheelchair>\nTrue\n</parameter>\n<parameter=maxTransfers>\n2\n</parameter>\n<parameter=modes>\n[\"TRAM\", \"BUS\"]\n</parameter>\n<parameter=to>\n10 rue de la Paix\n</parameter>\n</function>\n</tool_call>", "xml");
+  assert.equal(out.text, "Je cherche.");
+  assert.deepEqual(JSON.parse(out.toolCalls[0].function.arguments),
+    { from: "Paris Bercy", wheelchair: true, maxTransfers: 2, modes: ["TRAM", "BUS"], to: "10 rue de la Paix" });
+});
+
+test("pythonic (LFM2): two calls, escapes, numbers, booleans, None and lists", () => {
+  const out = parseOutput("<|tool_call_start|>[departures(stop='L\\'Isle-Adam', language=\"fr\"), plan_journey(from='Paris Bercy', to='Nevers', maxTransfers=2, wheelchair=True, via=None, modes=['TRAM', 'BUS'])]<|tool_call_end|>Je cherche.<|im_end|>", "pythonic");
+  assert.equal(out.text, "Je cherche.");
+  assert.deepEqual(out.toolCalls.map((c) => [c.function.name, JSON.parse(c.function.arguments)]), [
+    ["departures", { stop: "L'Isle-Adam", language: "fr" }],
+    ["plan_journey", { from: "Paris Bercy", to: "Nevers", maxTransfers: 2, wheelchair: true, via: null, modes: ["TRAM", "BUS"] }],
+  ]);
+});
+
+test("functiongemma: a call, the response turn it ends on", () => {
+  const out = parseOutput("<start_function_call>call:plan_journey{from:<escape>Paris Bercy<escape>,to:<escape>Nevers<escape>,wheelchair:true,modes:[<escape>TRAM<escape>]}<end_function_call><start_function_response>", "functiongemma");
+  assert.equal(out.text, "");
+  assert.deepEqual(JSON.parse(out.toolCalls[0].function.arguments), { from: "Paris Bercy", to: "Nevers", wheelchair: true, modes: ["TRAM"] });
+});
+
+test("a malformed call: no call, no endless recursion", () => {
+  const out = parseOutput("<start_function_call>call:departures{stop<escape>Lyon<escape>,[x<end_function_call>", "functiongemma");
+  assert.equal(out.toolCalls.length, 0);
+});

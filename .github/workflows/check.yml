@@ -101,6 +101,11 @@ jobs:
           npm run typecheck
           npm run coverage
 
+      # the tool calls read from the output of the model in the browser of the evaluation of the fine-tuning (no
+      # dependency: node:test)
+      - name: Fine-tuning tests
+        run: node --test finetune/webllm/toolcalls.test.js
+
       # on a release: fails if the quality gate is not OK, so nothing is published
       - uses: Litote/ci/.github/actions/sonar-gradle@f8f35c64a31c39e7532fffd61a662f5c8a178687 # v0.21.0
         if: ${{ !inputs.sonar-on-code-changes-only || steps.detect-changes.outputs.has-code-changes == 'true' }}

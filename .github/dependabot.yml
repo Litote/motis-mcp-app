@@ -22,11 +22,12 @@ updates:
     cooldown:
       default-days: 7
 
-  # views (ui/) and web chat (web/)
+  # views (ui/), web chat (web/) and the model in the browser of the evaluation of the fine-tuning (finetune/webllm/)
   - package-ecosystem: "npm"
     directories:
       - "/ui"
       - "/web"
+      - "/finetune/webllm"
     schedule:
       interval: "weekly"
     cooldown:
