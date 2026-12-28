@@ -11,6 +11,10 @@ const TZ = "Europe/Paris";
 const mentions = (field: string[], ...words: string[]) => (args: Record<string, unknown>) =>
   field.some((f) => words.every((w) => text(args[f]).includes(w)));
 
+/** A journey from [from] to [to], the two split: not both of them in each argument ("Paris Nantes" as from and to). */
+const fromTo = (from: string, to: string) => (args: Record<string, unknown>) =>
+  text(args.from).includes(from) && !text(args.from).includes(to) && text(args.to).includes(to) && !text(args.to).includes(from);
+
 export const SCENARIOS: Scenario[] = [
   // examples of the documentation, one per tool rendered by a view
   {
@@ -125,7 +129,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [
-        { tool: "plan_journey", label: "Paris → Nantes", check: (a) => mentions(["from"], "paris")(a) && mentions(["to"], "nantes")(a) },
+        { tool: "plan_journey", label: "Paris → Nantes", check: fromTo("paris", "nantes") },
         { tool: "plan_journey", label: "until tomorrow", check: (a) => argLocalDateTime(a.until, TZ)?.startsWith(tomorrow(TZ)) === true },
       ],
       run: [{ label: "one plan_journey call", check: (r) => r.calls.filter((c) => c.tool === "plan_journey").length === 1 }],
@@ -352,7 +356,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [
-        { tool: "plan_journey", label: "Caen → Rouen", check: (a) => mentions(["from"], "caen")(a) && mentions(["to"], "rouen")(a) },
+        { tool: "plan_journey", label: "Caen → Rouen", check: fromTo("caen", "rouen") },
         {
           tool: "plan_journey",
           label: "tomorrow morning",
@@ -371,7 +375,7 @@ export const SCENARIOS: Scenario[] = [
     ui: "fr",
     expect: {
       tools: ["plan_journey"],
-      args: [{ tool: "plan_journey", label: "Lille → Amiens", check: (a) => mentions(["from"], "lille")(a) && mentions(["to"], "amiens")(a) }],
+      args: [{ tool: "plan_journey", label: "Lille → Amiens", check: fromTo("lille", "amiens") }],
       answer: [inFrench()],
     },
   },
@@ -381,7 +385,7 @@ export const SCENARIOS: Scenario[] = [
     ui: "en",
     expect: {
       tools: ["plan_journey"],
-      args: [{ tool: "plan_journey", label: "Lyon → Dijon", check: (a) => mentions(["from"], "lyon")(a) && mentions(["to"], "dijon")(a) }],
+      args: [{ tool: "plan_journey", label: "Lyon → Dijon", check: fromTo("lyon", "dijon") }],
       answer: [inLanguage("English", /\b(the|journey|train|takes|leaves|minutes|with)\b/i)],
     },
   },
@@ -392,7 +396,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [
-        { tool: "plan_journey", label: "Paris → Nantes", check: (a) => mentions(["from"], "paris")(a) && mentions(["to"], "nantes")(a) },
+        { tool: "plan_journey", label: "Paris → Nantes", check: fromTo("paris", "nantes") },
         { tool: "plan_journey", label: "time tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(tomorrow(TZ)) === true },
       ],
     },
@@ -403,7 +407,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [
-        { tool: "plan_journey", label: "Paris → Lille", check: (a) => mentions(["from"], "paris")(a) && mentions(["to"], "lille")(a) },
+        { tool: "plan_journey", label: "Paris → Lille", check: fromTo("paris", "lille") },
         {
           tool: "plan_journey",
           label: "time this evening",
@@ -421,7 +425,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [
-        { tool: "plan_journey", label: "Caen → Rouen", check: (a) => mentions(["from"], "caen")(a) && mentions(["to"], "rouen")(a) },
+        { tool: "plan_journey", label: "Caen → Rouen", check: fromTo("caen", "rouen") },
         {
           tool: "plan_journey",
           label: "tomorrow morning",
@@ -439,7 +443,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [
-        { tool: "plan_journey", label: "Bordeaux → Toulouse", check: (a) => mentions(["from"], "bordeaux")(a) && mentions(["to"], "toulouse")(a) },
+        { tool: "plan_journey", label: "Bordeaux → Toulouse", check: fromTo("bordeaux", "toulouse") },
         { tool: "plan_journey", label: "tomorrow 08:00", check: (a) => argLocalDateTime(a.time, TZ) === `${tomorrow(TZ)}T08:00` },
       ],
     },
