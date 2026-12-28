@@ -126,7 +126,7 @@ function ReportAnswer() {
   const running = useAuiState((s) => s.message.status?.type === "running");
   if (running) return null;
   const context = () => {
-    const message = aui.message().getState();
+    const message = aui.message.getState();
     const answered = message.metadata?.custom?.models;
     return reportContext([message], {
       ...chatContext(),
