@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ completeLogin: vi.fn(), startLogin: vi.fn(), loadConfig: vi.fn() }));
+const mocks = vi.hoisted(() => ({ completeLogin: vi.fn(), startLogin: vi.fn(), loadConfig: vi.fn(), browserModelSupported: false }));
 
 vi.mock("./openrouter", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./openrouter")>()),
@@ -13,11 +13,14 @@ vi.mock("./config", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./config")>()),
   loadConfig: mocks.loadConfig,
 }));
+// WebGPU (shader-f16) or not, as the test says
+vi.mock("./browserModel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./browserModel")>()),
+  useBrowserModelSupported: () => mocks.browserModelSupported,
+}));
 vi.mock("./Chat", () => ({
-  default: ({ apiKey, title }: { apiKey: string; title: string }) => (
-    <p>
-      chat with {apiKey} in {title}
-    </p>
+  default: ({ apiKey, title, loginError }: { apiKey: string | null; title: string; loginError: string | null }) => (
+    <p>{loginError ?? `chat with ${apiKey} in ${title}`}</p>
   ),
 }));
 
@@ -34,6 +37,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  mocks.browserModelSupported = false;
   sessionStorage.clear();
 });
 
@@ -175,12 +179,37 @@ describe("App", () => {
     expect(screen.getByText("Log in with OpenRouter").closest("details")).toBe(folded[1]);
   });
 
+  it("offers the model in the browser first where it runs, the model of OpenRouter folded", async () => {
+    mocks.browserModelSupported = true;
+    mocks.completeLogin.mockResolvedValue(false);
+    render(<App />);
+
+    const local = await screen.findByRole("button", { name: "Use a local bot" });
+    expect(local.closest("details")).toBeNull();
+    expect(screen.getByText(/“Add OpenRouter as a backup” connects a free OpenRouter account/)).toBeDefined();
+    expect(screen.getByText("Log in with OpenRouter").closest("details")?.querySelector("summary")?.textContent).toBe(
+      "Use a remote model instead (OpenRouter)",
+    );
+    fireEvent.click(local);
+    expect(await screen.findByText(/^chat with/)).toBeDefined();
+    expect(localStorage.getItem("motis.browserOnly")).toBe("1");
+    localStorage.clear();
+  });
+
   it("shows the login errors, unfolded", async () => {
     mocks.completeLogin.mockRejectedValue(new Error("Login expired: please try again."));
     render(<App />);
 
     const error = await screen.findByText("Login expired: please try again.");
     expect(error.closest("details")?.open).toBe(true);
+  });
+
+  it("gives the login errors to the chat of the model in the browser", async () => {
+    localStorage.setItem("motis.browserOnly", "1");
+    mocks.completeLogin.mockRejectedValue(new Error("Login expired: please try again."));
+    render(<App />);
+    expect(await screen.findByText("Login expired: please try again.")).toBeDefined();
+    localStorage.removeItem("motis.browserOnly");
   });
 
   it("opens the chat with a stored key", async () => {

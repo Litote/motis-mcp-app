@@ -342,6 +342,9 @@ class MotisGateway(
     internal val stationLines: TtlCache<Pair<String, List<String>?>, List<StationLineDto>> =
         TtlCache<Pair<String, List<String>?>, List<StationLineDto>>(maxSize = 500, ttl = 1.hours, timeSource, name = "stationLines", keep = { it.isNotEmpty() })
 
+    /** The trip ids given recently, for a trip id copied with another start time (see [RecentTrips]). */
+    private val recentTrips: RecentTrips = RecentTrips()
+
     /**
      * Countries of the railway stations by coordinates (the same station in two feeds); not cached when unknown (a
      * transient MOTIS failure).
@@ -971,6 +974,7 @@ class MotisGateway(
 
     suspend fun stopTimes(query: StopTimesQuery): StopTimes {
         val stopTimes = withOverlays(fetchStopTimes(query))
+        recentTrips.remember(stopTimes.body.stopTimes.asSequence().map { it.tripId })
         if (alertSources.isEmpty()) return stopTimes
         val withAlerts = alertSources.fold(stopTimes.body.stopTimes) { acc, source -> source.addToStopTimes(acc, query.language) }
         return stopTimes.copy(body = stopTimes.body.copy(stopTimes = withAlerts))
@@ -1127,10 +1131,25 @@ class MotisGateway(
      * MOTIS), e.g. the Trenitalia trains Paris → Lyon and Lyon → Paris of the same train set, shown as one round trip under
      * the number of the first one.
      */
-    suspend fun trip(tripId: String, language: List<String>? = null): Itinerary {
+    suspend fun trip(tripId: String, language: List<String>? = null): Itinerary =
+        try {
+            fetchTrip(tripId, language)
+        } catch (e: MotisToolException) {
+            // a trip id copied with another start time (see RecentTrips): the trip given recently. Not after another
+            // failure (MOTIS overloaded): the trip asked may exist
+            val given = (if (e.kind == ToolErrorKind.NOT_FOUND) recentTrips.resolve(tripId) else null) ?: throw e
+            logger.info { "Trip $tripId not found: $given instead" }
+            fetchTrip(given, language)
+        }
+
+    private suspend fun fetchTrip(tripId: String, language: List<String>?): Itinerary {
         val body =
             withLatinNames(language, Itinerary::names, Itinerary::romanized) {
-                timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = it).bodyOrFail()
+                timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = it).bodyOr { error ->
+                    // known by its message: the client does not give the status (404) of the errors MOTIS declares
+                    val notFound = error.error.startsWith("trip not found")
+                    throw failure(error.error, if (notFound) ToolErrorKind.NOT_FOUND else ToolErrorKind.UPSTREAM)
+                }
             }
         // a train ends at its announced destination, its path cut before the repair of its shape
         val own = withOverlays(body.onlyTrip(tripId))
@@ -1190,6 +1209,7 @@ class MotisGateway(
                         ).bodyOrFail()
                 }
             }.let { repairShapes(it) { withRepairedShapes(it) } }
+        recentTrips.remember(body.itineraries.asSequence().flatMap { it.legs }.mapNotNull { it.tripId })
         return body.copy(itineraries = withAlerts(borrowShapes(body.itineraries), query.language), direct = withAlerts(body.direct, query.language))
     }
 
@@ -1285,9 +1305,9 @@ class MotisGateway(
     private fun fail(message: String): Nothing = throw failure(message)
 
     /** The error of MOTIS, thrown where it is met (see [statusFailure]). */
-    private fun failure(message: String): MotisToolException =
+    private fun failure(message: String, kind: ToolErrorKind = ToolErrorKind.UPSTREAM): MotisToolException =
         "MOTIS error: $message".let {
-            if ("outside of loaded timetable window" in message) OutsideTimetableException(it) else MotisToolException(it, ToolErrorKind.UPSTREAM)
+            if ("outside of loaded timetable window" in message) OutsideTimetableException(it) else MotisToolException(it, kind)
         }
 
     private suspend fun failStatus(statusCode: Int): Nothing = throw statusFailure(statusCode, upstreamPauseMet())

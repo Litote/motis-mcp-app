@@ -1112,6 +1112,34 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `trip_details finds the trip given recently for another start time, but not when MOTIS fails otherwise`() {
+        val given = "20261012_21:00_fr-horaires-sncf_FR:ServiceJourney::SN6633FERRE_12999392"
+        val copied = given.replace("21:00", "21:30")
+        val stopTimes = fixture("stoptimes").replace(Regex("""("tripId"\s*:\s*)"[^"]*"""")) { "${it.groupValues[1]}\"$given\"" }
+
+        fun motis(status: HttpStatusCode, error: String) =
+            MockMotis { request ->
+                when {
+                    request.url.encodedPath == "/api/v6/stoptimes" -> respondJson(stopTimes)
+                    request.url.encodedPath != "/api/v6/trip" -> respondJson("[]")
+                    request.url.parameters["tripId"] == given -> respondJson(fixture("trip"))
+                    else -> respondJson("""{"error": "$error"}""", status)
+                }
+            }
+        val departures = mapOf("stopId" to "fr-horaires-sncf_StopArea:OCE87686006")
+        withMcpClient(motis(HttpStatusCode.NotFound, "trip not found: tripId=$copied")) { client ->
+            client.callTool("departures", departures)
+            assertEquals(given, client.callTool("trip_details", mapOf("tripId" to copied)).data(TripResult.serializer()).itinerary.legs.single().tripId)
+        }
+        val overloaded = motis(HttpStatusCode.InternalServerError, "overloaded")
+        withMcpClient(overloaded) { client ->
+            client.callTool("departures", departures)
+            val result = client.callTool("trip_details", mapOf("tripId" to copied))
+            assertEquals("MOTIS error: overloaded", result.text())
+        }
+    }
+
+    @Test
     fun `plan_journey resolves the places and returns the itineraries`() {
         val motis = transitous()
         withMcpClient(motis) { client ->

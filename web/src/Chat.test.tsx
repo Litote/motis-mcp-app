@@ -8,8 +8,17 @@ const mocks = vi.hoisted(() => ({
   getFreeQuota: vi.fn(),
   forgetKey: vi.fn(),
   connectMcp: vi.fn(),
-  agentSettings: [] as { model(): string; fallbackModels(): string[]; onRunEnd?(): void }[],
+  agentSettings: [] as {
+    model(): string;
+    fallbackModels(): string[];
+    browserFallback?(): { model: string; fallbackModels: string[] } | null;
+    onRunEnd?(): void;
+  }[],
   run: undefined as ChatModelAdapter["run"] | undefined,
+  loadBrowserModel: vi.fn(),
+  prepareBrowserModel: vi.fn(),
+  browserModelSupported: true,
+  startLogin: vi.fn(),
 }));
 
 vi.mock("./openrouter", async (importOriginal) => ({
@@ -17,8 +26,17 @@ vi.mock("./openrouter", async (importOriginal) => ({
   listModels: mocks.listModels,
   getFreeQuota: mocks.getFreeQuota,
   forgetKey: mocks.forgetKey,
+  startLogin: mocks.startLogin,
 }));
-vi.mock("./mcp", () => ({ connectMcp: mocks.connectMcp }));
+vi.mock("./mcp", () => ({ connectMcp: mocks.connectMcp, modelTools: () => [] }));
+// no worker in jsdom: the loading of the model in the browser observed
+vi.mock("./browserModel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./browserModel")>()),
+  loadBrowserModel: mocks.loadBrowserModel,
+  prepareBrowserModel: mocks.prepareBrowserModel,
+  // WebGPU (shader-f16) or not, as the test says
+  useBrowserModelSupported: () => mocks.browserModelSupported,
+}));
 // the evaluation ranks Nemotron first, then Nemotron Ultra
 vi.mock("./model-scores.json", () => ({
   default: {
@@ -34,6 +52,7 @@ vi.mock("./McpAppView", () => ({
   ),
 }));
 vi.mock("./agent", () => ({
+  systemPrompt: (instructions: string) => `${instructions} Be brief.`,
   createAgent: (settings: (typeof mocks.agentSettings)[number]): ChatModelAdapter => {
     mocks.agentSettings.push(settings);
     return {
@@ -70,6 +89,8 @@ vi.mock("./agent", () => ({
 
 const { default: Chat } = await import("./Chat");
 const RECOMMENDED = "nvidia/nemotron-3.5-super-vl:free";
+const { BROWSER_MODEL, chooseBrowserOnly, isBrowserOnly } = await import("./browserModel");
+const { getSelectedModel, setSelectedModel } = await import("./openrouter");
 const { chooseLanguage } = await import("./i18n");
 
 const MODELS = [
@@ -107,16 +128,95 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   mocks.agentSettings.length = 0;
   mocks.run = undefined;
+  mocks.browserModelSupported = true;
 });
 
 describe("Chat", () => {
+  it("without an OpenRouter account: the model in the browser only, loaded and prepared", async () => {
+    mocks.connectMcp.mockResolvedValue({ instructions: "MOTIS server.", tools: new Map(), resources: new Map() });
+    render(<Chat apiKey={null} />);
+
+    const picker = screen.getByLabelText("Model") as HTMLSelectElement;
+    expect([...picker.options].map((o) => o.textContent)).toEqual(["LFM2.5 350M MOTIS (in the browser, 260 MB)"]);
+    expect(mocks.loadBrowserModel).toHaveBeenCalled();
+    // no request to OpenRouter without an account
+    expect(mocks.listModels).not.toHaveBeenCalled();
+    expect(mocks.getFreeQuota).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.prepareBrowserModel).toHaveBeenCalledWith(expect.stringContaining("MOTIS server."), []));
+    expect(screen.queryByText(/free requests left/)).toBeNull();
+    expect(mocks.getFreeQuota).not.toHaveBeenCalled();
+  });
+
+  it("without an OpenRouter account: goes back to the home page, the choice of the model in the browser forgotten", () => {
+    chooseBrowserOnly();
+    setSelectedModel(BROWSER_MODEL);
+    render(<Chat apiKey={null} />);
+    expect(screen.queryByText("Log out")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to the home page" }));
+
+    expect(isBrowserOnly()).toBe(false);
+    expect(getSelectedModel()).toBeNull();
+  });
+
+  it("offers the model in the browser only where the browser runs it", async () => {
+    mocks.browserModelSupported = false;
+    render(<Chat apiKey="sk-or-v1-key" />);
+    const picker = screen.getByLabelText("Model") as HTMLSelectElement;
+    await waitFor(() => expect(picker.options.length).toBe(5));
+    expect([...picker.options].some((o) => o.value === BROWSER_MODEL)).toBe(false);
+  });
+
+  it("with an OpenRouter key: OpenRouter as the fallback of the model in the browser, if the user wants it", async () => {
+    localStorage.setItem("openrouter-model", BROWSER_MODEL);
+    render(<Chat apiKey="sk-or-v1-key" />);
+    const option = screen.getByLabelText(/OpenRouter if it fails/) as HTMLInputElement;
+    await waitFor(() => expect(mocks.agentSettings[0].browserFallback?.()).toBeNull());
+    expect(option.checked).toBe(false);
+
+    fireEvent.click(option);
+    expect(option.checked).toBe(true);
+    expect(localStorage.getItem("motis.browserFallback")).toBe("1");
+    await waitFor(() =>
+      expect(mocks.agentSettings[0].browserFallback?.()).toEqual({
+        model: RECOMMENDED,
+        fallbackModels: ["nvidia/nemotron-3-ultra-550b-a55b:free"],
+      }),
+    );
+  });
+
+  it("without an OpenRouter account: OpenRouter added as a backup by logging in, the model in the browser kept", async () => {
+    mocks.connectMcp.mockResolvedValue({ instructions: "MOTIS server.", tools: new Map(), resources: new Map() });
+    mocks.startLogin.mockResolvedValue(undefined);
+    render(<Chat apiKey={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add OpenRouter as a backup" }));
+    expect(localStorage.getItem("motis.browserFallback")).toBe("1");
+    expect(mocks.startLogin).toHaveBeenCalled();
+  });
+
+  it("without an OpenRouter account: shows the login that failed, on the way back or before leaving", async () => {
+    mocks.connectMcp.mockResolvedValue({ instructions: "MOTIS server.", tools: new Map(), resources: new Map() });
+    mocks.startLogin.mockRejectedValue(new Error("no crypto"));
+    render(<Chat apiKey={null} loginError="Login expired: please try again." />);
+    expect(screen.getByRole("alert").textContent).toBe("Login expired: please try again.");
+    fireEvent.click(screen.getByRole("button", { name: "Add OpenRouter as a backup" }));
+    expect(await screen.findByText("no crypto")).toBeDefined();
+  });
+
   it("shows the models, the free quota and the suggestions", async () => {
     render(<Chat apiKey="sk-or-v1-key" />);
 
     expect(await screen.findByText("47/50 free requests left")).toBeDefined();
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;
-    await waitFor(() => expect(picker.options.length).toBe(5));
-    expect([...picker.options].map((o) => o.textContent)).toEqual(["Nemotron (recommended)", "Nemotron Ultra", "Llama", "Router", "GPT-5"]);
+    await waitFor(() => expect(picker.options.length).toBe(6));
+    expect([...picker.options].map((o) => o.textContent)).toEqual([
+      "LFM2.5 350M MOTIS (in the browser, 260 MB)",
+      "Nemotron (recommended)",
+      "Nemotron Ultra",
+      "Llama",
+      "Router",
+      "GPT-5",
+    ]);
     expect(screen.getByText("Next departures at Lyon Part-Dieu")).toBeDefined();
     // the conversation in the main landmark, the header out of it
     expect(screen.getByRole("main").textContent).toContain("Next departures at Lyon Part-Dieu");
@@ -142,10 +242,10 @@ describe("Chat", () => {
   it("selects a model, all models included", async () => {
     render(<Chat apiKey="sk-or-v1-key" />);
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;
-    await waitFor(() => expect(picker.options.length).toBe(5));
+    await waitFor(() => expect(picker.options.length).toBe(6));
 
     fireEvent.click(screen.getByLabelText(/All models/));
-    expect(picker.options.length).toBe(6);
+    expect(picker.options.length).toBe(7);
     fireEvent.change(picker, { target: { value: "openai/gpt-5" } });
 
     expect(localStorage.getItem("openrouter-model")).toBe("openai/gpt-5");
@@ -176,7 +276,7 @@ describe("Chat", () => {
     localStorage.setItem("openrouter-model", "meta/llama:free");
     render(<Chat apiKey="sk-or-v1-key" />);
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;
-    await waitFor(() => expect(picker.options.length).toBe(5));
+    await waitFor(() => expect(picker.options.length).toBe(6));
     expect(picker.value).toBe("meta/llama:free");
 
     fireEvent.change(picker, { target: { value: RECOMMENDED } });
@@ -191,7 +291,7 @@ describe("Chat", () => {
     render(<Chat apiKey="sk-or-v1-key" />);
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;
 
-    await waitFor(() => expect(picker.options.length).toBe(6));
+    await waitFor(() => expect(picker.options.length).toBe(7));
     expect(picker.options[0].textContent).toBe("gone/model");
   });
 

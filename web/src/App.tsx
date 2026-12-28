@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
-import { completeLogin, getKey, setKey as storeKey, startLogin } from "./openrouter";
+import { completeLogin, getKey, setKey as storeKey, setSelectedModel, startLogin } from "./openrouter";
+import { BROWSER_MODEL, BROWSER_MODEL_MB, chooseBrowserOnly, isBrowserOnly, useBrowserModelSupported } from "./browserModel";
 import { DEFAULT_TITLE, botHandle, loadConfig, privacyPolicy } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
@@ -74,9 +75,27 @@ function MastodonIntro({ handle, profile }: Readonly<{ handle: string; profile: 
   );
 }
 
-function Login({ error, instance }: Readonly<{ error: string | null; instance: Instance }>) {
+/**
+ * The chat with the model in the browser, without an account: the first choice where the browser can run it, with what
+ * it does not do and the model of OpenRouter that can back it up.
+ */
+function BrowserModelChoice({ onChoose }: Readonly<{ onChoose(): void }>) {
+  return (
+    <div className="home-browser-model">
+      <button type="button" className="primary" onClick={onChoose}>
+        {t("login.browserModel")}
+      </button>
+      <p>{t("home.browserModel", { mb: BROWSER_MODEL_MB })}</p>
+      <p>{t("home.browserModel.limits")}</p>
+      <p>{t("home.browserModel.backup", { button: t("browserModel.addOpenRouter") })}</p>
+    </div>
+  );
+}
+
+function Login({ error, instance, onBrowserModel }: Readonly<{ error: string | null; instance: Instance; onBrowserModel(): void }>) {
   const [pasted, setPasted] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
+  const browserModel = useBrowserModelSupported();
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!pasted.trim()) return;
@@ -154,15 +173,18 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
         <section>
           <h2>{t("home.assistant.title")}</h2>
           <p>{t("home.assistant.intro")}</p>
-          {/* open with a login error, which is shown in it */}
-          <details className="home-more" open={message !== null || undefined}>
-            <summary>{t("home.assistant.more")}</summary>
+          <div>
             <p>{t("home.assistant.forExample")}</p>
             <ul className="home-examples">
               <li>{t("home.example.departures")}</li>
               <li>{t("home.example.journey")}</li>
               <li>{t("home.example.reachable")}</li>
             </ul>
+          </div>
+          {browserModel && <BrowserModelChoice onChoose={onBrowserModel} />}
+          {/* open with a login error, which is shown in it */}
+          <details className="home-more" open={message !== null || undefined}>
+            <summary>{t(browserModel ? "home.assistant.remote" : "home.assistant.more")}</summary>
             {/* the screenshot shows the English interface */}
             {language() === "en" && (
               <img className="home-screenshot" src="/home-journey.png" alt={t("home.screenshotAlt")} width={669} height={864} />
@@ -186,7 +208,7 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
               )}
             </p>
             {message && <p className="login-error">{message}</p>}
-            <button type="button" className="primary" onClick={() => void startLogin()}>
+            <button type="button" className={browserModel ? undefined : "primary"} onClick={() => void startLogin()}>
               {t("login.button")}
             </button>
             <form onSubmit={submit} className="login-key">
@@ -237,6 +259,8 @@ export function App() {
   // the texts of the whole page follow the language chosen
   useLanguage();
   const [key, setKey] = useState(getKey);
+  // the model in the browser chosen without an OpenRouter account
+  const [browserOnly, setBrowserOnly] = useState(isBrowserOnly);
   const [error, setError] = useState<string | null>(null);
   const instance = useInstance();
 
@@ -247,11 +271,16 @@ export function App() {
     );
   }, []);
 
-  return key ? (
+  const chooseBrowserModel = () => {
+    chooseBrowserOnly();
+    setSelectedModel(BROWSER_MODEL);
+    setBrowserOnly(true);
+  };
+  return key || browserOnly ? (
     <Suspense fallback={<div className="loading">{t("loading")}</div>}>
-      <Chat apiKey={key} title={instance.title} legalPages={instance.legalPages} />
+      <Chat apiKey={key} title={instance.title} legalPages={instance.legalPages} loginError={error} />
     </Suspense>
   ) : (
-    <Login error={error} instance={instance} />
+    <Login error={error} instance={instance} onBrowserModel={chooseBrowserModel} />
   );
 }

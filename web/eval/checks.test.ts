@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadAssistantMessagePart } from "@assistant-ui/react";
-import { argLocalDateTime, evaluate, inOrder, localDateTime, mentionsAlerts, tomorrow, toRecord, type RunRecord } from "./checks";
+import {
+  argLocalDateTime,
+  evaluate,
+  handlesAmbiguity,
+  inOrder,
+  localDateTime,
+  mentionsAlerts,
+  retriesAmbiguity,
+  tomorrow,
+  toRecord,
+  type RunRecord,
+} from "./checks";
 import { SCENARIOS } from "./scenarios";
 
 const record = (overrides: Partial<RunRecord> = {}): RunRecord => ({
@@ -50,6 +61,18 @@ describe("evaluation checks", () => {
     expect(failed(record(), { tools: ["departures"], args: [{ tool: "departures", label: "Lyon", check: (a) => a.stop === "Lyon Part-Dieu" }] })).toEqual([]);
   });
 
+  it("checks the arguments of any call of the tool when its errors are allowed: the place said, then retried by its id", () => {
+    const r = record({
+      calls: [
+        { tool: "plan_journey", args: { from: "Bellecour", to: "Part-Dieu" }, isError: true, result: "ambiguous" },
+        { tool: "plan_journey", args: { from: "fr-lyon-tcl_S5002", to: "Part-Dieu" }, isError: false, result: "1. 12:04" },
+      ],
+    });
+    const args = [{ tool: "plan_journey", label: "from Bellecour", check: (a: Record<string, unknown>) => String(a.from).includes("Bellecour") }];
+    expect(failed(r, { tools: ["plan_journey"], allowToolErrors: true, args })).toEqual([]);
+    expect(failed(r, { tools: ["plan_journey"], args })).toEqual(["no tool error", "plan_journey: from Bellecour"]);
+  });
+
   it("reports what a run missed", () => {
     const r = record({
       calls: [{ tool: "departures", args: {}, isError: true, result: "Invalid argument" }],
@@ -92,6 +115,31 @@ describe("evaluation checks", () => {
     expect(failed(alerted("Prenez le RER A."), { tools: ["plan_journey"], run: [{ label: "tells the alerts", check: mentionsAlerts }] })).toEqual([
       "tells the alerts",
     ]);
+  });
+
+  it("expects an ambiguous place retried with a candidate, or the user asked which one", () => {
+    const ambiguous = {
+      tool: "departures",
+      args: { stop: "Saint-Michel" },
+      isError: true,
+      result:
+        '"Saint-Michel" (\'stop\') is ambiguous, candidates:\n- Saint Michel — Bordeaux (44.834,-0.563): stopId="bordeaux"\n' +
+        '- Saint Michel — Bourges (47.105,2.424): stopId="bourges"\nCall this tool again…',
+    };
+    const retried = record({ calls: [ambiguous, { tool: "departures", args: { stopId: "bordeaux" }, isError: false, result: "ok" }] });
+    const asked = (answer: string) => record({ calls: [ambiguous], answer });
+
+    expect(handlesAmbiguity(retried)).toBe(true);
+    expect(handlesAmbiguity(asked("Lequel : Bordeaux ou Bourges ?"))).toBe(true);
+    expect(handlesAmbiguity(asked("Veuillez préciser la ville (par exemple Saint Michel — Bourges)."))).toBe(true);
+    expect(handlesAmbiguity(asked("東京駅はどちらですか？"))).toBe(true);
+    expect(handlesAmbiguity(asked("Aucun départ trouvé."))).toBe(false);
+    expect(handlesAmbiguity(asked("Veuillez préciser à quel arrêt vous faites référence."))).toBe(true);
+    expect(handlesAmbiguity(record())).toBe(true);
+    // the conversation told which one: retried, not asked
+    expect(retriesAmbiguity(retried)).toBe(true);
+    expect(retriesAmbiguity(asked("Lequel : Bordeaux ou Bourges ?"))).toBe(false);
+    expect(retriesAmbiguity(record())).toBe(true);
   });
 
   it("reads the date-times of the arguments in the time zone of the place", () => {

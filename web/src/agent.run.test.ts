@@ -7,6 +7,7 @@ const mcp = vi.hoisted(() => ({
   callTool: vi.fn(),
 }));
 const openrouter = vi.hoisted(() => ({ streamChat: vi.fn() }));
+const browserModel = vi.hoisted(() => ({ streamBrowserChat: vi.fn(), browserModelUsable: vi.fn() }));
 
 vi.mock("./mcp", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./mcp")>()),
@@ -18,7 +19,14 @@ vi.mock("./openrouter", async (importOriginal) => ({
   streamChat: openrouter.streamChat,
 }));
 
+vi.mock("./browserModel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./browserModel")>()),
+  streamBrowserChat: browserModel.streamBrowserChat,
+  browserModelUsable: browserModel.browserModelUsable,
+}));
+
 const { createAgent } = await import("./agent");
+const { BROWSER_MODEL } = await import("./browserModel");
 
 const server = {
   instructions: "MOTIS server.",
@@ -218,5 +226,105 @@ describe("createAgent", () => {
 
   it("requires a key", async () => {
     await expect(run({ ...settings(), key: () => null })).rejects.toThrow("Log in with OpenRouter first.");
+  });
+
+  it("runs the model in the browser without an OpenRouter key: the tools and their results of its profile", async () => {
+    mcp.connectMcp.mockResolvedValue({
+      ...server,
+      tools: new Map([
+        ["departures", { name: "departures", description: "Departures. More details.", inputSchema: { type: "object", properties: { stop: {}, count: {} } } }],
+        ["report_problem", { name: "report_problem", description: "Report", inputSchema: { type: "object" } }],
+      ]),
+    });
+    mcp.callTool.mockResolvedValue({ content: [{ type: "text", text: `Departures\n${"line\n".repeat(600)}` }] });
+    const call = { id: "c1", type: "function" as const, function: { name: "departures", arguments: '{"stop":"Lyon"}' } };
+    browserModel.streamBrowserChat
+      .mockImplementationOnce(async () => ({ text: "", toolCalls: [call] }))
+      .mockImplementationOnce(async () => ({ text: "12:04", toolCalls: [] }));
+    const results = await run({ key: () => null, model: () => BROWSER_MODEL, fallbackModels: () => ["fallback"] });
+    expect(openrouter.streamChat).not.toHaveBeenCalled();
+    const [first] = browserModel.streamBrowserChat.mock.calls[0] as [{ tools: { function: { name: string; description: string; parameters: { properties: object } } }[] }];
+    expect(first.tools.map((t) => t.function.name)).toEqual(["departures"]);
+    expect(first.tools[0].function.description).toBe("Departures.");
+    expect(Object.keys(first.tools[0].function.parameters.properties)).toEqual(["stop"]);
+    const [second] = browserModel.streamBrowserChat.mock.calls[1] as [{ messages: { role: string; content: string }[] }];
+    expect(second.messages.at(-1)!.content.length).toBeLessThanOrEqual(1600);
+    expect(results.at(-1)!.content!.at(-1)).toEqual({ type: "text", text: "12:04" });
+  });
+
+  describe("OpenRouter as the fallback of the model in the browser", () => {
+    const call = { id: "c1", type: "function" as const, function: { name: "departures", arguments: '{"stop":"Lyon"}' } };
+    const withFallback = {
+      key: () => "sk-or-v1-key",
+      model: () => BROWSER_MODEL,
+      fallbackModels: () => [],
+      browserFallback: () => ({ model: "free/model", fallbackModels: ["free/other"] }),
+    };
+    const answered = (results: ChatModelRunResult[]) => results.at(-1)!.metadata!.custom;
+
+    it("answers with OpenRouter from the start when the browser cannot run the model", async () => {
+      mcp.connectMcp.mockResolvedValue(server);
+      browserModel.browserModelUsable.mockResolvedValue(false);
+      openrouter.streamChat.mockImplementationOnce(answer({ text: "12:04", toolCalls: [], model: "free/model" }));
+      const results = await run(withFallback);
+      expect(browserModel.streamBrowserChat).not.toHaveBeenCalled();
+      expect(openrouter.streamChat.mock.calls[0][1]).toMatchObject({ model: "free/model", fallbackModels: ["free/other"] });
+      expect(answered(results)).toEqual({ models: ["free/model"], fallbackFrom: BROWSER_MODEL });
+    });
+
+    it("takes over when the model in the browser fails: the whole turn, with the full tool results", async () => {
+      mcp.connectMcp.mockResolvedValue(server);
+      browserModel.browserModelUsable.mockResolvedValue(true);
+      browserModel.streamBrowserChat.mockRejectedValueOnce(new Error("GPU device lost"));
+      mcp.callTool.mockResolvedValue({ content: [{ type: "text", text: `Departures\n${"line\n".repeat(600)}` }] });
+      openrouter.streamChat
+        .mockImplementationOnce(answer({ text: "", toolCalls: [call], model: "free/model" }))
+        .mockImplementationOnce(answer({ text: "12:04", toolCalls: [], model: "free/model" }));
+      const results = await run(withFallback);
+      expect(browserModel.streamBrowserChat).toHaveBeenCalledTimes(1);
+      const second = openrouter.streamChat.mock.calls[1][1] as { messages: { content: string }[] };
+      // the result of the tool as OpenRouter is given it, not cut to the profile of the model in the browser
+      expect(second.messages.at(-1)!.content.length).toBeGreaterThan(3000);
+      expect(results.at(-1)!.content!.at(-1)).toEqual({ type: "text", text: "12:04" });
+      expect(answered(results)).toEqual({ models: ["free/model"], fallbackFrom: BROWSER_MODEL });
+    });
+
+    it("takes over after a tool call of the model in the browser, its answer kept", async () => {
+      mcp.connectMcp.mockResolvedValue(server);
+      browserModel.browserModelUsable.mockResolvedValue(true);
+      browserModel.streamBrowserChat
+        .mockImplementationOnce(async (...args: unknown[]) => {
+          const delta = { text: "", toolCalls: [call], model: BROWSER_MODEL };
+          (args[2] as (delta: ChatDelta) => void)(delta);
+          return delta;
+        })
+        .mockRejectedValueOnce(new Error("worker error"));
+      mcp.callTool.mockResolvedValue({ content: [{ type: "text", text: "12:04" }] });
+      openrouter.streamChat.mockImplementationOnce(answer({ text: "At 12:04.", toolCalls: [], model: "free/model" }));
+      const results = await run(withFallback);
+      const request = openrouter.streamChat.mock.calls[0][1] as { messages: { role: string }[]; tools: unknown[] };
+      expect(request.messages.map((m) => m.role)).toEqual(["system", "user", "assistant", "tool"]);
+      expect(request.tools).toHaveLength(1);
+      expect(answered(results)).toEqual({ models: [BROWSER_MODEL, "free/model"], fallbackFrom: BROWSER_MODEL });
+    });
+
+    it("does not take over when the option is off, nor when the user stopped the answer", async () => {
+      mcp.connectMcp.mockResolvedValue(server);
+      browserModel.browserModelUsable.mockResolvedValue(true);
+      browserModel.streamBrowserChat.mockRejectedValue(new Error("worker error"));
+      await expect(run({ ...withFallback, browserFallback: () => null })).rejects.toThrow("worker error");
+
+      const controller = new AbortController();
+      browserModel.streamBrowserChat.mockImplementation(async () => {
+        controller.abort();
+        throw new DOMException("stopped", "AbortError");
+      });
+      const options = { messages: [userMessage], abortSignal: controller.signal } as unknown as ChatModelRunOptions;
+      const runs = async () => {
+        for await (const result of createAgent(withFallback).run(options) as AsyncGenerator<ChatModelRunResult>) void result;
+      };
+      await expect(runs()).rejects.toThrow("stopped");
+      expect(openrouter.streamChat).not.toHaveBeenCalled();
+    });
   });
 });
