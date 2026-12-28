@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>Privacy policy – Errance</title>
+    <title>Privacy policy of the site and its widgets – Errance</title>
     <link rel="stylesheet" href="/legal.css" />
   </head>
   <body>
@@ -14,40 +14,98 @@
         <a href="#en">English</a>
         <a href="#fr">Français</a>
         <a href="/terms.html">Terms of use / Conditions d'utilisation</a>
+        <a href="/chat/privacy.html">Web chat / Chat web</a>
         <a href="/apps/privacy.html">ChatGPT, Claude… app</a>
         <a href="/bot/privacy.html">Mastodon bot / Bot Mastodon</a>
       </nav>
 
       <section id="en" lang="en">
-        <h1>Privacy policy</h1>
-        <p class="updated">Last updated: 20 December 2026</p>
+        <h1>Privacy policy of the site and its widgets</h1>
+        <p class="updated">Last updated: 28 December 2026</p>
 
         <p>
-          Errance is a free, non-commercial service that answers questions about public transport: an MCP
-          server (<code>https://errance.litote.org/mcp</code>), used by AI assistants such as Claude or ChatGPT, and a
-          web chat (<code>https://errance.litote.org/</code>) and a <a href="/v/bot?lang=en">Mastodon bot</a>. It has no user accounts, no cookies, no analytics and no
-          advertising. This page describes what data it processes and why.
+          Errance is a free, non-commercial information service about public transport. This policy covers the site
+          <code>https://errance.litote.org/</code> and its widgets: the pages of departures, journeys and maps
+          (<code>/v/…</code>), opened on the site or embedded in another one, and their images (<code>/img/…</code>).
         </p>
-        <p>
-          If you use Errance from an AI assistant (the app in ChatGPT, the connector in Claude, …), see the
-          <a href="/apps/privacy.html">privacy policy of the app</a>, dedicated to this use.
-        </p>
+        <p>The other uses of Errance have their own policy:</p>
+        <ul>
+          <li>the <a href="/chat/privacy.html#en">web chat</a>, which uses an AI model;</li>
+          <li>the <a href="/apps/privacy.html#en">app for AI assistants</a> (ChatGPT, Claude, …);</li>
+          <li>the <a href="/bot/privacy.html#en">Mastodon bot</a>.</li>
+        </ul>
 
-        <h2>Data processed by the MCP server</h2>
+        <h2>In short</h2>
+        <ul>
+          <li>No account, no cookies, no analytics, no advertising. No data is sold.</li>
+          <li>The widgets use no AI model and do not ask your browser for your position.</li>
+          <li>Your searches are used to answer you. They are linked neither to you nor to your IP address.</li>
+          <li>The map backgrounds come from other servers, which receive your IP address.</li>
+        </ul>
+
+        <h2>When you use a widget</h2>
+        <ul>
+          <li>
+            <strong>Search</strong>: the server of Errance receives the places, the times and the options of the form or of
+            the address of the page. While you type a place, it also receives the text typed, to suggest places.
+          </li>
+          <li>
+            <strong>Address of the page</strong>: it contains your search, so that you can share it. The people you send it
+            to, and the sites where you post it, see it.
+          </li>
+          <li>
+            <strong>Pages and images</strong>: the Amazon CloudFront network keeps the pages and images already requested,
+            with their address, for <strong>a day</strong> at most, to send them again faster. They are not linked to you.
+          </li>
+          <li>
+            <strong>Preferences</strong>: the language and the theme, if you choose them, are kept in the local storage of
+            your browser. Clearing the site data of your browser deletes them.
+          </li>
+          <li>
+            <strong>Technical errors</strong>: if a page meets an unexpected error, it sends the server the message of the
+            error, its location in the code, the widget concerned, the language and the version of the browser, without the
+            parameters of your search. This information is deleted after <strong>14 days</strong>.
+          </li>
+          <li>
+            <strong>Problem reports</strong>: the “Report a problem” button opens a form. Only when you send it, the server
+            receives what you write, your email address if you give one, and the information shown in the form (the page or
+            the widget, its search, the language and the browser), which you can check and edit before sending, and the
+            attached image, if you keep it or add one. The report is kept for <strong>one year</strong>, without your IP
+            address, and used only to fix the problem; your email address is used only to answer you.
+          </li>
+        </ul>
+
+        <h2 id="embedding">When a widget is embedded in another site</h2>
         <p>
-          When an assistant calls a tool of the server, the server receives the arguments of the call: names of places
-          or stops, coordinates (possibly your position, if you gave it to the assistant), dates and times, transport
-          modes. It uses them to query the <a href="https://transitous.org/">Transitous</a> MOTIS API, and returns the
-          result to the assistant.
+          The widget is loaded by your browser from Errance, in a frame separate from the page showing it. Its data is
+          processed as described on this page.
         </p>
         <ul>
           <li>
-            The arguments are processed in memory for the duration of the request and are <strong>not stored</strong>,
+            Errance receives your IP address, to send you the widget, and your browser may tell it which site embeds it.
+            Errance does not record that site.
+          </li>
+          <li>
+            The site embedding it receives from Errance only the height of the widget, to fit its frame. It does not see what
+            you search in it, but it knows the search it chose to show.
+          </li>
+          <li>That site has its own privacy policy, for which the publisher of Errance is not responsible.</li>
+        </ul>
+
+        <h2 id="server">What the server does with your searches</h2>
+        <p>
+          The pages of the site, the web chat and the AI assistants query the same server. It receives the parameters of
+          the search: names of places or stops, coordinates, dates and times, transport modes, language. It uses them to
+          query the <a href="https://transitous.org/">Transitous</a> MOTIS API, and returns the result.
+        </p>
+        <ul>
+          <li>
+            The parameters are processed in memory for the duration of the request and are <strong>not stored</strong>,
             except in the logs below, when they are enabled, and in the search cache below.
           </li>
           <li>
             <strong>Logs</strong>: to help fix a problem, the requests <strong>may</strong> be logged, one line per
-            request, with the tool called, its arguments (e.g. the places and times of a journey; the coordinates
+            request, with the tool called, its parameters (e.g. the places and times of a journey; the coordinates
             rounded to about 1 km), its duration and the first line of its result or its error message. This logging
             is disabled in normal operation, and enabled temporarily to investigate a problem. Technical errors are
             always logged; their message may contain the places of the request. The logs contain no IP address and no
@@ -57,11 +115,11 @@
             <strong>Performance measures</strong>: for each request, its MCP method (and the name and protocol
             version of the client software when it connects), the name of the tool called, its duration,
             the durations of its calls to the data sources and the use of the caches are always logged, without its
-            arguments, its result or any identifier of the user. They are deleted after <strong>14 days</strong>.
+            parameters, its result or any identifier of the user. They are deleted after <strong>14 days</strong>.
           </li>
           <li>
             <strong>Rate limit</strong>: to protect the service against abuse, the server counts the tool calls of
-            each IP address (the address of the assistant's server, or yours from the web chat) per minute, in memory
+            each IP address (yours from the site, else that of the assistant's server) per minute, in memory
             only, and refuses them above a limit. When the limit is reached, the logs keep a pseudonym of the address
             (a non-reversible hash), never the address itself.
           </li>
@@ -86,55 +144,10 @@
             CloudFront are not enabled.
           </li>
         </ul>
-        <p>
-          The assistant you use (Claude, ChatGPT, …) decides what it sends to the server, and keeps your conversation
-          under its own privacy policy, which applies in addition to this one.
-        </p>
 
-        <h2>Data processed by the web chat</h2>
-        <ul>
-          <li>
-            <strong>Model</strong>: the answers are generated by a model of <a href="https://openrouter.ai">OpenRouter</a>,
-            with your own OpenRouter account. Your messages, the results of the tools and, if enabled, your position are
-            sent <strong>directly from your browser to OpenRouter</strong>, and by OpenRouter to the provider of the
-            model you chose. They are processed under the
-            <a href="https://openrouter.ai/privacy">privacy policy of OpenRouter</a> and the policy of that provider.
-            Some providers, especially of free models, may keep or use the prompts to train their models: see the
-            privacy settings of your OpenRouter account. The operator of Errance has no access to these
-            conversations.
-          </li>
-          <li>
-            <strong>OpenRouter key</strong>: kept in the session storage of your browser (deleted when the tab is
-            closed), and sent only to openrouter.ai.
-          </li>
-          <li>
-            <strong>Position</strong> (optional, “My position” button): asked to your browser only when you enable it,
-            given to the model so that it can plan from where you are, and to the tools of the server as described
-            above. The legal basis is your consent, which you can withdraw at any time with the same button.
-          </li>
-          <li>
-            <strong>Preferences</strong>: the chosen model and whether the position is enabled are kept in the local
-            storage of your browser. Clearing the site data of your browser deletes them.
-          </li>
-          <li>
-            <strong>Problem reports</strong>: the “Report a problem” button opens a form. Only when you send it, the server
-            of Errance receives what you write, your email address if you give one, and the information shown in the
-            form (the page, the model, the language, the browser and the last tools called with their parameters, not
-            your messages nor the answers), which you can check and edit before sending, and the image you attach, if
-            any (a screenshot chosen or pasted, shown in the form). The report is kept for one year,
-            without your IP address, and used only to fix the problem; your email address is used only to answer you.
-          </li>
-        </ul>
-
-        <h2 id="bot">Mastodon bot</h2>
+        <h2 id="maps">Maps</h2>
         <p>
-          The Mastodon bot, mentioned or installed on your own account, has its own
-          <a href="/bot/privacy.html#en">privacy policy</a>.
-        </p>
-
-        <h2>Maps</h2>
-        <p>
-          The maps displayed in the assistants and in the web chat load their tiles directly from your browser. Each
+          The maps load their tiles directly from your browser. Each
           tile server receives your IP address and the area displayed, under its own policy:
         </p>
         <ul>
@@ -153,15 +166,14 @@
 
         <h2>Legal basis</h2>
         <p>
-          Operating the service and keeping it secure and working is a legitimate interest of the operator (Article 6(1)(f)
-          GDPR); the use of your position relies on your consent (Article 6(1)(a) GDPR).
+          Answering your searches, operating the service and keeping it secure is a legitimate interest of the publisher
+          (Article 6(1)(f) GDPR).
         </p>
 
         <h2>Recipients and transfers</h2>
         <p>
-          No data is sold or shared for advertising. The service is hosted in the European Union (AWS, Paris region).
-          OpenRouter and some model providers are located outside the European Union, notably in the United States: you
-          choose to use them from the web chat, under their own terms.
+          No data is sold or shared for advertising. The service is hosted in the European Union (AWS, Paris region). The
+          other recipients are Transitous, which receives the parameters of the search, and the map servers above.
         </p>
 
         <h2>Your rights</h2>
@@ -180,36 +192,95 @@
       </section>
 
       <section id="fr" lang="fr">
-        <h1>Politique de confidentialité</h1>
-        <p class="updated">Dernière mise à jour : 20 décembre 2026</p>
+        <h1>Politique de confidentialité du site et des widgets</h1>
+        <p class="updated">Dernière mise à jour : 28 décembre 2026</p>
 
         <p>
-          Errance est un service gratuit et non commercial qui répond à des questions sur les transports en
-          commun : un serveur MCP (<code>https://errance.litote.org/mcp</code>), utilisé par des assistants d'IA comme
-          Claude ou ChatGPT, un chat web (<code>https://errance.litote.org/</code>) et un
-          <a href="/v/bot?lang=fr">bot Mastodon</a>. Il n'a ni compte utilisateur, ni
-          cookie, ni mesure d'audience, ni publicité. Cette page décrit les données qu'il traite et pourquoi.
+          Errance est un service gratuit et non commercial d'information sur les transports en commun. Cette politique
+          concerne le site <code>https://errance.litote.org/</code> et ses widgets : les pages de départs, d'itinéraires et
+          de cartes (<code>/v/…</code>), ouvertes sur le site ou intégrées dans un autre, et leurs images
+          (<code>/img/…</code>).
         </p>
-        <p>
-          Si vous utilisez Errance depuis un assistant d'IA (l'app dans ChatGPT, le connecteur dans Claude…), voir la
-          <a href="/apps/privacy.html#fr">politique de confidentialité de l'app</a>, dédiée à cet usage.
-        </p>
+        <p>Les autres usages d'Errance ont leur propre politique :</p>
+        <ul>
+          <li>le <a href="/chat/privacy.html#fr">chat web</a>, qui utilise un modèle d'IA ;</li>
+          <li>l'<a href="/apps/privacy.html#fr">app pour les assistants d'IA</a> (ChatGPT, Claude…) ;</li>
+          <li>le <a href="/bot/privacy.html#fr">bot Mastodon</a>.</li>
+        </ul>
 
-        <h2>Données traitées par le serveur MCP</h2>
+        <h2>En bref</h2>
+        <ul>
+          <li>Ni compte, ni cookie, ni mesure d'audience, ni publicité. Aucune donnée n'est vendue.</li>
+          <li>Les widgets n'utilisent aucun modèle d'IA et ne demandent pas votre position à votre navigateur.</li>
+          <li>Vos recherches servent à vous répondre. Elles ne sont reliées ni à vous, ni à votre adresse IP.</li>
+          <li>Les fonds de carte viennent d'autres serveurs, qui reçoivent votre adresse IP.</li>
+        </ul>
+
+        <h2 id="widgets">Quand vous utilisez un widget</h2>
+        <ul>
+          <li>
+            <strong>Recherche</strong> : le serveur d'Errance reçoit les lieux, les horaires et les options du formulaire ou
+            de l'adresse de la page. Pendant que vous tapez un lieu, il reçoit aussi le texte saisi, pour vous proposer des
+            suggestions.
+          </li>
+          <li>
+            <strong>Adresse de la page</strong> : elle contient votre recherche, pour que vous puissiez la partager. Les
+            personnes à qui vous l'envoyez, et les sites où vous la publiez, la voient.
+          </li>
+          <li>
+            <strong>Pages et images</strong> : le réseau Amazon CloudFront garde au plus <strong>un jour</strong> les pages et
+            les images déjà demandées, avec leur adresse, pour les renvoyer plus vite. Elles ne sont pas reliées à vous.
+          </li>
+          <li>
+            <strong>Préférences</strong> : la langue et le thème, si vous les choisissez, sont gardés dans le stockage local
+            de votre navigateur. Effacer les données du site dans votre navigateur les supprime.
+          </li>
+          <li>
+            <strong>Erreurs techniques</strong> : si une page rencontre une erreur imprévue, elle envoie au serveur le message
+            de l'erreur, son emplacement dans le code, le widget concerné, la langue et la version du navigateur, sans les
+            paramètres de votre recherche. Ces informations sont supprimées au bout de <strong>14 jours</strong>.
+          </li>
+          <li>
+            <strong>Signalements de problème</strong> : le bouton « Signaler un problème » ouvre un formulaire. Seulement si
+            vous l'envoyez, le serveur reçoit ce que vous écrivez, votre adresse e-mail si vous la donnez, et les
+            informations affichées dans le formulaire (la page ou le widget, sa recherche, la langue et le navigateur), que
+            vous pouvez vérifier et modifier avant l'envoi, ainsi que l'image jointe, si vous la gardez ou en ajoutez une. Le
+            signalement est conservé <strong>un an</strong>, sans votre adresse IP, et ne sert qu'à corriger le problème ;
+            votre adresse e-mail ne sert qu'à vous répondre.
+          </li>
+        </ul>
+
+        <h2 id="integration">Quand un widget est intégré dans un autre site</h2>
         <p>
-          Quand un assistant appelle un outil du serveur, le serveur reçoit les arguments de l'appel : noms de lieux ou
-          d'arrêts, coordonnées (éventuellement votre position, si vous l'avez donnée à l'assistant), dates et heures,
-          modes de transport. Il s'en sert pour interroger l'API MOTIS de
-          <a href="https://transitous.org/">Transitous</a>, et renvoie le résultat à l'assistant.
+          Le widget est chargé par votre navigateur depuis Errance, dans un cadre séparé de la page qui l'affiche. Les
+          traitements sont ceux décrits sur cette page.
         </p>
         <ul>
           <li>
-            Les arguments sont traités en mémoire le temps de la requête et ne sont <strong>pas conservés</strong>,
+            Errance reçoit votre adresse IP, pour vous envoyer le widget, et votre navigateur peut lui indiquer le site qui
+            l'intègre. Errance n'enregistre pas ce site.
+          </li>
+          <li>
+            Le site qui l'intègre ne reçoit d'Errance que la hauteur du widget, pour adapter son cadre. Il ne voit pas ce que
+            vous y cherchez, mais il connaît la recherche qu'il a lui-même choisi d'afficher.
+          </li>
+          <li>Ce site a sa propre politique de confidentialité, dont l'éditeur d'Errance n'est pas responsable.</li>
+        </ul>
+
+        <h2 id="serveur">Ce que fait le serveur de vos recherches</h2>
+        <p>
+          Les pages du site, le chat web et les assistants d'IA interrogent le même serveur. Il reçoit les paramètres de
+          la recherche : noms de lieux ou d'arrêts, coordonnées, dates et heures, modes de transport, langue. Il s'en sert
+          pour interroger l'API MOTIS de <a href="https://transitous.org/">Transitous</a>, et renvoie le résultat.
+        </p>
+        <ul>
+          <li>
+            Les paramètres sont traités en mémoire le temps de la requête et ne sont <strong>pas conservés</strong>,
             sauf dans les journaux ci-dessous, quand ils sont activés, et dans le cache des recherches ci-dessous.
           </li>
           <li>
             <strong>Journaux</strong> : pour aider à corriger un problème, les requêtes <strong>peuvent</strong> être
-            enregistrées dans les journaux, une ligne par requête, avec l'outil appelé, ses arguments (par exemple les
+            enregistrées dans les journaux, une ligne par requête, avec l'outil appelé, ses paramètres (par exemple les
             lieux et horaires d'un trajet ; les coordonnées arrondies à environ 1 km), sa durée et la première ligne de
             son résultat ou son message d'erreur. Cet enregistrement est désactivé en fonctionnement normal, et activé
             temporairement pour analyser un problème. Les erreurs techniques sont toujours enregistrées ; leur message
@@ -220,12 +291,12 @@
             <strong>Mesures de performance</strong> : pour chaque requête, sa méthode MCP (et le nom et la version
             de protocole du logiciel client quand il se connecte), le nom de l'outil appelé, sa durée, les
             durées de ses appels aux sources de données et l'utilisation des caches sont toujours journalisés, sans
-            ses arguments, son résultat ni aucun identifiant de l'utilisateur. Ils sont supprimés au bout de
+            ses paramètres, son résultat ni aucun identifiant de l'utilisateur. Ils sont supprimés au bout de
             <strong>14 jours</strong>.
           </li>
           <li>
             <strong>Limite de débit</strong> : pour protéger le service contre les abus, le serveur compte les appels
-            d'outils de chaque adresse IP (celle du serveur de l'assistant, ou la vôtre depuis le chat web) par
+            d'outils de chaque adresse IP (la vôtre depuis le site, celle du serveur de l'assistant sinon) par
             minute, en mémoire seulement, et les refuse au-delà d'une limite. Quand la limite est atteinte, les journaux
             gardent un pseudonyme de l'adresse (une empreinte non réversible), jamais l'adresse elle-même.
           </li>
@@ -250,57 +321,10 @@
             journaux d'accès de CloudFront ne sont pas activés.
           </li>
         </ul>
-        <p>
-          L'assistant que vous utilisez (Claude, ChatGPT…) décide de ce qu'il envoie au serveur, et conserve votre
-          conversation selon sa propre politique de confidentialité, qui s'applique en plus de celle-ci.
-        </p>
 
-        <h2>Données traitées par le chat web</h2>
-        <ul>
-          <li>
-            <strong>Modèle</strong> : les réponses sont générées par un modèle d'<a href="https://openrouter.ai">OpenRouter</a>,
-            avec votre propre compte OpenRouter. Vos messages, les résultats des outils et, si vous l'activez, votre
-            position sont envoyés <strong>directement depuis votre navigateur à OpenRouter</strong>, puis par OpenRouter
-            au fournisseur du modèle choisi. Ils sont traités selon la
-            <a href="https://openrouter.ai/privacy">politique de confidentialité d'OpenRouter</a> et celle de ce
-            fournisseur. Certains fournisseurs, notamment de modèles gratuits, peuvent conserver les messages ou s'en
-            servir pour entraîner leurs modèles : voir les réglages de confidentialité de votre compte OpenRouter.
-            L'éditeur d'Errance n'a pas accès à ces conversations.
-          </li>
-          <li>
-            <strong>Clé OpenRouter</strong> : gardée dans le stockage de session de votre navigateur (effacée à la
-            fermeture de l'onglet), et envoyée uniquement à openrouter.ai.
-          </li>
-          <li>
-            <strong>Position</strong> (facultative, bouton « Ma position ») : demandée à votre navigateur seulement si
-            vous l'activez, donnée au modèle pour qu'il puisse partir d'où vous êtes, et aux outils du serveur comme
-            décrit plus haut. La base légale est votre consentement, que vous pouvez retirer à tout moment avec le même
-            bouton.
-          </li>
-          <li>
-            <strong>Préférences</strong> : le modèle choisi et l'activation de la position sont gardés dans le stockage
-            local de votre navigateur. Effacer les données du site dans votre navigateur les supprime.
-          </li>
-          <li>
-            <strong>Signalements de problème</strong> : le bouton « Signaler un problème » ouvre un formulaire.
-            Seulement si vous l'envoyez, le serveur d'Errance reçoit ce que vous écrivez, votre adresse e-mail si vous la
-            donnez, et les informations affichées dans le formulaire (la page, le modèle, la langue, le navigateur et les
-            derniers outils appelés avec leurs paramètres, ni vos messages ni les réponses), que vous pouvez vérifier et
-            modifier avant l'envoi, ainsi que l'image que vous joignez, le cas échéant (une capture d'écran choisie ou
-            collée, affichée dans le formulaire). Le signalement est conservé un an, sans votre adresse IP, et ne sert qu'à corriger
-            le problème ; votre adresse e-mail ne sert qu'à vous répondre.
-          </li>
-        </ul>
-
-        <h2 id="bot-fr">Bot Mastodon</h2>
+        <h2 id="cartes">Cartes</h2>
         <p>
-          Le bot Mastodon, mentionné ou installé sur votre propre compte, a sa propre
-          <a href="/bot/privacy.html#fr">politique de confidentialité</a>.
-        </p>
-
-        <h2>Cartes</h2>
-        <p>
-          Les cartes affichées dans les assistants et dans le chat web chargent leurs tuiles directement depuis votre
+          Les cartes chargent leurs tuiles directement depuis votre
           navigateur. Chaque serveur de tuiles reçoit votre adresse IP et la zone affichée, selon sa propre politique :
         </p>
         <ul>
@@ -320,16 +344,15 @@
 
         <h2>Base légale</h2>
         <p>
-          Faire fonctionner le service et en assurer la sécurité relève de l'intérêt légitime de l'éditeur (article
-          6.1.f du RGPD) ; l'usage de votre position repose sur votre consentement (article 6.1.a du RGPD).
+          Répondre à vos recherches, faire fonctionner le service et en assurer la sécurité relève de l'intérêt légitime de
+          l'éditeur (article 6.1.f du RGPD).
         </p>
 
         <h2>Destinataires et transferts</h2>
         <p>
-          Aucune donnée n'est vendue ni partagée à des fins publicitaires. Le service est hébergé dans l'Union
-          européenne (AWS, région de Paris). OpenRouter et certains fournisseurs de modèles sont situés hors de l'Union
-          européenne, notamment aux États-Unis : vous choisissez de les utiliser depuis le chat web, selon leurs propres
-          conditions.
+          Aucune donnée n'est vendue ni partagée à des fins publicitaires. Le service est hébergé dans l'Union européenne
+          (AWS, région de Paris). Les autres destinataires sont Transitous, qui reçoit les paramètres de la recherche, et les
+          serveurs de cartes ci-dessus.
         </p>
 
         <h2>Vos droits</h2>

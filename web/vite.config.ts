@@ -88,14 +88,14 @@ const exampleUrls = (siteUrl: string): string[] =>
 /**
  * sitemap.xml: the home page, the pages of the views shown in the navigation (their empty form), the results of the
  * examples of the home page ([exampleUrls]), the pages telling how to embed the views and how to ask the bot and, with the legal pages of the instance (SITE_LEGAL_PAGES), those pages and the ones
- * of the connector for Claude and of the Mastodon bot (web/public/apps/, web/public/bot/, written for errance.litote.org
+ * of the web chat, of the connector for Claude and of the Mastodon bot (web/public/chat/, apps/, bot/, written for errance.litote.org
  * as the legal pages).
  */
 export function sitemapXml(siteUrl: string, legalPages = false): string {
   const views = Object.entries(VIEWS)
     .filter(([, view]) => view.listed)
     .map(([name]) => `/v/${name}`);
-  const legal = legalPages ? ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/bot/privacy.html", "/bot/terms.html", "/privacy.html", "/terms.html"] : [];
+  const legal = legalPages ? ["/apps/claude.html", "/apps/privacy.html", "/apps/terms.html", "/bot/privacy.html", "/bot/terms.html", "/chat/privacy.html", "/privacy.html", "/terms.html"] : [];
   const pages = ["/", ...views, "/v/embed", "/v/bot", ...legal].map((path) => siteUrl + path);
   const urls = [...pages, ...exampleUrls(siteUrl)]
     .map((url) => `  <url><loc>${escapeAttribute(url)}</loc></url>`)

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState, type SubmitEvent } from "react";
 import { completeLogin, getKey, setKey as storeKey, startLogin } from "./openrouter";
-import { DEFAULT_TITLE, botHandle, loadConfig } from "./config";
+import { DEFAULT_TITLE, botHandle, loadConfig, privacyPolicy } from "./config";
 import { language, locale, t, useLanguage, type MessageKey } from "./i18n";
 import { LanguagePicker } from "./LanguagePicker";
 import { ReportButton } from "./ReportDialog";
@@ -176,7 +176,15 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
               <li>{t("home.step2")}</li>
               <li>{t("home.step3")}</li>
             </ol>
-            <p>{t("home.privacy")}</p>
+            <p>
+              {t("home.privacy")}
+              {instance.legalPages && (
+                <>
+                  {" "}
+                  <a href={privacyPolicy("chat", language())}>{t("legal.privacy")}</a>
+                </>
+              )}
+            </p>
             {message && <p className="login-error">{message}</p>}
             <button type="button" className="primary" onClick={() => void startLogin()}>
               {t("login.button")}
@@ -213,7 +221,7 @@ function Login({ error, instance }: Readonly<{ error: string | null; instance: I
       <p className="login-legal">
         {instance.legalPages && (
           <>
-            <a href="/privacy.html">{t("legal.privacy")}</a> · <a href="/terms.html">{t("legal.terms")}</a> ·{" "}
+            <a href={privacyPolicy("site", language())}>{t("legal.privacy")}</a> · <a href="/terms.html">{t("legal.terms")}</a> ·{" "}
           </>
         )}
         {/* the page telling the sites how to embed the views (web/src/viewer/EmbedHelp.tsx) */}
@@ -241,7 +249,7 @@ export function App() {
 
   return key ? (
     <Suspense fallback={<div className="loading">{t("loading")}</div>}>
-      <Chat apiKey={key} title={instance.title} />
+      <Chat apiKey={key} title={instance.title} legalPages={instance.legalPages} />
     </Suspense>
   ) : (
     <Login error={error} instance={instance} />
