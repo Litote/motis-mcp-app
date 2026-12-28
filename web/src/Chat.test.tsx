@@ -125,6 +125,13 @@ describe("Chat", () => {
     expect(mocks.agentSettings[0].fallbackModels()).toEqual(["nvidia/nemotron-3-ultra-550b-a55b:free"]);
   });
 
+  it("links the privacy policy of the chat, on an instance with legal pages only", () => {
+    const { rerender } = render(<Chat apiKey="sk-or-v1-key" />);
+    expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
+    rerender(<Chat apiKey="sk-or-v1-key" legalPages />);
+    expect(screen.getByRole("link", { name: "Privacy" }).getAttribute("href")).toBe("/chat/privacy.html#en");
+  });
+
   it("names the instance in its header", async () => {
     render(<Chat apiKey="sk-or-v1-key" title="Errance" />);
 

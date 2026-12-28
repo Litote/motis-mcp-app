@@ -39,6 +39,18 @@ describe("EmbedHelp", () => {
     await waitFor(() => expect(document.title).toBe("Intégration — Errance"));
   });
 
+  it("links the privacy policy of the widgets, on an instance with legal pages only", async () => {
+    mocks.loadConfig.mockResolvedValue({ title: "Errance", legalPages: true });
+    await showLanguage("fr");
+    render(<EmbedHelp />);
+    expect((await screen.findByRole("link", { name: "Confidentialité" })).getAttribute("href")).toBe("/privacy.html#fr");
+    cleanup();
+    mocks.loadConfig.mockResolvedValue({ title: "Errance" });
+    render(<EmbedHelp />);
+    await waitFor(() => expect(document.title).toBe("Intégration — Errance"));
+    expect(screen.queryByRole("link", { name: "Confidentialité" })).toBeNull();
+  });
+
   it("lists the views with their arguments, a note after the argument it is about", async () => {
     render(<EmbedHelp />);
 

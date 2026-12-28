@@ -53,7 +53,7 @@ a { color: var(--accent); }
 }
 .header h1 { font-size: 1.1rem; margin: 0 auto 0 0; }
 .header select { max-width: 320px; }
-.quota { color: var(--muted); font-size: 0.85rem; }
+.quota, .header-link { color: var(--muted); font-size: 0.85rem; }
 .location::before { content: "\25CB  "; }
 .location.on::before { content: "\25CF  "; color: #2e9d5b; }
 .location.locating::before { content: "\25CF  "; animation: pulse 1s infinite alternate; }

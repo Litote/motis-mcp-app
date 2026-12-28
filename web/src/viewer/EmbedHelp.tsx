@@ -4,7 +4,7 @@
  * developer's side (how the pages are served) stays in docs/EMBED.md.
  */
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { DEFAULT_TITLE, loadConfig } from "../config";
+import { DEFAULT_TITLE, loadConfig, privacyPolicy } from "../config";
 import { t, useLanguage, type MessageKey } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
 import { ThemeButton } from "../ThemeButton";
@@ -99,8 +99,15 @@ export function HelpHeader({ site }: Readonly<{ site: string }>) {
 
 export function EmbedHelp() {
   const [site, setSite] = useState(DEFAULT_TITLE);
+  const [legalPages, setLegalPages] = useState(false);
   useEffect(() => {
-    loadConfig().then((config) => setSite(config.title?.trim() || DEFAULT_TITLE), () => {});
+    loadConfig().then(
+      (config) => {
+        setSite(config.title?.trim() || DEFAULT_TITLE);
+        setLegalPages(config.legalPages === true);
+      },
+      () => {},
+    );
   }, []);
   const lang = useLanguage();
   useEffect(() => {
@@ -220,6 +227,11 @@ export function EmbedHelp() {
           <li>{t("embedHelp.socialImage")}</li>
           <li>{t("embedHelp.socialSite")}</li>
         </ul>
+        {legalPages && (
+          <p>
+            <a href={privacyPolicy("site", lang)}>{t("legal.privacy")}</a>
+          </p>
+        )}
       </main>
     </div>
   );

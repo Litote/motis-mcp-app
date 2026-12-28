@@ -11,7 +11,7 @@ export interface AppConfig {
   hostOrigins: string[];
   /** Name of the instance, e.g. Errance: default {@link DEFAULT_TITLE}. */
   title?: string;
-  /** Links to the privacy policy and the terms of use (privacy.html, terms.html): those of the instance that wrote them. */
+  /** Links to the privacy policies and the terms of use (privacy.html, chat/privacy.html, terms.html): those of the instance that wrote them. */
   legalPages?: boolean;
   /** The Mastodon bots of the instance (docs/MASTODON-BOT.md), shown on its page /v/bot: none when absent. */
   bot?: BotConfig | null;
@@ -60,4 +60,12 @@ export function loadConfig(): Promise<AppConfig> {
 export async function instanceTitle(): Promise<string> {
   const title = await loadConfig().then((loaded) => loaded.title, () => undefined);
   return title?.trim() || DEFAULT_TITLE;
+}
+
+/**
+ * The address of a privacy policy, at its section in the language of the interface (written in English and in French): the
+ * site and its widgets, or the web chat.
+ */
+export function privacyPolicy(page: "site" | "chat", language: string): string {
+  return `${page === "chat" ? "/chat" : ""}/privacy.html#${language === "fr" ? "fr" : "en"}`;
 }

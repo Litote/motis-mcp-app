@@ -76,7 +76,8 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { name: "Errance" })).toBeDefined();
     // the title of the page is set by an effect, after the render of the heading
     await waitFor(() => expect(document.title).toBe("Errance"));
-    expect(screen.getByText("Privacy").getAttribute("href")).toBe("/privacy.html");
+    // the policy of the chat next to its login, that of the site at the bottom
+    expect(screen.getAllByText("Privacy").map((link) => link.getAttribute("href"))).toEqual(["/chat/privacy.html#en", "/privacy.html#en"]);
     expect(screen.getByText("Terms of use").getAttribute("href")).toBe("/terms.html");
   });
 
