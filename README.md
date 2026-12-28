@@ -34,10 +34,17 @@ npx add-mcp https://errance.litote.org/mcp --name errance
 
 ## Demo
 
-The [demo site](https://errance.litote.org/) is a static web chat. Users bring their own [OpenRouter](https://openrouter.ai) account (free models are available, 50 requests a day
-without credits), and everything runs in the browser. Without an account, a small model fine-tuned for the tools of the
-server ([LFM2.5-350M](https://huggingface.co/Litote/LFM2.5-350M-motis-ONNX), 260 MB, WebGPU) runs in the browser
-itself; OpenRouter can answer in its place when it fails, if the user wants it.
+Try it on the [demo site](https://errance.litote.org/), without an account:
+
+- **[Web views](https://errance.litote.org/v/departures)**: fill in a form to get departures, journeys or maps. Each view
+  has its own URL, to share with a link preview or to [embed in a site](https://errance.litote.org/v/embed)
+  ([documentation](docs/EMBED.md)).
+- **Web chat**: ask in natural language, with either model:
+  - **in the browser**: a small model fine-tuned for the tools of the server
+    ([LFM2.5-350M](https://huggingface.co/Litote/LFM2.5-350M-motis-ONNX), 260 MB, needs WebGPU). OpenRouter can take
+    over when it fails, if the user wants it;
+  - **from [OpenRouter](https://openrouter.ai)**: more capable, with the user's own account (free models are available,
+    50 requests a day without credits).
 
 <p align="center">
   <img src="web/public/home-journey.png" width="500"
@@ -101,8 +108,7 @@ The stations and free-floating vehicles (bikes, scooters, cars) around a place, 
 [MCP server reference](docs/MCP-SERVER.md): the tools, the configuration and the setup of the MCP clients
 
 [Views without an assistant](docs/EMBED.md): the views opened from a URL, with a form, shared with a link preview or
-embedded in a site (iframe); for the sites embedding them, the same in every language of the web app:
-[errance.litote.org/v/embed](https://errance.litote.org/v/embed)
+embedded in a site (iframe)
 
 [Images of the results](docs/IMAGES.md): the departure boards as images, to share them without an
 assistant
