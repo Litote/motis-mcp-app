@@ -41,6 +41,7 @@ import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.Reachable
 import org.litote.motis.client.model.RouteInfo
 import org.litote.motis.client.model.StopTime
+import org.litote.motis.mcp.dto.CityAddress
 import org.litote.motis.mcp.dto.CodedStation
 import org.litote.motis.mcp.dto.LOOKS_LIKE
 import org.litote.motis.mcp.dto.LegGeometry
@@ -54,13 +55,18 @@ import org.litote.motis.mcp.dto.StationCodes
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.StationNames
 import org.litote.motis.mcp.dto.TimeZones
+import org.litote.motis.mcp.dto.WITH_ALL_WORDS
 import org.litote.motis.mcp.dto.areaName
+import org.litote.motis.mcp.dto.cityAddress
 import org.litote.motis.mcp.dto.countryName
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.endingAtHeadsigns
+import org.litote.motis.mcp.dto.hasMunicipality
 import org.litote.motis.mcp.dto.hasNonLatinLetters
 import org.litote.motis.mcp.dto.hasStraightShape
+import org.litote.motis.mcp.dto.isIn
+import org.litote.motis.mcp.dto.isInDistrictOf
 import org.litote.motis.mcp.dto.latLon
 import org.litote.motis.mcp.dto.latinFallback
 import org.litote.motis.mcp.dto.names
@@ -412,8 +418,61 @@ class MotisGateway(
      * Matches of [text] for a list of suggestions: more of them are asked than shown ([limit]), those with the words of the
      * text first (see [placeRank]), the cities of the countries of the [language] before their homonyms.
      */
-    suspend fun search(text: String, types: List<LocationType>?, near: String?, limit: Int, language: List<String>?): List<Match> =
-        geocode(text, types, near, suggested(limit, near), language).ranked(text).citiesOfLanguageFirst(text, language)
+    suspend fun search(text: String, types: List<LocationType>?, near: String?, limit: Int, language: List<String>?): List<Match> {
+        val address = cityAddress(text)?.takeIf { types == null || LocationType.ADDRESS in types }
+        if (address != null) return searchAddress(address, types, near, maxOf(limit, SUGGESTION_CANDIDATES), language).let { it.inCity + it.others }
+        return geocode(text, types, near, suggested(limit, near), language).ranked(text).citiesOfLanguageFirst(text, language)
+    }
+
+    /** The matches of an address: those of its street [inCity], the best first, and the [others]. */
+    private class AddressMatches(val inCity: List<Match>, val others: List<Match>)
+
+    /**
+     * The matches of [address], those in its city first, with the number or not: the street of the city is closer to the
+     * address than the same number in another city. When none is, the street is searched around the city, unless another
+     * match has all the words ("10 Downing Street, London", in the City of Westminster).
+     */
+    private suspend fun searchAddress(address: CityAddress, types: List<LocationType>?, near: String?, numResults: Int, language: List<String>?): AddressMatches {
+        val matches = geocode(address.text, types, near, numResults, language).ranked(address.text)
+        val inCity =
+            matches.inCityOf(address).ifEmpty {
+                val found = matches.any { placeRank(address.text, it.name, it.areaName()) <= WITH_ALL_WORDS && !it.isInDistrictOf(address) }
+                if (found) emptyList() else searchAroundCity(address, types, language)
+            }
+        return AddressMatches(inCity, matches - inCity.toSet())
+    }
+
+    /** These matches that are the street of [address] in its city, with its number first, else without any. */
+    private fun List<Match>.inCityOf(address: CityAddress): List<Match> {
+        fun Match.rank() = placeRank(address.street, name, null)
+        return filter { it.type == LocationType.ADDRESS && it.isIn(address) && it.rank() < LOOKS_LIKE }.sortedBy { it.rank() }
+    }
+
+    /**
+     * The matches of the street of [address] in its city, searched around it, with then without the number; else those with
+     * the number near the city: the geocoder does not give the municipality of all the addresses (Washington).
+     */
+    private suspend fun searchAroundCity(address: CityAddress, types: List<LocationType>?, language: List<String>?): List<Match> =
+        try {
+            val city =
+                geocode(address.city, listOf(LocationType.PLACE), numResults = RESOLUTION_CANDIDATES, language = language)
+                    .firstOrNull { searchWords(it.name) == searchWords(address.city) }
+            suspend fun around(street: String) = city?.let { geocode(street, types, latLon(it.lat, it.lon), RESOLUTION_CANDIDATES, language) }.orEmpty()
+            val numbered = around(address.street)
+            numbered.inCityOf(address)
+                .ifEmpty { around("${address.streetWithoutNumber}, ${address.city}").inCityOf(address) }
+                .ifEmpty {
+                    numbered.filter {
+                        !it.hasMunicipality() &&
+                            placeRank(address.street, it.name, null) <= WITH_ALL_WORDS &&
+                            city != null &&
+                            distanceKm(it.lat, it.lon, city.lat, city.lon) <= CITY_KM
+                    }
+                }
+        } catch (e: MotisToolException) {
+            logger.warn { "No address searched around ${address.city}: ${e.message}" }
+            emptyList()
+        }
 
     /** The [matches] of [text], only those with its words when the first one merely looks like it ("Latores" for "Lahore"). */
     private fun bestFirst(text: String, matches: List<Match>): List<Match> {
@@ -623,6 +682,8 @@ class MotisGateway(
         }
         // the id of a stop, given by another tool: not a name, the geocoder would find a place that looks like it
         if (STOP_ID.matches(input)) stop(input)?.let { return it }
+        val address = if (stopsOnly) null else cityAddress(input)?.let { searchAddress(it, null, near, SUGGESTION_CANDIDATES, language) }
+        address?.inCity?.firstOrNull()?.let { return resolved(it, listOf(it)) }
         val matches =
             bestFirst(
                 input,
@@ -1273,6 +1334,9 @@ class MotisGateway(
 
         /** Matches asked at least for a list of suggestions: the ones with the words typed are not always the first ones. */
         private const val SUGGESTION_CANDIDATES: Int = 20
+
+        /** Distance from the center of a city within which an address is in it, when its municipality is not known. */
+        private const val CITY_KM: Double = 10.0
 
         /** Distance beyond which a city is another one of the same name. */
         private const val HOMONYM_KM: Double = 50.0
