@@ -9,6 +9,7 @@ export default defineConfig({
     environment: "node",
     include: ["eval/**/*.gen.ts"],
     setupFiles: ["src/test-setup.ts"],
-    testTimeout: 6 * 60 * 60_000,
+    // the teacher writes a case in about 40 s: 2000 cases take about 22 h, under the 24 h of the job
+    testTimeout: 23 * 60 * 60_000,
   },
 });
