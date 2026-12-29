@@ -325,7 +325,7 @@ class AlertsTest {
         runBlocking {
             // a Thursday, 10:30 in Paris
             val reply = ask("/alerte 8h Montparnasse,D 4", visibility = "public")
-            assertTrue(reply.startsWith("Je vous enverrai « Montparnasse,D 4 » en privé du lundi au vendredi à 8h00, à partir de demain (11/12), jusqu'au 10/06."), reply)
+            assertTrue(reply.startsWith("Je vous enverrai « Montparnasse,D 4 » en privé du lundi au vendredi à 8h00, jusqu'au 10/06. Premier envoi : demain (11/12)."), reply)
             assertTrue("suivez ce compte" in reply)
             tickOn("2026-12-11T06:59:00Z")
             assertEquals(1, mastodon.posted.size)
