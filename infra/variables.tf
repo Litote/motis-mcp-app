@@ -263,6 +263,17 @@ variable "mastodon_bot_self_service_requests_per_hour" {
   }
 }
 
+variable "mastodon_bot_alerts" {
+  description = "Alerts asked to the Mastodon bots of the operator (bot.tf, docs/MASTODON-BOT.md): a train followed until a station, departures or a journey sent every day at an hour. They call the MOTIS server without anyone asking at that moment: tell its operator before (Transitous asks it). Needs a bot function (mastodon_bots). Off by default."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.mastodon_bot_alerts || length(var.mastodon_bots) > 0
+    error_message = "The alerts need a bot function (mastodon_bots, at least one bot of the operator)."
+  }
+}
+
 variable "mastodon_bot_images_per_30_minutes" {
   description = "Images posted by a Mastodon bot in 30 minutes, all its replies together, beyond which it replies with text: under the limit of media uploads of its server (30 in 30 minutes by default on Mastodon)."
   type        = number

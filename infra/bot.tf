@@ -15,6 +15,9 @@ locals {
   bot_count   = local.bot_enabled ? 1 : 0
   # installation in self-service: through CloudFront (web.tf), its redirect URI on the custom domain
   bot_self_service = local.bot_enabled && var.mastodon_bot_self_service
+  # alerts asked to the bots: a train followed, departures every morning
+  bot_alerts       = local.bot_enabled && var.mastodon_bot_alerts
+  bot_alerts_count = local.bot_alerts ? 1 : 0
 }
 
 # Pay per request: a few items a mention, the provisioned free tier taken by sncf_trains (main.tf)
@@ -27,6 +30,57 @@ resource "aws_dynamodb_table" "bot_state" {
   attribute {
     name = "k"
     type = "S"
+  }
+
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+}
+
+# The alerts of the accounts (AlertStore): an item each, by account then number, and by the time of their next check in the
+# index `due` (a single partition: a few hundred alerts at most). Pay per request, as bot_state. Deleted by the bot when
+# an alert ends or is stopped, by their TTL otherwise.
+resource "aws_dynamodb_table" "bot_alerts" {
+  count        = local.bot_alerts_count
+  name         = "${var.name}-bot-alerts"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "owner"
+  range_key    = "number"
+
+  attribute {
+    name = "owner"
+    type = "S"
+  }
+
+  attribute {
+    name = "number"
+    type = "N"
+  }
+
+  attribute {
+    name = "due"
+    type = "S"
+  }
+
+  attribute {
+    name = "nextAt"
+    type = "N"
+  }
+
+  global_secondary_index {
+    name            = "due"
+    projection_type = "ALL"
+
+    key_schema {
+      attribute_name = "due"
+      key_type       = "HASH"
+    }
+
+    key_schema {
+      attribute_name = "nextAt"
+      key_type       = "RANGE"
+    }
   }
 
   ttl {
@@ -70,6 +124,22 @@ data "aws_iam_policy_document" "bot" {
     # GetItem: the accounts asking replies without images (pref#text#…)
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"]
     resources = [aws_dynamodb_table.bot_state[0].arn]
+  }
+
+  dynamic "statement" {
+    for_each = aws_dynamodb_table.bot_alerts
+    content {
+      actions   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+      resources = [statement.value.arn]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = aws_dynamodb_table.bot_alerts
+    content {
+      actions   = ["dynamodb:Query"]
+      resources = [statement.value.arn, "${statement.value.arn}/index/due"]
+    }
   }
 
   # The configurations of the bots installed in self-service, written by the function (ids s-<random>), removed when
@@ -149,6 +219,9 @@ resource "aws_lambda_function" "bot" {
       # answers of the bots installed in self-service together (MastodonBot.Shared)
       MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR = tostring(var.mastodon_bot_self_service_requests_per_hour)
       MOTIS_ORIGIN_SECRET                      = random_password.origin_secret.result
+      } : {}, local.bot_alerts ? {
+      # alerts asked to the bots of the operator (Alerts), checked every minute (aws_scheduler_schedule.bot_alerts)
+      MOTIS_BOT_ALERTS_TABLE = aws_dynamodb_table.bot_alerts[0].name
     } : {})
   }
 
@@ -227,6 +300,28 @@ resource "aws_scheduler_schedule" "bot_sweep" {
     arn      = aws_lambda_function.bot[0].arn
     role_arn = aws_iam_role.bot_scheduler[0].arn
     input    = jsonencode({ sweep = true })
+
+    retry_policy {
+      maximum_retry_attempts = 0
+    }
+  }
+}
+
+# The alerts due, every minute. No retry: the next run comes a minute later, an alert not sent is still due
+resource "aws_scheduler_schedule" "bot_alerts" {
+  count = local.bot_alerts_count
+  name  = "${local.bot_name}-alerts"
+
+  schedule_expression = "rate(1 minute)"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_lambda_function.bot[0].arn
+    role_arn = aws_iam_role.bot_scheduler[0].arn
+    input    = jsonencode({ alerts = true })
 
     retry_policy {
       maximum_retry_attempts = 0

@@ -70,6 +70,8 @@ locals {
   bot_log       = "arn:aws:logs:${var.aws_region}:${local.account_id}:log-group:/aws/lambda/${local.bot}"
   bot_function  = "arn:aws:lambda:${var.aws_region}:${local.account_id}:function:${local.bot}"
   bot_table     = "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-bot-state"
+  # the alerts of the bots (infra/bot.tf), and its index of the alerts due
+  bot_alerts_table = "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-bot-alerts"
   # Problems reported from the views and the web chat (infra/reports.tf): personal data, the deploy and plan roles
   # manage the bucket, not its objects
   reports_bucket = "arn:aws:s3:::${var.name}-reports-${local.account_id}"
@@ -329,6 +331,18 @@ data "aws_iam_policy_document" "bot_boundary" {
   }
 
   statement {
+    sid       = "BotAlerts"
+    actions   = ["dynamodb:PutItem", "dynamodb:DeleteItem"]
+    resources = [local.bot_alerts_table]
+  }
+
+  statement {
+    sid       = "QueryBotAlerts"
+    actions   = ["dynamodb:Query"]
+    resources = [local.bot_alerts_table, "${local.bot_alerts_table}/index/due"]
+  }
+
+  statement {
     sid       = "BotConfigurations"
     actions   = ["ssm:GetParameter"]
     resources = ["arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${var.name}/bot/*"]
@@ -537,6 +551,7 @@ data "aws_iam_policy_document" "deploy" {
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains",
       local.bot_table,
+      local.bot_alerts_table,
     ]
   }
 
@@ -852,6 +867,7 @@ data "aws_iam_policy_document" "plan" {
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-response-cache",
       "arn:aws:dynamodb:${var.aws_region}:${local.account_id}:table/${var.name}-sncf-trains",
       local.bot_table,
+      local.bot_alerts_table,
     ]
   }
 
