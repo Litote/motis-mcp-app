@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
+import org.litote.motis.client.model.Leg
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.realtime.FeedMessage
 import org.litote.motis.mcp.realtime.GtfsAlert
@@ -198,6 +199,13 @@ class SncfTrainRealtimeOverlay(private val reader: SncfTrainReader) : RealtimeOv
         val numbers = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }.mapNotNull { SncfTrains.number(it.tripShortName) }.toSet()
         val realtime = reader.read(numbers) ?: return emptyMap()
         return patchSncf(candidates, realtime.tripUpdates, realtime.tracks)
+    }
+
+    /** [leg] of an SNCF trip without real time with its times and cancellations (not the tracks), as [SncfRealtimeOverlay]. */
+    override suspend fun patch(leg: Leg): Leg? {
+        if (leg.realTime || !SncfTrains.isSncfTrip(leg.tripId)) return null
+        val number = SncfTrains.number(leg.tripShortName) ?: return null
+        return reader.read(setOf(number))?.tripUpdates?.patch(leg)
     }
 }
 
