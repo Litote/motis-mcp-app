@@ -7,6 +7,7 @@ import java.time.LocalTime
 import java.time.MonthDay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class QueryParserTest {
@@ -480,10 +481,23 @@ class QueryParserTest {
     }
 
     @Test
-    fun `the texts of the alerts are in English where they are not translated`() {
-        assertTrue(Lexicon.of("fr")!!.alerts.followed.startsWith("Je suis le train"))
+    fun `the texts of the alerts are in every language, their examples read by the bot`() {
         Lexicon.LANGUAGES.forEach { language ->
-            val alerts = Lexicon.of(language)!!.alerts
+            val alerts = assertNotNull(Lexicon.of(language)!!.messages.alerts, language)
+            // each example ends its line
+            fun examples(text: String) = text.lines().map { parse(it.substring(it.indexOf('/')), language) }
+            assertEquals(
+                listOf(BotQuery.Follow("8414", null, "Bordeaux"), BotQuery.Follow("8414", "Paris", "Bordeaux", QueryTime(1))),
+                examples(alerts.followUsage),
+                language,
+            )
+            val eight = LocalTime.of(8, 0)
+            assertEquals(
+                listOf(BotQuery.Recurring(eight, false, "Montparnasse,D 4"), BotQuery.Recurring(eight, true, "Paris.Avignon")),
+                examples(alerts.recurringUsage),
+                language,
+            )
+            assertEquals(listOf(BotQuery.Follow("8414", null, "Bordeaux")), examples(alerts.none), language)
             listOf(alerts.followed, alerts.late, alerts.lateDeparture, alerts.onTime, alerts.arriving, alerts.arrivingScheduled).forEach { text ->
                 assertTrue("{train}" in text && "{stop}" in text && "{time}" in text, "$language: $text")
             }
