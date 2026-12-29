@@ -62,7 +62,7 @@
   "model.all": "Tüm modeller",
   "model.allTitle": "OpenRouter'ın araç çağırabilen tüm modelleri",
   "model.browser": "Tarayıcıda",
-  "model.browserName": "{name} (tarayıcıda, {mb} MB)",
+  "model.browserName": "{title}: {name} (yerel, {date}, {mb} MB)",
   "browserModel.loading": "Model yükleniyor: %{percent}",
   "browserModel.error": "Model yüklenemedi: {message}",
   "browserModel.retry": "Yeniden dene",

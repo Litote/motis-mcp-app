@@ -62,7 +62,7 @@
   "model.all": "كل النماذج",
   "model.allTitle": "كل نماذج OpenRouter القادرة على استدعاء الأدوات",
   "model.browser": "في المتصفح",
-  "model.browserName": "{name} (في المتصفح، {mb} ميغابايت)",
+  "model.browserName": "{title}: {name} (محلي، {date}، {mb} ميغابايت)",
   "browserModel.loading": "جارٍ تحميل النموذج: {percent}٪",
   "browserModel.error": "تعذّر تحميل النموذج: {message}",
   "browserModel.retry": "إعادة المحاولة",

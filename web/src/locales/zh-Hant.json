@@ -62,7 +62,7 @@
   "model.all": "所有模型",
   "model.allTitle": "OpenRouter 上所有支援呼叫工具的模型",
   "model.browser": "在瀏覽器中",
-  "model.browserName": "{name}(在瀏覽器中,{mb} MB)",
+  "model.browserName": "{title}:{name}(本地,{date},{mb} MB)",
   "browserModel.loading": "正在載入模型:{percent}%",
   "browserModel.error": "無法載入模型:{message}",
   "browserModel.retry": "重試",

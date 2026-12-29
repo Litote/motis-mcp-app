@@ -62,7 +62,7 @@
   "model.all": "Alla modeller",
   "model.allTitle": "Alla modeller på OpenRouter som kan anropa verktyg",
   "model.browser": "I webbläsaren",
-  "model.browserName": "{name} (i webbläsaren, {mb} MB)",
+  "model.browserName": "{title}: {name} (lokal, {date}, {mb} MB)",
   "browserModel.loading": "Läser in modellen: {percent} %",
   "browserModel.error": "Modellen kunde inte läsas in: {message}",
   "browserModel.retry": "Försök igen",

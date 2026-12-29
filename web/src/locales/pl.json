@@ -62,7 +62,7 @@
   "model.all": "Wszystkie modele",
   "model.allTitle": "Wszystkie modele OpenRouter, które potrafią wywoływać narzędzia",
   "model.browser": "W przeglądarce",
-  "model.browserName": "{name} (w przeglądarce, {mb} MB)",
+  "model.browserName": "{title}: {name} (lokalny, {date}, {mb} MB)",
   "browserModel.loading": "Wczytywanie modelu: {percent}%",
   "browserModel.error": "Nie udało się wczytać modelu: {message}",
   "browserModel.retry": "Ponów",

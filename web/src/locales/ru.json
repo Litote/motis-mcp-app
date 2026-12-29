@@ -62,7 +62,7 @@
   "model.all": "Все модели",
   "model.allTitle": "Все модели OpenRouter, умеющие вызывать инструменты",
   "model.browser": "В браузере",
-  "model.browserName": "{name} (в браузере, {mb} МБ)",
+  "model.browserName": "{title}: {name} (локальная, {date}, {mb} МБ)",
   "browserModel.loading": "Загрузка модели: {percent}%",
   "browserModel.error": "Не удалось загрузить модель: {message}",
   "browserModel.retry": "Повторить",

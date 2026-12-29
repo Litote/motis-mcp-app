@@ -36,6 +36,7 @@ import {
 import {
   BROWSER_MODEL,
   BROWSER_MODEL_MB,
+  BROWSER_MODEL_DATE,
   BROWSER_MODEL_NAME,
   isBrowserModel,
   isGpuError,
@@ -325,12 +326,18 @@ function OpenRouterFallback({ apiKey, onLoginError }: Readonly<{ apiKey: string 
 }
 
 /** Free models, recommended paid models, or every model able to call tools; the model in the browser if it runs here. */
+/** The day [iso] (YYYY-MM-DD) in the language of the interface, without the year: "29 déc.", "Dec 29". */
+function modelDate(iso: string): string {
+  return new Intl.DateTimeFormat(language(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+}
+
 function ModelPicker({
   models,
   model,
   onSelect,
   browserOnly,
-}: Readonly<{ models: Model[]; model: string; onSelect(id: string): void; browserOnly: boolean }>) {
+  title,
+}: Readonly<{ models: Model[]; model: string; onSelect(id: string): void; browserOnly: boolean; title: string }>) {
   const [all, setAll] = useState(false);
   // offered where the browser runs it (WebGPU, shader-f16); kept listed while selected, its failure then shown
   const browserSupported = useBrowserModelSupport() === "supported";
@@ -344,7 +351,7 @@ function ModelPicker({
         {!listed && <option value={model}>{models.find((m) => m.id === model)?.name ?? model}</option>}
         {(browserSupported || isBrowserModel(model)) && (
           <optgroup label={t("model.browser")}>
-            <option value={BROWSER_MODEL}>{t("model.browserName", { name: BROWSER_MODEL_NAME, mb: BROWSER_MODEL_MB })}</option>
+            <option value={BROWSER_MODEL}>{t("model.browserName", { title, name: BROWSER_MODEL_NAME, date: modelDate(BROWSER_MODEL_DATE), mb: BROWSER_MODEL_MB })}</option>
           </optgroup>
         )}
         {!browserOnly && (
@@ -544,7 +551,7 @@ export default function Chat({ apiKey, title = DEFAULT_TITLE, legalPages = false
             </span>
           )}
           <HeaderActions>
-            <ModelPicker models={models} model={model} onSelect={selectModel} browserOnly={!apiKey} />
+            <ModelPicker models={models} model={model} onSelect={selectModel} browserOnly={!apiKey} title={title} />
             {isBrowserModel(model) && <OpenRouterFallback apiKey={apiKey} onLoginError={setStartError} />}
             <LocationButton />
             <ExportButton messages={() => runtime.thread.getState().messages} model={model} />

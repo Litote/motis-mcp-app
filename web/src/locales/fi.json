@@ -62,7 +62,7 @@
   "model.all": "Kaikki mallit",
   "model.allTitle": "Kaikki OpenRouterin mallit, jotka osaavat kutsua työkaluja",
   "model.browser": "Selaimessa",
-  "model.browserName": "{name} (selaimessa, {mb} Mt)",
+  "model.browserName": "{title}: {name} (paikallinen, {date}, {mb} Mt)",
   "browserModel.loading": "Ladataan mallia: {percent} %",
   "browserModel.error": "Mallia ei voitu ladata: {message}",
   "browserModel.retry": "Yritä uudelleen",

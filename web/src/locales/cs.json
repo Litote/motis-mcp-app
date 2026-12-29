@@ -62,7 +62,7 @@
   "model.all": "Všechny modely",
   "model.allTitle": "Všechny modely OpenRouter, které umí volat nástroje",
   "model.browser": "V prohlížeči",
-  "model.browserName": "{name} (v prohlížeči, {mb} MB)",
+  "model.browserName": "{title}: {name} (místní, {date}, {mb} MB)",
   "browserModel.loading": "Načítání modelu: {percent} %",
   "browserModel.error": "Model se nepodařilo načíst: {message}",
   "browserModel.retry": "Zkusit znovu",

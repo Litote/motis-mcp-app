@@ -62,7 +62,7 @@
   "model.all": "所有模型",
   "model.allTitle": "OpenRouter 上所有支持调用工具的模型",
   "model.browser": "在浏览器中",
-  "model.browserName": "{name}(在浏览器中,{mb} MB)",
+  "model.browserName": "{title}:{name}(本地,{date},{mb} MB)",
   "browserModel.loading": "正在加载模型:{percent}%",
   "browserModel.error": "无法加载模型:{message}",
   "browserModel.retry": "重试",

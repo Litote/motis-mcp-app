@@ -62,7 +62,7 @@
   "model.all": "모든 모델",
   "model.allTitle": "도구를 호출할 수 있는 OpenRouter의 모든 모델",
   "model.browser": "브라우저에서",
-  "model.browserName": "{name} (브라우저에서, {mb} MB)",
+  "model.browserName": "{title}: {name} (로컬, {date}, {mb} MB)",
   "browserModel.loading": "모델 불러오는 중: {percent}%",
   "browserModel.error": "모델을 불러올 수 없습니다: {message}",
   "browserModel.retry": "다시 시도",
