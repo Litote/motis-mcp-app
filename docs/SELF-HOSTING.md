@@ -43,6 +43,7 @@ The variables are read from `.env` (see `.env.sample`):
 | `MOTIS_APP_TITLE`                                                | `MOTIS explorer`            | also the name of the instance in the web chat (`APP_TITLE` of its image) |
 | `WEB_LEGAL_PAGES`                                                | `false`                     | links of the chat to `privacy.html`, `chat/privacy.html` and `terms.html` (`LEGAL_PAGES` of its image): those of errance.litote.org, to rewrite before, like those of the MCP apps (`apps/privacy.html`, `apps/terms.html`) and of the Mastodon bot (`bot/privacy.html`, `bot/terms.html`) |
 | `MOTIS_BOT_REQUESTS_PER_HOUR`, `MOTIS_BOT_IMAGES_PER_30_MINUTES`, `MOTIS_BOT_TIME_ZONE` | `30`, `25`, `Europe/Paris` | the [Mastodon bot](MASTODON-BOT.md#in-docker), once enrolled |
+| `MOTIS_BOT_ALERTS`                                               | `false`                     | the [alerts](MASTODON-BOT.md#alerts) of the bot, lost at a restart |
 | `WEB_BOT`                                                        | `null`                      | the bot shown by the home page and `/v/bot` (`BOT` of the web image, JSON): `{"accounts": ["https://mastodon.example/@bot"], "requestsPerHour": 30}` |
 
 ### Your own MOTIS server

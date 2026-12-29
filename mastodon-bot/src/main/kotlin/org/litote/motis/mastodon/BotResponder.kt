@@ -8,6 +8,7 @@ import io.ktor.http.formUrlEncode
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
+import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.tools.hhmm
@@ -63,10 +64,7 @@ class BotResponder(
      */
     suspend fun reply(query: BotQuery, lexicon: Lexicon, imageLanguage: String? = null, images: Boolean = true, request: String? = null): BotReply {
         val messages = lexicon.messages
-        // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
-        val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
-        val error = errorReply(request ?: asked(query), messages)
-        val context = Context(lang, images, messages, error, helpLink(lexicon))
+        val context = context(query, lexicon, imageLanguage, images, request)
         return when (query) {
             BotQuery.Help -> BotReply(help(lexicon))
             is BotQuery.Images -> BotReply(if (query.on) messages.imagesOn else messages.imagesOff)
@@ -74,8 +72,30 @@ class BotResponder(
             is BotQuery.Departures -> departures(query, context)
             is BotQuery.Journey -> journey(query, context).first
             is BotQuery.Train -> train(query, context)
+            // answered by AlertCommands where the alerts are offered
+            is BotQuery.Follow, is BotQuery.Stop, BotQuery.Alerts -> BotReply(lexicon.alerts.unavailable)
         }
     }
+
+    private fun context(query: BotQuery, lexicon: Lexicon, imageLanguage: String?, images: Boolean, request: String?): Context {
+        // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
+        val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
+        return Context(lang, images, lexicon.messages, errorReply(request ?: asked(query), lexicon.messages), helpLink(lexicon))
+    }
+
+    /** A train asked by its number: its [trip], else the [reply] telling why it was not found. */
+    class TrainAnswer(val trip: TripResult?, val reply: BotReply?)
+
+    /** The train of [query], asked as `/train` does (its station given), [request] being the text of the request as written. */
+    suspend fun findTrain(query: BotQuery.Train, lexicon: Lexicon, request: String): TrainAnswer {
+        val context = context(query, lexicon, null, images = false, request)
+        val asked = ask("trip", trainParameters(query), query.time, context)
+        val trip = (asked.attachment as? SharedImages.Attachment.Text)?.trip
+        return if (trip != null) TrainAnswer(trip, null) else TrainAnswer(null, written("trip", asked, context, trainTexts(query, context)).first)
+    }
+
+    /** The link of the page of the trip [tripId], null without a public URL. */
+    fun tripLink(tripId: String, lexicon: Lexicon): String? = link("trip", Parameters.build { append("tripId", tripId) }, lexicon.language)
 
     /**
      * What a reply is written with: the [lang] of its image and its link, [images] or not, its [messages], its reply to a
@@ -89,7 +109,7 @@ class BotResponder(
             is BotQuery.Departures -> query.stop
             is BotQuery.Journey -> query.routes.firstOrNull()?.let { "${it.from} → ${it.to}" }.orEmpty()
             is BotQuery.Train -> listOfNotNull("/train", query.number, query.stop).joinToString(" ")
-            is BotQuery.Images, is BotQuery.UnknownTime, BotQuery.Help -> ""
+            is BotQuery.Images, is BotQuery.UnknownTime, is BotQuery.Follow, is BotQuery.Stop, BotQuery.Alerts, BotQuery.Help -> ""
         }
 
     /**
@@ -120,12 +140,19 @@ class BotResponder(
      */
     private suspend fun train(query: BotQuery.Train, context: Context): BotReply {
         val messages = context.messages
-        val stop = query.stop ?: return BotReply(messages.format(messages.trainUsage, "train" to query.number))
-        val parameters =
-            Parameters.build {
-                append("train", query.number)
-                append("stop", stop)
-            }
+        if (query.stop == null) return BotReply(messages.format(messages.trainUsage, "train" to query.number))
+        return replyOrFailure("trip", trainParameters(query), query.time, context, trainTexts(query, context)).first
+    }
+
+    private fun trainParameters(query: BotQuery.Train): Parameters =
+        Parameters.build {
+            append("train", query.number)
+            query.stop?.let { append("stop", it) }
+        }
+
+    private fun trainTexts(query: BotQuery.Train, context: Context): Texts {
+        val messages = context.messages
+        val stop = query.stop.orEmpty()
         val notFound = messages.format(messages.trainNotFound, "train" to query.number.take(MAX_PLACE), "stop" to stop.take(MAX_PLACE))
         val others = { text: SharedImages.Attachment.Text ->
             text.otherTrains.takeIf { it.isNotEmpty() }?.let { others ->
@@ -133,7 +160,7 @@ class BotResponder(
                 messages.format(messages.otherTrains, "train" to query.number, "trains" to others.joinToString(", ") { "${hhmm(it.time, zone)} ${it.headsign}" })
             }
         }
-        return replyOrFailure("trip", parameters, query.time, context, Texts(title = null, failed = messages.failed, notFound = notFound, footer = others)).first
+        return Texts(title = null, failed = messages.failed, notFound = notFound, footer = others)
     }
 
     /** The departures (arrivals) of [query], of its line and through its place if any. */
@@ -224,10 +251,15 @@ class BotResponder(
         time: QueryTime?,
         context: Context,
         texts: Texts,
-    ): Pair<BotReply, HttpStatusCode?> {
+    ): Pair<BotReply, HttpStatusCode?> = written(view, ask(view, query, time, context), context, texts)
+
+    /** What the tools answered: the [attachment], asked with these [parameters]. */
+    private class Asked(val attachment: SharedImages.Attachment, val parameters: Parameters)
+
+    /** The result of [view] for [query], at [time] read in the time zone of its place. */
+    private suspend fun ask(view: String, query: Parameters, time: QueryTime?, context: Context): Asked {
         val lang = context.lang
         val images = context.images
-        val title = texts.title
         val now = clock()
         val asked = localTime(time, now, zone)
         var parameters = withTime(query, asked)
@@ -241,8 +273,19 @@ class BotResponder(
                 attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
             }
         }
-        fun link(parameters: Parameters) =
-            publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
+        return Asked(attachment, parameters)
+    }
+
+    /** The link of the page of [view] for [parameters], as embedded, null without a public URL. */
+    private fun link(view: String, parameters: Parameters, lang: String): String? =
+        publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
+
+    /** The reply telling [asked], and the status of its failure, if any. */
+    private fun written(view: String, asked: Asked, context: Context, texts: Texts): Pair<BotReply, HttpStatusCode?> {
+        val title = texts.title
+        val attachment = asked.attachment
+        val parameters = asked.parameters
+        fun link(parameters: Parameters) = link(view, parameters, context.lang)
         val link = link(parameters)
         return when (attachment) {
             // nothing of the line or through the place asked: what there is instead, and the link of the whole board

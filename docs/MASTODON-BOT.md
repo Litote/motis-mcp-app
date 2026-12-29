@@ -114,6 +114,39 @@ Two limits, set in `terraform.tfvars`:
 The words of each language are in `mastodon-bot/src/main/resources/bot/grammar/<language>.json`. Adding a language takes
 one such file, added to `Lexicon.LANGUAGES`, without other code (`spaced: false` for a language written without spaces).
 
+## Alerts
+
+The bots of the operator can write by themselves to an account that asked it, off by default: the GitHub variable
+`MASTODON_BOT_ALERTS` (`true`), else `mastodon_bot_alerts` in `terraform.tfvars`; `MOTIS_BOT_ALERTS=true` in Docker.
+**Before turning them on, tell the operator of the MOTIS server**: the bot then calls it without anyone asking at that
+moment, which Transitous asks to coordinate. The bots installed in self-service answer that they do not offer them.
+
+| Request                                    | Effect                                                              |
+|--------------------------------------------|---------------------------------------------------------------------|
+| `@bot /suivre 8414 Bordeaux` (`/follow`)   | the train 8414 followed until Bordeaux, where the person gets off   |
+| `@bot /suivre 8414 Paris.Bordeaux;demain`  | the same tomorrow, its departure from Paris watched too             |
+| `@bot /alertes` (`/alerts`)                | the list of the alerts, in a private message only                   |
+| `@bot /stop 2`, `@bot /stop`               | the second alert of the list stopped, or all of them                |
+
+- A train followed is told late from 5 minutes, then at each change of 5 minutes (back on time included), at the station
+  where it is taken until it leaves it, then where the person gets off; cancelled, or no longer stopping there, which
+  ends the alert; and arriving, 10 minutes before. Without real time, the arrival is the one of the timetable, and the
+  message says so. 10 messages at most.
+- **The messages are always private** (direct), whatever the visibility of the request: they tell where someone is.
+  Mastodon hides the private messages of an account one does not follow, unless they reply to a private message of
+  one's own: they reply to the request, and the confirmation of a request that was not private says to follow the bot.
+- 5 alerts by account, 200 in all (`AlertLimits`).
+
+Every minute, EventBridge Scheduler calls the bot function with `{"alerts":true}` (a loop in Docker), which reads the
+alerts due in the table `<name>-bot-alerts` (`AlertRunner`) and decides what to tell (`TripWatch`). A train is checked
+from an hour before its departure, every 5 minutes, then every 2 minutes in the last 20, once for all the accounts
+following it. The timetable of an SNCF train is asked to MOTIS once and kept in the shared cache, its delays read in
+the table of the SNCF feeds; another train is asked to MOTIS at each check (`MotisGateway.trackedTrip`). When its trip is
+gone from the timetables, imported again every day, it is found again by its number at its station.
+
+An alert is deleted when it is over or stopped, a day after its arrival at the latest. The logs never name an account nor
+a train followed. In Docker, the alerts are kept in memory: a restart loses them.
+
 ## How it works
 
 1. The Mastodon server of the account sends a [Web Push](https://docs.joinmastodon.org/methods/push/) request for each

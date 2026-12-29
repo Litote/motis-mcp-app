@@ -343,6 +343,8 @@ data class TripResult(
      * intermediate and last stops, in order).
      */
     val atStop: Int? = null,
+    /** The trip asked by its train number at a stop: the same train in another data source, which gives its real time. */
+    val realTimeTripId: String? = null,
 ) {
     fun legPolylines(): LegPolylines = LegPolylines(itinerary = itinerary.legPolylines())
 }

@@ -784,6 +784,23 @@
       ]
     },
     {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.Error",
+      "fields": [
+        {
+          "name": "Companion"
+        }
+      ]
+    },
+    {
+      "type": "org.litote.mastodon.ktor.sdk.api.model.Error$Companion",
+      "methods": [
+        {
+          "name": "serializer",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
       "type": "org.litote.mastodon.ktor.sdk.api.model.MediaAttachment",
       "fields": [
         {

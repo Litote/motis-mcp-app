@@ -123,10 +123,70 @@ data class Lexicon(
         val paused: String,
         /** To the account of a bot installed in self-service answering no mention for five months: purged in a month. */
         val idle: String,
+        /** The texts of the alerts, null in a language where they are not translated: in English then ([Lexicon.alerts]). */
+        val alerts: AlertMessages? = null,
     ) {
         fun format(template: String, vararg values: Pair<String, String>): String =
             values.fold(template) { text, [name, value] -> text.replace("{$name}", value) }
     }
+
+    /**
+     * Texts of the alerts (a train followed): `{train}` its number, `{stop}` a station, `{time}` the hour expected there,
+     * `{scheduled}` the one of the timetable.
+     */
+    @Serializable
+    data class AlertMessages(
+        /** The alerts not offered by this bot. */
+        val unavailable: String,
+        /** `/suivre` without a train or a station: how to ask it. */
+        val followUsage: String,
+        /** A train followed from now on until `{stop}`, its arrival there `{day}` at `{time}`; what the account will be told. */
+        val followed: String,
+        /** The train already arrived at `{stop}`. */
+        val alreadyArrived: String,
+        /** The train does not stop at `{stop}` (after the station where it is taken): its `{stops}`. */
+        val notServed: String,
+        /** After an alert asked in a message that is not private: how to receive the private messages of the bot. */
+        val privateNotice: String,
+        /** The train late of `{delay}` minutes at `{stop}`. */
+        val late: String,
+        /** The train leaving late of `{delay}` minutes from `{stop}`, where it is taken. */
+        val lateDeparture: String,
+        /** The train on time again at `{stop}`. */
+        val onTime: String,
+        /** The train leaving on time again from `{stop}`. */
+        val onTimeDeparture: String,
+        val cancelled: String,
+        /** The train no longer stopping at `{stop}`. */
+        val stopCancelled: String,
+        /** The train arriving at `{stop}` in `{minutes}` minutes. */
+        val arriving: String,
+        /** As [arriving], by the timetable: the train has no real time. */
+        val arrivingScheduled: String,
+        /** The train no longer in the timetables: not followed any more. */
+        val lost: String,
+        /** Before the list of the alerts. */
+        val list: String,
+        /** A train followed in the list: until `{stop}`, `{day}` at `{time}`. */
+        val listedTrain: String,
+        /** After the list: how to stop one. */
+        val listFooter: String,
+        /** The list asked in a message that is not private: to ask in private. */
+        val listPrivately: String,
+        val none: String,
+        /** The alert `{number}` stopped. */
+        val stopped: String,
+        val allStopped: String,
+        /** No alert `{number}`. */
+        val unknown: String,
+        /** The account has `{max}` alerts already. */
+        val tooMany: String,
+        /** Too many alerts of all the accounts. */
+        val full: String,
+    )
+
+    /** The texts of the alerts in this language, else in English. */
+    val alerts: AlertMessages get() = messages.alerts ?: checkNotNull(default.messages.alerts) { "No text of the alerts in English" }
 
     /** The language of a post (ISO 639-1, as Mastodon takes it): `zh` for both scripts of Chinese. */
     val postLanguage: String get() = language.substringBefore('-')

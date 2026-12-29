@@ -1,0 +1,145 @@
+package org.litote.motis.mastodon.alerts
+
+import io.github.oshai.kotlinlogging.KLogger
+import io.github.oshai.kotlinlogging.KotlinLogging
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import org.litote.motis.mastodon.BotReply
+import org.litote.motis.mastodon.BotResponder
+import org.litote.motis.mastodon.BotStore
+import org.litote.motis.mastodon.MastodonBot
+import org.litote.motis.mastodon.MastodonBots
+import org.litote.motis.mastodon.grammar.Lexicon
+import org.litote.motis.mcp.MotisToolException
+import org.litote.motis.mcp.ToolErrorKind
+import org.litote.motis.mcp.reports.errorReported
+import org.litote.motis.mcp.tools.TrackedRun
+import org.litote.motis.mcp.tools.TrackedTrain
+import org.litote.motis.mcp.tools.TrainTracker
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+
+private val logger: KLogger = KotlinLogging.logger {}
+
+/**
+ * Checks the alerts due, every minute ([tick]), and sends their messages: a message is taken in [claims] first, so that
+ * it is sent once by two ticks at the same time, or by the next one when a tick was cut before keeping its alert.
+ */
+class AlertRunner(
+    private val store: AlertStore,
+    private val claims: BotStore,
+    private val responder: BotResponder,
+    private val tracker: TrainTracker,
+    private val zone: ZoneId,
+    private val clock: Clock = Clock.systemUTC(),
+) {
+    /** Checks the alerts due of [bots], one failing not stopping the others. */
+    suspend fun tick(bots: MastodonBots) {
+        val due = store.due(clock.instant(), MAX_DUE)
+        if (due.isEmpty()) return
+        val checks = Semaphore(PARALLEL)
+        // an alert whose bot is gone, or not read: later, until it expires
+        val [known, orphans] = due.map { it to bots.find(it.bot)?.bot }.partition { it.second != null }
+        orphans.forEach { [alert, _] -> guarded { store.update(alert.copy(nextAt = clock.instant().plus(NO_BOT))) } }
+        val follows = known.mapNotNull { [alert, bot] -> (alert.content as? FollowedTrain)?.let { Follow(alert, it, checkNotNull(bot)) } }
+        coroutineScope {
+            // the accounts following the same train: read once
+            follows.groupBy { it.train.tripId to it.train.realTimeTripId }.values.forEach { group ->
+                launch { checks.withPermit { guarded { follow(group) } } }
+            }
+        }
+        logger.info { "${due.size} alert(s) checked" }
+    }
+
+    /** An alert following a train, and the bot sending its messages. */
+    private class Follow(val alert: Alert, val train: FollowedTrain, val bot: MastodonBot)
+
+    /** Checks the alerts [group], following the same train. */
+    private suspend fun follow(group: List<Follow>) {
+        val first = group.first().train
+        val start = first.start
+        val number = first.train
+        val asked = TrackedTrain(first.tripId, first.realTimeTripId, number, start.stopId.orEmpty(), kotlin.time.Instant.fromEpochSeconds(start.time))
+        val found: TrackedRun? =
+            try {
+                tracker.track(asked)
+            } catch (e: MotisToolException) {
+                if (e.kind != ToolErrorKind.NOT_FOUND) {
+                    // the server of the timetables not answering: the same check at the next tick, as long as it may matter
+                    logger.warn { "Train of ${group.size} alert(s) not read (${e.kind})" }
+                    group.filter { it.alert.expiresAt <= clock.instant() }.forEach { store.delete(it.alert) }
+                    return
+                }
+                null
+            }
+        val run = found?.let { Run.of(it.itinerary) }
+        for (one in group) {
+            guarded {
+                val now = clock.instant()
+                val train = if (found == null) one.train else one.train.copy(tripId = found.train.tripId, realTimeTripId = found.train.realTimeTripId)
+                val check = if (run == null) TripWatch.missed(train, now) else TripWatch.check(train, run, now)
+                val event = check.event
+                if (event != null) {
+                    val lexicon = lexicon(one.alert)
+                    val link = responder.tripLink(train.tripId, lexicon).takeUnless { event == TripEvent.Lost }
+                    val reply = AlertTexts.reply(AlertTexts(lexicon, zone).event(train, event), link)
+                    // not sent: checked, and sent, again at the next tick
+                    if (!send(one.alert, one.bot, "${train.sent}", reply, lexicon)) return@guarded
+                }
+                val next = check.nextAt
+                if (next == null) store.delete(one.alert) else store.update(one.alert.copy(nextAt = next, content = check.train))
+            }
+        }
+    }
+
+    private fun lexicon(alert: Alert): Lexicon = Lexicon.of(alert.language) ?: Lexicon.default
+
+    /** Sends the message [event] of [alert]: true once sent, by this call or by another one. */
+    private suspend fun send(alert: Alert, bot: MastodonBot, event: String, reply: BotReply, lexicon: Lexicon): Boolean {
+        val key = "alert#${alert.id}#$event"
+        if (!claims.claim(key, CLAIM_TTL)) return true
+        val outcome =
+            try {
+                bot.notify(alert.acct, alert.statusId, reply, lexicon)
+            } catch (e: Exception) {
+                claims.release(key)
+                throw e
+            }
+        if (outcome is MastodonBot.Outcome.Failed) {
+            claims.release(key)
+            logger.warn { "Bot failure: alert of bot ${alert.bot} not sent: ${outcome.message}" }
+            return false
+        }
+        return true
+    }
+
+    /** Runs [check], its failure reported without the alert: neither its account nor its trip are logged. */
+    private suspend fun guarded(check: suspend () -> Unit) {
+        try {
+            check()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.errorReported(e) { "Bot failure: alert not checked" }
+        }
+    }
+
+    companion object {
+        /** Interval of the ticks. */
+        val INTERVAL: Duration = Duration.ofMinutes(1)
+
+        /** The alerts checked by a tick at most, the others by the next one. */
+        private const val MAX_DUE: Int = 200
+
+        /** The trains read at the same time. */
+        private const val PARALLEL: Int = 8
+
+        private val NO_BOT: Duration = Duration.ofHours(1)
+        private val CLAIM_TTL: Duration = Duration.ofDays(2)
+    }
+}

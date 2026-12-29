@@ -444,4 +444,34 @@ class QueryParserTest {
         // not the command: a place
         assertEquals(BotQuery.Departures("trainville"), parse("trainville"))
     }
+
+    @Test
+    fun `the commands of the alerts, the same in every language`() {
+        assertEquals(BotQuery.Follow("8414", null, "Bordeaux"), parse("/suivre 8414 Bordeaux"))
+        assertEquals(BotQuery.Follow("8414", "Paris", "Bordeaux", QueryTime(1)), parse("/follow 8414 Paris.Bordeaux;demain", "en"))
+        assertEquals(BotQuery.Follow("8414", "Paris", "Bordeaux Saint-Jean"), parse("/Suivre 8414 Paris → Bordeaux Saint-Jean"))
+        // the point of an abbreviation: one station
+        assertEquals(BotQuery.Follow("ICE597", null, "St. Gallen", QueryTime(1)), parse("/suivre ICE597 St. Gallen morgen", "de"))
+        assertEquals(BotQuery.Follow("8414", null, null), parse("/suivre 8414"))
+        assertEquals(BotQuery.Follow(null, null, null), parse("/suivre Bordeaux"))
+        assertEquals(BotQuery.UnknownTime("lundi"), parse("/suivre 8414 Bordeaux;lundi"))
+        assertEquals(BotQuery.Alerts, parse("/alertes"))
+        assertEquals(BotQuery.Alerts, parse("/alerts", "de"))
+        assertEquals(BotQuery.Stop(2), parse("/stop 2"))
+        assertEquals(BotQuery.Stop(null), parse("/stop"))
+        // not a number: not all the alerts stopped
+        assertEquals(BotQuery.Stop(0), parse("/stop Bordeaux"))
+    }
+
+    @Test
+    fun `the texts of the alerts are in English where they are not translated`() {
+        assertTrue(Lexicon.of("fr")!!.alerts.followed.startsWith("Je suis le train"))
+        Lexicon.LANGUAGES.forEach { language ->
+            val alerts = Lexicon.of(language)!!.alerts
+            listOf(alerts.followed, alerts.late, alerts.lateDeparture, alerts.onTime, alerts.arriving, alerts.arrivingScheduled).forEach { text ->
+                assertTrue("{train}" in text && "{stop}" in text && "{time}" in text, "$language: $text")
+            }
+            assertTrue("{stops}" in alerts.notServed && "{number}" in alerts.stopped && "{max}" in alerts.tooMany, language)
+        }
+    }
 }

@@ -146,8 +146,15 @@ class BotLambdaTest {
     }
 
     @Test
+    fun `the event of the alerts is taken, even when they are not offered any more`() {
+        assertEquals("{}", lambda().first.handle("""{"alerts":true}"""))
+        assertEquals("alerts", BotSettings.of(mapOf("MOTIS_BOT_TABLE" to "bots", "MOTIS_BOT_ALERTS_TABLE" to "alerts")).alertsTable)
+    }
+
+    @Test
     fun `the settings of the bots are read from the environment, with defaults`() {
         val defaults = BotSettings.of(mapOf("MOTIS_BOT_TABLE" to "bots"))
+        assertEquals(null, defaults.alertsTable)
         assertEquals(emptyList(), defaults.ids)
         assertEquals("/motis/bot/", defaults.parameterPrefix)
         assertEquals(ZoneId.of("Europe/Paris"), defaults.zone)

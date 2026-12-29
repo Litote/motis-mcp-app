@@ -53,6 +53,33 @@
     "fromTime": "à partir de {time}",
     "byTime": "pour arriver avant {time}",
     "dateFormat": "dd/MM",
-    "timeFormat": "H'h'mm"
+    "timeFormat": "H'h'mm",
+    "alerts": {
+      "unavailable": "Je ne propose pas les alertes sur ce compte.",
+      "followUsage": "Donnez le numéro du train et la gare où vous descendez, par exemple : /suivre 8414 Bordeaux\nAvec la gare où vous montez, et un autre jour : /suivre 8414 Paris.Bordeaux;demain",
+      "followed": "Je suis le train {train} jusqu'à {stop} (arrivée prévue {day} à {time}). Je vous écrirai en privé s'il a 5 min de retard ou plus, s'il est supprimé, et 10 min avant l'arrivée. /stop pour arrêter.",
+      "alreadyArrived": "Le train {train} est déjà arrivé à {stop}. Pour un autre jour : /suivre {train} {stop};demain",
+      "notServed": "Le train {train} ne dessert pas « {stop} » sur ce parcours. Ses arrêts : {stops}",
+      "privateNotice": "⚠️ Mastodon masque les messages privés des comptes que vous ne suivez pas : suivez ce compte, ou refaites la demande en message privé.",
+      "late": "Train {train} : {delay} min de retard. Arrivée à {stop} vers {time} au lieu de {scheduled}.",
+      "lateDeparture": "Train {train} : {delay} min de retard. Départ de {stop} vers {time} au lieu de {scheduled}.",
+      "onTime": "Train {train} : de nouveau à l'heure. Arrivée à {stop} vers {time}.",
+      "onTimeDeparture": "Train {train} : de nouveau à l'heure. Départ de {stop} vers {time}.",
+      "cancelled": "Le train {train} est supprimé.",
+      "stopCancelled": "Le train {train} ne s'arrête plus à {stop}.",
+      "arriving": "Train {train} : arrivée à {stop} dans {minutes} min environ, vers {time}.",
+      "arrivingScheduled": "Train {train} : arrivée à {stop} dans {minutes} min environ, à {time} selon l'horaire. Je n'ai pas de temps réel pour ce train.",
+      "lost": "Je ne trouve plus le train {train} dans les horaires : je ne peux plus le suivre.",
+      "list": "Vos alertes :",
+      "listedTrain": "train {train} jusqu'à {stop}, {day} à {time}",
+      "listFooter": "/stop 1 pour arrêter la première, /stop pour toutes les arrêter.",
+      "listPrivately": "Demandez-moi cette liste en message privé : elle dit où vous allez, et quand.",
+      "none": "Vous n'avez aucune alerte. Pour suivre un train : /suivre 8414 Bordeaux",
+      "stopped": "Alerte {number} arrêtée.",
+      "allStopped": "Toutes vos alertes sont arrêtées.",
+      "unknown": "Vous n'avez pas d'alerte {number}. /alertes pour voir la liste.",
+      "tooMany": "Vous avez déjà {max} alertes, le maximum. /alertes pour voir la liste, /stop 1 pour arrêter la première.",
+      "full": "Trop d'alertes sont en cours pour l'instant : réessayez plus tard."
+    }
   }
 }

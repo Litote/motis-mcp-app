@@ -6,6 +6,7 @@ import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
 import org.litote.mastodon.ktor.sdk.api.client.MediaClient.CreateMediaV2Form
 import org.litote.mastodon.ktor.sdk.api.client.MediaClient.CreateMediaV2FormFile
+import org.litote.mastodon.ktor.sdk.api.client.StatusesClient
 import org.litote.mastodon.ktor.sdk.api.model.MediaStatus
 import org.litote.mastodon.ktor.sdk.api.model.Notification
 import org.litote.mastodon.ktor.sdk.api.model.NotificationTypeEnum
@@ -17,6 +18,8 @@ import org.litote.mastodon.ktor.sdk.read.ReadResult
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendResult
 import org.litote.mastodon.ktor.sdk.send.SendSdk
+import org.litote.motis.mastodon.alerts.AlertCommands
+import org.litote.motis.mastodon.alerts.AlertRequest
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryParser
@@ -59,6 +62,8 @@ class MastodonBot(
     private val clock: Clock = Clock.systemUTC(),
     /** Told each mention answered ([BotLifecycle.active]). */
     private val replied: suspend () -> Unit = {},
+    /** The alerts the accounts can ask, null where they are not offered: told so. */
+    private val alerts: AlertCommands? = null,
 ) {
     /**
      * @property requestsPerHour Answers to an account in an hour.
@@ -259,7 +264,8 @@ class MastodonBot(
                 val images = (query is BotQuery.Departures || query is BotQuery.Journey) && (imageFlag ?: store.exists(preference))
                 val reply =
                     try {
-                        responder.reply(query, lexicon, status.language, images, request = text)
+                        val request = AlertRequest(botId, acct, status.id, status.visibility == StatusVisibilityEnum.DIRECT, status.language, lexicon, text)
+                        alerts?.reply(query, request) ?: responder.reply(query, lexicon, status.language, images, request = text)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -293,38 +299,56 @@ class MastodonBot(
         return outcome
     }
 
+    /**
+     * Sends [message] to [acct], an alert it asked in the status [requestId]: in a direct message whatever the visibility
+     * of the request, as it tells where someone is. In reply to the request: Mastodon hides the direct messages of an
+     * account not followed, unless they reply to one; alone when the request was deleted.
+     */
+    suspend fun notify(acct: String, requestId: String, message: BotReply, lexicon: Lexicon): Outcome {
+        val result = post(acct, requestId, StatusVisibilityEnum.DIRECT, message, lexicon)
+        // the status replied to not found (404), not told apart from the other errors the server describes
+        val refused = (result as? SendResult.PostFailure)?.response is StatusesClient.CreateStatusResponseFailure401
+        return outcome(if (refused) post(acct, null, StatusVisibilityEnum.DIRECT, message, lexicon) else result)
+    }
+
     /** Replies [reply] to [status], with the mention of its author. */
     private suspend fun send(status: Status, reply: BotReply, lexicon: Lexicon): Outcome {
-        val text = "@${status.account.acct} ${reply.text}"
         val visibility =
             when (status.visibility) {
                 StatusVisibilityEnum.DIRECT -> StatusVisibilityEnum.DIRECT
                 StatusVisibilityEnum.PRIVATE -> StatusVisibilityEnum.PRIVATE
                 else -> StatusVisibilityEnum.UNLISTED
             }
+        return outcome(post(status.account.acct, status.id, visibility, reply, lexicon))
+    }
+
+    /** Posts [reply] with the mention of [acct], in reply to the status [inReplyToId] if any. */
+    private suspend fun post(acct: String, inReplyToId: String?, visibility: StatusVisibilityEnum, reply: BotReply, lexicon: Lexicon): SendResult {
+        val text = "@$acct ${reply.text}"
         val image = reply.image
-        val result =
-            if (image == null) {
-                sender.sendText(TextStatus(status = text, inReplyToId = status.id, visibility = visibility, language = lexicon.postLanguage))
-            } else {
-                sender.sendMedia(
-                    MediaStatus(status = text, mediaIds = emptyList(), inReplyToId = status.id, visibility = visibility, language = lexicon.postLanguage),
-                    listOf(
-                        CreateMediaV2Form(
-                            file = CreateMediaV2FormFile(bytes = image, contentType = ContentType.Image.PNG, filename = "errance.png"),
-                            description = reply.altText?.take(MAX_ALT_TEXT),
-                        ),
+        return if (image == null) {
+            sender.sendText(TextStatus(status = text, inReplyToId = inReplyToId, visibility = visibility, language = lexicon.postLanguage))
+        } else {
+            sender.sendMedia(
+                MediaStatus(status = text, mediaIds = emptyList(), inReplyToId = inReplyToId, visibility = visibility, language = lexicon.postLanguage),
+                listOf(
+                    CreateMediaV2Form(
+                        file = CreateMediaV2FormFile(bytes = image, contentType = ContentType.Image.PNG, filename = "errance.png"),
+                        description = reply.altText?.take(MAX_ALT_TEXT),
                     ),
-                )
-            }
-        return when (result) {
+                ),
+            )
+        }
+    }
+
+    private fun outcome(result: SendResult): Outcome =
+        when (result) {
             is SendResult.Success -> Outcome.Replied((result.status as? Status)?.id)
             is SendResult.Simulated -> Outcome.Replied(null)
             is SendResult.PostFailure -> Outcome.Failed(result.errorMessage)
             is SendResult.UploadFailure -> Outcome.Failed(result.errorMessage)
             is SendResult.MediaProcessingFailure -> Outcome.Failed(result.errorMessage)
         }
-    }
 
     companion object {
         /** Answers to an account in an hour, by default. */

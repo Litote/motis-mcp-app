@@ -30,6 +30,7 @@ import org.litote.motis.mcp.render.sharedImages
 import org.litote.motis.mcp.render.viewPages
 import org.litote.motis.mcp.reports.ErrorReports
 import org.litote.motis.mcp.reports.LogReportSink
+import org.litote.motis.mcp.tools.MotisTrainTracker
 import kotlin.system.exitProcess
 
 // lazy: the logging library must be configured before its first use (see main)
@@ -78,6 +79,8 @@ Environment:
   MOTIS_BOT_REQUESTS_PER_HOUR  answers of a bot to an account in an hour (default 30)
   MOTIS_BOT_IMAGES_PER_30_MINUTES  images of a bot in 30 minutes, beyond which it replies text (default 25)
   MOTIS_BOT_TIME_ZONE  time zone of the times asked to a bot without place (default Europe/Paris)
+  MOTIS_BOT_ALERTS     true: the bots offer alerts (a train followed), kept in memory: lost at a restart. They call the
+                       MOTIS server by themselves: tell its operator before (Transitous asks it)
 """
 
 /** Options of the command line. */
@@ -213,7 +216,7 @@ internal fun serve(
             }
             val images = SharedImages.of(create(), Resvg.load(), config)
             sharedImages(images)
-            mastodonBots(env, images::attachment, config.publicUrl)
+            mastodonBots(env, images::attachment, config.publicUrl, MotisTrainTracker(gateway))
             viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl))
         }.start(wait = true)
     } else {

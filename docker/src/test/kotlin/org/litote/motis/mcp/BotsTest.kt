@@ -25,7 +25,13 @@ import org.litote.motis.mastodon.MockMastodon
 import org.litote.motis.mastodon.PushReceiver
 import org.litote.motis.mastodon.PushSender
 import org.litote.motis.mastodon.Renderer
+import org.litote.motis.mastodon.alerts.Alert
+import org.litote.motis.mastodon.alerts.AlertRunner
+import org.litote.motis.mastodon.alerts.FollowedStop
+import org.litote.motis.mastodon.alerts.FollowedTrain
+import org.litote.motis.mastodon.alerts.InMemoryAlertStore
 import org.litote.motis.mcp.render.SharedImages.Attachment
+import org.litote.motis.mcp.tools.TrainTracker
 import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
@@ -163,6 +169,25 @@ class BotsTest {
                 // answered once, the sweeps going on
                 delay(200)
             }
+        }
+        assertEquals(1, mastodon.posted.size)
+    }
+
+    @Test
+    fun `the alerts due are checked at each interval`() {
+        val mastodon = MockMastodon()
+        val bots = bots(config(), mastodon)
+        val zone = ZoneId.of("UTC")
+        val alerts = InMemoryAlertStore()
+        val now = Instant.now()
+        val stop = FollowedStop("Lyon", "lyon", now.epochSecond, "UTC")
+        // a train gone, not found twice already
+        val train = FollowedTrain("8414", "trip", origin = stop, destination = stop, misses = 2)
+        runBlocking { alerts.create(Alert("test", "alice", 1, "s1", "fr", now, now.minusSeconds(1), now.plusSeconds(3600), train)) }
+        val tracker = TrainTracker { throw MotisToolException("gone", ToolErrorKind.NOT_FOUND) }
+        val runner = AlertRunner(alerts, InMemoryBotStore(), BotResponder(renderer, null, zone), tracker, zone)
+        serve({ checkAlerts(bots, runner, interval = Duration.ofMillis(20)) }) {
+            runBlocking { withTimeout(10.seconds) { while (alerts.count() > 0) delay(20) } }
         }
         assertEquals(1, mastodon.posted.size)
     }

@@ -39,6 +39,19 @@ sealed interface BotQuery {
      */
     data class Images(val on: Boolean) : BotQuery
 
+    /**
+     * The train numbered [number] followed for the account (`/suivre 8414 Paris.Bordeaux`): from [boarding], the station
+     * where it is taken, when written, to [destination], where it is left (null when not written: the bot tells how to
+     * ask), the closest to [time] (now when null).
+     */
+    data class Follow(val number: String?, val boarding: String?, val destination: String?, val time: QueryTime? = null) : BotQuery
+
+    /** The list of the alerts of the account (`/alertes`). */
+    data object Alerts : BotQuery
+
+    /** The alert numbered [number] in that list stopped (`/stop 2`), all of them when null (`/stop`). */
+    data class Stop(val number: Int?) : BotQuery
+
     /** The [text] written after the semicolon of a time (`Avignon;lundi`), not read as one: the bot tells it. */
     data class UnknownTime(val text: String) : BotQuery
 

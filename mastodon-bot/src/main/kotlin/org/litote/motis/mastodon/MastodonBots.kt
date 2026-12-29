@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendSdk
+import org.litote.motis.mastodon.alerts.AlertCommands
 import org.litote.motis.mcp.reports.errorReported
 import java.time.Clock
 import java.time.Duration
@@ -26,7 +27,7 @@ private val logger = KotlinLogging.logger {}
 class EnrolledBot(val config: BotConfig, val bot: MastodonBot, val receiver: PushReceiver)
 
 /**
- * The bot of [config], answering with [responder], its state in [store]: its calls to its server made by [http] when
+ * The bot of [config], answering with [responder], its state in [store], offering [alerts] if any: its calls to its server made by [http] when
  * given (a bot installed in self-service, calling only public addresses), otherwise by clients of its own.
  */
 fun enrolledBot(
@@ -36,6 +37,7 @@ fun enrolledBot(
     limits: MastodonBot.Limits,
     http: HttpClient? = null,
     lifecycle: BotLifecycle = BotLifecycle.ALWAYS_ACTIVE,
+    alerts: AlertCommands? = null,
 ): EnrolledBot {
     val read = if (http == null) ReadSdk(config.sdk) else ReadSdk(sdkClient(config.server, config.token, sdkJson, http))
     val send =
@@ -44,7 +46,7 @@ fun enrolledBot(
         } else {
             SendSdk(sdkClient(config.server, config.token, sdkJson, http), defaultVisibility = StatusVisibilityEnum.UNLISTED, defaultLanguage = config.sdk.language)
         }
-    val mastodon = MastodonBot(config.id, read, send, responder, store, limits = limits, replied = { lifecycle.active(config.id) })
+    val mastodon = MastodonBot(config.id, read, send, responder, store, limits = limits, replied = { lifecycle.active(config.id) }, alerts = alerts)
     return EnrolledBot(config, mastodon, PushReceiver(config, mastodon))
 }
 
@@ -149,6 +151,17 @@ class MastodonBots(
                 read()
             }
             loaded[id]
+        }
+
+    /** The bot [id], null when unknown, or when the configurations cannot be read (its failure reported). */
+    suspend fun find(id: String): EnrolledBot? =
+        try {
+            bot(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.errorReported(e) { "Bot failure: configurations of the bots not read, alerts of bot $id: $e" }
+            null
         }
 
     /** The bot [id], the configurations read again when unknown and not read for [READ_INTERVAL]: null when unknown. */
@@ -266,9 +279,10 @@ class MastodonBots(
 /**
  * The settings of the bots shared by every deployment, in the environment: their limits in `MOTIS_BOT_REQUESTS_PER_HOUR`
  * (by account) and `MOTIS_BOT_IMAGES_PER_30_MINUTES` (by bot), the time zone of the times without place in
- * `MOTIS_BOT_TIME_ZONE`. A setting blank is as absent (the compose file passes them all).
+ * `MOTIS_BOT_TIME_ZONE`; and, where the alerts are kept in memory (Docker), whether they are offered (`MOTIS_BOT_ALERTS`:
+ * `true`). A setting blank is as absent (the compose file passes them all).
  */
-class BotOptions(val zone: ZoneId, val limits: MastodonBot.Limits) {
+class BotOptions(val zone: ZoneId, val limits: MastodonBot.Limits, val alerts: Boolean = false) {
     companion object {
         fun of(env: Map<String, String>): BotOptions {
             fun setting(name: String): String? = env[name]?.trim()?.takeIf { it.isNotEmpty() }
@@ -279,6 +293,7 @@ class BotOptions(val zone: ZoneId, val limits: MastodonBot.Limits) {
                         requestsPerHour = setting("MOTIS_BOT_REQUESTS_PER_HOUR")?.toInt() ?: MastodonBot.REQUESTS_PER_HOUR,
                         imagesPerWindow = setting("MOTIS_BOT_IMAGES_PER_30_MINUTES")?.toInt() ?: MastodonBot.IMAGES_PER_WINDOW,
                     ),
+                alerts = setting("MOTIS_BOT_ALERTS") == "true",
             )
         }
     }
