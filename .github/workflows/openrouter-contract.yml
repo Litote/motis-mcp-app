@@ -55,5 +55,6 @@ jobs:
             echo "::warning::No OPENROUTER_API_KEY secret: the OpenRouter contract is not checked"
             exit 0
           fi
-          npm ci --no-audit --no-fund
+          # without the CUDA libraries of onnxruntime-node (of Transformers.js), downloaded from NuGet and not used
+          ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund
           npm run contract

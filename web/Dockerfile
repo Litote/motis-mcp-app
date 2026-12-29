@@ -7,7 +7,8 @@
 FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /build
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# without the CUDA libraries of onnxruntime-node (of Transformers.js), downloaded from NuGet and not used
+RUN ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund
 COPY . ./
 RUN npm run build \
     # config.json is rendered when the container starts (nginx/templates)
