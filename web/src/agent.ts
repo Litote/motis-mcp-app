@@ -54,6 +54,7 @@ export { setViewContext } from "./viewContext";
 export function systemPrompt(instructions: string): string {
   return [
     instructions,
+    "Never write the ids of the tools (stopId, tripId) in the answer: name the stops and the trains.",
     "Interactive views (maps, departure boards, itineraries) are shown to the user below your tool calls, with every " +
       "result line. Do not reproduce these lists or tables: answer in a few sentences with the key facts (best " +
       "option, next times, transfers), the user reads the details in the views.",

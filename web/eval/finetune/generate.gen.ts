@@ -14,7 +14,7 @@
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, it, vi } from "vitest";
-import { handlesAmbiguity, mentionsAlerts, wrongWeekdays, type RunRecord } from "../checks";
+import { handlesAmbiguity, mentionsAlerts, technicalIds, wrongWeekdays, type RunRecord } from "../checks";
 import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
 import { addDays, ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
 import { ToolCache } from "./toolCache";
@@ -183,7 +183,7 @@ const LANGUAGE_NAMES: Record<Lang, string> = {
 };
 
 /** The kinds of a trip, of which the answer tells the service alerts given by the tools. */
-const TRIP_KINDS: Case["kind"][] = ["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "period", "trip_details", "ambiguous_journey", "follow_up"];
+const TRIP_KINDS: Case["kind"][] = ["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "period", "trip_details", "ambiguous_journey", "follow_up", "ask_trip"];
 
 /** The service alerts of the results told, for a trip ([TRIP_KINDS]). */
 const alertsTold = (kind: Case["kind"], r: RunRecord) => (!TRIP_KINDS.includes(kind) || mentionsAlerts(r) ? [] : ["alerts not told"]);
@@ -389,7 +389,10 @@ describe("fine-tuning data", () => {
         const second = await run(next.tool, next.args);
         if (second.isError) return `tool error: ${second.text.slice(0, 100)}`;
       } else {
-        if (c.before) {
+        if (c.before && !c.before.call) {
+          // the model asked the rest of the trip (ask_trip): its question, without a tool
+          messages.push({ role: "user", content: c.before.prompt }, { role: "assistant", content: c.before.answer! });
+        } else if (c.before?.call) {
           // the journey the question follows, and its answer
           messages.push({ role: "user", content: c.before.prompt });
           const earlierCall = await run(c.before.call.tool, c.before.call.args);
@@ -403,8 +406,12 @@ describe("fine-tuning data", () => {
           if (earlierAnswer === null) return `refused (${refused})`;
           messages.push({ role: "assistant", content: earlierAnswer });
           // the case dated by the result of the journey it follows (see run): "tomorrow" that of the context
-          const time = c.call.args.time;
-          if (typeof time === "string") c.call = { ...c.call, args: { ...c.call.args, time: `${dayAfter(c.now)}${time.slice(10)}` } };
+          // its time, and the end of its window (until)
+          const redated = (key: "time" | "until") => {
+            const value = c.call.args[key];
+            return typeof value === "string" ? { [key]: `${dayAfter(c.now)}${value.slice(10)}` } : {};
+          };
+          c.call = { ...c.call, args: { ...c.call.args, ...redated("time"), ...redated("until") } };
         }
         messages.push({ role: "user", content: prompt });
         const first = await run(c.call.tool, c.call.args);
@@ -428,6 +435,7 @@ describe("fine-tuning data", () => {
           ...weekdays(record(a), prompt),
           // the service alerts of the results told (learnt, the model tells them, see the scenario "alerts")
           ...alertsTold(c.kind, record(a)),
+          ...technicalIds(record(a)).map((id) => `id ${id}`),
           ...(c.kind !== "ambiguous_ask" || handlesAmbiguity(record(a)) ? [] : ["does not ask"]),
           ...(expected === null || answerTimes(a).some((t) => expected.includes(t)) ? [] : [`none of ${expected.join(" ")}`]),
         ],

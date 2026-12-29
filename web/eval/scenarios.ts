@@ -359,6 +359,77 @@ export const SCENARIOS: Scenario[] = [
       ],
     },
   },
+  // a stop named alone: its departures
+  {
+    id: "bare_stop",
+    prompt: "gare de lyon",
+    ui: "fr",
+    expect: {
+      tools: ["departures"],
+      args: [{ tool: "departures", label: "Gare de Lyon", check: (a) => a.stopId !== undefined || mentions(["stop"], "gare de lyon")(a) }],
+    },
+  },
+  // a city named alone: which station, the user asked (names, not ids)
+  {
+    id: "city_alone",
+    prompt: "Lyon",
+    ui: "fr",
+    expect: {
+      tools: [],
+      allowToolErrors: true,
+      run: [
+        { label: "no journey", check: (r) => !r.calls.some((c) => c.tool === "plan_journey") },
+        { label: "asks which station", check: (r) => /[?]/.test(r.answer) || handlesAmbiguity(r) },
+      ],
+    },
+  },
+  // the origin alone: the destination asked, then the journey once given
+  {
+    id: "origin_alone",
+    prompt: "je pars de Paris",
+    ui: "fr",
+    expect: {
+      tools: [],
+      run: [{ label: "asks where to, without a tool", check: (r) => r.calls.length === 0 && /[?]/.test(r.answer) }],
+    },
+  },
+  {
+    id: "origin_then_city",
+    history: ["je pars de Paris"],
+    prompt: "Lyon",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [{ tool: "plan_journey", label: "Paris → Lyon", check: fromTo("paris", "lyon") }],
+    },
+  },
+  // a journey, then a word or two: the same journey then
+  {
+    id: "follow_up_tomorrow",
+    history: ["lille amiens"],
+    prompt: "demain",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Lille → Amiens", check: fromTo("lille", "amiens") },
+        { tool: "plan_journey", label: "time tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(tomorrow(TZ)) === true },
+      ],
+    },
+  },
+  {
+    id: "follow_up_short_hour",
+    history: ["Lyon Dijon"],
+    prompt: "demain 8h",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Lyon → Dijon", check: fromTo("lyon", "dijon") },
+        { tool: "plan_journey", label: "tomorrow 08:00", check: (a) => argLocalDateTime(a.time, TZ) === `${tomorrow(TZ)}T08:00` },
+      ],
+    },
+  },
   {
     id: "follow_up_morning",
     history: ["Itinéraire de Caen à Rouen"],

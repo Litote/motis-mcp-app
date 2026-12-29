@@ -108,6 +108,7 @@ export function evaluate(record: RunRecord, expectation: Expectation, question =
   const maxChars = expectation.maxAnswerChars ?? 1500;
   results.push({ label: `answer ≤ ${maxChars} chars`, ok: record.answer.length <= maxChars });
   results.push({ label: "days of the week of the dates", ok: wrongWeekdays(record, new Date(), question).length === 0 });
+  results.push({ label: "no id in the answer", ok: technicalIds(record).length === 0 });
   for (const { tool, label, check } of expectation.args ?? []) {
     const calls = record.calls.filter((call) => call.tool === tool);
     const call = calls.find((c) => !c.isError) ?? calls[0];
@@ -123,6 +124,19 @@ export function evaluate(record: RunRecord, expectation: Expectation, question =
     results.push({ label, ok: safely(() => check(record)) });
   }
   return results;
+}
+
+/**
+ * The ids of the tools written in the answer: those of the arguments and results (`stopId="…"`), and those of the
+ * shape of MOTIS (`de-DELFI_000008700011`, `20261228_20:10_fr-…`). The user reads names, not ids.
+ */
+export function technicalIds(record: RunRecord): string[] {
+  const known = record.calls.flatMap((call) => [
+    ...Object.entries(call.args).filter(([key, value]) => /Id$/.test(key) && typeof value === "string").map(([, value]) => value as string),
+    ...[...call.result.matchAll(/\w+Id="([^"]+)"/g)].map((m) => m[1]),
+  ]);
+  const shaped = [...record.answer.matchAll(/\b(?:[a-z]{2}-[\w-]*[_:][\w.:-]{3,}|\d{8}_\d{2}:\d{2}_\S+)/gi)].map((m) => m[0]);
+  return [...new Set([...known.filter((id) => id.length > 3 && record.answer.includes(id)), ...shaped])];
 }
 
 function safely(check: () => boolean): boolean {
