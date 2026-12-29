@@ -6,6 +6,7 @@
 #   ./ci.sh build-server         # the MCP server (servers.sh start)
 #   ./ci.sh generate             # the data in GEN_OUT (default data/): GEN_COUNT, GEN_SEED, REFRESH_CACHE=true
 #   ./ci.sh generate-summary T   # the cases kept (of GEN_OUT), by kind, in summary.md under the title T
+#   ./ci.sh compare A B TITLE    # the answers of two generations of the same cases (their GEN_OUT), side by side
 #   ./ci.sh data-pr TITLE        # data/ proposed by a pull request (branch BRANCH) to GITHUB_REF_NAME (GH_TOKEN)
 #   ./ci.sh eval                 # RUNS runs of the scenarios (EVAL_SCENARIOS, empty: all)
 #   ./ci.sh eval-summary TITLE   # the reports of the eval
@@ -74,6 +75,10 @@ for kind in sorted(all):
   } > summary.md
   cat summary.md >> "$SUMMARY"
   ;;
+compare)
+  python3 "$HERE/compare.py" "$2" "$3" "$4" > comparison.md
+  cat comparison.md >> "$SUMMARY"
+  ;;
 data-pr)
   TITLE=$2
   export TITLE
@@ -139,7 +144,7 @@ memory-after)
   log show --last 15m --predicate 'eventMessage CONTAINS "jetsam" OR eventMessage CONTAINS "memorystatus"' --style compact 2> /dev/null | tail -20 || true
   ;;
 *)
-  sed -n '2,14p' "$0"
+  sed -n '2,15p' "$0"
   exit 1
   ;;
 esac

@@ -15,6 +15,10 @@ checks out this repository at its input `app_ref` (default `main`) in `app/` and
   `data/` of the current directory (`FINETUNE_DATA`).
 - [servers.sh](servers.sh): llama-server (or the model in the browser, below) and the MCP server, for Eval and
   Generate.
+- The teacher (`finetune.sh teacher-setup`, `ENGINE=swiftlm` of servers.sh): Qwen3.6-35B-A3B in 4 bits (22 GB), served
+  by [SwiftLM](https://github.com/SharpAI/SwiftLM), which reads the experts of the model from the SSD. On trial, to
+  write the answers of the data in place of the base model.
+- [compare.py](compare.py): the answers of two models to the same cases, for a blind review.
 - [ci.sh](ci.sh): the other steps of the workflows (the generation, the evaluation, their summaries, the pull request of
   the data).
 - [onnx_patch.py](onnx_patch.py): a fine-tuning of LFM2.5-350M in the q4f16 ONNX export of onnx-community for
@@ -47,6 +51,8 @@ back), told in the summary.
 - **Train**: LoRA on `data/`, then **Eval** of the model. `base_model: lfm2.5-350m`: its ONNX export in
   `~/motis-finetune/onnx/<name>` (onnx_patch.py), evaluated with Transformers.js; `gemma-4-e2b`: its GGUF, evaluated
   with llama-server.
+- **Teacher trial**: the same cases answered by the base model and by the teacher, their comparison in the summary (no
+  data proposed).
 - **Eval**: the evaluation of [web/eval](../web/eval) (the prompt of the browser) of a model of the Mac (`base`: not
   fine-tuned), the reports in the summary of the run.
 - **Publish ONNX**: a fine-tuned LFM2.5 (`onnx/<name>`) uploaded to Hugging Face with its card and the license of the

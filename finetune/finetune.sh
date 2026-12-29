@@ -20,6 +20,10 @@
 #   ./finetune.sh onnx SRC REPO GRAPH...  # the ONNX export SRC for Transformers.js with the logits of the last position
 #                                  # only (onnx_last_logits.py), to the public repository REPO (HF_TOKEN), with its card
 #   ./finetune.sh serve NAME PORT  # llama-server of models/NAME.gguf (as the eval runs it); base: the one of BASE_MODEL
+#   ./finetune.sh teacher-setup    # SwiftLM and Qwen3.6-35B-A3B (22 GB) in teacher/: a larger model writing the answers
+#                                  # of the data, its experts read from the SSD (it does not fit in 16 GB)
+#   ./finetune.sh teacher-serve PORT  # its server (OpenAI-compatible)
+#   ./finetune.sh teacher-clean    # teacher/ removed
 #
 # Prerequisites: Xcode command line tools, cmake, Python >= 3.10 (brew install cmake python).
 # train: ITERS (default 300), LR (default 1e-4), LAYERS (default 16, the last layers adapted).
@@ -36,6 +40,11 @@ WORK=${FINETUNE_HOME:-$HOME/motis-finetune}
 case "$DATA" in /*) ;; *) DATA=$PWD/$DATA ;; esac
 case "$WORK" in /*) ;; *) WORK=$PWD/$WORK ;; esac
 LLAMA_CPP_REF=b13019
+# the teacher: a release of SwiftLM (its archive checked) and a revision of the model
+SWIFTLM_REF=b1113
+SWIFTLM_SHA256=929702390060d0f525e95135180c83e6787863d1896ece6838049f3c4a8d037c
+TEACHER_REPO=unsloth/Qwen3.6-35B-A3B-UD-MLX-4bit
+TEACHER_REVISION=6700c3e5bdeb050a379c8d2a4133f43f3647f20f
 case "${BASE_MODEL:-gemma-4-e2b}" in
 gemma-4-e2b)
   # QLoRA: the adapters learned on the 4-bit model (fits in 16 GB), fused into the bf16 one (no double quantization)
@@ -317,8 +326,37 @@ serve)
   exec llama.cpp/build/bin/llama-server -m "models/$file.gguf" --alias "$2" --jinja -ngl 99 -c 16384 --parallel 1 \
     --chat-template-kwargs '{"enable_thinking":false}' --host 127.0.0.1 --port "$3"
   ;;
+teacher-setup)
+  mkdir -p teacher
+  if [ ! -x "teacher/swiftlm-$SWIFTLM_REF/SwiftLM" ]; then
+    rm -rf teacher/swiftlm-* teacher/swiftlm.tar.gz
+    curl --proto '=https' -fsSL -o teacher/swiftlm.tar.gz \
+      "https://github.com/SharpAI/SwiftLM/releases/download/$SWIFTLM_REF/SwiftLM-$SWIFTLM_REF-macos-arm64.tar.gz"
+    echo "$SWIFTLM_SHA256  teacher/swiftlm.tar.gz" | shasum -a 256 -c -
+    mkdir "teacher/swiftlm-$SWIFTLM_REF"
+    tar -xzf teacher/swiftlm.tar.gz -C "teacher/swiftlm-$SWIFTLM_REF"
+    rm teacher/swiftlm.tar.gz
+  fi
+  # the revision written once the download is whole
+  [ "$(cat teacher/model.revision 2> /dev/null || true)" != "$TEACHER_REVISION" ] || exit 0
+  # what is left to download, and 8 GB kept free for macOS (its swap)
+  free_gb=$(($(df -Pk "$WORK" | awk 'NR == 2 { print $4 }') / 1048576))
+  have_gb=$(($(du -sk teacher | awk '{ print $1 }') / 1048576))
+  need_gb=$((22 - have_gb + 8))
+  [ "$free_gb" -ge "$need_gb" ] || { echo "::error::$free_gb GB free on the disk, $need_gb needed for the teacher" >&2; exit 1; }
+  "$PY/python" -c "from huggingface_hub import snapshot_download; snapshot_download('$TEACHER_REPO', revision='$TEACHER_REVISION', local_dir='teacher/model')"
+  echo "$TEACHER_REVISION" > teacher/model.revision
+  ;;
+teacher-serve)
+  # no thinking (the default of SwiftLM), as the base model; --no-vision: text only, with the prompt cache
+  exec "teacher/swiftlm-$SWIFTLM_REF/SwiftLM" --model "$WORK/teacher/model" --stream-experts --no-vision --no-token-echo \
+    --max-prompt-tokens 16384 --host 127.0.0.1 --port "$2"
+  ;;
+teacher-clean)
+  rm -rf teacher
+  ;;
 *)
-  sed -n '2,27p' "$REPO/finetune.sh"
+  sed -n '2,31p' "$REPO/finetune.sh"
   exit 1
   ;;
 esac

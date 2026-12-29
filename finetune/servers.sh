@@ -7,6 +7,7 @@
 # WEBLLM_TEMPLATE (default the one of the base). ENGINE=transformersjs: the same with Transformers.js: WEBLLM_BASE the
 # ONNX repository, WEBLLM_DTYPE its weights, WEBLLM_MODEL_URL onnx/NAME of finetune.sh (onnx-fused) or none.
 # WEBLLM_MODEL_URL is required unless MODEL is base (none: the weights of WEBLLM_BASE under the name MODEL).
+# ENGINE=swiftlm: the teacher (finetune.sh teacher-setup), whatever MODEL.
 # MODEL base with llama-server: the model not fine-tuned of BASE_MODEL (finetune.sh base).
 #
 #   ./servers.sh start MODEL
@@ -56,6 +57,10 @@ start)
     esac
     BRIDGE_ENGINE=$ENGINE WEBLLM_MODEL=$url nohup node "$HERE/webllm/bridge.mjs" "$LLAMA_PORT" > "$LOGS/llama-server.log" 2>&1 &
     wait_s=1800 # the first time, the download of the model (2.8 GB)
+  elif [ "${ENGINE:-llama}" = swiftlm ]; then
+    test -f "${FINETUNE_HOME:-$HOME/motis-finetune}/teacher/model.revision" || { echo "::error::no teacher: finetune.sh teacher-setup"; exit 1; }
+    nohup "$HERE/finetune.sh" teacher-serve "$LLAMA_PORT" > "$LOGS/llama-server.log" 2>&1 &
+    wait_s=600
   else
     file=$2
     [ "$2" != base ] || file=base-${BASE_MODEL:-gemma-4-e2b}
@@ -98,7 +103,7 @@ stop)
   done
   ;;
 *)
-  sed -n '2,13p' "$0"
+  sed -n '2,14p' "$0"
   exit 1
   ;;
 esac
