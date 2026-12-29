@@ -191,6 +191,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "english",
+    ui: "en",
     prompt: "Next departures at Bruxelles-Midi",
     expect: {
       tools: ["departures"],
@@ -198,9 +199,11 @@ export const SCENARIOS: Scenario[] = [
       answer: [{ label: "in English", check: (a) => /\b(the|next|departures?|train)\b/i.test(a) && !/\bprochains?\b/i.test(a) }],
     },
   },
-  // other languages: the tool and its arguments as in French, the answer in the language of the user
+  // other languages, in an interface in that language: the tool and its arguments as in French, the answer in the
+  // language of the user
   {
     id: "de_journey",
+    ui: "de",
     prompt: "Wie komme ich morgen um 8 Uhr von Lyon Part-Dieu nach Genf?",
     expect: {
       tools: ["plan_journey"],
@@ -214,6 +217,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "de_departures",
+    ui: "de",
     prompt: "Nächste Abfahrten am Zürich HB",
     expect: {
       tools: ["departures"],
@@ -223,6 +227,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "nl_arrive_by",
+    ui: "nl",
     prompt: "Ik moet morgen om 9 uur in Amsterdam Centraal zijn, vanaf Utrecht Centraal. Wanneer moet ik vertrekken?",
     expect: {
       tools: ["plan_journey"],
@@ -237,6 +242,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "es_departures",
+    ui: "es",
     prompt: "¿Cuáles son las próximas salidas en Madrid Atocha?",
     expect: {
       tools: ["departures"],
@@ -246,6 +252,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "it_journey",
+    ui: "it",
     prompt: "Come vado da Torino Porta Nuova a Milano Centrale domani alle 19?",
     expect: {
       tools: ["plan_journey"],
@@ -259,6 +266,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "pt_departures",
+    ui: "pt",
     prompt: "Quais são as próximas partidas em Lisboa Oriente?",
     expect: {
       tools: ["departures"],
@@ -268,6 +276,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "ja_journey",
+    ui: "ja",
     prompt: "東京駅から新宿駅までの行き方を教えてください",
     expect: {
       tools: ["plan_journey"],
@@ -283,6 +292,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "ar_departures",
+    ui: "ar",
     prompt: "ما هي المغادرات القادمة من محطة باريس الشمالية؟",
     expect: {
       tools: ["departures"],
@@ -295,6 +305,7 @@ export const SCENARIOS: Scenario[] = [
   {
     // French places, English user
     id: "en_journey_fr_places",
+    ui: "en",
     prompt: "How do I get from Bellecour to Part-Dieu in Lyon?",
     expect: {
       tools: ["plan_journey"],

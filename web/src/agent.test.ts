@@ -149,7 +149,7 @@ describe("questionContext", () => {
   });
 
   it("gives the language of the interface", () => {
-    expect(questionContext(new Date(), null, "fr")).toContain("Language of the user interface: fr.");
+    expect(questionContext(new Date(), null, "fr")).toContain("Language of the user interface: French (fr).");
   });
 });
 

@@ -40,8 +40,8 @@ export interface Case {
   /** The language of the question, and of the answer. */
   lang: Lang;
   /**
-   * The language of the user interface (questionContext), set by [cases]: mostly that of the question, else another one
-   * (the answer still in that of the question); that of a question without words of a language ([bare]).
+   * The language of the user interface (questionContext), set by [cases]: that of the question and of the answer (the
+   * answer in the language of the interface, see systemPrompt), also given to the tools by the app.
    */
   ui?: Lang;
   /** A question without words of a language (two city names): answered in the language of the interface. */
@@ -658,11 +658,8 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     for (const [kind, weight] of kinds) if ((r -= weight) < 0) return kind;
     return kinds[0][0];
   };
-  /** The language of the interface of [c]: that of its question, a quarter of the time another one. */
-  const withInterface = (c: Case): Case => ({
-    ...c,
-    ui: c.bare || rnd() < 0.75 ? c.lang : pick(rnd, LANGS.filter((l) => l !== c.lang)),
-  });
+  /** The language of the interface of [c]: that of its question (and of its answer). */
+  const withInterface = (c: Case): Case => ({ ...c, ui: c.lang });
   return Array.from({ length: count }, (_, i) => withInterface(caseOf(i)));
 
   function caseOf(i: number): Case {

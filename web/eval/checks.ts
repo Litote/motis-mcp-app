@@ -51,7 +51,7 @@ export interface Scenario {
   prompt: string;
   /** Earlier questions of the conversation, each one answered by the agent before [prompt] (not checked). */
   history?: string[];
-  /** Language of the user interface (questionContext), default English. */
+  /** Language of the user interface (questionContext), default French: the answer in it, also given to the tools. */
   ui?: string;
   expect: Expectation;
 }
