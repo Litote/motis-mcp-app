@@ -219,6 +219,32 @@ describe("McpAppView", () => {
     expect(mocks.setViewContext).not.toHaveBeenCalled();
   });
 
+  it("keeps the train opened in a view of the chat in the history of the browser, whose Back is told to the view", async () => {
+    const { AppBridge } = await import("@modelcontextprotocol/ext-apps/app-bridge");
+    const bridge = await renderView();
+    expect(vi.mocked(AppBridge).mock.calls.at(-1)![3]?.hostContext).toMatchObject({ "errance/history": true });
+    const length = window.history.length;
+
+    // a view is not trusted
+    for (const depth of ["1", -1, 1.5, 1000]) await bridge.onupdatemodelcontext!({ structuredContent: { "errance/back": depth } });
+    expect(window.history.length).toBe(length);
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/back": 1 } });
+    expect(window.history.length).toBe(length + 1);
+    window.history.back();
+    await waitFor(() => expect(bridge.sendHostContextChange).toHaveBeenLastCalledWith({ "errance/back": 0 }));
+    expect(mocks.setViewContext).not.toHaveBeenCalled();
+  });
+
+  it("leaves the history to the page of a view", async () => {
+    const { AppBridge } = await import("@modelcontextprotocol/ext-apps/app-bridge");
+    const bridge = await renderView(vi.fn(), { onShared: vi.fn() });
+    expect(vi.mocked(AppBridge).mock.calls.at(-1)![3]?.hostContext).not.toHaveProperty("errance/history");
+    const pushState = vi.spyOn(window.history, "pushState");
+    await bridge.onupdatemodelcontext!({ structuredContent: { "errance/back": 1 } });
+    expect(pushState).not.toHaveBeenCalled();
+    pushState.mockRestore();
+  });
+
   it("switches to fullscreen on request of the view, and back with Close or Escape", async () => {
     const bridge = await renderView();
     act(() => void bridge.onsizechange!({ height: 300 }));

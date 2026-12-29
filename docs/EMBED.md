@@ -54,6 +54,10 @@ the tool again. What the view resolves before the user acts (a stop id, the tab 
 destination or tab of a board, providers hidden: the URL and the form of the page, and its **Share** panel. A trip or a
 line opened from the view: the **Share** panel only, the page staying the same view.
 
+In the web chat (host context `errance/history`), the view tells how many screens it has to go back to (structured content
+`errance/back`: 1 with a train opened in place of its board), which the chat keeps in the history of the browser: Back
+shows the board again (`errance/back` in the host context, the number of screens left).
+
 ## Share
 
 The **Share** panel of a page gives its link, the code to embed it and, for a departures board or a journey, its images
