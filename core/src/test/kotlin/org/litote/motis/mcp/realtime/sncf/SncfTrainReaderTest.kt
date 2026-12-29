@@ -91,6 +91,30 @@ class SncfTrainReaderTest {
         }
 
     @Test
+    fun `a leg with real time, of another operator, without number or whose train is not read is left as it is`() =
+        runBlocking {
+            publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
+            val overlay = SncfTrainRealtimeOverlay(reader)
+            val leg =
+                stopTimes
+                    .filter { !it.nextStops.isNullOrEmpty() && it.place.scheduledDeparture != null }
+                    .map(::legOf)
+                    .first { overlay.patch(it) != null }
+            val failing =
+                object : SncfTrainStore by trains {
+                    override suspend fun read(keys: Collection<String>, now: Instant): SncfTrainRead = error("throttled")
+                }
+
+            assertEquals(null, overlay.patch(leg.copy(realTime = true)))
+            assertEquals(null, overlay.patch(leg.copy(tripId = "20261208_08:07_fr-lyon-tcl_302")))
+            assertEquals(null, overlay.patch(leg.copy(tripShortName = "TER")))
+            assertEquals(null, SncfTrainRealtimeOverlay(SncfTrainReader(failing, clock, time)).patch(leg))
+            // the feed too old
+            clock.now += 3.minutes
+            assertEquals(null, SncfTrainRealtimeOverlay(SncfTrainReader(trains, clock, time)).patch(leg))
+        }
+
+    @Test
     fun `the trains of a feed too old are not used, the other feeds are`() =
         runBlocking {
             publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
