@@ -119,7 +119,8 @@ one such file, added to `Lexicon.LANGUAGES`, without other code (`spaced: false`
 The bots of the operator can write by themselves to an account that asked it, off by default: the GitHub variable
 `MASTODON_BOT_ALERTS` (`true`), else `mastodon_bot_alerts` in `terraform.tfvars`; `MOTIS_BOT_ALERTS=true` in Docker.
 **Before turning them on, tell the operator of the MOTIS server**: the bot then calls it without anyone asking at that
-moment, which Transitous asks to coordinate. The bots installed in self-service answer that they do not offer them.
+moment, which Transitous asks to coordinate. The page `/v/bot` then tells how to ask them: Terraform writes `bot.alerts` in
+`config.json`; in Docker, add `"alerts": true` to `WEB_BOT`. The bots installed in self-service answer that they do not offer them.
 
 | Request                                    | Effect                                                              |
 |--------------------------------------------|---------------------------------------------------------------------|
@@ -300,7 +301,7 @@ The Mastodon server pushes to an HTTPS endpoint only: the origin of the web chat
    The server reads the files `bot-<id>.json` of the directory while it runs, without restart, as the Lambda reads its
    parameters (above). One whose endpoint is not HTTPS, or of another id than its name, is left out.
 3. To show the bot on the home page and on `/v/bot`, set `WEB_BOT` in `.env`
-   (`{"accounts": ["https://mastodon.example/@errance"], "requestsPerHour": 30}`).
+   (`{"accounts": ["https://mastodon.example/@errance"], "requestsPerHour": 30}`, with `"alerts": true` when they are on).
 
 The limits are `MOTIS_BOT_REQUESTS_PER_HOUR`, `MOTIS_BOT_IMAGES_PER_30_MINUTES` and `MOTIS_BOT_TIME_ZONE` in `.env`.
 The state of the bots (the mentions taken, the counts of the limits, the choice of `/texte`) is kept in memory: a

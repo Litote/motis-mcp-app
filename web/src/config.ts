@@ -25,6 +25,8 @@ export interface BotConfig {
   requestsPerHour?: number;
   /** Days after which the account deletes its replies (its automated post deletion on Mastodon), if it does. */
   repliesKeptDays?: number;
+  /** Whether the bots take alerts: a train followed, a request answered every day (mastodon_bot_alerts). */
+  alerts?: boolean;
   /** The installation of the bot on one's own account (page /v/bot-install), when the instance opens it. */
   selfService?: { maxBots: number };
 }

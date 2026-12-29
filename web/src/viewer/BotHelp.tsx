@@ -1,7 +1,7 @@
 /**
  * The page telling how to ask the Mastodon bot of the instance (`/v/bot`), linked from its help reply: the requests, one
- * item a line or on one line, the sentences, the trains by their number, the replies with images, the limits and the
- * data kept. The developer's side (deployment, parsing) stays in docs/MASTODON-BOT.md.
+ * item a line or on one line, the sentences, the trains by their number, the replies with images, the alerts when the
+ * instance opens them, the limits and the data kept. The developer's side (deployment, parsing) stays in docs/MASTODON-BOT.md.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { DEFAULT_TITLE, botHandle, loadConfig } from "../config";
@@ -34,12 +34,14 @@ interface Bot {
   requestsPerHour?: number;
   repliesKeptDays?: number;
   legalPages: boolean;
+  /** Whether the bot takes alerts (/follow, /alert). */
+  alerts: boolean;
   /** Whether anyone may install the bot on their own account (BotInstall.tsx). */
   selfService: boolean;
 }
 
 function useBot(): Bot {
-  const [bot, setBot] = useState<Bot>({ site: DEFAULT_TITLE, handle: DEFAULT_HANDLE, legalPages: false, selfService: false });
+  const [bot, setBot] = useState<Bot>({ site: DEFAULT_TITLE, handle: DEFAULT_HANDLE, legalPages: false, alerts: false, selfService: false });
   useEffect(() => {
     loadConfig().then((config) => {
       // the first account that is a Mastodon profile
@@ -51,12 +53,19 @@ function useBot(): Bot {
         requestsPerHour: config.bot?.requestsPerHour,
         repliesKeptDays: config.bot?.repliesKeptDays,
         legalPages: config.legalPages === true,
+        alerts: config.bot?.alerts === true,
         selfService: config.bot?.selfService !== undefined,
       });
     }, () => {});
   }, []);
   return bot;
 }
+
+/** The commands of the alerts: in French or in English, both read in every language. */
+const alertCommands = (lang: string) =>
+  lang === "fr"
+    ? { follow: "/suivre", alert: "/alerte", list: "/alertes", hour: "8h" }
+    : { follow: "/follow", alert: "/alert", list: "/alerts", hour: "8:00" };
 
 /** The requests on one line, without the mention: their text and what they answer. */
 function shortRows(): { request: string; answer: MessageKey }[] {
@@ -91,6 +100,7 @@ export function BotHelp() {
   const arrivals = code("A");
   const departures = code("D");
   const tomorrow = t("botHelp.example.tomorrow");
+  const alerts = alertCommands(lang);
   const textCommand = t("botHelp.example.textCommand");
   const sentences = t("botHelp.example.sentences")
     .split("\n")
@@ -173,6 +183,19 @@ export function BotHelp() {
         <h2>{t("botHelp.imageTitle")}</h2>
         <p>{rich("botHelp.image", { short: code(",I"), always: code("/image"), text: code(textCommand), once: code(",T") })}</p>
 
+        {bot.alerts && (
+          <>
+            <h2>{t("botHelp.alertsTitle")}</h2>
+            <p>{rich("botHelp.follow", { command: code(alerts.follow), example: code(`${alerts.follow} 8414 Paris.Bordeaux`) })}</p>
+            <CodeBlock text={`${handle} ${alerts.follow} 8414 Bordeaux`} />
+            <p>{rich("botHelp.alert", { command: code(alerts.alert), everyDay: code("7/7") })}</p>
+            <CodeBlock text={`${handle} ${alerts.alert} ${alerts.hour} Montparnasse,D 4\n${handle} ${alerts.alert} ${alerts.hour} 7/7 Paris.Avignon`} />
+            <p>{rich("botHelp.alertsManage", { list: code(alerts.list), stopOne: code("/stop 1"), stopAll: code("/stop") })}</p>
+            <p>{rich("botHelp.alertsPrivate", { account })}</p>
+            <p>{t("botHelp.alertsRealTime")}</p>
+          </>
+        )}
+
         <h2>{t("botHelp.replyTitle")}</h2>
         <p>{t("botHelp.replyContent")}</p>
         <p>{t("botHelp.replyVisibility")}</p>
@@ -193,6 +216,7 @@ export function BotHelp() {
           {t("botHelp.privacy")}
           {bot.repliesKeptDays !== undefined && <> {t("botHelp.repliesKept", { count: bot.repliesKeptDays })}</>}
         </p>
+        {bot.alerts && <p>{rich("botHelp.alertsPrivacy", { stop: code("/stop") })}</p>}
         {bot.legalPages && (
           <p>
             {rich("botHelp.privacyMore", {

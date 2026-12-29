@@ -99,4 +99,24 @@ describe("BotHelp", () => {
     await screen.findByRole("link", { name: "@errance@mastodon.social" });
     expect(screen.queryByRole("link", { name: "install the bot on your account" })).toBeNull();
   });
+
+  it("tells how to ask for alerts when the instance opens them, the commands in the language of the page", async () => {
+    mocks.loadConfig.mockResolvedValue({ ...CONFIG, bot: { ...CONFIG.bot, alerts: true } });
+    await showLanguage("fr");
+    const { container } = render(<BotHelp />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Alertes" })).toBeDefined();
+    const blocks = [...container.querySelectorAll("pre")].map((pre) => pre.textContent ?? "");
+    expect(blocks).toContain("@errance@mastodon.social /suivre 8414 Bordeaux");
+    expect(blocks).toContain("@errance@mastodon.social /alerte 8h Montparnasse,D 4\n@errance@mastodon.social /alerte 8h 7/7 Paris.Avignon");
+    expect(screen.getByText("garde votre adresse Mastodon", { exact: false })).toBeDefined();
+  });
+
+  it("leaves out the alerts when the instance does not open them", async () => {
+    render(<BotHelp />);
+
+    await screen.findByRole("link", { name: "@errance@mastodon.social" });
+    expect(screen.queryByRole("heading", { level: 2, name: "Alerts" })).toBeNull();
+    expect(screen.queryByText("/follow", { exact: false })).toBeNull();
+  });
 });

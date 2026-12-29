@@ -88,6 +88,8 @@ resource "aws_s3_object" "config" {
       bot = merge(
         { accounts = var.mastodon_bot_accounts, requestsPerHour = var.mastodon_bot_requests_per_hour },
         var.mastodon_bot_replies_kept_days > 0 ? { repliesKeptDays = var.mastodon_bot_replies_kept_days } : {},
+        # the alerts told by the help page
+        local.bot_alerts ? { alerts = true } : {},
         # the page of the installation of the bot on one's own account (web/src/viewer/BotInstall.tsx)
         local.bot_self_service ? { selfService = { maxBots = var.mastodon_bot_self_service_max } } : {}
       )
