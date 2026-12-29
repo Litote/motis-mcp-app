@@ -62,7 +62,8 @@ back), told in the summary.
 
 ## Improving the model
 
-A generation and a training take about 15 hours of the Mac: not the answer to each case that fails.
+A generation and a training with its evaluation take about 4 and a half hours of the Mac: not the answer to each case
+that fails.
 
 1. **A scenario first.** A case that fails becomes a scenario of [web/eval/scenarios.ts](../web/eval/scenarios.ts),
    checked to fail with the current model, before any fix: it tells whether the fix works and whether the problem
@@ -97,6 +98,10 @@ A generation and a training take about 15 hours of the Mac: not the answer to ea
 **31, 31 and 32/39 scenarios**; `motis-lfm350m-tools7` 30, 30 and 31 the same morning. The results of the tools vary
 with the time of the day (real time, the trains of the night): compare two models evaluated at the same time. The
 scores of an earlier evaluation are not comparable: the scenarios and the checks changed.
+
+These are the 35 scenarios of that day, before the 4 `compact_*` ones: a model evaluated since (39 scenarios) is
+compared with it on those 35 only, until tools6 is evaluated again. The results of the tools are live: a scenario that
+depends on them (`alerts` passes when there is no disruption) can change from one run to the next with the same model.
 
 | Scenario | Check failed | Cause |
 |---|---|---|
