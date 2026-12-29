@@ -92,18 +92,23 @@ class AlertRunner(
                         answered -> TripWatch.missed(train, now)
                         else -> TripWatch.blind(train, now)
                     }
-                val event = check.event
-                if (event != null) {
-                    val lexicon = lexicon(one.alert)
-                    val link = responder.tripLink(train.tripId, lexicon).takeUnless { event == TripEvent.Lost }
-                    val reply = AlertTexts.reply(AlertTexts(lexicon, zone).event(train, event), link)
-                    // not sent: checked, and sent, again at the next tick
-                    if (!send(one.alert, one.bot, "${train.sent}", reply, lexicon)) return@guarded
-                }
-                val next = check.nextAt
-                if (next == null) store.delete(one.alert) else store.update(one.alert.copy(nextAt = next, content = check.train))
+                tell(one, train, check)
             }
         }
+    }
+
+    /** Sends what [check] of [train] tells to the account of [one], then keeps its alert until the next check, or ends it. */
+    private suspend fun tell(one: Follow, train: FollowedTrain, check: TripWatch.Check) {
+        val event = check.event
+        if (event != null) {
+            val lexicon = lexicon(one.alert)
+            val link = responder.tripLink(train.tripId, lexicon).takeUnless { event == TripEvent.Lost }
+            val reply = AlertTexts.reply(AlertTexts(lexicon, zone).event(train, event), link)
+            // not sent: checked, and sent, again at the next tick
+            if (!send(one.alert, one.bot, "${train.sent}", reply, lexicon)) return
+        }
+        val next = check.nextAt
+        if (next == null) store.delete(one.alert) else store.update(one.alert.copy(nextAt = next, content = check.train))
     }
 
     /**
