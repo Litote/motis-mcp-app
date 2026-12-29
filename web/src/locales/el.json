@@ -62,7 +62,7 @@
   "model.all": "Όλα τα μοντέλα",
   "model.allTitle": "Όλα τα μοντέλα του OpenRouter που μπορούν να καλούν εργαλεία",
   "model.browser": "Στον περιηγητή",
-  "model.browserName": "{name} (στον περιηγητή, {mb} MB)",
+  "model.browserName": "{title}: {name} (τοπικό, {date}, {mb} MB)",
   "browserModel.loading": "Φόρτωση του μοντέλου: {percent}%",
   "browserModel.error": "Δεν ήταν δυνατή η φόρτωση του μοντέλου: {message}",
   "browserModel.retry": "Δοκιμή ξανά",

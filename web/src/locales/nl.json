@@ -62,7 +62,7 @@
   "model.all": "Alle modellen",
   "model.allTitle": "Alle modellen van OpenRouter die tools kunnen aanroepen",
   "model.browser": "In de browser",
-  "model.browserName": "{name} (in de browser, {mb} MB)",
+  "model.browserName": "{title}: {name} (lokaal, {date}, {mb} MB)",
   "browserModel.loading": "Model laden: {percent}%",
   "browserModel.error": "Het model kon niet worden geladen: {message}",
   "browserModel.retry": "Opnieuw proberen",

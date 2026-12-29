@@ -62,7 +62,7 @@
   "model.all": "All models",
   "model.allTitle": "Every model of OpenRouter able to call tools",
   "model.browser": "In the browser",
-  "model.browserName": "{name} (in the browser, {mb} MB)",
+  "model.browserName": "{title}: {name} (local, {date}, {mb} MB)",
   "browserModel.loading": "Loading the model: {percent}%",
   "browserModel.error": "The model could not be loaded: {message}",
   "browserModel.retry": "Retry",

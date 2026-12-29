@@ -62,7 +62,7 @@
   "model.all": "Minden modell",
   "model.allTitle": "Az OpenRouter összes modellje, amely eszközöket tud hívni",
   "model.browser": "A böngészőben",
-  "model.browserName": "{name} (a böngészőben, {mb} MB)",
+  "model.browserName": "{title}: {name} (helyi, {date}, {mb} MB)",
   "browserModel.loading": "A modell betöltése: {percent}%",
   "browserModel.error": "A modellt nem sikerült betölteni: {message}",
   "browserModel.retry": "Újra",

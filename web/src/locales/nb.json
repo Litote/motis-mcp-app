@@ -62,7 +62,7 @@
   "model.all": "Alle modeller",
   "model.allTitle": "Alle modeller på OpenRouter som kan kalle verktøy",
   "model.browser": "I nettleseren",
-  "model.browserName": "{name} (i nettleseren, {mb} MB)",
+  "model.browserName": "{title}: {name} (lokal, {date}, {mb} MB)",
   "browserModel.loading": "Laster inn modellen: {percent} %",
   "browserModel.error": "Modellen kunne ikke lastes inn: {message}",
   "browserModel.retry": "Prøv igjen",

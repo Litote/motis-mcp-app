@@ -62,7 +62,7 @@
   "model.all": "Toate modelele",
   "model.allTitle": "Toate modelele OpenRouter capabile să apeleze instrumente",
   "model.browser": "În browser",
-  "model.browserName": "{name} (în browser, {mb} MB)",
+  "model.browserName": "{title}: {name} (local, {date}, {mb} MB)",
   "browserModel.loading": "Se încarcă modelul: {percent}%",
   "browserModel.error": "Modelul nu a putut fi încărcat: {message}",
   "browserModel.retry": "Reîncercați",
