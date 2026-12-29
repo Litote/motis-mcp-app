@@ -465,7 +465,7 @@ function show(shown: BoardData, push: boolean, resolved = false, share = true): 
   const data = shown.kind === "departures" ? withEstimates(shown) : shown;
   if (push && current) history.push(current);
   current = data;
-  setBackDepth(history.length);
+  tellBackDepth();
   if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
@@ -915,6 +915,9 @@ async function loadPanelTrip(tripId: string, args: Args): Promise<void> {
   updateTripPanel();
 }
 
+/** The screens to go back to: the boards under a trip, those beside the trip panel in fullscreen. */
+const tellBackDepth = (): void => setBackDepth(history.length + (panelTripId ? 1 : 0));
+
 function closeTripPanel(): void {
   panelTrip = null;
   panelTripId = null;
@@ -922,6 +925,7 @@ function closeTripPanel(): void {
 
 /** Fullscreen: shows the trip panel, or removes it, and marks the departure of its trip, the boards left as they are. */
 function updateTripPanel(): void {
+  tellBackDepth();
   const boards = content.querySelector<HTMLElement>(".boards");
   if (!boards) return;
   boards.querySelector(".trip-panel")?.remove();
@@ -1127,6 +1131,10 @@ function renderTrip(data: TripResult): void {
 
 /** Back to the board a trip was opened from, by its button or by the browser: [depth] screens left to go back to. */
 function goBack(depth: number): void {
+  if (panelTripId && depth <= history.length) {
+    closeTripPanel();
+    updateTripPanel();
+  }
   const previous = history[depth];
   if (!previous) return;
   history.length = depth;
