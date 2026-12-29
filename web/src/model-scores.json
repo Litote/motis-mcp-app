@@ -509,6 +509,16 @@
       "seconds": 9.9,
       "date": "2026-12-14"
     },
+    "bare_stop": {
+      "ok": true,
+      "seconds": 24.9,
+      "date": "2026-12-29"
+    },
+    "city_alone": {
+      "ok": true,
+      "seconds": 23.1,
+      "date": "2026-12-29"
+    },
     "data_sources": {
       "ok": true,
       "seconds": 12.8,
@@ -554,6 +564,26 @@
       "seconds": 63,
       "date": "2026-12-21"
     },
+    "follow_up_back": {
+      "ok": true,
+      "seconds": 53.6,
+      "date": "2026-12-29"
+    },
+    "follow_up_morning": {
+      "ok": true,
+      "seconds": 52.1,
+      "date": "2026-12-29"
+    },
+    "follow_up_short_hour": {
+      "ok": true,
+      "seconds": 44.6,
+      "date": "2026-12-29"
+    },
+    "follow_up_tomorrow": {
+      "ok": true,
+      "seconds": 46.4,
+      "date": "2026-12-29"
+    },
     "fr_foreign_place": {
       "ok": true,
       "seconds": 9.3,
@@ -583,6 +613,16 @@
       "ok": true,
       "seconds": 18.2,
       "date": "2026-12-28"
+    },
+    "origin_alone": {
+      "ok": true,
+      "seconds": 3.6,
+      "date": "2026-12-29"
+    },
+    "origin_then_city": {
+      "ok": true,
+      "seconds": 22.6,
+      "date": "2026-12-29"
     },
     "plan_journey": {
       "ok": true,
