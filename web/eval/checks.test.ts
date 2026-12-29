@@ -7,6 +7,7 @@ import {
   inOrder,
   localDateTime,
   mentionsAlerts,
+  technicalIds,
   retriesAmbiguity,
   tomorrow,
   toRecord,
@@ -200,6 +201,17 @@ describe("evaluation checks", () => {
     ]);
   });
 
+  it("finds the ids of the tools written in the answer", () => {
+    const ask = (answer: string) =>
+      technicalIds(record({ calls: [{ tool: "departures", args: { stop: "Paris" }, isError: true, result: '- Paris Est — Paris (48.8,2.3): stopId="de-DELFI_000008700011"' }], answer }));
+    expect(ask('Paris Est (avec le paramètre de-DELFI_000008700011) ou Paris Nord ("ch-opentransportdataswiss27_Parent8768600") ?')).toEqual([
+      "de-DELFI_000008700011",
+      "ch-opentransportdataswiss27_Parent8768600",
+    ]);
+    expect(ask("Paris Est, Paris Nord ou Paris Gare de Lyon ?")).toEqual([]);
+    expect(ask("Le TGV 6602 de 20:10 (20261228_20:10_fr-horaires-sncf_FR:SN6602) part voie A.")).toEqual(["20261228_20:10_fr-horaires-sncf_FR:SN6602)"]);
+  });
+
   it("expects an ambiguous place retried with a candidate, or the user asked which one", () => {
     const ambiguous = {
       tool: "departures",
@@ -276,7 +288,7 @@ describe("report", () => {
 
     expect(text).toContain("# Agent evaluation — 2026-10-16T21:00");
     expect(text).toContain("| Scenario | a | b |");
-    expect(text).toContain("| departures | ✓ 8/8 · 2 steps · 4 s | ✗ 5/8 · 2 steps · 9 s |");
+    expect(text).toContain("| departures | ✓ 9/9 · 2 steps · 4 s | ✗ 6/9 · 2 steps · 9 s |");
     expect(text).toContain("| **Total** | **1/1 scenarios** | **0/1 scenarios** |");
     expect(text).toContain("## ✗ departures — b");
     expect(text).toContain('- ✗ `departures` `{"stop":"X"}` → No place found');

@@ -358,6 +358,40 @@ export const SCENARIOS: Scenario[] = [
       args: [{ tool: "departures", label: "Gare de Lyon", check: (a) => a.stopId !== undefined || mentions(["stop"], "gare de lyon")(a) }],
     },
   },
+  // a city named alone: which station, the user asked (names, not ids)
+  {
+    id: "city_alone",
+    prompt: "Lyon",
+    ui: "fr",
+    expect: {
+      tools: [],
+      allowToolErrors: true,
+      run: [
+        { label: "no journey", check: (r) => !r.calls.some((c) => c.tool === "plan_journey") },
+        { label: "asks which station", check: (r) => /[?]/.test(r.answer) || handlesAmbiguity(r) },
+      ],
+    },
+  },
+  // the origin alone: the destination asked, then the journey once given
+  {
+    id: "origin_alone",
+    prompt: "je pars de Paris",
+    ui: "fr",
+    expect: {
+      tools: [],
+      run: [{ label: "asks where to, without a tool", check: (r) => r.calls.length === 0 && /[?]/.test(r.answer) }],
+    },
+  },
+  {
+    id: "origin_then_city",
+    history: ["je pars de Paris"],
+    prompt: "Lyon",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [{ tool: "plan_journey", label: "Paris → Lyon", check: fromTo("paris", "lyon") }],
+    },
+  },
   // a journey, then a word or two: the same journey then
   {
     id: "follow_up_tomorrow",
