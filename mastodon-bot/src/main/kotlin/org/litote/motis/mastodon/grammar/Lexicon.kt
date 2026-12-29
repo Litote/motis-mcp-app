@@ -163,6 +163,12 @@ data class Lexicon(
         val arriving: String,
         /** As [arriving], by the timetable: the train has no real time. */
         val arrivingScheduled: String,
+        /** As [arriving], by the last real time known: there is none any more. */
+        val arrivingLastKnown: String,
+        /** The train runs without real time, never known: its delays cannot be told, its arrival by the timetable is. */
+        val noRealTime: String,
+        /** No more real time of the train: its arrival by the last one known. */
+        val realTimeLost: String,
         /** The train no longer in the timetables: not followed any more. */
         val lost: String,
         /** `/alerte` without an hour or a request: how to ask it. */

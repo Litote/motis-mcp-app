@@ -52,6 +52,9 @@ data class FollowedStop(val name: String, val stopId: String?, val time: Long, v
  * @property announced The delay last told, in minutes: another one is told when 5 minutes from it.
  * @property sent The messages sent, numbering the next one: sent once, their count bounded.
  * @property reminded True once the arrival is told.
+ * @property arrivalDelay The delay at [destination] when its real time was last known, in minutes: null when never.
+ * @property departureDelay The same at [boarding].
+ * @property blind The checks in a row without real time, and [blindTold] once the account knows it.
  * @property misses The checks in a row that did not find the train.
  */
 @Serializable
@@ -66,6 +69,10 @@ data class FollowedTrain(
     val announced: Int = 0,
     val sent: Int = 0,
     val reminded: Boolean = false,
+    val arrivalDelay: Int? = null,
+    val departureDelay: Int? = null,
+    val blind: Int = 0,
+    val blindTold: Boolean = false,
     val misses: Int = 0,
 ) : AlertContent {
     /** The stop from which it is watched: where it is taken, else its origin. */

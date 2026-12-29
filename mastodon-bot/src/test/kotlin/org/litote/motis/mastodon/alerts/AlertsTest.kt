@@ -284,14 +284,16 @@ class AlertsTest {
         }
 
     @Test
-    fun `the server not answering changes nothing, a train gone is told`() =
+    fun `the server not answering is told once, a train gone too`() =
         runBlocking {
             ask("/suivre 8414 Bordeaux")
             failure = ToolErrorKind.UNAVAILABLE
-            repeat(5) { tickAt("10:2$it") }
+            listOf("10:20", "10:25").forEach { tickAt(it) }
             assertEquals(1, mastodon.posted.size)
+            tickAt("10:30")
+            assertTrue("Je n'ai pas de temps réel pour le train 8414" in last("status"), last("status"))
             failure = ToolErrorKind.NOT_FOUND
-            listOf("10:30", "10:35", "10:40").forEach { tickAt(it) }
+            listOf("10:35", "10:40", "10:45").forEach { tickAt(it) }
             assertTrue("Je ne trouve plus le train 8414" in last("status"), last("status"))
             assertEquals(0, store.count())
         }

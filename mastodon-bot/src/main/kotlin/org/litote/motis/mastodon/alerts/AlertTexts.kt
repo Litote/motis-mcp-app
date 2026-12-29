@@ -51,7 +51,17 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
         return when (event) {
             is TripEvent.Late -> text(if (event.leaving) alerts.lateDeparture else alerts.late, event.stop, event.expected, "delay" to event.minutes.toString())
             is TripEvent.OnTime -> text(if (event.leaving) alerts.onTimeDeparture else alerts.onTime, event.stop, event.expected)
-            is TripEvent.Arriving -> text(if (event.realTime) alerts.arriving else alerts.arrivingScheduled, event.stop, event.expected, "minutes" to event.minutes.toString())
+            is TripEvent.Arriving -> {
+                val template =
+                    when (event.source) {
+                        TripEvent.Source.REAL_TIME -> alerts.arriving
+                        TripEvent.Source.LAST_KNOWN -> alerts.arrivingLastKnown
+                        TripEvent.Source.TIMETABLE -> alerts.arrivingScheduled
+                    }
+                text(template, event.stop, event.expected, "minutes" to event.minutes.toString())
+            }
+            is TripEvent.NoRealTime -> text(alerts.noRealTime, event.stop, event.expected)
+            is TripEvent.RealTimeLost -> text(alerts.realTimeLost, event.stop, event.expected)
             is TripEvent.StopCancelled -> text(alerts.stopCancelled, event.stop)
             TripEvent.Cancelled -> text(alerts.cancelled)
             TripEvent.Lost -> text(alerts.lost)

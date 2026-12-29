@@ -78,7 +78,7 @@ class TripWatchTest {
     fun `the arrival is told once, 10 minutes before it in real time`() {
         assertNull(TripWatch.check(train, run(delay = 4), at("11:52")).event)
         val arriving = TripWatch.check(train, run(delay = 4), at("11:54"))
-        assertEquals(TripEvent.Arriving(bordeaux, 10, at("12:04"), realTime = true), arriving.event)
+        assertEquals(TripEvent.Arriving(bordeaux, 10, at("12:04"), TripEvent.Source.REAL_TIME), arriving.event)
         assertNull(TripWatch.check(arriving.train, run(delay = 4), at("11:56")).event)
         // a delay after it is told, then nothing once arrived
         assertIs<TripEvent.Late>(TripWatch.check(arriving.train, run(delay = 12), at("11:58")).event)
@@ -86,7 +86,45 @@ class TripWatchTest {
         assertNull(over.event)
         assertNull(over.nextAt)
         // by the timetable, said so
-        assertEquals(false, assertIs<TripEvent.Arriving>(TripWatch.check(train, run(realTime = false), at("11:50")).event).realTime)
+        assertEquals(TripEvent.Source.TIMETABLE, assertIs<TripEvent.Arriving>(TripWatch.check(train, run(realTime = false), at("11:50")).event).source)
+    }
+
+    /** The checks at each of [times] without real time, from [from]. */
+    private fun blind(from: FollowedTrain, vararg times: String): List<TripWatch.Check> {
+        var followed = from
+        return times.map { time -> TripWatch.check(followed, run(realTime = false), at(time)).also { followed = it.train } }
+    }
+
+    @Test
+    fun `a train running without real time is told once, not before its departure`() {
+        val before = blind(train, "09:40", "09:45", "09:50", "09:55")
+        assertEquals(listOf(null, null, null, null), before.map { it.event })
+        val running = blind(before.last().train, "10:00", "10:05")
+        assertEquals(listOf(TripEvent.NoRealTime(bordeaux, ARRIVAL), null), running.map { it.event })
+        assertEquals(TripEvent.Source.TIMETABLE, assertIs<TripEvent.Arriving>(blind(running.last().train, "11:50").single().event).source)
+        // the real time comes: its delay is told
+        assertIs<TripEvent.Late>(TripWatch.check(running.last().train, run(delay = 12), at("10:10")).event)
+    }
+
+    @Test
+    fun `the real time lost is not a train on time again, its last delay kept`() {
+        val late = TripWatch.check(train, run(delay = 12), at("10:30")).train
+        val lost = blind(late, "10:35", "10:40", "10:45", "10:50")
+        assertEquals(listOf(null, null, TripEvent.RealTimeLost(bordeaux, at("12:12")), null), lost.map { it.event })
+        // 10 minutes before the arrival late of 12 minutes, not the one of the timetable
+        assertNull(blind(lost.last().train, "11:52").single().event)
+        assertEquals(TripEvent.Arriving(bordeaux, 10, at("12:12"), TripEvent.Source.LAST_KNOWN), blind(lost.last().train, "12:02").single().event)
+        // missing for a moment only: still the real time
+        val moment = blind(late, "12:02").single()
+        assertEquals(TripEvent.Source.REAL_TIME, assertIs<TripEvent.Arriving>(moment.event).source)
+        // back, on time
+        assertIs<TripEvent.OnTime>(TripWatch.check(lost.last().train, run(), at("10:55")).event)
+    }
+
+    @Test
+    fun `without any answer, a train is followed as without real time, until its arrival`() {
+        assertIs<TripEvent.Arriving>(TripWatch.blind(train, at("11:50")).event)
+        assertNull(TripWatch.blind(train.copy(reminded = true), at("12:00")).nextAt)
     }
 
     @Test

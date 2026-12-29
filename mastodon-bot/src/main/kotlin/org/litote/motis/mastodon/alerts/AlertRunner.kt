@@ -69,15 +69,15 @@ class AlertRunner(
         val start = first.start
         val number = first.train
         val asked = TrackedTrain(first.tripId, first.realTimeTripId, number, start.stopId.orEmpty(), kotlin.time.Instant.fromEpochSeconds(start.time))
+        // the server of the timetables not answering: as a train without real time, its arrival still told
+        var answered = true
         val found: TrackedRun? =
             try {
                 tracker.track(asked)
             } catch (e: MotisToolException) {
                 if (e.kind != ToolErrorKind.NOT_FOUND) {
-                    // the server of the timetables not answering: the same check at the next tick, as long as it may matter
                     logger.warn { "Train of ${group.size} alert(s) not read (${e.kind})" }
-                    group.filter { it.alert.expiresAt <= clock.instant() }.forEach { store.delete(it.alert) }
-                    return
+                    answered = false
                 }
                 null
             }
@@ -86,7 +86,12 @@ class AlertRunner(
             guarded {
                 val now = clock.instant()
                 val train = if (found == null) one.train else one.train.copy(tripId = found.train.tripId, realTimeTripId = found.train.realTimeTripId)
-                val check = if (run == null) TripWatch.missed(train, now) else TripWatch.check(train, run, now)
+                val check =
+                    when {
+                        run != null -> TripWatch.check(train, run, now)
+                        answered -> TripWatch.missed(train, now)
+                        else -> TripWatch.blind(train, now)
+                    }
                 val event = check.event
                 if (event != null) {
                     val lexicon = lexicon(one.alert)

@@ -132,8 +132,9 @@ moment, which Transitous asks to coordinate. The bots installed in self-service 
 
 - A train followed is told late from 5 minutes, then at each change of 5 minutes (back on time included), at the station
   where it is taken until it leaves it, then where the person gets off; cancelled, or no longer stopping there, which
-  ends the alert; and arriving, 10 minutes before. Without real time, the arrival is the one of the timetable, and the
-  message says so. 10 messages at most.
+  ends the alert; and arriving, 10 minutes before. A train
+  running without real time (three checks in a row, the MOTIS server not answering included) is told once, as its
+  delays cannot be; its arrival is then the last one known, or the one of the timetable, and the message says so. 10 messages at most.
 - Any request of departures or of a journey can be sent each day, its hour first, in the time zone of its place; it is
   answered once when it is asked, and not kept if it cannot be. Not answered at its hour, it is tried again every 5 minutes
   for 30 minutes. It ends after six months, which the last message says.

@@ -72,8 +72,17 @@ sealed interface TripEvent {
     /** The train no longer stopping at [stop]. */
     data class StopCancelled(val stop: FollowedStop) : TripEvent
 
-    /** The train at [stop] in [minutes], at [expected]: by the timetable without [realTime]. */
-    data class Arriving(val stop: FollowedStop, val minutes: Int, val expected: Instant, val realTime: Boolean) : TripEvent
+    /** The train at [stop] in [minutes], at [expected], known from [source]. */
+    data class Arriving(val stop: FollowedStop, val minutes: Int, val expected: Instant, val source: Source) : TripEvent
+
+    /** Where the time of an arrival comes from: the real time, the last one known, or the timetable. */
+    enum class Source { REAL_TIME, LAST_KNOWN, TIMETABLE }
+
+    /** No real time of the train, never known, although it runs: at [stop] at [expected] by the timetable, its delays not told. */
+    data class NoRealTime(val stop: FollowedStop, val expected: Instant) : TripEvent
+
+    /** No more real time of the train: at [stop] at [expected] by the last one known, its delays no longer told. */
+    data class RealTimeLost(val stop: FollowedStop, val expected: Instant) : TripEvent
 
     /** The train no longer in the timetables. */
     data object Lost : TripEvent
@@ -102,6 +111,9 @@ object TripWatch {
     /** The checks in a row not finding the train after which it is lost. */
     const val MAX_MISSES: Int = 3
 
+    /** The checks in a row without real time after which it is told: not a feed late for a moment. */
+    const val MAX_BLIND: Int = 3
+
     private val STEP: Duration = Duration.ofMinutes(5)
 
     /** Near the arrival, for [CLOSE] before it. */
@@ -118,29 +130,74 @@ object TripWatch {
         val arrival = destination?.arrival ?: return missed(followed, now)
         val boarding = followed.boarding?.let { run.find(it, leaving = true) }
         val departure = boarding?.departure
-        val aboard = departure == null || departure <= now
-        if (!aboard && boarding.cancelled) return over(followed, TripEvent.StopCancelled(followed.start))
+        if (departure != null && departure > now && boarding.cancelled) return over(followed, TripEvent.StopCancelled(followed.start))
         if (destination.cancelled) return over(followed, TripEvent.StopCancelled(followed.destination))
-        if (aboard && arrival <= now) return over(followed, null)
-        val found = followed.copy(misses = 0)
+        // the times of the timetable are not a train on time: its delay is not known
+        if (!run.realTime) return blind(followed, now)
+        val seen =
+            followed.copy(
+                misses = 0,
+                blind = 0,
+                blindTold = false,
+                arrivalDelay = delay(followed.destination, arrival),
+                departureDelay = departure?.let { delay(followed.start, it) } ?: followed.departureDelay,
+            )
+        return told(seen, now)
+    }
+
+    /**
+     * The check of [followed] at [now] without its real time, or without any answer: its delays last known kept, none told
+     * on time again. Told once, after [MAX_BLIND] checks in a row, the train running; its arrival still is.
+     */
+    fun blind(followed: FollowedTrain, now: Instant): Check = told(followed.copy(misses = 0, blind = followed.blind + 1), now)
+
+    /** What to tell of [train], from its delays known. */
+    private fun told(train: FollowedTrain, now: Instant): Check {
+        val arrival = expected(train.destination, train.arrivalDelay)
+        val departure = train.boarding?.let { expected(it, train.departureDelay) }
+        val aboard = departure == null || departure <= now
+        if (aboard && arrival <= now) return over(train, null)
         val remaining = Duration.between(now, arrival)
         // where it is taken, until it left; then where it is left
-        val [stop, expected] = if (aboard) followed.destination to arrival else followed.start to departure
-        val delay = maxOf(0, minutes(Duration.between(Instant.ofEpochSecond(stop.time), expected)))
-        val told =
+        val [stop, time] = if (aboard) train.destination to arrival else train.start to departure
+        val delay = maxOf(0, (if (aboard) train.arrivalDelay else train.departureDelay) ?: 0)
+        val running = now >= Instant.ofEpochSecond(train.start.time)
+        val known = train.arrivalDelay != null
+        val bounded = train.sent >= MAX_MESSAGES - 1
+        val [next, event] =
             when {
-                aboard && !followed.reminded && remaining <= REMINDER -> {
-                    val event = TripEvent.Arriving(followed.destination, maxOf(1, minutes(remaining)), arrival, run.realTime)
-                    found.copy(reminded = true, announced = delay) to event
+                aboard && !train.reminded && remaining <= REMINDER -> {
+                    val source =
+                        when {
+                            !known -> TripEvent.Source.TIMETABLE
+                            train.blind >= MAX_BLIND -> TripEvent.Source.LAST_KNOWN
+                            else -> TripEvent.Source.REAL_TIME
+                        }
+                    // said with the arrival
+                    val blindTold = train.blindTold || source != TripEvent.Source.REAL_TIME
+                    train.copy(reminded = true, announced = delay, blindTold = blindTold) to
+                        TripEvent.Arriving(train.destination, maxOf(1, minutes(remaining)), arrival, source)
                 }
-                kotlin.math.abs(delay - followed.announced) < DELAY_STEP || followed.sent >= MAX_MESSAGES - 1 -> found to null
-                delay >= DELAY_STEP -> found.copy(announced = delay) to TripEvent.Late(stop, delay, expected, leaving = !aboard)
-                else -> found.copy(announced = 0) to TripEvent.OnTime(stop, expected, leaving = !aboard)
+                bounded -> train to null
+                train.blind > 0 ->
+                    if (train.blind >= MAX_BLIND && !train.blindTold && running) {
+                        val event = if (known) TripEvent.RealTimeLost(train.destination, arrival) else TripEvent.NoRealTime(train.destination, arrival)
+                        train.copy(blindTold = true) to event
+                    } else {
+                        train to null
+                    }
+                kotlin.math.abs(delay - train.announced) < DELAY_STEP -> train to null
+                delay >= DELAY_STEP -> train.copy(announced = delay) to TripEvent.Late(stop, delay, time, leaving = !aboard)
+                else -> train.copy(announced = 0) to TripEvent.OnTime(stop, time, leaving = !aboard)
             }
-        val [train, event] = told
-        val next = if (event == null) train else train.copy(sent = train.sent + 1)
-        return Check(next, event, nextCheck(next, arrival, now))
+        val after = if (event == null) next else next.copy(sent = next.sent + 1)
+        return Check(after, event, nextCheck(after, arrival, now))
     }
+
+    private fun delay(stop: FollowedStop, expected: Instant): Int = minutes(Duration.between(Instant.ofEpochSecond(stop.time), expected))
+
+    /** The time at [stop] with the [delay] last known, else the one of the timetable. */
+    private fun expected(stop: FollowedStop, delay: Int?): Instant = Instant.ofEpochSecond(stop.time).plus(Duration.ofMinutes((delay ?: 0).toLong()))
 
     /** The check of [followed] at [now], its train not found: given up after [MAX_MISSES] in a row. */
     fun missed(followed: FollowedTrain, now: Instant): Check {
