@@ -97,8 +97,27 @@ export function modelTools(mcp: McpServer): ChatTool[] {
     .filter((tool) => !isAppOnlyTool(tool))
     .map((tool) => ({
       type: "function",
-      function: { name: tool.name, description: tool.description, parameters: tool.inputSchema },
+      function: { name: tool.name, description: tool.description, parameters: withoutLanguage(tool.inputSchema) },
     }));
+}
+
+type ObjectSchema = { properties?: Record<string, unknown>; required?: string[] };
+
+/**
+ * [schema] without the parameter `language`: given by the app ([withLanguage]), the language of the interface, not by
+ * the model (a small model sends the wrong one, e.g. English for "Lille Amiens" in a French interface).
+ */
+function withoutLanguage<S>(schema: S): S {
+  const { properties, required } = schema as ObjectSchema;
+  if (!properties || !("language" in properties)) return schema;
+  const { language: _language, ...others } = properties;
+  return { ...schema, properties: others, ...(required ? { required: required.filter((name) => name !== "language") } : {}) };
+}
+
+/** [args] of the tool [name] with the language of the interface [lang], when the tool has the parameter. */
+export function withLanguage(mcp: McpServer, name: string, args: Record<string, unknown>, lang: string): Record<string, unknown> {
+  const { properties } = (mcp.tools.get(name)?.inputSchema ?? {}) as ObjectSchema;
+  return properties && "language" in properties ? { ...args, language: lang } : args;
 }
 
 /**

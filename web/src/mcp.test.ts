@@ -93,6 +93,21 @@ describe("tools", () => {
     expect(tools[0]).toEqual({ type: "function", function: { name: "departures", description: "departures", parameters: { type: "object" } } });
   });
 
+  it("gives the language of the interface to the tools, not the model", async () => {
+    client.listTools.mockResolvedValue({
+      tools: [
+        { name: "plan_journey", inputSchema: { type: "object", properties: { from: { type: "string" }, language: { type: "string" } }, required: ["from", "language"] } },
+        { name: "server_info", inputSchema: { type: "object" } },
+      ],
+    });
+    const { connectMcp, modelTools, withLanguage } = await import("./mcp");
+    const server = await connectMcp();
+
+    expect(modelTools(server)[0].function.parameters).toEqual({ type: "object", properties: { from: { type: "string" } }, required: ["from"] });
+    expect(withLanguage(server, "plan_journey", { from: "Lille", language: "en" }, "fr")).toEqual({ from: "Lille", language: "fr" });
+    expect(withLanguage(server, "server_info", {}, "fr")).toEqual({});
+  });
+
   it("calls the tools, errors included", async () => {
     const { callTool, connectMcp, resultText, STRICT_ARGUMENTS } = await import("./mcp");
     const server = await connectMcp();

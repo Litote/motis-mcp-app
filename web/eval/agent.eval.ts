@@ -84,7 +84,7 @@ vi.mock("../src/openrouter", async (importOriginal) => {
  * of the tool calls, the model can no longer leave them out).
  */
 /** The language of the interface of the scenario being run (Scenario.ui). */
-let uiLanguage = "en";
+let uiLanguage = "fr";
 vi.mock("../src/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/i18n")>()),
   language: () => uiLanguage,
@@ -165,7 +165,7 @@ async function run(model: string, scenario: Scenario): Promise<RunRecord> {
   // the request of the chat, its fallbacks included: a request OpenRouter refuses fails the runs
   const fallbacks = freeFallbackModels(model, listed);
   const agent = createAgent({ key: () => key ?? null, model: () => model, fallbackModels: () => fallbacks });
-  uiLanguage = scenario.ui ?? "en";
+  uiLanguage = scenario.ui ?? "fr";
   const user = (text: string) => ({ role: "user", content: [{ type: "text", text }] }) as unknown as ThreadMessage;
   const thread: ThreadMessage[] = [];
   let last: ChatModelRunResult | undefined;

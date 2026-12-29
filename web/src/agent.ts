@@ -10,7 +10,7 @@ import type {
   ToolCallMessagePart,
 } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
-import { callTool, connectMcp, modelTools, resultText, type McpServer } from "./mcp";
+import { callTool, connectMcp, modelTools, resultText, withLanguage, type McpServer } from "./mcp";
 import { language, t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
@@ -57,11 +57,20 @@ export function systemPrompt(instructions: string): string {
     "Interactive views (maps, departure boards, itineraries) are shown to the user below your tool calls, with every " +
       "result line. Do not reproduce these lists or tables: answer in a few sentences with the key facts (best " +
       "option, next times, transfers), the user reads the details in the views.",
-    "Answer in the language of the latest question of the user, not in the language of the context in brackets before " +
-      "it, of the place names or of the tool results.",
-    "Pass that language (ISO 639-1 code, e.g. fr) as the 'language' argument of the tools: the names of the stations are " +
-      "then given in it (fr, es, en, nl, de, it), e.g. Gérone and not Girona for a French user.",
+    // the language of the interface, not that of the question: a small model guesses wrong that of a question without
+    // words of a language ("Lille Amiens"); the tools get it from the app (withLanguage)
+    "Answer in the language of the user interface given in brackets before the question, not in the language of the " +
+      "place names or of the tool results.",
   ].join("\n\n");
+}
+
+/** The English name of the language [code] ("French" for fr), else the code. */
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 /** The context of the question, in brackets before it ([withContext]): the date, the position, the views. */
@@ -71,12 +80,12 @@ export function questionContext(
   lang: string = language(),
 ): string {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  // the language of the interface: that of the answer when the question has no words of a language (two city names)
+  // the language of the interface: that of the answer, named (a small model knows "French" better than "fr")
   // the days told: a small model does not reckon them from the UTC time ("tomorrow")
   const parts = [
     `Current date and time: ${now.toISOString()} (user time zone: ${timeZone}). ` +
       `Today: ${localDay(now, timeZone)}, tomorrow: ${localDay(now, timeZone, 1)}. ` +
-      `Language of the user interface: ${lang}.`,
+      `Language of the user interface: ${languageName(lang)} (${lang}).`,
   ];
   if (position) {
     parts.push(
@@ -410,7 +419,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           const running = parts(result.text, toolCalls);
           yield { content: [...done, ...running], metadata: metadata() };
           const results = await Promise.all( // NOSONAR each step needs the tool results of the previous one
-            toolCalls.map((call) => callTool(mcp, call.function.name, { ...parseArguments(call.function.arguments) }, abortSignal)),
+            toolCalls.map((call) => callTool(mcp, call.function.name, withLanguage(mcp, call.function.name, { ...parseArguments(call.function.arguments) }, language()), abortSignal)),
           );
           results.forEach((toolResult, i) => {
             chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(model.resultText(toolResult)) });

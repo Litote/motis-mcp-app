@@ -26,7 +26,7 @@ vi.mock("../../src/config", () => ({
 }));
 vi.stubGlobal("window", { location: new URL("http://localhost:5173/") });
 
-const { connectMcp, callTool, modelTools, resultText, STRICT_ARGUMENTS } = await import("../../src/mcp");
+const { connectMcp, callTool, modelTools, resultText, STRICT_ARGUMENTS, withLanguage } = await import("../../src/mcp");
 const { questionContext, systemPrompt, withContext } = await import("../../src/agent");
 
 const env = process.env;
@@ -324,8 +324,10 @@ describe("fine-tuning data", () => {
       const calls: RunRecord["calls"] = [];
       const run = async (tool: string, args: Record<string, unknown>) => {
         const id = `call_${++callId}`;
-        messages.push({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name: tool, arguments: JSON.stringify(args) } }] });
-        const result = await callPaced(mcp, tool, args);
+        // the language of the interface given by the app (withLanguage), not by the model: not in its call
+        const { language: _language, ...called } = args;
+        messages.push({ role: "assistant", content: null, tool_calls: [{ id, type: "function", function: { name: tool, arguments: JSON.stringify(called) } }] });
+        const result = await callPaced(mcp, tool, withLanguage(mcp, tool, called, c.ui ?? c.lang));
         // a question without a date (the departures now): the case dated from the time of its result, asked by this
         // generation or an earlier one (see ToolCache)
         if (!calls.length && typeof args.time !== "string") c.now = toolCache.at;
