@@ -349,16 +349,54 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
     /**
      * The commands of the alerts, the same in every language: `/suivre <number> [<station>.]<station> [day, hour]` (or
-     * `/follow`), `/alertes` (`/alerts`), `/stop [<number>]`; null when the text is none of them.
+     * `/follow`), `/alerte <hour> [7/7] <request>` (`/alert`), `/alertes` (`/alerts`), `/stop [<number>]`; null when the text is none of them.
      */
     private fun alerts(text: String, lexicons: List<Lexicon>): BotQuery? {
         val words = text.split(SPACES).filter { it.isNotEmpty() }
         return when (words.firstOrNull()?.let { fold(trimPunctuation(it)) }) {
             in FOLLOW_COMMANDS -> follow(words, lexicons)
+            in RECURRING_COMMANDS -> recurring(text, lexicons)
             in ALERTS_COMMANDS -> BotQuery.Alerts
             // a number that cannot be one of an alert is told as not found, not read as all of them
             in STOP_COMMANDS -> BotQuery.Stop(words.getOrNull(1)?.let { fold(trimPunctuation(it)).toIntOrNull() ?: 0 })
             else -> null
+        }
+    }
+
+    /**
+     * `/alerte 8h Montparnasse,D 4`, `/alerte 7/7 8h30 Paris.Avignon`: the hour first, `7/7` around it for every day, then a
+     * request of departures or of a journey, kept as written (its lines too).
+     */
+    private fun recurring(text: String, lexicons: List<Lexicon>): BotQuery {
+        val words = NOT_SPACES.findAll(text).drop(1).toList()
+        var next = 0
+        var everyDay = false
+        fun skipEveryDay() {
+            if (words.getOrNull(next)?.value?.let(::trimPunctuation) == EVERY_DAY) {
+                everyDay = true
+                next++
+            }
+        }
+        skipEveryDay()
+        // the fewest words of an hour ("8", then "h"), and the word after it when it changes it ("8:30 pm")
+        val [time, length] =
+            (1..MAX_HOUR_WORDS).firstNotNullOfOrNull { count -> hour(words, next, count, lexicons)?.let { it to count } }
+                ?: return BotQuery.Recurring(null, everyDay, null)
+        val longer = words.getOrNull(next + length)?.takeIf { !it.value.first().isDigit() }?.let { hour(words, next, length + 1, lexicons) }
+        next += if (longer != null) length + 1 else length
+        skipEveryDay()
+        val request = words.getOrNull(next)?.let { text.substring(it.range.first).trim() }?.takeIf { it.isNotEmpty() }
+        return BotQuery.Recurring(longer ?: time, everyDay, request)
+    }
+
+    /** The hour written by the [count] words from [start], and nothing else: neither a day nor a place. */
+    private fun hour(words: List<MatchResult>, start: Int, count: Int, lexicons: List<Lexicon>): LocalTime? {
+        if (start + count > words.size) return null
+        val written = trimPunctuation(words.subList(start, start + count).joinToString(" ") { it.value })
+        return lexicons.firstNotNullOfOrNull { lexicon ->
+            val timed = wordsOfTime(Phrase(lexicon.spaced, written), lexicon)
+            val time = timed.time ?: return@firstNotNullOfOrNull null
+            time.time?.takeIf { time == QueryTime(time = it) && trimPunctuation(timed.rest.text).isEmpty() }
         }
     }
 
@@ -414,7 +452,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             is BotQuery.Departures ->
                 query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct(), via = query.via?.let(::place))
             is BotQuery.Journey -> query.copy(routes = query.routes.map { Route(place(it.from), place(it.to)) }.distinct())
-            is BotQuery.Train, is BotQuery.Images, is BotQuery.UnknownTime, is BotQuery.Follow, is BotQuery.Stop, BotQuery.Alerts, BotQuery.Help -> query
+            is BotQuery.Train, is BotQuery.Images, is BotQuery.UnknownTime, is BotQuery.Follow, is BotQuery.Recurring, is BotQuery.Stop, BotQuery.Alerts, BotQuery.Help -> query
         }
     }
 
@@ -737,12 +775,20 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         private val ARROW_START: Regex = Regex("""^\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
 
         private val SPACES: Regex = Regex("""\s+""")
+        private val NOT_SPACES: Regex = Regex("""\S+""")
+
+        /** Every day of the week, in a request answered each day (see [recurring]). */
+        private const val EVERY_DAY: String = "7/7"
+
+        /** The words of an hour at most: `8 heures 30`. */
+        private const val MAX_HOUR_WORDS: Int = 3
 
         /** The command of the stops of a train by its number (see [train]), folded. */
         private val TRAIN_COMMANDS: Set<String> = setOf("/train")
 
         /** The commands of the alerts (see [alerts]), folded. */
         private val FOLLOW_COMMANDS: Set<String> = setOf("/suivre", "/follow")
+        private val RECURRING_COMMANDS: Set<String> = setOf("/alerte", "/alert")
         private val ALERTS_COMMANDS: Set<String> = setOf("/alertes", "/alerts")
         private val STOP_COMMANDS: Set<String> = setOf("/stop")
 

@@ -2,7 +2,11 @@ package org.litote.motis.mastodon.alerts
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * An alert asked by the account [acct] to the bot [bot], checked at [nextAt]: its [number] in the list of the account,
@@ -66,4 +70,41 @@ data class FollowedTrain(
 ) : AlertContent {
     /** The stop from which it is watched: where it is taken, else its origin. */
     val start: FollowedStop get() = boarding ?: origin
+}
+
+/**
+ * The [request] of departures or of a journey, as written, answered at [hour]:[minute] in the time zone [zone] of its
+ * place, each working day or [everyDay], until [endsAt] (epoch seconds); with their image when [images].
+ *
+ * @property dueAt The time of the answer to send, or being tried again: the alert is checked later than it then.
+ */
+@Serializable
+@SerialName("recurring")
+data class RecurringRequest(
+    val request: String,
+    val hour: Int,
+    val minute: Int,
+    val zone: String,
+    val everyDay: Boolean,
+    val images: Boolean,
+    val endsAt: Long,
+    val dueAt: Long,
+) : AlertContent {
+    val time: LocalTime get() = LocalTime.of(hour, minute)
+
+    /** The first answer after [instant]: at the same local time whatever the clock change between two days. */
+    fun next(instant: Instant): Instant = next(instant, time, everyDay, ZoneId.of(zone))
+
+    companion object {
+        /** The first [time] after [instant] in [zone], on a working day unless [everyDay]. */
+        fun next(instant: Instant, time: LocalTime, everyDay: Boolean, zone: ZoneId): Instant {
+            val today = instant.atZone(zone).toLocalDate()
+            return generateSequence(today) { it.plusDays(1) }
+                .filter { everyDay || it.dayOfWeek !in WEEK_END }
+                .map { ZonedDateTime.of(it, time, zone).toInstant() }
+                .first { it > instant }
+        }
+
+        private val WEEK_END: Set<DayOfWeek> = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+    }
 }

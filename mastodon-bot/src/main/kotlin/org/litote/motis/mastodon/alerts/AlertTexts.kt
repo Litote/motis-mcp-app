@@ -58,6 +58,25 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
         }
     }
 
+    private fun recurring(template: String, recurring: RecurringRequest, day: String = ""): String {
+        val end = Instant.ofEpochSecond(recurring.endsAt).atZone(ZoneId.of(recurring.zone)).toLocalDate()
+        return messages.format(
+            template,
+            "time" to recurring.time.format(DateTimeFormatter.ofPattern(messages.timeFormat)),
+            "day" to day,
+            "end" to end.format(DateTimeFormatter.ofPattern(messages.dateFormat)),
+            // last: the text of the account, where nothing is replaced
+            "request" to recurring.request.lines().map(String::trim).filter(String::isNotEmpty).joinToString(" ").take(MAX_NAME),
+        )
+    }
+
+    fun recurring(recurring: RecurringRequest, now: Instant): String {
+        val day = day(Instant.ofEpochSecond(recurring.dueAt), ZoneId.of(recurring.zone), now)
+        return recurring(if (recurring.everyDay) alerts.recurringEveryDay else alerts.recurringWorkingDays, recurring, day)
+    }
+
+    fun ended(recurring: RecurringRequest): String = recurring(alerts.ended, recurring)
+
     /** The list of [all] the alerts of an account, each with its number. */
     fun list(all: List<Alert>, now: Instant): String {
         if (all.isEmpty()) return alerts.none
@@ -66,6 +85,7 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
                 val text =
                     when (val content = alert.content) {
                         is FollowedTrain -> arrival(alerts.listedTrain, content, now)
+                        is RecurringRequest -> recurring(if (content.everyDay) alerts.listedEveryDay else alerts.listedWorkingDays, content)
                     }
                 "${alert.number}. $text"
             }

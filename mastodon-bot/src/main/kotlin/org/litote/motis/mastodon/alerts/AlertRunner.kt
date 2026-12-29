@@ -13,6 +13,7 @@ import org.litote.motis.mastodon.BotStore
 import org.litote.motis.mastodon.MastodonBot
 import org.litote.motis.mastodon.MastodonBots
 import org.litote.motis.mastodon.grammar.Lexicon
+import org.litote.motis.mastodon.grammar.QueryParser
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.reports.errorReported
@@ -36,6 +37,7 @@ class AlertRunner(
     private val responder: BotResponder,
     private val tracker: TrainTracker,
     private val zone: ZoneId,
+    private val parser: QueryParser = QueryParser(),
     private val clock: Clock = Clock.systemUTC(),
 ) {
     /** Checks the alerts due of [bots], one failing not stopping the others. */
@@ -46,12 +48,14 @@ class AlertRunner(
         // an alert whose bot is gone, or not read: later, until it expires
         val [known, orphans] = due.map { it to bots.find(it.bot)?.bot }.partition { it.second != null }
         orphans.forEach { [alert, _] -> guarded { store.update(alert.copy(nextAt = clock.instant().plus(NO_BOT))) } }
+        val recurring = known.mapNotNull { [alert, bot] -> (alert.content as? RecurringRequest)?.let { Triple(alert, it, checkNotNull(bot)) } }
         val follows = known.mapNotNull { [alert, bot] -> (alert.content as? FollowedTrain)?.let { Follow(alert, it, checkNotNull(bot)) } }
         coroutineScope {
             // the accounts following the same train: read once
             follows.groupBy { it.train.tripId to it.train.realTimeTripId }.values.forEach { group ->
                 launch { checks.withPermit { guarded { follow(group) } } }
             }
+            recurring.forEach { [alert, content, bot] -> launch { checks.withPermit { guarded { answer(alert, content, bot) } } } }
         }
         logger.info { "${due.size} alert(s) checked" }
     }
@@ -97,6 +101,34 @@ class AlertRunner(
         }
     }
 
+    /**
+     * Sends the answer of [recurring], due at its time: tried again every [RETRY] when the request is not answered, told
+     * so at the last try; not sent [TOO_LATE] after its time, whose departures are gone. The last one, after six months,
+     * says so.
+     */
+    private suspend fun answer(alert: Alert, recurring: RecurringRequest, bot: MastodonBot) {
+        val now = clock.instant()
+        val dueAt = Instant.ofEpochSecond(recurring.dueAt)
+        val limit = dueAt.plus(TOO_LATE)
+        val lexicon = lexicon(alert)
+        if (now <= limit) {
+            val reply = responder.reply(parser.parse(recurring.request, alert.language), lexicon, alert.language, recurring.images, recurring.request)
+            val again = now.plus(RETRY)
+            if (reply.answeredIn == null && again <= limit) {
+                store.update(alert.copy(nextAt = again))
+                return
+            }
+            // not sent: tried again at the next tick
+            if (!send(alert, bot, "${recurring.dueAt}", reply, lexicon)) return
+        }
+        val next = recurring.next(maxOf(now, dueAt))
+        if (next.epochSecond <= recurring.endsAt) {
+            store.update(alert.copy(nextAt = next, content = recurring.copy(dueAt = next.epochSecond)))
+        } else if (send(alert, bot, "end", BotReply(AlertTexts(lexicon, zone).ended(recurring)), lexicon) || now > alert.expiresAt) {
+            store.delete(alert)
+        }
+    }
+
     private fun lexicon(alert: Alert): Lexicon = Lexicon.of(alert.language) ?: Lexicon.default
 
     /** Sends the message [event] of [alert]: true once sent, by this call or by another one. */
@@ -138,6 +170,10 @@ class AlertRunner(
 
         /** The trains read at the same time. */
         private const val PARALLEL: Int = 8
+
+        /** Between two tries of a request not answered, and how late its answer may be sent. */
+        private val RETRY: Duration = Duration.ofMinutes(5)
+        private val TOO_LATE: Duration = Duration.ofMinutes(30)
 
         private val NO_BOT: Duration = Duration.ofHours(1)
         private val CLAIM_TTL: Duration = Duration.ofDays(2)

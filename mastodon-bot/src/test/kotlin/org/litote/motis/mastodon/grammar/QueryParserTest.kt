@@ -464,6 +464,22 @@ class QueryParserTest {
     }
 
     @Test
+    fun `a request answered each day, its hour first`() {
+        val eight = LocalTime.of(8, 0)
+        assertEquals(BotQuery.Recurring(eight, false, "Montparnasse,D 4"), parse("/alerte 8h Montparnasse,D 4"))
+        assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), true, "Paris.Avignon"), parse("/alerte 8h30 7/7 Paris.Avignon"))
+        assertEquals(BotQuery.Recurring(eight, true, "Paris\nAvignon"), parse("/alerte 7/7 8h\nParis\nAvignon"))
+        assertEquals(BotQuery.Recurring(LocalTime.of(20, 30), false, "London"), parse("/alert 8:30 pm London", "en"))
+        assertEquals(BotQuery.Recurring(eight, false, "Berlin Hbf"), parse("/alert 8 Uhr Berlin Hbf", "de"))
+        // a station starting by a number
+        assertEquals(BotQuery.Recurring(eight, false, "4 Septembre"), parse("/alerte 8h 4 Septembre"))
+        assertEquals(BotQuery.Recurring(null, false, null), parse("/alerte Montparnasse"))
+        assertEquals(BotQuery.Recurring(null, false, null), parse("/alerte demain 8h Montparnasse"))
+        assertEquals(BotQuery.Recurring(eight, false, null), parse("/alerte 8h"))
+        assertEquals(BotQuery.Alerts, parse("/alertes"))
+    }
+
+    @Test
     fun `the texts of the alerts are in English where they are not translated`() {
         assertTrue(Lexicon.of("fr")!!.alerts.followed.startsWith("Je suis le train"))
         Lexicon.LANGUAGES.forEach { language ->

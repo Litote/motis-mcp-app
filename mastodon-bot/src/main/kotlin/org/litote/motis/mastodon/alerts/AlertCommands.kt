@@ -14,7 +14,8 @@ import java.time.temporal.ChronoUnit
 
 /**
  * A request of alerts: by the account [acct] to the bot [bot], in the status [statusId], of the [language] of the status,
- * answered in the one of [lexicon]; [direct], a private mention; [text], the request as written.
+ * answered in the one of [lexicon]; [direct], a private mention; [text], the request as written; [images], the results of
+ * the account given with their image.
  */
 class AlertRequest(
     val bot: String,
@@ -24,23 +25,26 @@ class AlertRequest(
     val language: String?,
     val lexicon: Lexicon,
     val text: String,
+    val images: Boolean = false,
 )
 
 /** The alerts an account can ask, and all the accounts together. */
 data class AlertLimits(val perAccount: Int = 5, val total: Int = 200)
 
-/** The commands of the alerts (`/suivre`, `/alertes`, `/stop`): the alerts created, listed and deleted in [store]. */
+/** The commands of the alerts (`/suivre`, `/alerte`, `/alertes`, `/stop`): the alerts created, listed and deleted in [store]. */
 class AlertCommands(
     private val store: AlertStore,
     private val responder: BotResponder,
     private val zone: ZoneId,
     private val limits: AlertLimits = AlertLimits(),
+    private val parser: QueryParser = QueryParser(),
     private val clock: Clock = Clock.systemUTC(),
 ) {
     /** The reply to [query], null when it is not a command of the alerts. */
     suspend fun reply(query: BotQuery, request: AlertRequest): BotReply? =
         when (query) {
             is BotQuery.Follow -> follow(query, request)
+            is BotQuery.Recurring -> recurring(query, request)
             BotQuery.Alerts -> list(request)
             is BotQuery.Stop -> stop(query, request)
             else -> null
@@ -91,6 +95,31 @@ class AlertCommands(
         val expiresAt = Instant.ofEpochSecond(stop.time).plus(AFTER_ARRIVAL)
         return if (create(request, own, train, TripWatch.firstCheck(train, now), expiresAt)) confirmed(train, request) else tooMany(request)
     }
+
+    /** The request of [query] answered once now, to know that it can be, and the time zone of its place. */
+    private suspend fun recurring(query: BotQuery.Recurring, request: AlertRequest): BotReply {
+        val alerts = request.lexicon.alerts
+        val time = query.time
+        val written = query.request
+        if (time == null || written == null || written.length > MAX_REQUEST) return BotReply(alerts.recurringUsage)
+        val asked = parser.parse(written, request.language)
+        if (asked is BotQuery.UnknownTime) return responder.reply(asked, request.lexicon)
+        if (asked !is BotQuery.Departures && asked !is BotQuery.Journey) return BotReply(alerts.recurringUsage)
+        val own = alertsOf(request)
+        (own.firstOrNull { it.statusId == request.statusId }?.content as? RecurringRequest)?.let { return confirmed(it, request) }
+        refused(own, request)?.let { return it }
+        val answer = responder.reply(asked, request.lexicon, request.language, images = false, request = written)
+        val placeZone = answer.answeredIn ?: return answer
+        val now = clock.instant()
+        val first = RecurringRequest.next(now, time, query.everyDay, placeZone)
+        val end = now.atZone(placeZone).plusMonths(MONTHS).toInstant()
+        val recurring =
+            RecurringRequest(written, time.hour, time.minute, placeZone.id, query.everyDay, request.images, end.epochSecond, first.epochSecond)
+        return if (create(request, own, recurring, first, end.plus(AFTER_END))) confirmed(recurring, request) else tooMany(request)
+    }
+
+    private fun confirmed(recurring: RecurringRequest, request: AlertRequest): BotReply =
+        BotReply(withNotice(AlertTexts(request.lexicon, zone).recurring(recurring, clock.instant()), request))
 
     /** The index of the destination of [query] in [trip], found from its station: null when it is not a stop of this train. */
     private suspend fun destinationOf(query: BotQuery.Follow, trip: TripResult, request: AlertRequest): Int? {
@@ -163,6 +192,13 @@ class AlertCommands(
     companion object {
         /** An alert not deleted by the bot is, this long after the scheduled arrival of its train. */
         private val AFTER_ARRIVAL: Duration = Duration.ofDays(1)
+
+        /** How long a request is answered each day, and its alert kept after it if the bot did not delete it. */
+        private const val MONTHS: Long = 6
+        private val AFTER_END: Duration = Duration.ofDays(1)
+
+        /** The characters of a request kept at most. */
+        private const val MAX_REQUEST: Int = 200
 
         private val NOT_LETTERS: Regex = Regex("""[^\p{L}\p{M}\p{N}]+""")
     }

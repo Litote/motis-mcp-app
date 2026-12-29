@@ -125,6 +125,8 @@ moment, which Transitous asks to coordinate. The bots installed in self-service 
 |--------------------------------------------|---------------------------------------------------------------------|
 | `@bot /suivre 8414 Bordeaux` (`/follow`)   | the train 8414 followed until Bordeaux, where the person gets off   |
 | `@bot /suivre 8414 Paris.Bordeaux;demain`  | the same tomorrow, its departure from Paris watched too             |
+| `@bot /alerte 8h Montparnasse,D 4` (`/alert`) | these departures sent at 8:00, Monday to Friday                  |
+| `@bot /alerte 8h 7/7 Paris.Avignon`        | these journeys sent at 8:00, every day                              |
 | `@bot /alertes` (`/alerts`)                | the list of the alerts, in a private message only                   |
 | `@bot /stop 2`, `@bot /stop`               | the second alert of the list stopped, or all of them                |
 
@@ -132,6 +134,9 @@ moment, which Transitous asks to coordinate. The bots installed in self-service 
   where it is taken until it leaves it, then where the person gets off; cancelled, or no longer stopping there, which
   ends the alert; and arriving, 10 minutes before. Without real time, the arrival is the one of the timetable, and the
   message says so. 10 messages at most.
+- Any request of departures or of a journey can be sent each day, its hour first, in the time zone of its place; it is
+  answered once when it is asked, and not kept if it cannot be. Not answered at its hour, it is tried again every 5 minutes
+  for 30 minutes. It ends after six months, which the last message says.
 - **The messages are always private** (direct), whatever the visibility of the request: they tell where someone is.
   Mastodon hides the private messages of an account one does not follow, unless they reply to a private message of
   one's own: they reply to the request, and the confirmation of a request that was not private says to follow the bot.
@@ -144,7 +149,8 @@ following it. The timetable of an SNCF train is asked to MOTIS once and kept in 
 the table of the SNCF feeds; another train is asked to MOTIS at each check (`MotisGateway.trackedTrip`). When its trip is
 gone from the timetables, imported again every day, it is found again by its number at its station.
 
-An alert is deleted when it is over or stopped, a day after its arrival at the latest. The logs never name an account nor
+An alert is deleted when it is over or stopped: a train followed a day after its arrival at the latest, a request sent
+each day a day after its six months. The logs never name an account nor
 a train followed. In Docker, the alerts are kept in memory: a restart loses them.
 
 ## How it works

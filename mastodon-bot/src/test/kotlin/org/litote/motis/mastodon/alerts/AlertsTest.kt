@@ -2,6 +2,7 @@ package org.litote.motis.mastodon.alerts
 
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -98,9 +99,21 @@ class AlertsTest {
         return ItineraryDto(startTime = "", endTime = "", durationSeconds = 0, transfers = 0, legs = listOf(leg))
     }
 
+    /** The status of the failure of the departures, null when they are answered, in the time zone [boardZone]. */
+    private var boardFailure: HttpStatusCode? = null
+    private var boardZone: ZoneId = PARIS
+    private var boards: Int = 0
+
+    private fun board(parameters: Parameters): Attachment {
+        boards++
+        boardFailure?.let { return Attachment.Failure(it, "failed") }
+        return Attachment.Text("Départs\n08:05 ${parameters["lines"]}", boardZone)
+    }
+
     private val responder: BotResponder =
         BotResponder(
-            { _, parameters, _ ->
+            { view, parameters, _ ->
+                if (view != "trip") return@BotResponder board(parameters)
                 val names = itinerary().legs.single().let { listOf(it.from) + it.intermediateStops.orEmpty() + it.to }.map { it.name }
                 val index = names.indexOfFirst { it.startsWith(parameters["stop"].orEmpty()) }
                 if (index < 0 || parameters["train"] != "8414") {
@@ -121,10 +134,10 @@ class AlertsTest {
             TrackedRun(train, itinerary())
         }
 
-    private val commands: AlertCommands = AlertCommands(store, responder, PARIS, AlertLimits(perAccount = 2, total = 3), clock)
+    private val commands: AlertCommands = AlertCommands(store, responder, PARIS, AlertLimits(perAccount = 2, total = 3), clock = clock)
     private val bot: MastodonBot =
         MastodonBot("test", ReadSdk(mastodon.config), SendSdk(mastodon.config), responder, claims, clock = clock, alerts = commands)
-    private val runner: AlertRunner = AlertRunner(store, claims, responder, tracker, PARIS, clock)
+    private val runner: AlertRunner = AlertRunner(store, claims, responder, tracker, PARIS, clock = clock)
     private val bots: MastodonBots = bots()
 
     private fun bots(): MastodonBots {
@@ -300,5 +313,85 @@ class AlertsTest {
             mastodon.notifications["90"] = MockMastodon.mention("90", "/suivre 8414 Bordeaux", createdAt = now.toString())
             plain.handleNotification("90")
             assertTrue("Je ne propose pas les alertes sur ce compte." in last("status"))
+        }
+
+    private suspend fun tickOn(instant: String) {
+        now = Instant.parse(instant)
+        runner.tick(bots)
+    }
+
+    @Test
+    fun `departures are sent each working day at an hour, at the same local time after the clock change`() =
+        runBlocking {
+            // a Thursday, 10:30 in Paris
+            val reply = ask("/alerte 8h Montparnasse,D 4", visibility = "public")
+            assertTrue(reply.startsWith("Je vous enverrai « Montparnasse,D 4 » en privé du lundi au vendredi à 8h00, à partir de demain (11/12), jusqu'au 10/06."), reply)
+            assertTrue("suivez ce compte" in reply)
+            tickOn("2026-12-11T06:59:00Z")
+            assertEquals(1, mastodon.posted.size)
+            tickOn("2026-12-11T07:00:00Z")
+            assertEquals(2, mastodon.posted.size)
+            assertTrue("08:05 4" in last("status"), last("status"))
+            assertEquals("direct", last("visibility"))
+            // neither twice, nor the week-end
+            tickOn("2026-12-11T07:01:00Z")
+            tickOn("2026-12-13T07:00:00Z")
+            assertEquals(2, mastodon.posted.size)
+            assertEquals("Vos alertes :\n1. « Montparnasse,D 4 », du lundi au vendredi à 8h00\n/stop 1 pour arrêter la première, /stop pour toutes les arrêter.", ask("/alertes"))
+            // after the 28th of March: 06:00 UTC
+            val recurring = store.of("test#alice@other.social").single().content as RecurringRequest
+            assertEquals(Instant.parse("2027-03-26T07:00:00Z"), recurring.next(Instant.parse("2027-03-25T12:00:00Z")))
+            assertEquals(Instant.parse("2027-03-29T06:00:00Z"), recurring.next(Instant.parse("2027-03-26T07:00:00Z")))
+        }
+
+    @Test
+    fun `every day, in the time zone of the place`() =
+        runBlocking {
+            boardZone = ZoneId.of("Asia/Tokyo")
+            ask("/alerte 8h 7/7 東京,D")
+            // 18:30 in Tokyo: the next morning
+            assertEquals(Instant.parse("2026-12-10T23:00:00Z"), store.of("test#alice@other.social").single().nextAt)
+            tickOn("2026-12-11T23:00:00Z")
+            // a day late: not sent, the next one kept
+            assertEquals(1, mastodon.posted.size)
+            assertEquals(Instant.parse("2026-12-12T23:00:00Z"), store.of("test#alice@other.social").single().nextAt)
+        }
+
+    @Test
+    fun `a request not answered is tried again, then told`() =
+        runBlocking {
+            ask("/alerte 8h Montparnasse,D 4")
+            boardFailure = HttpStatusCode.ServiceUnavailable
+            boards = 0
+            (0..30).forEach { tickOn("2026-12-11T07:${"%02d".format(it)}:00Z") }
+            assertEquals(7, boards)
+            assertEquals(2, mastodon.posted.size)
+            assertTrue("Le service des horaires ne répond pas" in last("status"), last("status"))
+            assertEquals(Instant.parse("2026-12-14T07:00:00Z"), store.of("test#alice@other.social").single().nextAt)
+        }
+
+    @Test
+    fun `a request that cannot be answered each day is not kept`() =
+        runBlocking {
+            assertTrue(ask("/alerte Montparnasse").startsWith("Donnez l'heure, puis votre demande"))
+            assertTrue(ask("/alerte 8h").startsWith("Donnez l'heure, puis votre demande"))
+            assertTrue(ask("/alerte 8h /stop").startsWith("Donnez l'heure, puis votre demande"))
+            assertTrue("« lundi »" in ask("/alerte 8h Montparnasse;lundi"))
+            boardFailure = HttpStatusCode.NotFound
+            assertTrue("Je n'ai pas trouvé" in ask("/alerte 8h Montparnasse,D"))
+            assertEquals(0, store.count())
+        }
+
+    @Test
+    fun `after six months, the last answer says so`() =
+        runBlocking {
+            ask("/alerte 8h Montparnasse,D 4")
+            val alert = store.of("test#alice@other.social").single()
+            val last = Instant.parse("2027-06-10T06:00:00Z")
+            store.update(alert.copy(nextAt = last, content = (alert.content as RecurringRequest).copy(dueAt = last.epochSecond)))
+            tickOn("2027-06-10T06:00:00Z")
+            assertEquals(3, mastodon.posted.size)
+            assertTrue("C'était le dernier envoi de « Montparnasse,D 4 »" in last("status"), last("status"))
+            assertEquals(0, store.count())
         }
 }

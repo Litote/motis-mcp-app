@@ -261,10 +261,10 @@ class MastodonBot(
                     if (query.on) store.put(preference, PREFERENCE_TTL) else store.release(preference)
                 }
                 // for a result with an image only (not a train: its stops are text): its ,T or ,I, else the preference
-                val images = (query is BotQuery.Departures || query is BotQuery.Journey) && (imageFlag ?: store.exists(preference))
+                val images = (query is BotQuery.Departures || query is BotQuery.Journey || query is BotQuery.Recurring) && (imageFlag ?: store.exists(preference))
                 val reply =
                     try {
-                        val request = AlertRequest(botId, acct, status.id, status.visibility == StatusVisibilityEnum.DIRECT, status.language, lexicon, text)
+                        val request = AlertRequest(botId, acct, status.id, status.visibility == StatusVisibilityEnum.DIRECT, status.language, lexicon, text, images)
                         alerts?.reply(query, request) ?: responder.reply(query, lexicon, status.language, images, request = text)
                     } catch (e: CancellationException) {
                         throw e
@@ -276,21 +276,24 @@ class MastodonBot(
             }
         }
 
+    private suspend fun sendWithinImageLimit(status: Status, reply: BotReply, lexicon: Lexicon): Outcome =
+        withinImageLimit(reply) { send(status, it, lexicon) }
+
     /**
-     * Replies [reply] to [status], without its image when the bot posted [Limits.imagesPerWindow] in the current window
+     * Sends [reply] by [send], without its image when the bot posted [Limits.imagesPerWindow] in the current window
      * already; an image that could not be posted is not counted.
      */
-    private suspend fun sendWithinImageLimit(status: Status, reply: BotReply, lexicon: Lexicon): Outcome {
-        if (reply.image == null) return send(status, reply, lexicon)
+    private suspend fun withinImageLimit(reply: BotReply, send: suspend (BotReply) -> Outcome): Outcome {
+        if (reply.image == null) return send(reply)
         val window = "media#$botId#${clock.instant().epochSecond / IMAGE_WINDOW.seconds}"
         val images = store.increment(window, IMAGE_WINDOW.multipliedBy(2))
         if (images > limits.imagesPerWindow) {
             logger.info { "Bot $botId: image limit reached, text only" }
-            return send(status, reply.withoutImage(), lexicon)
+            return send(reply.withoutImage())
         }
         val outcome =
             try {
-                send(status, reply, lexicon)
+                send(reply)
             } catch (e: Exception) {
                 store.increment(window, IMAGE_WINDOW.multipliedBy(2), -1)
                 throw e
@@ -305,10 +308,12 @@ class MastodonBot(
      * account not followed, unless they reply to one; alone when the request was deleted.
      */
     suspend fun notify(acct: String, requestId: String, message: BotReply, lexicon: Lexicon): Outcome {
-        val result = post(acct, requestId, StatusVisibilityEnum.DIRECT, message, lexicon)
-        // the status replied to not found (404), not told apart from the other errors the server describes
-        val refused = (result as? SendResult.PostFailure)?.response is StatusesClient.CreateStatusResponseFailure401
-        return outcome(if (refused) post(acct, null, StatusVisibilityEnum.DIRECT, message, lexicon) else result)
+        return withinImageLimit(message) { reply ->
+            val result = post(acct, requestId, StatusVisibilityEnum.DIRECT, reply, lexicon)
+            // the status replied to not found (404), not told apart from the other errors the server describes
+            val refused = (result as? SendResult.PostFailure)?.response is StatusesClient.CreateStatusResponseFailure401
+            outcome(if (refused) post(acct, null, StatusVisibilityEnum.DIRECT, reply, lexicon) else result)
+        }
     }
 
     /** Replies [reply] to [status], with the mention of its author. */

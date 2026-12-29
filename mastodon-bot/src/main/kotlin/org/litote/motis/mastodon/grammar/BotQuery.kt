@@ -46,6 +46,12 @@ sealed interface BotQuery {
      */
     data class Follow(val number: String?, val boarding: String?, val destination: String?, val time: QueryTime? = null) : BotQuery
 
+    /**
+     * The [request] of departures or of a journey, as written, answered at [time] each working day, or [everyDay]
+     * (`/alerte 8h 7/7 Paris.Avignon`): null without one, or without a time: the bot tells how to ask.
+     */
+    data class Recurring(val time: LocalTime?, val everyDay: Boolean, val request: String?) : BotQuery
+
     /** The list of the alerts of the account (`/alertes`). */
     data object Alerts : BotQuery
 

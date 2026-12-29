@@ -165,6 +165,17 @@ data class Lexicon(
         val arrivingScheduled: String,
         /** The train no longer in the timetables: not followed any more. */
         val lost: String,
+        /** `/alerte` without an hour or a request: how to ask it. */
+        val recurringUsage: String,
+        /** `{request}` answered each working day at `{time}`, the first one `{day}`, until `{end}`. */
+        val recurringWorkingDays: String,
+        /** The same every day. */
+        val recurringEveryDay: String,
+        /** A request answered each day in the list: `{request}` at `{time}`, on working days. */
+        val listedWorkingDays: String,
+        val listedEveryDay: String,
+        /** After six months: `{request}` no longer sent, how to ask it again. */
+        val ended: String,
         /** Before the list of the alerts. */
         val list: String,
         /** A train followed in the list: until `{stop}`, `{day}` at `{time}`. */

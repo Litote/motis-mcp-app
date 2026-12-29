@@ -35,6 +35,16 @@ data class BotReply(val text: String, val image: ByteArray? = null, val altText:
     /** The reply without its image. */
     fun withoutImage(): BotReply = BotReply(textOnly)
 
+    /**
+     * The time zone of the place of the result, when there is one: null for a request not answered (a place not found, the
+     * server not answering); not compared.
+     */
+    var answeredIn: ZoneId? = null
+        private set
+
+    /** This reply, telling a result of a place in [zone]. */
+    fun answeredIn(zone: ZoneId): BotReply = apply { answeredIn = zone }
+
     override fun equals(other: Any?): Boolean =
         other is BotReply && text == other.text && altText == other.altText && textOnly == other.textOnly && java.util.Arrays.equals(image, other.image)
 
@@ -73,7 +83,7 @@ class BotResponder(
             is BotQuery.Journey -> journey(query, context).first
             is BotQuery.Train -> train(query, context)
             // answered by AlertCommands where the alerts are offered
-            is BotQuery.Follow, is BotQuery.Stop, BotQuery.Alerts -> BotReply(lexicon.alerts.unavailable)
+            is BotQuery.Follow, is BotQuery.Recurring, is BotQuery.Stop, BotQuery.Alerts -> BotReply(lexicon.alerts.unavailable)
         }
     }
 
@@ -109,7 +119,7 @@ class BotResponder(
             is BotQuery.Departures -> query.stop
             is BotQuery.Journey -> query.routes.firstOrNull()?.let { "${it.from} → ${it.to}" }.orEmpty()
             is BotQuery.Train -> listOfNotNull("/train", query.number, query.stop).joinToString(" ")
-            is BotQuery.Images, is BotQuery.UnknownTime, is BotQuery.Follow, is BotQuery.Stop, BotQuery.Alerts, BotQuery.Help -> ""
+            is BotQuery.Images, is BotQuery.UnknownTime, is BotQuery.Follow, is BotQuery.Recurring, is BotQuery.Stop, BotQuery.Alerts, BotQuery.Help -> ""
         }
 
     /**
@@ -251,7 +261,12 @@ class BotResponder(
         time: QueryTime?,
         context: Context,
         texts: Texts,
-    ): Pair<BotReply, HttpStatusCode?> = written(view, ask(view, query, time, context), context, texts)
+    ): Pair<BotReply, HttpStatusCode?> {
+        val asked = ask(view, query, time, context)
+        val result = written(view, asked, context, texts)
+        if (asked.attachment !is SharedImages.Attachment.Failure) result.first.answeredIn(asked.attachment.zone ?: zone)
+        return result
+    }
 
     /** What the tools answered: the [attachment], asked with these [parameters]. */
     private class Asked(val attachment: SharedImages.Attachment, val parameters: Parameters)
