@@ -75,7 +75,8 @@ jobs:
             echo "::warning::No OPENROUTER_API_KEY secret: nothing evaluated"
             exit 0
           fi
-          npm ci --no-audit --no-fund
+          # without the CUDA libraries of onnxruntime-node (of Transformers.js), downloaded from NuGet and not used
+          ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund
           # a model failing a check fails vitest: that is a result, recorded in the scores
           npm run eval || echo "::notice::Some checks failed: see the report in the summary"
           for report in eval/results/*.md; do

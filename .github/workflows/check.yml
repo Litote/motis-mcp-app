@@ -97,7 +97,8 @@ jobs:
         working-directory: web
         # vitest does not check the types: tsc is otherwise only run by the deployment build
         run: |
-          npm ci --no-audit --no-fund
+          # without the CUDA libraries of onnxruntime-node (of Transformers.js), downloaded from NuGet and not used
+          ONNXRUNTIME_NODE_INSTALL=skip npm ci --no-audit --no-fund
           npm run typecheck
           npm run coverage
 
