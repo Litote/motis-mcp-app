@@ -87,16 +87,18 @@ A generation and a training take about 15 hours of the Mac: not the answer to ea
 
 ### Reference
 
-`motis-lfm350m-tools6` (the model of the web chat), Eval of `main` on 2026-12-28 (3 runs, the same each time:
-greedy decoding): **29/35 scenarios**. The scores of an earlier evaluation are not comparable: the decoding and the
-checks changed.
+`motis-lfm350m-tools9` (the model of the web chat, `BROWSER_MODEL_REVISION`), Eval of `main` on 2026-12-29 (3 runs):
+**31, 31 and 32/39 scenarios**; `motis-lfm350m-tools7` 30, 30 and 31 the same morning. The results of the tools vary
+with the time of the day (real time, the trains of the night): compare two models evaluated at the same time. The
+scores of an earlier evaluation are not comparable: the scenarios and the checks changed.
 
 | Scenario | Check failed | Cause |
 |---|---|---|
-| `nl_arrive_by`, `follow_up_morning` | days of the week of the dates ("zondag 2026-12-29" for a Tuesday) | learnt by heart: the data of tools6 dated over 3 days only (generator fixed: a week, wrong days refused) |
+| `bare_ui_fr`, `history_new_tool` | "Lille Amiens" answered in English in a French interface | the model chooses the language (the app to give it: #516) |
+| `fastest_of_day` | "Paris Nantes" as both `from` and `to` | "un Paris Nantes" in a sentence (data: #517) |
+| `ambiguous` | the id of the candidate copied wrong | a long id copied by a small model |
 | `route_details` | `explore_area` without `route_details` after it | two tools chained (data, or the app) |
-| `trip_details` | `departures` without `trip_details` after it | two tools chained (data, or the app) |
-| `station line` | "14" given as the stop | the line of a stop not filtered (data) |
+| `station line` | `radiusKm` made up for `departures` | the line of a stop not filtered (data) |
 | `ja_journey` | the answer in English | language not covered by the model (OpenRouter) |
 
 ## The runner on the Mac
