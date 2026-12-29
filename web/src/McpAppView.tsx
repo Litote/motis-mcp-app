@@ -15,6 +15,7 @@ import { loadConfig } from "./config";
 import { locale, t, useLanguage } from "./i18n";
 import { connectMcp, toolView, type McpServer, type ViewResource } from "./mcp";
 import { setViewContext } from "./viewContext";
+import { MAX_DEPTH, ViewHistory } from "./viewHistory";
 import { theme, useTheme } from "./theme";
 
 const PROXY_READY: McpUiSandboxProxyReadyNotification["method"] = "ui/notifications/sandbox-proxy-ready";
@@ -59,6 +60,15 @@ const FORM_HIDDEN_CONTEXT_KEY = "errance/formHidden";
 
 /** Key of a view asking its page to show its form again (SHOW_FORM_CONTEXT_KEY of ui/src/shared/app.ts). */
 const SHOW_FORM_CONTEXT_KEY = "errance/showForm";
+
+/** Host context key of a chat keeping the screens of its views in the history of the browser (HISTORY_CONTEXT_KEY of ui/src/shared/app.ts). */
+const HISTORY_CONTEXT_KEY = "errance/history";
+
+/**
+ * Number of screens to go back to in a view (BACK_CONTEXT_KEY of ui/src/shared/app.ts): given by the view in its
+ * `ui/update-model-context` when it changes, and to the view, in the host context, when the user goes back in the browser.
+ */
+const BACK_CONTEXT_KEY = "errance/back";
 
 /** The tool call `{ tool, args }` given by a view: it is not trusted (sandbox), checked. */
 function sharedCall(value: unknown): { tool: string; args: Record<string, unknown>; initial: boolean } | undefined {
@@ -154,7 +164,7 @@ function createBridge(
         containerDimensions: props.page ? { height: pageHeight(iframe) } : { maxHeight: 6000 },
         displayMode: "inline",
         availableDisplayModes: ["inline", "fullscreen"],
-        ...(props.page ? { [PAGE_CONTEXT_KEY]: true, [FORM_HIDDEN_CONTEXT_KEY]: props.formHidden === true } : {}),
+        ...(props.page ? { [PAGE_CONTEXT_KEY]: true, [FORM_HIDDEN_CONTEXT_KEY]: props.formHidden === true } : { [HISTORY_CONTEXT_KEY]: true }),
       },
     },
   );
@@ -172,7 +182,14 @@ function createBridge(
     window.open(url, "_blank", "noopener,noreferrer");
     return Promise.resolve({});
   };
+  // on its page, the page has the address of the train opened: its own entry of the history
+  const viewHistory = props.page ? undefined : new ViewHistory((depth) => void bridge.sendHostContextChange({ [BACK_CONTEXT_KEY]: depth }));
   bridge.onupdatemodelcontext = ({ content, structuredContent }) => {
+    if (structuredContent && BACK_CONTEXT_KEY in structuredContent) {
+      const depth = structuredContent[BACK_CONTEXT_KEY];
+      if (Number.isInteger(depth) && (depth as number) >= 0 && (depth as number) <= MAX_DEPTH) viewHistory?.setDepth(depth as number);
+      return Promise.resolve({});
+    }
     // the call shown by the view on its page: not a context for a model
     if (structuredContent && SHOW_FORM_CONTEXT_KEY in structuredContent) {
       if (props.page) props.onShowForm?.();
@@ -211,6 +228,7 @@ function createBridge(
   bridge.onclose = () => {
     resize.disconnect();
     window.removeEventListener("resize", sendDimensions);
+    viewHistory?.close();
     onclose?.();
   };
   return bridge;

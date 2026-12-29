@@ -1148,6 +1148,40 @@ describe("departures view", () => {
     expect($("#title").textContent).toBe("Lyon Part Dieu");
   });
 
+  it("goes back to the board with the browser, in a chat keeping the trip in its history", async () => {
+    const app = await loadView("departures");
+    const depths = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/back"]);
+    app.onhostcontextchanged?.({ "errance/history": true });
+    await app.toolResult({ stopId: "S1" }, board());
+    expect(depths()).toEqual([]);
+    const openTrip = async () => {
+      app.answer(fixture<TripResult>("trip"));
+      (document.querySelector("tr[data-index='0']") as HTMLElement).click();
+      await flush();
+    };
+
+    await openTrip();
+    expect(depths()).toEqual([1]);
+    app.onhostcontextchanged?.({ "errance/back": 0 });
+    expect($("#title").textContent).toBe("Lyon Part Dieu");
+    // known by the chat already
+    expect(depths()).toEqual([1]);
+
+    await openTrip();
+    $("#back").click();
+    expect($("#title").textContent).toBe("Lyon Part Dieu");
+    expect(depths()).toEqual([1, 1, 0]);
+  });
+
+  it("does not tell its trips to a host without history", async () => {
+    const app = await loadView("departures");
+    await app.toolResult({ stopId: "S1" }, board());
+    app.answer(fixture<TripResult>("trip"));
+    (document.querySelector("tr[data-index='0']") as HTMLElement).click();
+    await flush();
+    expect(app.updateModelContext).not.toHaveBeenCalled();
+  });
+
   it("shows the station of the board in bold in the stops of the trip, whatever its id in the feed of the trip", async () => {
     const app = await loadView("departures");
     // the board of Lyon Part Dieu from the Renfe feed, the trip from the SNCF one

@@ -1,5 +1,5 @@
 // Departures board (departures) and trip timeline (trip_details).
-import { callTool, isFullscreen, setShared, startView, type Args } from "./shared/app";
+import { callTool, isFullscreen, setBackDepth, setShared, startView, type Args } from "./shared/app";
 import { askedDay, askedMoment, clickedByKeyboard, day, dayShiftMark, delayMinutes, duration, esc, lineBadge, otherDayNotice, stopTimeHtml, time } from "./shared/format";
 import { route, t } from "./shared/i18n";
 import { alertBanner, alertLine, alertList, alertMark, alertsOf } from "./shared/alerts";
@@ -121,6 +121,7 @@ const app = startView("MOTIS departures", {
     void loadOpposite();
   },
   refresh,
+  goBack,
 });
 
 /**
@@ -464,6 +465,7 @@ function show(shown: BoardData, push: boolean, resolved = false, share = true): 
   const data = shown.kind === "departures" ? withEstimates(shown) : shown;
   if (push && current) history.push(current);
   current = data;
+  setBackDepth(history.length);
   if (data.kind === "departures") destinationsByTab.set(tabKey(), distinctStations([...destinations(), ...stationsOf(data)]));
   if (data.kind === "trip") renderTrip(data);
   else renderBoard(data);
@@ -1120,12 +1122,16 @@ function renderTrip(data: TripResult): void {
     ${cancelledBanner(heading.cancelled)}
     <div class="trip">${tripTimeline(data)}</div>`;
   placeTrains();
-  document.getElementById("back")?.addEventListener("click", () => {
-    const previous = history.pop();
-    if (!previous) return;
-    show(previous, false);
-    void loadOpposite();
-  });
+  document.getElementById("back")?.addEventListener("click", () => goBack(history.length - 1));
+}
+
+/** Back to the board a trip was opened from, by its button or by the browser: [depth] screens left to go back to. */
+function goBack(depth: number): void {
+  const previous = history[depth];
+  if (!previous) return;
+  history.length = depth;
+  show(previous, false);
+  void loadOpposite();
 }
 
 /** Fullscreen: panel of the trip opened from the boards (or loading), with a button to close it. */

@@ -92,6 +92,8 @@ export interface ViewHandlers {
    * when given). The errors are reported in the status bar by the tool calls.
    */
   refresh?(): Promise<void>;
+  /** The user went back in the browser: the view goes back until it has [depth] screens to go back to (see [setBackDepth]). */
+  goBack?(depth: number): void;
 }
 
 /** True when the view is fullscreen: the views lay their content out to fill the window (style.css). */
@@ -162,6 +164,12 @@ function applyContext(ctx: McpUiHostContext, handlers: ViewHandlers): void {
   }
   if (ctx.displayMode) setDisplayMode(ctx.displayMode, handlers);
   if (PAGE_CONTEXT_KEY in ctx) onPage = ctx[PAGE_CONTEXT_KEY] === true;
+  if (HISTORY_CONTEXT_KEY in ctx) hostHistory = ctx[HISTORY_CONTEXT_KEY] === true;
+  const depth = ctx[BACK_CONTEXT_KEY];
+  if (typeof depth === "number") {
+    hostDepth = depth;
+    handlers.goBack?.(depth);
+  }
   if (FORM_HIDDEN_CONTEXT_KEY in ctx) formHidden = ctx[FORM_HIDDEN_CONTEXT_KEY] === true;
   if (ctx.containerDimensions) pageHeight = "height" in ctx.containerDimensions ? ctx.containerDimensions.height : undefined;
   updateFillPage(handlers);
@@ -223,6 +231,29 @@ export const FORM_HIDDEN_CONTEXT_KEY = "errance/formHidden";
 
 /** Key of the structured content of `ui/update-model-context` asking the page of the view to show its form again. */
 export const SHOW_FORM_CONTEXT_KEY = "errance/showForm";
+
+/** The host context key telling that the chat keeps the screens of the view in the history of the browser. */
+export const HISTORY_CONTEXT_KEY = "errance/history";
+
+/**
+ * Number of screens to go back to in the view (1: a train opened in place of its board). Structured content of
+ * `ui/update-model-context` when it changes in the view, and host context when the user goes back in the browser.
+ */
+export const BACK_CONTEXT_KEY = "errance/back";
+
+/** The chat keeps the screens of the view in the history of the browser. */
+let hostHistory = false;
+/** The depth last known by the host. */
+let hostDepth = 0;
+
+/** The view now has [depth] screens to go back to: told to a chat keeping them in the history of the browser. */
+export function setBackDepth(depth: number): void {
+  if (!hostHistory || depth === hostDepth) return;
+  hostDepth = depth;
+  connectedApp?.updateModelContext({ structuredContent: { [BACK_CONTEXT_KEY]: depth } }).catch(() => {
+    // refused by the host: the button of the view still goes back
+  });
+}
 
 const formButton = () => document.getElementById("form") as HTMLButtonElement | null;
 
