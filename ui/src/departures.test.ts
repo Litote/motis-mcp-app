@@ -1533,6 +1533,41 @@ describe("departures view", () => {
       expect(app.callServerTool).toHaveBeenLastCalledWith({ name: "trip_details", arguments: { language: "en", tripId: trip.tripId } });
     });
 
+    it("closes the trip panel with the browser, in a chat keeping it in its history", async () => {
+      const app = await loadView("departures");
+      const depths = () => app.updateModelContext.mock.calls.map(([params]) => params.structuredContent?.["errance/back"]);
+      app.onhostcontextchanged?.({ "errance/history": true });
+      await app.toolResult({ stopId: "S1" }, board());
+      app.answer({ ...board(), arriveBy: true });
+      await fullscreen(app, "fullscreen");
+      const openTrip = async (index: number) => {
+        app.answer(fixture<TripResult>("trip"));
+        (columns()[0].querySelector(`tr[data-index='${index}']`) as HTMLElement).click();
+        await flush();
+      };
+
+      await openTrip(0);
+      // another train in the same panel: one entry for both
+      await openTrip(2);
+      expect(depths()).toEqual([1]);
+      app.onhostcontextchanged?.({ "errance/back": 0 });
+      expect(document.querySelector(".trip-panel")).toBeNull();
+      expect(columns()).toHaveLength(2);
+      expect(depths()).toEqual([1]);
+
+      await openTrip(0);
+      $("button[data-action=close-trip]").click();
+      expect(depths()).toEqual([1, 1, 0]);
+
+      // back inline, the trip takes the place of the board: the same entry
+      await openTrip(0);
+      await fullscreen(app, "inline");
+      expect($("#back").hidden).toBe(false);
+      expect(depths()).toEqual([1, 1, 0, 1]);
+      app.onhostcontextchanged?.({ "errance/back": 0 });
+      expect($("#title").textContent).toBe("Lyon Part Dieu");
+    });
+
     it("brings the trip panel into view, above the boards on a phone, when a departure lower down is clicked", async () => {
       const app = await loadView("departures");
       await app.toolResult({ stopId: "S1" }, board());
