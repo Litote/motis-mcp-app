@@ -125,29 +125,6 @@ class SncfRealtimeOverlayTest {
         )
     }
 
-    /** Leg of the trip of [stopTime] from its stop to its last next stop, without real time, as MOTIS gives a trip. */
-    private fun legOf(stopTime: StopTime): Leg {
-        val next = stopTime.nextStops!!
-        val start = stopTime.place.scheduledDeparture!!
-        val end = next.last().scheduledArrival!!
-        return Leg(
-            duration = (end - start).inWholeSeconds,
-            startTime = start,
-            endTime = end,
-            scheduledStartTime = start,
-            scheduledEndTime = end,
-            from = stopTime.place.copy(departure = start, cancelled = null),
-            to = next.last().copy(arrival = end, cancelled = null),
-            intermediateStops = next.dropLast(1).map { it.copy(arrival = it.scheduledArrival, departure = it.scheduledDeparture, cancelled = null) },
-            legGeometry = EncodedPolyline(length = 0, points = "", precision = 6),
-            mode = Mode.REGIONAL_RAIL,
-            realTime = false,
-            scheduled = true,
-            tripId = stopTime.tripId,
-            tripShortName = stopTime.tripShortName,
-        )
-    }
-
     /** The first departure without real time with next stops: a trip of at least one intermediate stop. */
     private val tripStopTime: StopTime get() = stopTimes.first { !it.realTime && it.nextStops.orEmpty().size >= 2 }
 
@@ -510,4 +487,27 @@ class SncfRealtimeOverlayTest {
             assertNull(motisOnly.single().realTimeSource)
             assertTrue(motisOnly.single().realTime)
         }
+}
+
+/** Leg of the trip of [stopTime] from its stop to its last next stop, without real time, as MOTIS gives a trip. */
+internal fun legOf(stopTime: StopTime): Leg {
+    val next = stopTime.nextStops!!
+    val start = stopTime.place.scheduledDeparture!!
+    val end = next.last().scheduledArrival!!
+    return Leg(
+        duration = (end - start).inWholeSeconds,
+        startTime = start,
+        endTime = end,
+        scheduledStartTime = start,
+        scheduledEndTime = end,
+        from = stopTime.place.copy(departure = start, cancelled = null),
+        to = next.last().copy(arrival = end, cancelled = null),
+        intermediateStops = next.dropLast(1).map { it.copy(arrival = it.scheduledArrival, departure = it.scheduledDeparture, cancelled = null) },
+        legGeometry = EncodedPolyline(length = 0, points = "", precision = 6),
+        mode = Mode.REGIONAL_RAIL,
+        realTime = false,
+        scheduled = true,
+        tripId = stopTime.tripId,
+        tripShortName = stopTime.tripShortName,
+    )
 }

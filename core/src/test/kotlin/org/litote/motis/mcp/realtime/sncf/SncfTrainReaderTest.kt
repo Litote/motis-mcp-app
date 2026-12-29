@@ -78,6 +78,19 @@ class SncfTrainReaderTest {
         }
 
     @Test
+    fun `the train read patches the leg of a trip as the whole feed does`() =
+        runBlocking {
+            publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
+            val overlay = SncfTrainRealtimeOverlay(reader)
+            val legs = stopTimes.filter { !it.nextStops.isNullOrEmpty() && it.place.scheduledDeparture != null }.map(::legOf)
+
+            val patched = legs.map { overlay.patch(it) }
+
+            assertEquals(legs.map { if (SncfTrains.isSncfTrip(it.tripId)) TrainIndex(recordedFeed).patch(it) else null }, patched)
+            assertTrue(patched.any { it?.realTime == true })
+        }
+
+    @Test
     fun `the trains of a feed too old are not used, the other feeds are`() =
         runBlocking {
             publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
