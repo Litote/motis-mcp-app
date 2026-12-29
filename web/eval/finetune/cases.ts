@@ -167,7 +167,7 @@ export function cityPair(rnd: () => number): { from: string; to: string; tz: str
 /** The questions of [cityPair], by kind: a journey now, at an hour, over a whole day. */
 const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string[]>> = {
   journey: {
-    fr: ["Un {from} {to}, comment faire ?", "{from} → {to}, comment y aller ?", "{from} {to} en train ?", "{from}-{to} en transports"],
+    fr: ["Un {from} {to}, comment faire ?", "{from} → {to}, comment y aller ?", "{from} {to} en train ?", "{from}-{to} en transports", "Je cherche un {from} {to}", "Comment faire un {from} {to} ?"],
     en: ["{from} to {to} by train?", "{from} → {to}, how?", "{from}-{to} by public transport"],
     de: ["{from} - {to} mit dem Zug?", "{from} → {to}, wie?"],
     es: ["¿{from} - {to} en tren?", "{from} → {to}, ¿cómo?"],
@@ -186,7 +186,7 @@ const COMPACT: Record<"journey" | "depart_at" | "whole_day", Record<Lang, string
   },
   whole_day: {
     // a day without an hour ("paris nantes demain"): the itineraries of the whole day
-    fr: ["Le {from} {to} le plus rapide {day}, sur toute la journée ?", "Quel est le trajet le plus rapide {day} sur la journée pour un {from} {to} ?", "{from} {to} {day}", "{from} {to} {day} ?", "Un {from} {to} {day}", "{from} → {to} {day}"],
+    fr: ["Le {from} {to} le plus rapide {day}, sur toute la journée ?", "Le trajet le plus rapide pour un {from} {to} {day}", "Quel est le trajet le plus rapide {day} sur la journée pour un {from} {to} ?", "{from} {to} {day}", "{from} {to} {day} ?", "Un {from} {to} {day}", "{from} → {to} {day}"],
     en: ["Fastest {from} → {to} {day}, over the whole day?", "The quickest {from}-{to} {day}, all day long?", "{from} {to} {day}", "{from} to {to} {day}?"],
     de: ["Schnellste Verbindung {from} - {to} {day}, den ganzen Tag?", "{from} {to} {day}"],
     es: ["¿El {from} - {to} más rápido {day}, en todo el día?", "{from} {to} {day}"],
@@ -255,6 +255,23 @@ const COMPACT_PERIOD: Record<Lang, string[]> = {
 
 /** The questions of [cityPair] without words of a language: the language of the interface tells that of the answer. */
 const BARE = ["{from} {to}", "{from} → {to}", "{from} - {to}", "{from}-{to}?", "{from} {to} ?"];
+
+/** A stop or a station named alone ("Gare de Lyon", "gare de lyon"): its departures. */
+const BARE_STOP = ["{stop}", "{stop} ?", "{stop}?"];
+
+/**
+ * A question following a journey in a word or two, the same journey then: "demain" (the whole day), "demain 8h" (at
+ * an hour), "demain soir" (a part of the day, see PERIOD_WORDS).
+ */
+const SHORT_FOLLOW_UP: Record<Lang, string[]> = {
+  fr: ["{when}", "{when} ?", "Et {when} ?"],
+  en: ["{when}", "{when}?", "And {when}?"],
+  de: ["{when}", "{when}?", "Und {when}?"],
+  es: ["{when}", "¿{when}?", "¿Y {when}?"],
+  it: ["{when}", "{when}?", "E {when}?"],
+  nl: ["{when}", "{when}?", "En {when}?"],
+  pt: ["{when}", "{when}?", "E {when}?"],
+};
 
 /** A question following a journey: the same one tomorrow morning, the other way, tomorrow at an hour. */
 const FOLLOW_UP: Record<"morning" | "back" | "hour", Record<Lang, string[]>> = {
@@ -650,7 +667,7 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     ["data_sources", 0.03],
     ["server_info", 0.01],
     // a journey, then a question following it
-    ["follow_up", 0.05],
+    ["follow_up", 0.07],
   ];
   const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
   const kindOf = () => {
@@ -714,7 +731,24 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "follow_up": {
         const first = { prompt: fill(pick(rnd, compact ? COMPACT.journey[lang] : JOURNEY[lang]), values), call: { tool: "plan_journey", args: journeyArgs } };
         const tomorrow = addDays(today.iso, 1);
-        const which = pick(rnd, ["morning", "back", "hour"] as const);
+        const which = pick(rnd, ["morning", "back", "hour", "short", "short"] as const);
+        if (which === "short") {
+          // in a word or two: tomorrow (the whole day), tomorrow at an hour, tomorrow at a part of the day
+          const form = pick(rnd, ["day", "hour", "period"] as const);
+          const period = pick(rnd, Object.keys(PERIODS) as (keyof typeof PERIODS)[]);
+          const [start, end] = PERIODS[period];
+          const when =
+            form === "day" ? TOMORROW[lang] : form === "hour" ? `${TOMORROW[lang]} ${hourText(lang, hour)}` : PERIOD_WORDS[period][lang][1];
+          const window =
+            form === "day"
+              ? { time: `${tomorrow}T04:00`, until: `${tomorrow}T23:59` }
+              : form === "hour"
+                ? { time: `${tomorrow}T${pad(hour)}:00` }
+                : { time: `${tomorrow}T${pad(start)}:00`, until: `${tomorrow}T${end}` };
+          const lower = rnd() < 0.5;
+          const prompt = fill(pick(rnd, SHORT_FOLLOW_UP[lang]), { when: lower ? when.toLowerCase() : when });
+          return { id, kind, lang, now, prompt, before: first, call: { tool: "plan_journey", args: { ...journeyArgs, ...window } } };
+        }
         const prompt = fill(pick(rnd, FOLLOW_UP[which][lang]), values);
         const args =
           which === "back"
@@ -744,8 +778,12 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         return { id, kind, lang, now, prompt, call: { tool: "plan_journey", args: { ...journeyArgs, time: `${day}T${pad(from)}:00`, until: `${day}T${until}` } } };
       }
       case "departures": {
-        const stop = pick(rnd, STATIONS);
-        return { id, kind, lang, now: start, prompt: fill(pick(rnd, DEPARTURES[lang]), { stop }), call: { tool: "departures", args: { stop, language: lang } } };
+        const station = pick(rnd, STATIONS);
+        // a third of them the stop named alone, a third of those in lower case, given so in the arguments
+        const bare = rnd() < 0.35;
+        const stop = bare && rnd() < 0.35 ? station.toLowerCase() : station;
+        const prompt = fill(pick(rnd, bare ? BARE_STOP : DEPARTURES[lang]), { stop });
+        return { id, kind, lang, now: start, bare, prompt, call: { tool: "departures", args: { stop, language: lang } } };
       }
       case "departures_mode": {
         const mode = pick(rnd, ["SUBWAY", "TRAM", "BUS"] as const);
