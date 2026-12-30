@@ -120,6 +120,12 @@ object TripWatch {
     private val CLOSE_STEP: Duration = Duration.ofMinutes(2)
     private val CLOSE: Duration = Duration.ofMinutes(20)
 
+    /** Near the departure too, for [BOARDING] before it: a stop cancelled at the last moment told in time. */
+    private val BOARDING: Duration = Duration.ofMinutes(10)
+
+    /** The stop where the train is taken cancelled is still told this long after its departure: a check, and a second try. */
+    private val AFTER_BOARDING: Duration = Duration.ofMinutes(10)
+
     /** When a train followed at [now] is first checked. */
     fun firstCheck(train: FollowedTrain, now: Instant): Instant = maxOf(now, Instant.ofEpochSecond(train.start.time).minus(BEFORE_DEPARTURE))
 
@@ -130,7 +136,7 @@ object TripWatch {
         val arrival = destination?.arrival ?: return missed(followed, now)
         val boarding = followed.boarding?.let { run.find(it, leaving = true) }
         val departure = boarding?.departure
-        if (departure != null && departure > now && boarding.cancelled) return over(followed, TripEvent.StopCancelled(followed.start))
+        if (departure != null && now <= departure.plus(AFTER_BOARDING) && boarding.cancelled) return over(followed, TripEvent.StopCancelled(followed.start))
         if (destination.cancelled) return over(followed, TripEvent.StopCancelled(followed.destination))
         // the times of the timetable are not a train on time: its delay is not known
         if (!run.realTime) return blind(followed, now)
@@ -170,7 +176,7 @@ object TripWatch {
                 else -> train.copy(announced = 0) to TripEvent.OnTime(stop, time, leaving = !aboard)
             }
         val after = if (event == null) next else next.copy(sent = next.sent + 1)
-        return Check(after, event, nextCheck(after, arrival, now))
+        return Check(after, event, nextCheck(after, departure, arrival, now))
     }
 
     /** The [arrival] near of [train], [delay] late, said with where its time comes from. */
@@ -208,10 +214,11 @@ object TripWatch {
 
     private fun over(followed: FollowedTrain, event: TripEvent?): Check = Check(followed, event, null)
 
-    private fun nextCheck(train: FollowedTrain, arrival: Instant, now: Instant): Instant {
+    private fun nextCheck(train: FollowedTrain, departure: Instant?, arrival: Instant, now: Instant): Instant {
         val first = firstCheck(train, now)
         if (first > now) return first
-        val next = step(now, if (Duration.between(now, arrival) <= CLOSE) CLOSE_STEP else STEP)
+        val leaving = departure != null && now < departure && Duration.between(now, departure) <= BOARDING
+        val next = step(now, if (leaving || Duration.between(now, arrival) <= CLOSE) CLOSE_STEP else STEP)
         val reminder = arrival.minus(REMINDER)
         return if (!train.reminded && reminder > now) minOf(next, reminder) else next
     }

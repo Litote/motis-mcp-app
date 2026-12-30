@@ -12,7 +12,7 @@ import java.time.ZonedDateTime
  * An alert asked by the account [acct] to the bot [bot], checked at [nextAt]: its [number] in the list of the account,
  * the lowest one free; [statusId], the request, to which its messages reply; [language], that of the request.
  *
- * It says where someone goes, and when: sent in direct messages only, never logged, deleted once over or stopped, at
+ * It says where someone goes, and when: sent in direct messages only, its account never logged, deleted once over or stopped, at
  * [expiresAt] at the latest.
  */
 data class Alert(

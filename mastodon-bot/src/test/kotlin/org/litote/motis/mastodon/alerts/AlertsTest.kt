@@ -20,7 +20,9 @@ import org.litote.motis.mastodon.MastodonBots
 import org.litote.motis.mastodon.MockMastodon
 import org.litote.motis.mastodon.PushReceiver
 import org.litote.motis.mastodon.PushSender
+import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
+import org.litote.motis.mastodon.grammar.QueryTime
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.ItineraryDto
@@ -287,12 +289,49 @@ class AlertsTest {
         }
 
     @Test
+    fun `a delay grown after a message sent by a tick cut before keeping its alert is told`() =
+        runBlocking {
+            ask("/suivre 8414 Bordeaux")
+            val before = store.of("test#alice@other.social").single()
+            delay = 7
+            tickAt("10:20")
+            store.update(before)
+            delay = 40
+            tickAt("10:21")
+            assertTrue("40 min de retard" in last("status"), last("status"))
+        }
+
+    @Test
+    fun `a train by night whose destination is written in another language is searched there from its departure`() =
+        runBlocking {
+            val asked = mutableListOf<String?>()
+            val night =
+                BotResponder(
+                    { _, parameters, _ ->
+                        val there = parameters["stop"] == "Burdigala"
+                        if (there) asked += parameters["time"]
+                        // searched from the start of the day: the train of the day before
+                        val trip = if (there && parameters["time"] != "2026-12-10T11:00") "previous" else "trip"
+                        Attachment.Text("8414", PARIS, trip = TripResult(tripId = trip, itinerary = itinerary(), atStop = if (there) 2 else 0))
+                    },
+                    publicUrl = null,
+                    zone = PARIS,
+                    clock = { now },
+                )
+            val request = AlertRequest("test", "alice", "s1", direct = true, language = "fr", lexicon = Lexicon.of("fr")!!, text = "")
+            val reply = AlertCommands(store, night, PARIS, clock = clock).reply(BotQuery.Follow("8414", "Paris", "Burdigala", QueryTime()), request)
+            assertTrue(reply!!.text.startsWith("Je suis le train 8414 jusqu'à Bordeaux Saint-Jean"), reply.text)
+            // 10:00 UTC
+            assertEquals(listOf<String?>("2026-12-10T11:00"), asked)
+        }
+
+    @Test
     fun `a message whose tick was cut before sending it is sent by a next one`() =
         runBlocking {
             ask("/suivre 8414 Bordeaux")
             val alert = store.of("test#alice@other.social").single()
             now = Instant.parse("2026-12-10T10:20:00Z")
-            claims.claim("alert#${alert.id}#0#Late#sending", Duration.ofMinutes(2))
+            claims.claim("alert#${alert.id}#0#Late#7#sending", Duration.ofMinutes(2))
             delay = 7
             tickAt("10:20")
             tickAt("10:21")

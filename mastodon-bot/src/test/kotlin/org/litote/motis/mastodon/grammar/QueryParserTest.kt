@@ -479,6 +479,11 @@ class QueryParserTest {
         assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "Berlin Hbf"), parse("/alert 8 Uhr 30 Berlin Hbf", "de"))
         assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "東京"), parse("/alert 8時 30分 東京", "ja"))
         assertEquals(LocalTime.of(18, 30), (parse("Paris.Avignon;18 heures 30") as BotQuery.Journey).time?.time)
+        // a town whose name is "now", or "today", in another language
+        assertEquals(BotQuery.Recurring(eight, false, "Most"), parse("/alert 8:00 Most", "en"))
+        assertEquals(BotQuery.Recurring(eight, false, "Most hl.n."), parse("/alert 8:00 Most hl.n.", "cs"))
+        assertEquals(BotQuery.Recurring(eight, false, "Nu 4"), parse("/alerte 8h Nu 4"))
+        assertEquals(BotQuery.Recurring(eight, false, "Berlin Hbf"), parse("/alert 8:00 Uhr Berlin Hbf", "de"))
         // a station starting by a number
         assertEquals(BotQuery.Recurring(eight, false, "4 Septembre"), parse("/alerte 8h 4 Septembre"))
         assertEquals(BotQuery.Recurring(null, false, null), parse("/alerte Montparnasse"))

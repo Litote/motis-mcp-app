@@ -107,7 +107,7 @@ class AlertRunner(
             val lexicon = lexicon(one.alert)
             val link = responder.tripLink(train.tripId, lexicon).takeUnless { event == TripEvent.Lost }
             val reply = AlertTexts.reply(AlertTexts(lexicon, zone).event(train, event), link)
-            val sending = send(one.alert, one.bot, "${train.sent}#${event.javaClass.simpleName}", reply, lexicon)
+            val sending = send(one.alert, one.bot, key(train, event), reply, lexicon)
             // near the arrival, tried at the next tick
             if (sending == Sending.FAILED && event !is TripEvent.Arriving) store.update(one.alert.copy(nextAt = clock.instant().plus(RETRY)))
             // checked, and sent, again by a next tick
@@ -116,6 +116,13 @@ class AlertRunner(
         val next = check.nextAt
         if (next == null) store.delete(one.alert) else store.update(one.alert.copy(nextAt = next, content = check.train))
     }
+
+    /**
+     * The message telling [event] of [train]: with its delay, another one being another message, when the tick having sent
+     * it was cut before keeping the alert.
+     */
+    private fun key(train: FollowedTrain, event: TripEvent): String =
+        listOfNotNull(train.sent, event.javaClass.simpleName, (event as? TripEvent.Late)?.minutes).joinToString("#")
 
     /**
      * Sends the answer of [recurring], due at its time: tried again every [RETRY] when the request is not answered, told

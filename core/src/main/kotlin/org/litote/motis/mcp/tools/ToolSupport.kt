@@ -382,6 +382,14 @@ class ToolErrorRecorder : AbstractCoroutineContextElement(ToolErrorRecorder) {
 }
 
 /**
+ * Set in the coroutine context of a tool call made in the process for someone whose trips are not logged (the Mastodon
+ * bot, whose alerts say where they go, and when): neither its arguments nor its result are.
+ */
+class UnloggedArguments : AbstractCoroutineContextElement(UnloggedArguments) {
+    companion object Key : CoroutineContext.Key<UnloggedArguments>
+}
+
+/**
  * Registers a read-only tool calling the MOTIS API, optionally rendered by [view]. [output] is the schema of its
  * `structuredContent`.
  * [MotisToolException]s are returned as tool errors (`isError = true`), the other exceptions as a generic tool error.
@@ -411,18 +419,22 @@ fun Server.motisTool(
         val arguments = request.arguments ?: JsonObject(emptyMap())
         val start = TimeSource.Monotonic.markNow()
         val stats = CallStats()
+        val logged = currentCoroutineContext()[UnloggedArguments] == null
+        val call = if (logged) "$name(${arguments.forLog()})" else name
+        // what the call gave, after its duration
+        fun told(result: String?): String = if (logged) ": $result" else ""
         var outcome = "failed"
         try {
             if (request.meta?.get(STRICT_ARGUMENTS_META) == JsonPrimitive(true)) checkKnown(name, arguments, schemaBuilder.names)
             val output = withContext(stats) { handler(Args(arguments, schemaBuilder.bounds)) }
             outcome = "ok"
             // one line per call, to see what the models ask (e.g. the arguments they make up)
-            logger.info { "Tool $name(${arguments.forLog()}) in ${start.elapsedNow().inWholeMilliseconds} ms: ${output.text.lineSequence().first().take(LOGGED_LENGTH)}" }
+            logger.info { "Tool $call in ${start.elapsedNow().inWholeMilliseconds} ms${told(output.text.lineSequence().first().take(LOGGED_LENGTH))}" }
             CallToolResult(content = listOf(TextContent(output.text)), structuredContent = output.structured, meta = output.meta?.let(::ResultMeta))
         } catch (e: MotisToolException) {
             outcome = "error"
             currentCoroutineContext()[ToolErrorRecorder]?.kind = e.kind
-            logger.info { "Tool $name(${arguments.forLog()}) failed in ${start.elapsedNow().inWholeMilliseconds} ms: ${e.message}" }
+            logger.info { "Tool $call failed in ${start.elapsedNow().inWholeMilliseconds} ms${told(e.message)}" }
             CallToolResult(content = listOf(TextContent(e.message ?: "error")), isError = true, meta = e.errorMeta()?.let(::ResultMeta))
         } catch (e: CancellationException) {
             outcome = "cancelled"
@@ -430,7 +442,7 @@ fun Server.motisTool(
         } catch (e: Exception) {
             // a bug or an unexpected MOTIS answer: logged with its stack trace, its details are not given to the caller
             currentCoroutineContext()[ToolErrorRecorder]?.internal = true
-            logger.errorReported(e, context = "Arguments: ${arguments.forLog()}") { "Tool $name failed unexpectedly" }
+            logger.errorReported(e, context = if (logged) "Arguments: ${arguments.forLog()}" else null) { "Tool $name failed unexpectedly" }
             CallToolResult(content = listOf(TextContent("Internal error of the tool $name")), isError = true)
         } finally {
             timingLogger.info { "$name $outcome in ${start.elapsedNow().inWholeMilliseconds} ms ${stats.summary()}" }

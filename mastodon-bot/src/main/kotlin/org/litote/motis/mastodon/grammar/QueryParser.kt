@@ -394,11 +394,17 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         return BotQuery.Recurring(time, everyDay, request)
     }
 
-    /** The hour written by the [count] words from [start], and nothing else: neither a day nor a place. */
+    /**
+     * The hour written by the [count] words from [start], and nothing else: neither a day nor a place, which the last word
+     * may be when it is alone the word of a day or of now ("Most", a town, now in Hungarian).
+     */
     private fun hour(words: List<MatchResult>, start: Int, count: Int, lexicons: List<Lexicon>): LocalTime? {
         if (start + count > words.size) return null
         val written = trimPunctuation(words.subList(start, start + count).joinToString(" ") { it.value })
+        val last = trimPunctuation(words[start + count - 1].value)
         return lexicons.firstNotNullOfOrNull { lexicon ->
+            val alone = wordsOfTime(Phrase(lexicon.spaced, last), lexicon)
+            if (alone.time?.time == null && alone.rest.text.isBlank()) return@firstNotNullOfOrNull null
             val timed = wordsOfTime(Phrase(lexicon.spaced, written), lexicon)
             val time = timed.time ?: return@firstNotNullOfOrNull null
             time.time?.takeIf { time == QueryTime(time = it) && trimPunctuation(timed.rest.text).isEmpty() }

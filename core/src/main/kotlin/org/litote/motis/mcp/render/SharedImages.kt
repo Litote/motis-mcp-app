@@ -468,13 +468,15 @@ class SharedImages(
      * How long the answer of a URL, and the result of its tool, are kept: an hour when the URL fixes the time of the data
      * ([at], or the local `time` in the time zone of the place of the [result]) out of the hours of the real time (a time to
      * come: until it enters them), a minute otherwise: the delays, cancellations and tracks of a time close to now change
-     * within minutes.
+     * within minutes. A train asked by its number runs at any hour of the day after the time of the URL: a minute until the
+     * end of that day.
      */
     private fun cacheSeconds(shared: View, parameters: Parameters, at: Instant?, result: CallToolResult): Int {
         val fixed =
             at ?: localTime(parameters)?.takeIf { shared.localTime }?.atZone(zoneOf(shared.zone(result)) ?: ZoneOffset.UTC)?.toInstant()
         val now = clock()
-        if (fixed == null || fixed in now.minus(REAL_TIME_BEFORE)..now.plus(REAL_TIME_AFTER)) return NOW_CACHE_SECONDS
+        val before = if (parameters.text("train") != null) TRAIN_SEARCH else REAL_TIME_BEFORE
+        if (fixed == null || fixed in now.minus(before)..now.plus(REAL_TIME_AFTER)) return NOW_CACHE_SECONDS
         if (fixed < now) return FIXED_CACHE_SECONDS
         // a time to come: kept until it enters the hours of the real time
         val untilRealTime = java.time.Duration.between(now, fixed.minus(REAL_TIME_AFTER)).seconds
@@ -642,6 +644,9 @@ class SharedImages(
         /** Hours of the real time around now: a time fixed in them is cached as now ([NOW_CACHE_SECONDS]). */
         private val REAL_TIME_BEFORE: java.time.Duration = java.time.Duration.ofHours(1)
         private val REAL_TIME_AFTER: java.time.Duration = java.time.Duration.ofHours(3)
+
+        /** How long after the time asked a train is searched by its number (see `findTrain`). */
+        private val TRAIN_SEARCH: java.time.Duration = java.time.Duration.ofHours(24)
 
         /** Results of the tools kept by [results]. */
         private const val RESULTS_CACHE_SIZE: Int = 100

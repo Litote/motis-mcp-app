@@ -5,6 +5,7 @@ import org.litote.motis.mastodon.BotResponder
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryParser
+import org.litote.motis.mastodon.grammar.QueryTime
 import org.litote.motis.mcp.dto.TripResult
 import java.time.Clock
 import java.time.Duration
@@ -68,7 +69,7 @@ class AlertCommands(
             if (query.boarding == null) {
                 trip.atStop ?: run.named(destination, after = 0)
             } else {
-                run.named(destination, after = from) ?: destinationOf(query, trip, request)
+                run.named(destination, after = from) ?: destinationOf(query, trip, run.stops[from], request)
             }
         val texts = AlertTexts(request.lexicon, zone)
         val left = to?.takeIf { it > from }?.let { run.stops.getOrNull(it) }
@@ -128,9 +129,15 @@ class AlertCommands(
     private fun confirmed(recurring: RecurringRequest, request: AlertRequest): BotReply =
         BotReply(withNotice(AlertTexts(request.lexicon, zone).recurring(recurring, clock.instant()), request))
 
-    /** The index of the destination of [query] in [trip], found from its station: null when it is not a stop of this train. */
-    private suspend fun destinationOf(query: BotQuery.Follow, trip: TripResult, request: AlertRequest): Int? {
-        val there = responder.findTrain(BotQuery.Train(checkNotNull(query.number), query.destination, query.time), request.lexicon, request.text)
+    /**
+     * The index of the destination of [query] in [trip], found from its station: null when it is not a stop of this train.
+     * Searched from its departure from [boarding]: by night, it arrives the day after the one asked, whose train there is
+     * the one of the day before.
+     */
+    private suspend fun destinationOf(query: BotQuery.Follow, trip: TripResult, boarding: RunStop, request: AlertRequest): Int? {
+        val leaving = boarding.scheduledDeparture?.atZone(boarding.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: zone)
+        val time = leaving?.let { QueryTime(date = it.toLocalDate(), time = it.toLocalTime()) } ?: query.time
+        val there = responder.findTrain(BotQuery.Train(checkNotNull(query.number), query.destination, time), request.lexicon, request.text)
         return there.trip?.takeIf { it.tripId == trip.tripId }?.atStop
     }
 

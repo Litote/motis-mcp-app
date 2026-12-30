@@ -5,12 +5,14 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.formUrlEncode
+import kotlinx.coroutines.withContext
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.tools.UnloggedArguments
 import org.litote.motis.mcp.tools.hhmm
 import java.time.Instant
 import java.time.LocalDateTime
@@ -157,9 +159,13 @@ class BotResponder(
 
     /**
      * Whether the train of [query] is any one of the day asked, rather than the closest to the hour of now: its number, as
-     * it runs once a day; not a mission code, that of many trains.
+     * it runs once a day; not a mission code nor a line (`RE1`, `S11`), those of many trains.
      */
-    private fun wholeDay(query: BotQuery.Train): Boolean = query.time != null && query.time.time == null && query.number.any(Char::isDigit)
+    private fun wholeDay(query: BotQuery.Train): Boolean {
+        val digits = query.number.count(Char::isDigit)
+        val runsOnce = digits > 0 && (digits == query.number.length || digits >= TRAIN_DIGITS)
+        return query.time != null && query.time.time == null && runsOnce
+    }
 
     private fun trainParameters(query: BotQuery.Train): Parameters =
         Parameters.build {
@@ -284,16 +290,18 @@ class BotResponder(
         val lang = context.lang
         val images = context.images
         val now = clock()
+        suspend fun attachment(parameters: Parameters) =
+            withContext(UnloggedArguments()) { renderer.attachment(view, imageParameters(parameters, lang), images) }
         val asked = localTime(time, now, zone, wholeDay)
         var parameters = withTime(query, asked)
-        var attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
+        var attachment = attachment(parameters)
         // the time asked, in the time zone of the place rather than the one of the bot: asked again when it differs
         val placeZone = attachment.zone
         if (time != null && placeZone != null && placeZone != zone) {
             val inPlace = localTime(time, now, placeZone, wholeDay)
             if (inPlace != asked) {
                 parameters = withTime(query, inPlace)
-                attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
+                attachment = attachment(parameters)
             }
         }
         return Asked(attachment, parameters)
@@ -449,6 +457,9 @@ class BotResponder(
 
         /** The hour whose search of a train, from 2 hours before it to 24 after it, starts with the day. */
         private val WHOLE_DAY: LocalTime = LocalTime.of(2, 0)
+
+        /** The digits from which letters and digits are a train (`ICE597`), a line (`RE10`) having fewer. */
+        private const val TRAIN_DIGITS: Int = 3
 
         /** Characters of a post, less the mention of the author. */
         const val MAX_TEXT: Int = 420

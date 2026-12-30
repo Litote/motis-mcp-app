@@ -75,6 +75,20 @@ class TripWatchTest {
     }
 
     @Test
+    fun `the stop where the train is taken cancelled at the last moment is told, just after its departure too`() {
+        val taken = train.copy(boarding = paris)
+        assertEquals(at("09:50"), TripWatch.check(taken, run(), at("09:45")).nextAt)
+        assertEquals(at("09:54"), TripWatch.check(taken, run(), at("09:52")).nextAt)
+        assertEquals(at("10:05"), TripWatch.check(taken, run(), at("10:00")).nextAt)
+        val cancelled = run(cancelled = setOf("Paris"))
+        assertEquals(TripEvent.StopCancelled(paris), TripWatch.check(taken, cancelled, at("10:05")).event)
+        // long after it: on its way
+        assertNull(TripWatch.check(taken, cancelled, at("10:11")).event)
+        // where it is taken not known: every 5 minutes
+        assertEquals(at("09:55"), TripWatch.check(train, run(), at("09:52")).nextAt)
+    }
+
+    @Test
     fun `the arrival is told once, 10 minutes before it in real time`() {
         assertNull(TripWatch.check(train, run(delay = 4), at("11:52")).event)
         val arriving = TripWatch.check(train, run(delay = 4), at("11:54"))

@@ -148,14 +148,14 @@ moment, which Transitous asks to coordinate. The page `/v/bot` then tells how to
 
 Every minute, EventBridge Scheduler calls the bot function with `{"alerts":true}` (a loop in Docker), which reads the
 alerts due in the table `<name>-bot-alerts` (`AlertRunner`) and decides what to tell (`TripWatch`). A train is checked
-from an hour before its departure, every 5 minutes, then every 2 minutes in the last 20, once for all the accounts
-following it. The timetable of an SNCF train is asked to MOTIS once and kept in the shared cache, its delays read in
+from an hour before its departure, every 5 minutes, every 2 minutes in the last 20 (and in the 10 before it leaves the
+station where it is taken, when given), once for all the accounts following it. The timetable of an SNCF train is asked to MOTIS once and kept in the shared cache, its delays read in
 the table of the SNCF feeds; another train is asked to MOTIS at each check (`MotisGateway.trackedTrip`). When its trip is
 gone from the timetables, imported again every day, it is found again by its number at its station.
 
 An alert is deleted when it is over or stopped: a train followed a day after its arrival at the latest, a request sent
-each day a day after its six months. The logs never name an account nor
-a train followed. In Docker, the alerts are kept in memory: a restart loses them.
+each day a day after its six months. The logs never name an account, and leave out the arguments and the results of the
+tools called for the bots; only the error of a call that failed may name a train or a place. In Docker, the alerts are kept in memory: a restart loses them.
 
 ## How it works
 
