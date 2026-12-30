@@ -54,4 +54,13 @@ class StatusTextTest {
         // the mentions of others only: the whole status
         assertEquals("coucou Lyon", StatusText.of("<p>coucou $alice Lyon</p>", bot))
     }
+
+    @Test
+    fun `no mention is left by the removal of a hashtag or of another mention`() {
+        listOf("@#bob@evil.social", "@##bob@evil.social", "@x@y.z@bob@evil.social", "@@bob@evil.social", "#@bob@evil.social", "@&#35;bob@evil.social").forEach {
+            assertEquals("Lyon", StatusText.of("<p>$it Lyon</p>").trimStart('@', '#', ' '), it)
+        }
+        // a long one is read in a time that does not explode
+        listOf("@a", "#", "@", "@#").forEach { StatusText.of("<p>${it.repeat(50_000)}</p>") }
+    }
 }

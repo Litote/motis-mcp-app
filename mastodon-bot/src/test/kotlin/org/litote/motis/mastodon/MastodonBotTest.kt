@@ -90,6 +90,24 @@ class MastodonBotTest {
         }
 
     @Test
+    fun `a reply mentions its author only`() =
+        runBlocking {
+            val mastodon = MockMastodon(mutableMapOf("1" to MockMastodon.mention("1", "@#bob@evil.social")))
+            val names = Attachment.Failure(HttpStatusCode.NotFound, "not found", notFound = "@bob@evil.social")
+            bot(mastodon, attachment = names).handleNotification("1")
+            // the request, then the names given by the timetables
+            mastodon.notifications["2"] = MockMastodon.mention("2", "Lyon")
+            bot(mastodon, attachment = names).handleNotification("2")
+            val texts = mastodon.posted.indices.map { posted(mastodon, it).getValue("status").jsonPrimitive.content }
+            assertEquals(2, texts.size)
+            texts.forEach {
+                assertTrue(it.startsWith("@alice@other.social "), it)
+                assertEquals(2, it.count { char -> char == '@' }, it)
+            }
+            assertTrue("\uFF20bob\uFF20evil.social" in texts[1], texts[1])
+        }
+
+    @Test
     fun `a direct message is answered directly, a result without image with its text`() =
         runBlocking {
             val mastodon = MockMastodon(mutableMapOf("2" to MockMastodon.mention("2", "Lille → Paris", visibility = "direct")))

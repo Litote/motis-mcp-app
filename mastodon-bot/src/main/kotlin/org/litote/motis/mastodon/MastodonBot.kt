@@ -327,9 +327,9 @@ class MastodonBot(
         return outcome(post(status.account.acct, status.id, visibility, reply, lexicon))
     }
 
-    /** Posts [reply] with the mention of [acct], in reply to the status [inReplyToId] if any. */
+    /** Posts [reply] with the mention of [acct], and of no one else, in reply to the status [inReplyToId] if any. */
     private suspend fun post(acct: String, inReplyToId: String?, visibility: StatusVisibilityEnum, reply: BotReply, lexicon: Lexicon): SendResult {
-        val text = "@$acct ${reply.text}"
+        val text = "@$acct ${StatusText.withoutMentions(reply.text)}"
         val image = reply.image
         return if (image == null) {
             sender.sendText(TextStatus(status = text, inReplyToId = inReplyToId, visibility = visibility, language = lexicon.postLanguage))
