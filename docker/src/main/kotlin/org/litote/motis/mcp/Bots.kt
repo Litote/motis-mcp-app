@@ -9,6 +9,7 @@ import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.litote.motis.mastodon.BotConfig
@@ -18,8 +19,13 @@ import org.litote.motis.mastodon.BotResponder
 import org.litote.motis.mastodon.InMemoryBotStore
 import org.litote.motis.mastodon.MastodonBots
 import org.litote.motis.mastodon.Renderer
+import org.litote.motis.mastodon.alerts.AlertCommands
+import org.litote.motis.mastodon.alerts.AlertRunner
+import org.litote.motis.mastodon.alerts.AlertStore
+import org.litote.motis.mastodon.alerts.InMemoryAlertStore
 import org.litote.motis.mastodon.enrolledBot
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.tools.TrainTracker
 import java.io.File
 import java.time.Duration
 
@@ -61,20 +67,53 @@ internal fun botConfigs(directory: File): List<BotConfig> =
 
 /**
  * The Mastodon bots configured in [env] (see docs/MASTODON-BOT.md): those of the files of [botConfigDir], read while
- * they run, answering with the results of [renderer] (the images of [SharedImages]), their state in [store].
+ * they run, answering with the results of [renderer] (the images of [SharedImages]), their state in [store], their alerts
+ * in [alerts] if any.
  */
-internal fun mastodonBots(env: Map<String, String>, renderer: Renderer, publicUrl: String?, store: InMemoryBotStore): MastodonBots {
+internal fun mastodonBots(env: Map<String, String>, renderer: Renderer, publicUrl: String?, store: InMemoryBotStore, alerts: AlertStore? = null): MastodonBots {
     val directory = botConfigDir(env)
     val options = BotOptions.of(env)
     val responder = BotResponder(renderer, publicUrl, options.zone)
+    val commands = alerts?.let { AlertCommands(it, responder, options.zone) }
     logger.info { "Mastodon bots read from the files bot-<id>.json of $directory" }
-    return MastodonBots(BotConfigs { botConfigs(directory) }) { enrolledBot(it, responder, store, options.limits) }
+    return MastodonBots(BotConfigs { botConfigs(directory) }) { enrolledBot(it, responder, store, options.limits, alerts = commands) }
 }
 
-/** Serves the Mastodon bots configured in [env] (see [mastodonBots]), their state in memory, swept every [interval]. */
-internal fun Application.mastodonBots(env: Map<String, String>, renderer: Renderer, publicUrl: String?, interval: Duration? = MastodonBots.SWEEP_INTERVAL) {
+/**
+ * Serves the Mastodon bots configured in [env] (see [mastodonBots]), their state in memory, swept every [interval]; with
+ * `MOTIS_BOT_ALERTS`, the alerts their accounts ask, the trains read by [tracker], in memory too: lost at a restart.
+ */
+internal fun Application.mastodonBots(
+    env: Map<String, String>,
+    renderer: Renderer,
+    publicUrl: String?,
+    tracker: TrainTracker? = null,
+    interval: Duration? = MastodonBots.SWEEP_INTERVAL,
+) {
     val store = InMemoryBotStore()
-    mastodonBots(mastodonBots(env, renderer, publicUrl, store), store, interval)
+    val options = BotOptions.of(env)
+    val alerts = if (options.alerts && tracker != null) InMemoryAlertStore() else null
+    val bots = mastodonBots(env, renderer, publicUrl, store, alerts)
+    mastodonBots(bots, store, interval)
+    if (alerts != null && tracker != null) {
+        checkAlerts(bots, AlertRunner(alerts, store, BotResponder(renderer, publicUrl, options.zone), tracker, options.zone))
+    }
+}
+
+/** Checks the alerts of [bots] with [runner] every [interval], a failure not stopping the next checks. */
+internal fun Application.checkAlerts(bots: MastodonBots, runner: AlertRunner, interval: Duration = AlertRunner.INTERVAL) {
+    launch {
+        while (true) {
+            delay(interval.toMillis())
+            try {
+                runner.tick(bots)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(e) { "Bot failure: alerts not checked" }
+            }
+        }
+    }
 }
 
 /**

@@ -6,6 +6,7 @@ import io.ktor.http.ContentType
 import kotlinx.coroutines.CancellationException
 import org.litote.mastodon.ktor.sdk.api.client.MediaClient.CreateMediaV2Form
 import org.litote.mastodon.ktor.sdk.api.client.MediaClient.CreateMediaV2FormFile
+import org.litote.mastodon.ktor.sdk.api.client.StatusesClient
 import org.litote.mastodon.ktor.sdk.api.model.MediaStatus
 import org.litote.mastodon.ktor.sdk.api.model.Notification
 import org.litote.mastodon.ktor.sdk.api.model.NotificationTypeEnum
@@ -17,6 +18,8 @@ import org.litote.mastodon.ktor.sdk.read.ReadResult
 import org.litote.mastodon.ktor.sdk.read.ReadSdk
 import org.litote.mastodon.ktor.sdk.send.SendResult
 import org.litote.mastodon.ktor.sdk.send.SendSdk
+import org.litote.motis.mastodon.alerts.AlertCommands
+import org.litote.motis.mastodon.alerts.AlertRequest
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryParser
@@ -59,6 +62,8 @@ class MastodonBot(
     private val clock: Clock = Clock.systemUTC(),
     /** Told each mention answered ([BotLifecycle.active]). */
     private val replied: suspend () -> Unit = {},
+    /** The alerts the accounts can ask, null where they are not offered: told so. */
+    private val alerts: AlertCommands? = null,
 ) {
     /**
      * @property requestsPerHour Answers to an account in an hour.
@@ -256,10 +261,11 @@ class MastodonBot(
                     if (query.on) store.put(preference, PREFERENCE_TTL) else store.release(preference)
                 }
                 // for a result with an image only (not a train: its stops are text): its ,T or ,I, else the preference
-                val images = (query is BotQuery.Departures || query is BotQuery.Journey) && (imageFlag ?: store.exists(preference))
+                val images = (query is BotQuery.Departures || query is BotQuery.Journey || query is BotQuery.Recurring) && (imageFlag ?: store.exists(preference))
                 val reply =
                     try {
-                        responder.reply(query, lexicon, status.language, images, request = text)
+                        val request = AlertRequest(botId, acct, status.id, status.visibility == StatusVisibilityEnum.DIRECT, status.language, lexicon, text, images)
+                        alerts?.reply(query, request) ?: responder.reply(query, lexicon, status.language, images, request = text)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -270,21 +276,24 @@ class MastodonBot(
             }
         }
 
+    private suspend fun sendWithinImageLimit(status: Status, reply: BotReply, lexicon: Lexicon): Outcome =
+        withinImageLimit(reply) { send(status, it, lexicon) }
+
     /**
-     * Replies [reply] to [status], without its image when the bot posted [Limits.imagesPerWindow] in the current window
+     * Sends [reply] by [send], without its image when the bot posted [Limits.imagesPerWindow] in the current window
      * already; an image that could not be posted is not counted.
      */
-    private suspend fun sendWithinImageLimit(status: Status, reply: BotReply, lexicon: Lexicon): Outcome {
-        if (reply.image == null) return send(status, reply, lexicon)
+    private suspend fun withinImageLimit(reply: BotReply, send: suspend (BotReply) -> Outcome): Outcome {
+        if (reply.image == null) return send(reply)
         val window = "media#$botId#${clock.instant().epochSecond / IMAGE_WINDOW.seconds}"
         val images = store.increment(window, IMAGE_WINDOW.multipliedBy(2))
         if (images > limits.imagesPerWindow) {
             logger.info { "Bot $botId: image limit reached, text only" }
-            return send(status, reply.withoutImage(), lexicon)
+            return send(reply.withoutImage())
         }
         val outcome =
             try {
-                send(status, reply, lexicon)
+                send(reply)
             } catch (e: Exception) {
                 store.increment(window, IMAGE_WINDOW.multipliedBy(2), -1)
                 throw e
@@ -293,38 +302,58 @@ class MastodonBot(
         return outcome
     }
 
-    /** Replies [reply] to [status], with the mention of its author, and of no one else. */
+    /**
+     * Sends [message] to [acct], an alert it asked in the status [requestId]: in a direct message whatever the visibility
+     * of the request, as it tells where someone is. In reply to the request: Mastodon hides the direct messages of an
+     * account not followed, unless they reply to one; alone when the request was deleted.
+     */
+    suspend fun notify(acct: String, requestId: String, message: BotReply, lexicon: Lexicon): Outcome {
+        return withinImageLimit(message) { reply ->
+            val result = post(acct, requestId, StatusVisibilityEnum.DIRECT, reply, lexicon)
+            // the status replied to not found (404), not told apart from the other errors the server describes
+            val refused = (result as? SendResult.PostFailure)?.response is StatusesClient.CreateStatusResponseFailure401
+            outcome(if (refused) post(acct, null, StatusVisibilityEnum.DIRECT, reply, lexicon) else result)
+        }
+    }
+
+    /** Replies [reply] to [status], with the mention of its author. */
     private suspend fun send(status: Status, reply: BotReply, lexicon: Lexicon): Outcome {
-        val text = "@${status.account.acct} ${StatusText.withoutMentions(reply.text)}"
         val visibility =
             when (status.visibility) {
                 StatusVisibilityEnum.DIRECT -> StatusVisibilityEnum.DIRECT
                 StatusVisibilityEnum.PRIVATE -> StatusVisibilityEnum.PRIVATE
                 else -> StatusVisibilityEnum.UNLISTED
             }
+        return outcome(post(status.account.acct, status.id, visibility, reply, lexicon))
+    }
+
+    /** Posts [reply] with the mention of [acct], and of no one else, in reply to the status [inReplyToId] if any. */
+    private suspend fun post(acct: String, inReplyToId: String?, visibility: StatusVisibilityEnum, reply: BotReply, lexicon: Lexicon): SendResult {
+        val text = "@$acct ${StatusText.withoutMentions(reply.text)}"
         val image = reply.image
-        val result =
-            if (image == null) {
-                sender.sendText(TextStatus(status = text, inReplyToId = status.id, visibility = visibility, language = lexicon.postLanguage))
-            } else {
-                sender.sendMedia(
-                    MediaStatus(status = text, mediaIds = emptyList(), inReplyToId = status.id, visibility = visibility, language = lexicon.postLanguage),
-                    listOf(
-                        CreateMediaV2Form(
-                            file = CreateMediaV2FormFile(bytes = image, contentType = ContentType.Image.PNG, filename = "errance.png"),
-                            description = reply.altText?.take(MAX_ALT_TEXT),
-                        ),
+        return if (image == null) {
+            sender.sendText(TextStatus(status = text, inReplyToId = inReplyToId, visibility = visibility, language = lexicon.postLanguage))
+        } else {
+            sender.sendMedia(
+                MediaStatus(status = text, mediaIds = emptyList(), inReplyToId = inReplyToId, visibility = visibility, language = lexicon.postLanguage),
+                listOf(
+                    CreateMediaV2Form(
+                        file = CreateMediaV2FormFile(bytes = image, contentType = ContentType.Image.PNG, filename = "errance.png"),
+                        description = reply.altText?.take(MAX_ALT_TEXT),
                     ),
-                )
-            }
-        return when (result) {
+                ),
+            )
+        }
+    }
+
+    private fun outcome(result: SendResult): Outcome =
+        when (result) {
             is SendResult.Success -> Outcome.Replied((result.status as? Status)?.id)
             is SendResult.Simulated -> Outcome.Replied(null)
             is SendResult.PostFailure -> Outcome.Failed(result.errorMessage)
             is SendResult.UploadFailure -> Outcome.Failed(result.errorMessage)
             is SendResult.MediaProcessingFailure -> Outcome.Failed(result.errorMessage)
         }
-    }
 
     companion object {
         /** Answers to an account in an hour, by default. */

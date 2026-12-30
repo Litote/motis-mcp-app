@@ -439,6 +439,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, view: AppView) {
                 itinerary = itinerary,
                 otherTrains = found?.others?.takeIf { it.isNotEmpty() },
                 atStop = found?.let { itinerary.stopAt(it.stopTime.scheduledTime ?: it.stopTime.time) },
+                realTimeTripId = found?.let { realTimeTripId },
             )
         val result = (LocalizedNames.of(language)?.trip(trip) ?: trip).withAlerts().withTrains()
         val tripItinerary = result.itinerary

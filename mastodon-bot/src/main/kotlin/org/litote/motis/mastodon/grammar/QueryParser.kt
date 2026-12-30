@@ -58,6 +58,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         val lexicons = Lexicon.ordered(language)
         images(text)?.let { return it }
         train(text, lexicons)?.let { return it }
+        alerts(text, lexicons)?.let { return it }
         if (text.lines().count { it.isNotBlank() } > 1) {
             val best = lexicons.map { parse(text, it) }.maxBy { it.understoodLines }
             if (best.understoodLines > 0) return best.query
@@ -326,15 +327,101 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
     private fun train(text: String, lexicons: List<Lexicon>): BotQuery? {
         val words = text.split(SPACES).filter { it.isNotEmpty() }
         if (words.isEmpty() || fold(words.first()) !in TRAIN_COMMANDS) return null
-        val numberIndex =
-            words.indexOfFirst { word -> word.any(Char::isDigit) || MISSION_CODE.matches(trimPunctuation(word)) }.takeIf { it > 0 } ?: return BotQuery.Help
+        val asked = numberedTrain(words, lexicons) ?: return BotQuery.Help
+        asked.timed?.unknown?.let { return BotQuery.UnknownTime(it) }
+        return BotQuery.Train(asked.number, asked.place, asked.timed?.time)
+    }
+
+    /** A train of a command: its [number], and the [place] written with it, without its day and hour ([timed], read with [lexicon]). */
+    private class NumberedTrain(val number: String, val place: String?, val timed: Timed?, val lexicon: Lexicon)
+
+    /** The train of the [words] of a command (see [train]), null without one. */
+    private fun numberedTrain(words: List<String>, lexicons: List<Lexicon>): NumberedTrain? {
+        val numberIndex = words.indexOfFirst { word -> word.any(Char::isDigit) || MISSION_CODE.matches(trimPunctuation(word)) }.takeIf { it > 0 } ?: return null
         val number = trimPunctuation(words[numberIndex])
         val rest = trimPunctuation((words.subList(1, numberIndex) + words.drop(numberIndex + 1)).joinToString(" ").trim())
-        if (rest.isEmpty()) return BotQuery.Train(number, null)
-        val timed = lexicons.map { extractTime(Phrase(it.spaced, rest), it) }.let { all -> all.firstOrNull { it.time != null } ?: all.first() }
+        if (rest.isEmpty()) return NumberedTrain(number, null, null, lexicons.first())
+        val read = lexicons.map { it to extractTime(Phrase(it.spaced, rest), it) }
+        val [lexicon, timed] = read.firstOrNull { it.second.time != null } ?: read.first()
+        val place = trimPunctuation(timed.rest.text.replace(SPACES, " ").trim())
+        return NumberedTrain(number, place.ifEmpty { null }, timed, lexicon)
+    }
+
+    /**
+     * The commands of the alerts, the same in every language: `/suivre <number> [<station>.]<station> [day, hour]` (or
+     * `/follow`), `/alerte <hour> [7/7] <request>` (`/alert`), `/alertes` (`/alerts`), `/stop [<number>]`; null when the text is none of them.
+     */
+    private fun alerts(text: String, lexicons: List<Lexicon>): BotQuery? {
+        val words = text.split(SPACES).filter { it.isNotEmpty() }
+        return when (words.firstOrNull()?.let { fold(trimPunctuation(it)) }) {
+            in FOLLOW_COMMANDS -> follow(words, lexicons)
+            in RECURRING_COMMANDS -> recurring(text, lexicons)
+            in ALERTS_COMMANDS -> BotQuery.Alerts
+            // a number that cannot be one of an alert is told as not found, not read as all of them
+            in STOP_COMMANDS -> BotQuery.Stop(words.getOrNull(1)?.let { fold(trimPunctuation(it)).toIntOrNull() ?: 0 })
+            else -> null
+        }
+    }
+
+    /**
+     * `/alerte 8h Montparnasse,D 4`, `/alerte 7/7 8h30 Paris.Avignon`: the hour first, `7/7` around it for every day, then a
+     * request of departures or of a journey, kept as written (its lines too).
+     */
+    private fun recurring(text: String, lexicons: List<Lexicon>): BotQuery {
+        val words = NOT_SPACES.findAll(text).drop(1).toList()
+        var next = 0
+        var everyDay = false
+        fun skipEveryDay() {
+            if (words.getOrNull(next)?.value?.let(::trimPunctuation) == EVERY_DAY) {
+                everyDay = true
+                next++
+            }
+        }
+        skipEveryDay()
+        // the fewest words of an hour ("8"), then each one after it changing it ("h", "30", "pm")
+        var [time, length] =
+            (1..MAX_HOUR_WORDS).firstNotNullOfOrNull { count -> hour(words, next, count, lexicons)?.let { it to count } }
+                ?: return BotQuery.Recurring(null, everyDay, null)
+        while (true) {
+            val word = words.getOrNull(next + length)?.value ?: break
+            if (word.first().isDigit() && !MINUTES.matches(trimPunctuation(word))) break
+            time = hour(words, next, length + 1, lexicons) ?: break
+            length++
+        }
+        next += length
+        skipEveryDay()
+        val request = words.getOrNull(next)?.let { text.substring(it.range.first).trim() }?.takeIf { it.isNotEmpty() }
+        return BotQuery.Recurring(time, everyDay, request)
+    }
+
+    /**
+     * The hour written by the [count] words from [start], and nothing else: neither a day nor a place, which the last word
+     * may be when it is alone the word of a day or of now ("Most", a town, now in Hungarian).
+     */
+    private fun hour(words: List<MatchResult>, start: Int, count: Int, lexicons: List<Lexicon>): LocalTime? {
+        if (start + count > words.size) return null
+        val written = trimPunctuation(words.subList(start, start + count).joinToString(" ") { it.value })
+        val last = trimPunctuation(words[start + count - 1].value)
+        return lexicons.firstNotNullOfOrNull { lexicon ->
+            val alone = wordsOfTime(Phrase(lexicon.spaced, last), lexicon)
+            if (alone.time?.time == null && alone.rest.text.isBlank()) return@firstNotNullOfOrNull null
+            val timed = wordsOfTime(Phrase(lexicon.spaced, written), lexicon)
+            val time = timed.time ?: return@firstNotNullOfOrNull null
+            time.time?.takeIf { time == QueryTime(time = it) && trimPunctuation(timed.rest.text).isEmpty() }
+        }
+    }
+
+    /** `/suivre 8414 Bordeaux`, `/suivre 8414 Paris.Bordeaux;demain`, `/suivre 8414 Paris → Bordeaux`. */
+    private fun follow(words: List<String>, lexicons: List<Lexicon>): BotQuery {
+        val asked = numberedTrain(words, lexicons) ?: return BotQuery.Follow(null, null, null)
+        val timed = asked.timed
+        val place = asked.place
+        if (timed == null || place == null) return BotQuery.Follow(asked.number, null, null)
         timed.unknown?.let { return BotQuery.UnknownTime(it) }
-        val stop = trimPunctuation(timed.rest.text.replace(SPACES, " ").trim())
-        return BotQuery.Train(number, stop.ifEmpty { null }, timed.time)
+        val phrase = Phrase(asked.lexicon.spaced, place)
+        val journey = (pointJourney(phrase, asked.lexicon, timed, null) ?: arrowJourney(phrase, asked.lexicon, timed, null))?.query as? BotQuery.Journey
+        val route = journey?.routes?.first()
+        return BotQuery.Follow(asked.number, route?.from, route?.to ?: place, timed.time)
     }
 
     /**
@@ -376,7 +463,7 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             is BotQuery.Departures ->
                 query.copy(stop = place(query.stop), journeys = query.journeys.map { Route(place(it.from), place(it.to)) }.distinct(), via = query.via?.let(::place))
             is BotQuery.Journey -> query.copy(routes = query.routes.map { Route(place(it.from), place(it.to)) }.distinct())
-            is BotQuery.Train, is BotQuery.Images, is BotQuery.UnknownTime, BotQuery.Help -> query
+            is BotQuery.Train, is BotQuery.Images, is BotQuery.UnknownTime, is BotQuery.Follow, is BotQuery.Recurring, is BotQuery.Stop, BotQuery.Alerts, BotQuery.Help -> query
         }
     }
 
@@ -573,7 +660,8 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         // the characters that cannot touch an hour: letters too in a language written with spaces
         val near = if (lexicon.spaced) """\p{L}\p{N}""" else """\p{N}"""
         fun words(list: List<String>) = list.sortedByDescending { it.length }.joinToString("|") { Regex.escape(fold(it)) }
-        val minutes = lexicon.minuteSuffixes.takeIf { it.isNotEmpty() }?.let { """(?: ?(?<m2>\d{1,2}) ?(?:${words(it)}))?""" }.orEmpty()
+        // after the word of the hour: "8時30分", else "8 heures 30"
+        val minutes = lexicon.minuteSuffixes.takeIf { it.isNotEmpty() }?.let { """(?: ?(?<m2>\d{1,2}) ?(?:${words(it)}))?""" } ?: """(?: (?<m2>[0-5]\d))?"""
         val patterns =
             listOfNotNull(
                 Regex("""(?<![$near])(?<h>\d{1,2})(?::(?<m>\d{2}))? ?(?<ap>am|pm)(?![$near])"""),
@@ -699,9 +787,25 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         private val ARROW_START: Regex = Regex("""^\s*(?:→|⟶|➡|➔|⇒|=>|—>|–>|->|>)\s*""")
 
         private val SPACES: Regex = Regex("""\s+""")
+        private val NOT_SPACES: Regex = Regex("""\S+""")
+
+        /** Every day of the week, in a request answered each day (see [recurring]). */
+        private const val EVERY_DAY: String = "7/7"
+
+        /** The words of an hour at most: `8 heures 30`. */
+        private const val MAX_HOUR_WORDS: Int = 3
+
+        /** The minutes of an hour written apart, with their unit or not ("30", "30分"): not the number of a place ("4"). */
+        private val MINUTES: Regex = Regex("[0-5]\\d\\p{L}{0,3}")
 
         /** The command of the stops of a train by its number (see [train]), folded. */
         private val TRAIN_COMMANDS: Set<String> = setOf("/train")
+
+        /** The commands of the alerts (see [alerts]), folded. */
+        private val FOLLOW_COMMANDS: Set<String> = setOf("/suivre", "/follow")
+        private val RECURRING_COMMANDS: Set<String> = setOf("/alerte", "/alert")
+        private val ALERTS_COMMANDS: Set<String> = setOf("/alertes", "/alerts")
+        private val STOP_COMMANDS: Set<String> = setOf("/stop")
 
         /** The mission code of a RER or Transilien train, as written: four capital letters (`JUJU`). */
         private val MISSION_CODE: Regex = Regex("""\p{Lu}{4}""")

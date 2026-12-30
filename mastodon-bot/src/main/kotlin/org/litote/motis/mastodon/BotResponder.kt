@@ -5,14 +5,18 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.formUrlEncode
+import kotlinx.coroutines.withContext
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mastodon.grammar.QueryTime
+import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.tools.UnloggedArguments
 import org.litote.motis.mcp.tools.hhmm
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -33,6 +37,16 @@ fun interface Renderer {
 data class BotReply(val text: String, val image: ByteArray? = null, val altText: String? = null, val textOnly: String = text) {
     /** The reply without its image. */
     fun withoutImage(): BotReply = BotReply(textOnly)
+
+    /**
+     * The time zone of the place of the result, when there is one: null for a request not answered (a place not found, the
+     * server not answering); not compared.
+     */
+    var answeredIn: ZoneId? = null
+        private set
+
+    /** This reply, telling a result of a place in [zone]. */
+    fun answeredIn(zone: ZoneId): BotReply = apply { answeredIn = zone }
 
     override fun equals(other: Any?): Boolean =
         other is BotReply && text == other.text && altText == other.altText && textOnly == other.textOnly && java.util.Arrays.equals(image, other.image)
@@ -63,10 +77,7 @@ class BotResponder(
      */
     suspend fun reply(query: BotQuery, lexicon: Lexicon, imageLanguage: String? = null, images: Boolean = true, request: String? = null): BotReply {
         val messages = lexicon.messages
-        // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
-        val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
-        val error = errorReply(request ?: asked(query), messages)
-        val context = Context(lang, images, messages, error, helpLink(lexicon))
+        val context = context(query, lexicon, imageLanguage, images, request)
         return when (query) {
             BotQuery.Help -> BotReply(help(lexicon))
             is BotQuery.Images -> BotReply(if (query.on) messages.imagesOn else messages.imagesOff)
@@ -74,8 +85,30 @@ class BotResponder(
             is BotQuery.Departures -> departures(query, context)
             is BotQuery.Journey -> journey(query, context).first
             is BotQuery.Train -> train(query, context)
+            // answered by AlertCommands where the alerts are offered
+            is BotQuery.Follow, is BotQuery.Recurring, is BotQuery.Stop, BotQuery.Alerts -> BotReply(lexicon.alerts.unavailable)
         }
     }
+
+    private fun context(query: BotQuery, lexicon: Lexicon, imageLanguage: String?, images: Boolean, request: String?): Context {
+        // the script of Chinese chosen by the lexicon (zh-TW: zh-Hant), lost in the language of the status alone
+        val lang = imageLanguage?.substringBefore('-')?.lowercase()?.takeUnless { it == "zh" && lexicon.postLanguage == "zh" } ?: lexicon.language
+        return Context(lang, images, lexicon.messages, errorReply(request ?: asked(query), lexicon.messages), helpLink(lexicon))
+    }
+
+    /** A train asked by its number: its [trip], else the [reply] telling why it was not found. */
+    class TrainAnswer(val trip: TripResult?, val reply: BotReply?)
+
+    /** The train of [query], asked as `/train` does (its station given), [request] being the text of the request as written. */
+    suspend fun findTrain(query: BotQuery.Train, lexicon: Lexicon, request: String): TrainAnswer {
+        val context = context(query, lexicon, null, images = false, request)
+        val asked = ask("trip", trainParameters(query), query.time, context, wholeDay(query))
+        val trip = (asked.attachment as? SharedImages.Attachment.Text)?.trip
+        return if (trip != null) TrainAnswer(trip, null) else TrainAnswer(null, written("trip", asked, context, trainTexts(query, context)).first)
+    }
+
+    /** The link of the page of the trip [tripId], null without a public URL. */
+    fun tripLink(tripId: String, lexicon: Lexicon): String? = link("trip", Parameters.build { append("tripId", tripId) }, lexicon.language)
 
     /**
      * What a reply is written with: the [lang] of its image and its link, [images] or not, its [messages], its reply to a
@@ -89,7 +122,7 @@ class BotResponder(
             is BotQuery.Departures -> query.stop
             is BotQuery.Journey -> query.routes.firstOrNull()?.let { "${it.from} → ${it.to}" }.orEmpty()
             is BotQuery.Train -> listOfNotNull("/train", query.number, query.stop).joinToString(" ")
-            is BotQuery.Images, is BotQuery.UnknownTime, BotQuery.Help -> ""
+            is BotQuery.Images, is BotQuery.UnknownTime, is BotQuery.Follow, is BotQuery.Recurring, is BotQuery.Stop, BotQuery.Alerts, BotQuery.Help -> ""
         }
 
     /**
@@ -120,12 +153,29 @@ class BotResponder(
      */
     private suspend fun train(query: BotQuery.Train, context: Context): BotReply {
         val messages = context.messages
-        val stop = query.stop ?: return BotReply(messages.format(messages.trainUsage, "train" to query.number))
-        val parameters =
-            Parameters.build {
-                append("train", query.number)
-                append("stop", stop)
-            }
+        if (query.stop == null) return BotReply(messages.format(messages.trainUsage, "train" to query.number))
+        return replyOrFailure("trip", trainParameters(query), query.time, context, trainTexts(query, context), wholeDay(query)).first
+    }
+
+    /**
+     * Whether the train of [query] is any one of the day asked, rather than the closest to the hour of now: its number, as
+     * it runs once a day; not a mission code nor a line (`RE1`, `S11`), those of many trains.
+     */
+    private fun wholeDay(query: BotQuery.Train): Boolean {
+        val digits = query.number.count(Char::isDigit)
+        val runsOnce = digits > 0 && (digits == query.number.length || digits >= TRAIN_DIGITS)
+        return query.time != null && query.time.time == null && runsOnce
+    }
+
+    private fun trainParameters(query: BotQuery.Train): Parameters =
+        Parameters.build {
+            append("train", query.number)
+            query.stop?.let { append("stop", it) }
+        }
+
+    private fun trainTexts(query: BotQuery.Train, context: Context): Texts {
+        val messages = context.messages
+        val stop = query.stop.orEmpty()
         val notFound = messages.format(messages.trainNotFound, "train" to query.number.take(MAX_PLACE), "stop" to stop.take(MAX_PLACE))
         val others = { text: SharedImages.Attachment.Text ->
             text.otherTrains.takeIf { it.isNotEmpty() }?.let { others ->
@@ -133,7 +183,7 @@ class BotResponder(
                 messages.format(messages.otherTrains, "train" to query.number, "trains" to others.joinToString(", ") { "${hhmm(it.time, zone)} ${it.headsign}" })
             }
         }
-        return replyOrFailure("trip", parameters, query.time, context, Texts(title = null, failed = messages.failed, notFound = notFound, footer = others)).first
+        return Texts(title = null, failed = messages.failed, notFound = notFound, footer = others)
     }
 
     /** The departures (arrivals) of [query], of its line and through its place if any. */
@@ -224,25 +274,49 @@ class BotResponder(
         time: QueryTime?,
         context: Context,
         texts: Texts,
+        wholeDay: Boolean = false,
     ): Pair<BotReply, HttpStatusCode?> {
+        val asked = ask(view, query, time, context, wholeDay)
+        val result = written(view, asked, context, texts)
+        if (asked.attachment !is SharedImages.Attachment.Failure) result.first.answeredIn(asked.attachment.zone ?: zone)
+        return result
+    }
+
+    /** What the tools answered: the [attachment], asked with these [parameters]. */
+    private class Asked(val attachment: SharedImages.Attachment, val parameters: Parameters)
+
+    /** The result of [view] for [query], at [time] read in the time zone of its place, or in its [wholeDay]. */
+    private suspend fun ask(view: String, query: Parameters, time: QueryTime?, context: Context, wholeDay: Boolean = false): Asked {
         val lang = context.lang
         val images = context.images
-        val title = texts.title
         val now = clock()
-        val asked = localTime(time, now, zone)
+        suspend fun attachment(parameters: Parameters) =
+            withContext(UnloggedArguments()) { renderer.attachment(view, imageParameters(parameters, lang), images) }
+        val asked = localTime(time, now, zone, wholeDay)
         var parameters = withTime(query, asked)
-        var attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
+        var attachment = attachment(parameters)
         // the time asked, in the time zone of the place rather than the one of the bot: asked again when it differs
         val placeZone = attachment.zone
         if (time != null && placeZone != null && placeZone != zone) {
-            val inPlace = localTime(time, now, placeZone)
+            val inPlace = localTime(time, now, placeZone, wholeDay)
             if (inPlace != asked) {
                 parameters = withTime(query, inPlace)
-                attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
+                attachment = attachment(parameters)
             }
         }
-        fun link(parameters: Parameters) =
-            publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
+        return Asked(attachment, parameters)
+    }
+
+    /** The link of the page of [view] for [parameters], as embedded, null without a public URL. */
+    private fun link(view: String, parameters: Parameters, lang: String): String? =
+        publicUrl?.let { "${it.trimEnd('/')}/v/$view?" + Parameters.build { appendAll(parameters); append("lang", lang); append("embed", "1") }.formUrlEncode() }
+
+    /** The reply telling [asked], and the status of its failure, if any. */
+    private fun written(view: String, asked: Asked, context: Context, texts: Texts): Pair<BotReply, HttpStatusCode?> {
+        val title = texts.title
+        val attachment = asked.attachment
+        val parameters = asked.parameters
+        fun link(parameters: Parameters) = link(view, parameters, context.lang)
         val link = link(parameters)
         return when (attachment) {
             // nothing of the line or through the place asked: what there is instead, and the link of the whole board
@@ -359,9 +433,13 @@ class BotResponder(
     /** The link of the page telling all the requests (`/v/bot`), in the language of [lexicon]. */
     private fun helpLink(lexicon: Lexicon): String? = publicUrl?.let { "${it.trimEnd('/')}/v/bot?lang=${lexicon.language}" }
 
-    /** The local date-time of [time] in [zone] at [now], as the `time` of the URLs. */
-    private fun localTime(time: QueryTime?, now: Instant, zone: ZoneId): String? =
-        time?.resolve(LocalDateTime.ofInstant(now, zone))?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)?.take("yyyy-MM-ddTHH:mm".length)
+    /** The local date-time of [time] in [zone] at [now], as the `time` of the URLs: that finding the trains of its [wholeDay]. */
+    private fun localTime(time: QueryTime?, now: Instant, zone: ZoneId, wholeDay: Boolean): String? =
+        time
+            ?.resolve(LocalDateTime.ofInstant(now, zone))
+            ?.let { if (wholeDay) LocalDateTime.of(it.toLocalDate(), WHOLE_DAY) else it }
+            ?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            ?.take("yyyy-MM-ddTHH:mm".length)
 
     companion object {
         /**
@@ -376,6 +454,12 @@ class BotResponder(
          * (404), or refused by the server of the timetables (502, its error).
          */
         private val REFUSED: Set<HttpStatusCode> = setOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.BadGateway)
+
+        /** The hour whose search of a train, from 2 hours before it to 24 after it, starts with the day. */
+        private val WHOLE_DAY: LocalTime = LocalTime.of(2, 0)
+
+        /** The digits from which letters and digits are a train (`ICE597`), a line (`RE10`) having fewer. */
+        private const val TRAIN_DIGITS: Int = 3
 
         /** Characters of a post, less the mention of the author. */
         const val MAX_TEXT: Int = 420

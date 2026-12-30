@@ -428,4 +428,15 @@ class SharedImagesTest {
             assertTrue("東京駅" in refused.text, refused.text)
             assertEquals(HttpStatusCode.OK, images(tokyo, resvg).answer("departures", "txt", parameters("stopId" to "stop")).status)
         }
+
+    @Test
+    fun `a train asked by its number is kept a minute during the day after the time asked`() =
+        runBlocking {
+            suspend fun cacheSeconds(time: String): Int? =
+                images().answer("trip", "txt", parameters("train" to "6633", "stopId" to "stop", "time" to time)).also { assertEquals(HttpStatusCode.OK, it.status, it.text) }.cacheSeconds
+            // now is 10:00 in Paris: the train of today, searched from the start of the day
+            assertEquals(SharedImages.NOW_CACHE_SECONDS, cacheSeconds("2026-10-12T02:00"))
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, cacheSeconds("2026-10-11T02:00"))
+            assertEquals(SharedImages.FIXED_CACHE_SECONDS, cacheSeconds("2026-10-13T02:00"))
+        }
 }

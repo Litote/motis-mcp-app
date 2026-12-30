@@ -21,8 +21,15 @@ dynamodb CreateTable '{"TableName":"city-stations","BillingMode":"PAY_PER_REQUES
 dynamodb CreateTable '{"TableName":"sncf-trains","BillingMode":"PAY_PER_REQUEST",
   "AttributeDefinitions":[{"AttributeName":"k","AttributeType":"S"}],
   "KeySchema":[{"AttributeName":"k","KeyType":"HASH"}]}' > /dev/null
+dynamodb CreateTable '{"TableName":"bot-alerts","BillingMode":"PAY_PER_REQUEST",
+  "AttributeDefinitions":[{"AttributeName":"owner","AttributeType":"S"},{"AttributeName":"number","AttributeType":"N"},
+    {"AttributeName":"due","AttributeType":"S"},{"AttributeName":"nextAt","AttributeType":"N"}],
+  "KeySchema":[{"AttributeName":"owner","KeyType":"HASH"},{"AttributeName":"number","KeyType":"RANGE"}],
+  "GlobalSecondaryIndexes":[{"IndexName":"due","Projection":{"ProjectionType":"ALL"},
+    "KeySchema":[{"AttributeName":"due","KeyType":"HASH"},{"AttributeName":"nextAt","KeyType":"RANGE"}]}]}' > /dev/null
 
-# the MCP function (handler bootstrap) and the refresh of the feeds (handler refresh), with the same executable
+# the MCP function (handler bootstrap), the refresh of the feeds (handler refresh) and the Mastodon bots (handler bot),
+# with the same executable
 run_function() {
   docker run -d --name "$1" -p "$2:8080" \
     --add-host=host.docker.internal:host-gateway \
@@ -31,6 +38,8 @@ run_function() {
     -e MOTIS_REPORTS_BUCKET=reports \
     -e MOTIS_SNCF_TRAINS_TABLE=sncf-trains \
     -e "MOTIS_SNCF_FEED_BASE_URL=http://host.docker.internal:$MOCK_MOTIS_PORT/sncf/" \
+    -e MOTIS_BOT_TABLE=bot-state -e MOTIS_BOT_ALERTS_TABLE=bot-alerts \
+    -e AWS_ENDPOINT_URL_SSM=http://127.0.0.1:1 \
     -e AWS_REGION=eu-west-3 -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local \
     -e AWS_ENDPOINT_URL_DYNAMODB=http://host.docker.internal:8000 \
     -e "AWS_ENDPOINT_URL_S3=http://host.docker.internal:$MOCK_S3_PORT" \
@@ -42,7 +51,20 @@ run_function() {
 trap 'echo "--- logs of the function"; docker logs lambda 2>&1 | tail -60' ERR
 run_function lambda 9000 bootstrap
 run_function refresh 9001 refresh
+run_function bot 9002 bot
 sleep 3
+
+# of two alerts due, the one past its expiry is deleted; the other is kept as it is, the bots not being read (no SSM here)
+alert() {
+  dynamodb PutItem '{"TableName":"bot-alerts","Item":{"owner":{"S":"none#alice"},"number":{"N":"'"$1"'"},"bot":{"S":"none"},
+    "acct":{"S":"alice"},"status":{"S":"1"},"createdAt":{"N":"1"},"due":{"S":"1"},"nextAt":{"N":"1"},"expiresAt":{"N":"'"$2"'"},
+    "content":{"S":"{\"type\":\"train\",\"train\":\"8414\",\"tripId\":\"t\",\"origin\":{\"name\":\"A\",\"stopId\":null,\"time\":1,\"zone\":null},\"destination\":{\"name\":\"B\",\"stopId\":null,\"time\":2,\"zone\":null}}"}}}' > /dev/null
+}
+alert 1 1
+alert 2 4102444800
+curl -sf -d '{"alerts":true}' http://localhost:9002/2015-03-31/functions/function/invocations | jq -e '. == {}'
+dynamodb GetItem '{"TableName":"bot-alerts","Key":{"owner":{"S":"none#alice"},"number":{"N":"1"}}}' | jq -e 'has("Item") | not'
+dynamodb GetItem '{"TableName":"bot-alerts","Key":{"owner":{"S":"none#alice"},"number":{"N":"2"}}}' | jq -e '.Item.nextAt.N == "1"'
 
 # refresh of the three feeds into DynamoDB, train by train (the alerts feed of the mock has no alert)
 for feed in trip-updates tracks alerts; do

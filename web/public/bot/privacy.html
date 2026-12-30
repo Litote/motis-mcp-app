@@ -21,7 +21,7 @@
 
       <section id="en" lang="en">
         <h1>Privacy policy of the Errance Mastodon bot</h1>
-        <p class="updated">Last updated: 20 December 2026</p>
+        <p class="updated">Last updated: 29 December 2026</p>
 
         <p>
           This policy covers the <a href="/v/bot?lang=en">Mastodon bot</a> of Errance: the account of the site
@@ -34,10 +34,10 @@
         <h2>In short</h2>
         <ul>
           <li>No Errance account, no cookies, no analytics, no advertising. No data is sold.</li>
-          <li>The bot reads the post that mentions it to answer it. It does not store its text.</li>
+          <li>The bot reads the post that mentions it to answer it. It does not store its text, unless you ask for a daily alert.</li>
           <li>
             The bot keeps your Mastodon address only to limit your requests (two hours at most), and for a year if you ask
-            for replies with images.
+            for replies with images. If you ask for alerts, it keeps it with them until they end.
           </li>
           <li>
             If you install it on your account, its access token is kept encrypted while it is installed. You delete it by
@@ -62,11 +62,20 @@
             address with this choice for <strong>one year</strong>. <code>/text</code> deletes it.
           </li>
           <li>
+            <strong>Alerts</strong>: if you ask the bot to follow a train (<code>/follow</code>) or to send you departures
+            or journeys every day (<code>/alert</code>), it keeps your Mastodon address, the identifier and the language of
+            your post, and what you asked: the train with its stations, or the text of your request with its time. A train
+            followed is deleted when it arrives, or <strong>a day</strong> later at the latest; a daily request after
+            <strong>six months</strong>. <code>/stop</code> deletes them at once. The identifier of each
+            alert sent, which contains your address, is kept for <strong>2 days</strong>, so that it is sent only once.
+            These messages are always private.
+          </li>
+          <li>
             <strong>Mentions answered</strong>: the identifier of each notification answered is kept for 7 days, so that
             it is answered only once. It is not linked to your account.
           </li>
           <li>
-            <strong>Logs</strong>: the text of your post is not stored. The logs keep, for <strong>14 days</strong>, the
+            <strong>Logs</strong>: the text of your post is not in them. The logs keep, for <strong>14 days</strong>, the
             identifiers of the notification and of the reply, and the error message of a request left unanswered (it may
             contain the places asked). Your Mastodon address is never in them.
           </li>
@@ -111,7 +120,7 @@
         <h2>Legal basis</h2>
         <p>
           Answering the mentions and securing the service fall under the legitimate interest of the publisher (article
-          6.1.f of the GDPR). Keeping your choice of replies with images, and the token of a bot installed on your
+          6.1.f of the GDPR). Keeping your choice of replies with images, your alerts, and the token of a bot installed on your
           account, is necessary for the service you ask for (article 6.1.b of the GDPR).
         </p>
 
@@ -127,7 +136,8 @@
           You have the rights of access, rectification, erasure, restriction, objection and portability over your data.
           Write to the contact address of the <a href="/bot/terms.html#en">legal notice</a> for any request; you can
           also lodge a complaint with the French data protection authority, the <a href="https://www.cnil.fr/">CNIL</a>.
-          Two direct means exist: <code>/text</code> deletes your choice of replies with images, and revoking the access
+          Three direct means exist: <code>/text</code> deletes your choice of replies with images, <code>/stop</code>
+          deletes your alerts, and revoking the access
           of the bot deletes its configuration.
         </p>
 
@@ -140,7 +150,7 @@
 
       <section id="fr" lang="fr">
         <h1>Politique de confidentialité du bot Mastodon d'Errance</h1>
-        <p class="updated">Dernière mise à jour : 20 décembre 2026</p>
+        <p class="updated">Dernière mise à jour : 29 décembre 2026</p>
 
         <p>
           Cette politique concerne le <a href="/v/bot?lang=fr">bot Mastodon</a> d'Errance : le compte du site
@@ -153,10 +163,11 @@
         <h2>En bref</h2>
         <ul>
           <li>Pas de compte Errance, pas de cookies, pas de statistiques, pas de publicité. Aucune donnée n'est vendue.</li>
-          <li>Le bot lit le message qui le mentionne pour y répondre. Il n'en conserve pas le texte.</li>
+          <li>Le bot lit le message qui le mentionne pour y répondre. Il n'en conserve pas le texte, sauf si vous demandez une alerte quotidienne.</li>
           <li>
             Le bot garde votre adresse Mastodon seulement le temps de limiter vos demandes (deux heures au plus), et
-            pendant un an si vous demandez des réponses avec image.
+            pendant un an si vous demandez des réponses avec image. Si vous demandez des alertes, il la garde avec elles
+            jusqu'à leur fin.
           </li>
           <li>
             Si vous l'installez sur votre compte, son jeton d'accès est gardé chiffré tant qu'il est installé. Vous
@@ -183,11 +194,20 @@
             Mastodon avec ce choix pendant <strong>un an</strong>. <code>/texte</code> la supprime.
           </li>
           <li>
+            <strong>Alertes</strong> : si vous demandez au bot de suivre un train (<code>/suivre</code>) ou de vous envoyer
+            chaque jour des départs ou des trajets (<code>/alerte</code>), il garde votre adresse Mastodon, l'identifiant et
+            la langue de votre message, et ce que vous avez demandé : le train et ses gares, ou le texte de votre demande et
+            son heure. Un train suivi est effacé à son arrivée, au plus tard <strong>un jour</strong> après ; une demande
+            quotidienne, après <strong>six mois</strong>. <code>/stop</code> les efface aussitôt.
+            L'identifiant de chaque alerte envoyée, qui contient votre adresse, est gardé <strong>2 jours</strong>, pour ne
+            l'envoyer qu'une fois. Ces messages sont toujours privés.
+          </li>
+          <li>
             <strong>Mentions traitées</strong> : l'identifiant de chaque notification traitée est gardé 7 jours, pour
             n'y répondre qu'une fois. Il n'est pas relié à votre compte.
           </li>
           <li>
-            <strong>Journaux</strong> : le texte de votre message n'est pas conservé. Les journaux gardent pendant
+            <strong>Journaux</strong> : le texte de votre message n'y figure pas. Les journaux gardent pendant
             <strong>14 jours</strong> les identifiants de la notification et de la réponse, et le message d'erreur d'une
             demande restée sans réponse (il peut contenir les lieux demandés). Votre adresse Mastodon n'y figure jamais.
           </li>
@@ -232,7 +252,7 @@
         <h2>Base légale</h2>
         <p>
           Répondre aux mentions et assurer la sécurité du service relèvent de l'intérêt légitime de l'éditeur (article
-          6.1.f du RGPD). Garder votre choix de réponses avec image, et le jeton d'un bot installé sur votre compte, est
+          6.1.f du RGPD). Garder votre choix de réponses avec image, vos alertes, et le jeton d'un bot installé sur votre compte, est
           nécessaire au service que vous demandez (article 6.1.b du RGPD).
         </p>
 
@@ -248,8 +268,8 @@
           Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de
           portabilité sur vos données. Écrivez à l'adresse de contact des <a href="/bot/terms.html#fr">mentions
           légales</a> pour toute demande ; vous pouvez aussi adresser une réclamation à la
-          <a href="https://www.cnil.fr/">CNIL</a>. Deux moyens directs existent : <code>/texte</code> efface votre choix
-          de réponses avec image, et révoquer l'accès du bot efface sa configuration.
+          <a href="https://www.cnil.fr/">CNIL</a>. Trois moyens directs existent : <code>/texte</code> efface votre choix
+          de réponses avec image, <code>/stop</code> efface vos alertes, et révoquer l'accès du bot efface sa configuration.
         </p>
 
         <h2>Modifications</h2>

@@ -29,6 +29,7 @@ import org.litote.motis.client.client.OperationResponseSuccess
 import org.litote.motis.client.client.OperationResponseUnknownFailure
 import org.litote.motis.client.client.RoutingClient
 import org.litote.motis.client.client.TimetableClient
+import org.litote.motis.client.model.EncodedPolyline
 import org.litote.motis.client.model.HealthResponse
 import org.litote.motis.client.model.Itinerary
 import org.litote.motis.client.model.Leg
@@ -84,6 +85,7 @@ import org.litote.motis.mcp.dto.withRepairedShapes
 import org.litote.motis.mcp.dto.withoutDuplicatePlaces
 import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.RealtimeOverlay
+import org.litote.motis.mcp.realtime.sncf.SncfTrains
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -1142,14 +1144,55 @@ class MotisGateway(
             fetchTrip(given, language)
         }
 
+    /**
+     * The timetables of the SNCF trips followed (see [trackedTrip]), without the paths of their legs, until the next switch
+     * of the server to newly imported data: only those without real time in MOTIS, which the overlays give.
+     */
+    private val sncfTimetables: TtlCache<String, Itinerary> =
+        TtlCache(
+            maxSize = 200,
+            ttl = 6.hours,
+            timeSource,
+            name = "trackedTrip",
+            keep = { trip -> trip.legs.none { it.realTime } },
+            shared =
+                SharedTier(
+                    sharedCache,
+                    ttl = { dataUpdate?.untilNext(clock.now()) ?: 6.hours },
+                    Itinerary.serializer(),
+                    key = { tripId: String -> "trackedTrip:v1:$tripId" },
+                ),
+        )
+
+    /**
+     * The trip [tripId] as it runs now, asked again every few minutes for the accounts following it (its stops and times:
+     * not its alerts, nor its path repaired). MOTIS has no real time for the SNCF trains: their timetable is asked once,
+     * and each call applies the real time of the overlays to it, without a request to MOTIS (Transitous, a shared service).
+     */
+    suspend fun trackedTrip(tripId: String): Itinerary {
+        val timetable =
+            if (overlays.isNotEmpty() && SncfTrains.isSncfTrip(tripId)) {
+                sncfTimetables.getOrPut(tripId) { fetchTimetable(tripId) }
+            } else {
+                fetchTimetable(tripId)
+            }
+        return withOverlays(timetable).endingAtHeadsigns()
+    }
+
+    /** The trip [tripId] as MOTIS gives it, without the paths of its legs. */
+    private suspend fun fetchTimetable(tripId: String): Itinerary {
+        val trip = timetableClient.trip(tripId = tripId, joinInterlinedLegs = false).bodyOr { throw tripFailure(it) }.onlyTrip(tripId)
+        return trip.copy(legs = trip.legs.map { it.copy(legGeometry = EncodedPolyline(length = 0, points = "", precision = it.legGeometry.precision)) })
+    }
+
+    /** The failure of a request of a trip, a trip not found known by its message: the client does not give the status (404) of the errors MOTIS declares. */
+    private fun tripFailure(error: MotisError): MotisToolException =
+        failure(error.error, if (error.error.startsWith("trip not found")) ToolErrorKind.NOT_FOUND else ToolErrorKind.UPSTREAM)
+
     private suspend fun fetchTrip(tripId: String, language: List<String>?): Itinerary {
         val body =
             withLatinNames(language, Itinerary::names, Itinerary::romanized) {
-                timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = it).bodyOr { error ->
-                    // known by its message: the client does not give the status (404) of the errors MOTIS declares
-                    val notFound = error.error.startsWith("trip not found")
-                    throw failure(error.error, if (notFound) ToolErrorKind.NOT_FOUND else ToolErrorKind.UPSTREAM)
-                }
+                timetableClient.trip(tripId = tripId, joinInterlinedLegs = false, language = it).bodyOr { error -> throw tripFailure(error) }
             }
         // a train ends at its announced destination, its path cut before the repair of its shape
         val own = withOverlays(body.onlyTrip(tripId))

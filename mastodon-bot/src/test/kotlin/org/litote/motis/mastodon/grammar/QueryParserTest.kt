@@ -7,6 +7,7 @@ import java.time.LocalTime
 import java.time.MonthDay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class QueryParserTest {
@@ -443,5 +444,76 @@ class QueryParserTest {
         assertEquals(BotQuery.Help, parse("/train Bordeaux"))
         // not the command: a place
         assertEquals(BotQuery.Departures("trainville"), parse("trainville"))
+    }
+
+    @Test
+    fun `the commands of the alerts, the same in every language`() {
+        assertEquals(BotQuery.Follow("8414", null, "Bordeaux"), parse("/suivre 8414 Bordeaux"))
+        assertEquals(BotQuery.Follow("8414", "Paris", "Bordeaux", QueryTime(1)), parse("/follow 8414 Paris.Bordeaux;demain", "en"))
+        assertEquals(BotQuery.Follow("8414", "Paris", "Bordeaux Saint-Jean"), parse("/Suivre 8414 Paris → Bordeaux Saint-Jean"))
+        // the point of an abbreviation: one station
+        assertEquals(BotQuery.Follow("ICE597", null, "St. Gallen", QueryTime(1)), parse("/suivre ICE597 St. Gallen morgen", "de"))
+        assertEquals(BotQuery.Follow("8414", null, null), parse("/suivre 8414"))
+        assertEquals(BotQuery.Follow(null, null, null), parse("/suivre Bordeaux"))
+        assertEquals(BotQuery.UnknownTime("lundi"), parse("/suivre 8414 Bordeaux;lundi"))
+        assertEquals(BotQuery.Alerts, parse("/alertes"))
+        assertEquals(BotQuery.Alerts, parse("/alerts", "de"))
+        assertEquals(BotQuery.Stop(2), parse("/stop 2"))
+        assertEquals(BotQuery.Stop(null), parse("/stop"))
+        // not a number: not all the alerts stopped
+        assertEquals(BotQuery.Stop(0), parse("/stop Bordeaux"))
+    }
+
+    @Test
+    fun `a request answered each day, its hour first`() {
+        val eight = LocalTime.of(8, 0)
+        assertEquals(BotQuery.Recurring(eight, false, "Montparnasse,D 4"), parse("/alerte 8h Montparnasse,D 4"))
+        assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), true, "Paris.Avignon"), parse("/alerte 8h30 7/7 Paris.Avignon"))
+        assertEquals(BotQuery.Recurring(eight, true, "Paris\nAvignon"), parse("/alerte 7/7 8h\nParis\nAvignon"))
+        assertEquals(BotQuery.Recurring(LocalTime.of(20, 30), false, "London"), parse("/alert 8:30 pm London", "en"))
+        assertEquals(BotQuery.Recurring(eight, false, "Berlin Hbf"), parse("/alert 8 Uhr Berlin Hbf", "de"))
+        // the minutes written apart
+        listOf("/alerte 8 h 30 Paris.Avignon", "/alerte 8h 30 Paris.Avignon", "/alerte 8 heures 30 Paris.Avignon").forEach {
+            assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "Paris.Avignon"), parse(it), it)
+        }
+        assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "Berlin Hbf"), parse("/alert 8 Uhr 30 Berlin Hbf", "de"))
+        assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "東京"), parse("/alert 8時 30分 東京", "ja"))
+        assertEquals(LocalTime.of(18, 30), (parse("Paris.Avignon;18 heures 30") as BotQuery.Journey).time?.time)
+        // a town whose name is "now", or "today", in another language
+        assertEquals(BotQuery.Recurring(eight, false, "Most"), parse("/alert 8:00 Most", "en"))
+        assertEquals(BotQuery.Recurring(eight, false, "Most hl.n."), parse("/alert 8:00 Most hl.n.", "cs"))
+        assertEquals(BotQuery.Recurring(eight, false, "Nu 4"), parse("/alerte 8h Nu 4"))
+        assertEquals(BotQuery.Recurring(eight, false, "Berlin Hbf"), parse("/alert 8:00 Uhr Berlin Hbf", "de"))
+        // a station starting by a number
+        assertEquals(BotQuery.Recurring(eight, false, "4 Septembre"), parse("/alerte 8h 4 Septembre"))
+        assertEquals(BotQuery.Recurring(null, false, null), parse("/alerte Montparnasse"))
+        assertEquals(BotQuery.Recurring(null, false, null), parse("/alerte demain 8h Montparnasse"))
+        assertEquals(BotQuery.Recurring(eight, false, null), parse("/alerte 8h"))
+        assertEquals(BotQuery.Alerts, parse("/alertes"))
+    }
+
+    @Test
+    fun `the texts of the alerts are in every language, their examples read by the bot`() {
+        Lexicon.LANGUAGES.forEach { language ->
+            val alerts = assertNotNull(Lexicon.of(language)!!.messages.alerts, language)
+            // each example ends its line
+            fun examples(text: String) = text.lines().map { parse(it.substring(it.indexOf('/')), language) }
+            assertEquals(
+                listOf(BotQuery.Follow("8414", null, "Bordeaux"), BotQuery.Follow("8414", "Paris", "Bordeaux", QueryTime(1))),
+                examples(alerts.followUsage),
+                language,
+            )
+            val eight = LocalTime.of(8, 0)
+            assertEquals(
+                listOf(BotQuery.Recurring(eight, false, "Montparnasse,D 4"), BotQuery.Recurring(eight, true, "Paris.Avignon")),
+                examples(alerts.recurringUsage),
+                language,
+            )
+            assertEquals(listOf(BotQuery.Follow("8414", null, "Bordeaux")), examples(alerts.none), language)
+            listOf(alerts.followed, alerts.late, alerts.lateDeparture, alerts.onTime, alerts.arriving, alerts.arrivingScheduled).forEach { text ->
+                assertTrue("{train}" in text && "{stop}" in text && "{time}" in text, "$language: $text")
+            }
+            assertTrue("{stops}" in alerts.notServed && "{number}" in alerts.stopped && "{max}" in alerts.tooMany, language)
+        }
     }
 }

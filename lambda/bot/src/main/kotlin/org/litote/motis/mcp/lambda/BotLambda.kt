@@ -12,11 +12,14 @@ import org.litote.motis.mastodon.BotResponder
 import org.litote.motis.mastodon.EnrolledBot
 import org.litote.motis.mastodon.MastodonBot
 import org.litote.motis.mastodon.MastodonBots
+import org.litote.motis.mastodon.alerts.AlertCommands
+import org.litote.motis.mastodon.alerts.AlertRunner
 import org.litote.motis.mastodon.enrolledBot
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.apps.loadAppView
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
+import org.litote.motis.mcp.lambda.aws.DynamoDbAlertStore
 import org.litote.motis.mcp.lambda.aws.DynamoDbBotStore
 import org.litote.motis.mcp.lambda.aws.SsmBotConfigWriter
 import org.litote.motis.mcp.lambda.aws.SsmBotConfigs
@@ -36,6 +39,7 @@ import java.io.IOException
 import java.net.UnknownHostException
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
+import org.litote.motis.mcp.tools.MotisTrainTracker
 import java.time.ZoneId
 import java.util.Base64
 
@@ -47,16 +51,20 @@ const val BOT_HANDLER: String = "bot"
 /** Path of the pushes of a bot: `/bot/push/<id>`, its endpoint. */
 internal const val BOT_PUSH_PATH: String = MastodonBots.PUSH_PATH
 
-/** Event of EventBridge Scheduler: the sweep of the mentions of every bot that no push brought. */
+/**
+ * Event of EventBridge Scheduler: the [sweep] of the mentions of every bot that no push brought, or the check of the
+ * [alerts] due.
+ */
 @Serializable
-internal class BotSweepEvent(val sweep: Boolean = false)
+internal class BotScheduledEvent(val sweep: Boolean = false, val alerts: Boolean = false)
 
 /**
  * The Mastodon bots of the deployment (see docs/MASTODON-BOT.md), answering their mentions with the images of
  * [SharedImages]: the Web Push requests of their servers, through the function URL, and a sweep of their mentions run by
- * EventBridge Scheduler, for the pushes lost. With [install], their installation in self-service, through CloudFront.
+ * EventBridge Scheduler, for the pushes lost. With [install], their installation in self-service, through CloudFront;
+ * with [alerts], the alerts their accounts asked, checked every minute.
  */
-class BotLambda(private val bots: MastodonBots, private val install: BotInstall? = null) {
+class BotLambda(private val bots: MastodonBots, private val install: BotInstall? = null, private val alerts: AlertRunner? = null) {
     /** The bots [bots], fixed. */
     constructor(bots: Map<String, EnrolledBot>) : this(MastodonBots(bots))
 
@@ -66,8 +74,10 @@ class BotLambda(private val bots: MastodonBots, private val install: BotInstall?
                 val request = lambdaJson.decodeFromString<FunctionUrlEvent>(event)
                 lambdaJson.encodeToString(install?.handle(request) ?: push(request))
             } else {
-                require(lambdaJson.decodeFromString<BotSweepEvent>(event).sweep) { "Unknown event of the bot Lambda" }
-                sweep()
+                val scheduled = lambdaJson.decodeFromString<BotScheduledEvent>(event)
+                require(scheduled.sweep || scheduled.alerts) { "Unknown event of the bot Lambda" }
+                if (scheduled.sweep) sweep()
+                if (scheduled.alerts) alerts?.tick(bots)
                 "{}"
             }
         }
@@ -86,7 +96,8 @@ class BotLambda(private val bots: MastodonBots, private val install: BotInstall?
  * The settings of the bots in the environment: the SSM SecureString parameters `MOTIS_BOT_PARAMETER_PREFIX<id>` (the
  * JSON written by the enrolment), one a bot, read while the bots run ([SsmBotConfigs]); `MOTIS_BOTS`, the ids of the
  * bots expected among them (separated by commas), one without parameter reported; their state in `MOTIS_BOT_TABLE`;
- * and the settings of every deployment ([BotOptions]).
+ * the alerts in `MOTIS_BOT_ALERTS_TABLE`, offered by the bots of the operator when it is set; and the settings of every
+ * deployment ([BotOptions]).
  */
 internal class BotSettings(
     val ids: List<String>,
@@ -97,6 +108,7 @@ internal class BotSettings(
     val originSecret: String? = null,
     /** Answers an hour of all the bots installed in self-service together (`MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR`). */
     val selfServiceRequestsPerHour: Int = SELF_SERVICE_REQUESTS_PER_HOUR,
+    val alertsTable: String? = null,
 ) {
     val zone: ZoneId = options.zone
     val limits: MastodonBot.Limits = options.limits
@@ -126,6 +138,7 @@ internal class BotSettings(
                 originSecret = env["MOTIS_ORIGIN_SECRET"]?.takeIf { it.isNotBlank() },
                 selfServiceRequestsPerHour =
                     env["MOTIS_BOT_SELF_SERVICE_REQUESTS_PER_HOUR"]?.trim()?.toIntOrNull()?.takeIf { it >= 1 } ?: SELF_SERVICE_REQUESTS_PER_HOUR,
+                alertsTable = env["MOTIS_BOT_ALERTS_TABLE"]?.takeIf { it.isNotBlank() },
             )
     }
 }
@@ -146,8 +159,11 @@ fun createBotLambda(): BotLambda {
         }
     val stores = aws.stores(config.baseUrl)
     val view = loadAppView(config.tiles, config.publicUrl)
-    val images = SharedImages.of(createMotisMcpServer(motisGateway(config, stores), config, view, stores), Resvg.load(), config)
+    val gateway = motisGateway(config, stores)
+    val images = SharedImages.of(createMotisMcpServer(gateway, config, view, stores), Resvg.load(), config)
     val responder = BotResponder(images::attachment, config.publicUrl, settings.zone)
+    val alertStore = settings.alertsTable?.let { DynamoDbAlertStore.create(it, region, aws.dynamoDbEndpoint) }
+    val alerts = alertStore?.let { AlertCommands(it, responder, settings.zone) }
     val configs = SsmBotConfigs.of(ssm, settings.parameterPrefix, settings.ids)
     // the calls to the servers of the bots installed in self-service, chosen by whoever installs them: public addresses
     // only, at each connection, bounded in time and size, the function shared by every bot
@@ -177,7 +193,7 @@ fun createBotLambda(): BotLambda {
             if (bot.id.startsWith(SelfService.PREFIX)) {
                 enrolledBot(bot, responder, store, shared, public, lifecycle)
             } else {
-                enrolledBot(bot, responder, store, settings.limits)
+                enrolledBot(bot, responder, store, settings.limits, alerts = alerts)
             }
         }
     logger.info { "Bots read from the parameters ${settings.parameterPrefix}<id>, expected: ${settings.ids.joinToString()}" }
@@ -218,7 +234,8 @@ fun createBotLambda(): BotLambda {
                 store,
             )
         }
-    return BotLambda(bots, install)
+    val runner = alertStore?.let { AlertRunner(it, store, responder, MotisTrainTracker(gateway), settings.zone) }
+    return BotLambda(bots, install, runner)
 }
 
 /**

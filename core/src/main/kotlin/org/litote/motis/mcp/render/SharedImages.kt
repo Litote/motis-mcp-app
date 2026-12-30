@@ -150,6 +150,8 @@ class SharedImages(
         val link: (CallToolResult) -> Parameters? = { null },
         /** The other trains of the number of a trip asked by its number (see [Attachment.Text.otherTrains]). */
         val otherTrains: (CallToolResult) -> List<OtherTrainDto> = { emptyList() },
+        /** The trip of a result, to follow it (see [Attachment.Text.trip]). */
+        val trip: (CallToolResult) -> TripResult? = { null },
     )
 
     /**
@@ -285,6 +287,7 @@ class SharedImages(
                     image = { d -> TripText(trip(d.result), d.messages).let { TextOnly(it.text(), it.fromAskedStop()) } },
                     link = { result -> Parameters.build { append("tripId", trip(result).tripId) } },
                     otherTrains = { trip(it).otherTrains.orEmpty() },
+                    trip = ::trip,
                     arguments = { parameters, _, messages, at ->
                         val tripId = parameters.text("tripId")
                         val train = parameters.text("train")
@@ -392,7 +395,8 @@ class SharedImages(
          * A result that cannot be drawn (no resvg, or names in letters the fonts do not have, or a view of a text only):
          * its text alternative; [link], the parameters of the page of the view showing this result, when the URL asked
          * it otherwise (a train by its number: its trip); [otherTrains], the other trains of the number of a trip asked
-         * by its number; [short], a shorter text when [text] does not fit (a trip from the station where it was asked).
+         * by its number; [short], a shorter text when [text] does not fit (a trip from the station where it was asked);
+         * [trip], the result of a trip, to follow it.
          */
         class Text(
             override val text: String,
@@ -400,6 +404,7 @@ class SharedImages(
             val link: Parameters? = null,
             val otherTrains: List<OtherTrainDto> = emptyList(),
             val short: String? = null,
+            val trip: TripResult? = null,
         ) : Attachment
 
         /**
@@ -463,13 +468,15 @@ class SharedImages(
      * How long the answer of a URL, and the result of its tool, are kept: an hour when the URL fixes the time of the data
      * ([at], or the local `time` in the time zone of the place of the [result]) out of the hours of the real time (a time to
      * come: until it enters them), a minute otherwise: the delays, cancellations and tracks of a time close to now change
-     * within minutes.
+     * within minutes. A train asked by its number runs at any hour of the day after the time of the URL: a minute until the
+     * end of that day.
      */
     private fun cacheSeconds(shared: View, parameters: Parameters, at: Instant?, result: CallToolResult): Int {
         val fixed =
             at ?: localTime(parameters)?.takeIf { shared.localTime }?.atZone(zoneOf(shared.zone(result)) ?: ZoneOffset.UTC)?.toInstant()
         val now = clock()
-        if (fixed == null || fixed in now.minus(REAL_TIME_BEFORE)..now.plus(REAL_TIME_AFTER)) return NOW_CACHE_SECONDS
+        val before = if (parameters.text("train") != null) TRAIN_SEARCH else REAL_TIME_BEFORE
+        if (fixed == null || fixed in now.minus(before)..now.plus(REAL_TIME_AFTER)) return NOW_CACHE_SECONDS
         if (fixed < now) return FIXED_CACHE_SECONDS
         // a time to come: kept until it enters the hours of the real time
         val untilRealTime = java.time.Duration.between(now, fixed.minus(REAL_TIME_AFTER)).seconds
@@ -528,7 +535,7 @@ class SharedImages(
         val zone = zoneOf(shared.zone(drawn.result))
         shared.unmatched(drawn.result)?.let { return Attachment.NoMatch(it, text, zone) }
         if (shared.empty(drawn.result)) return Attachment.Empty(text, zone)
-        if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result), (image as? TextOnly)?.short)
+        if (shared.textOnly) return Attachment.Text(text, zone, shared.link(drawn.result), shared.otherTrains(drawn.result), (image as? TextOnly)?.short, shared.trip(drawn.result))
         if (!withImage || resvg == null || withContext(renderDispatcher) { image.undrawableText() } != null) return Attachment.Text(text, zone)
         return rasterize(view, image)?.let { Attachment.Image(it, text, zone, image.altTextResults()) } ?: Attachment.Text(text, zone)
     }
@@ -637,6 +644,9 @@ class SharedImages(
         /** Hours of the real time around now: a time fixed in them is cached as now ([NOW_CACHE_SECONDS]). */
         private val REAL_TIME_BEFORE: java.time.Duration = java.time.Duration.ofHours(1)
         private val REAL_TIME_AFTER: java.time.Duration = java.time.Duration.ofHours(3)
+
+        /** How long after the time asked a train is searched by its number (see `findTrain`). */
+        private val TRAIN_SEARCH: java.time.Duration = java.time.Duration.ofHours(24)
 
         /** Results of the tools kept by [results]. */
         private const val RESULTS_CACHE_SIZE: Int = 100

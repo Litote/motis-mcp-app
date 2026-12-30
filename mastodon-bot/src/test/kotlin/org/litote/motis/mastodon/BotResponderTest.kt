@@ -2,6 +2,7 @@ package org.litote.motis.mastodon
 
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.runBlocking
 import org.litote.motis.mastodon.grammar.BotQuery
 import org.litote.motis.mastodon.grammar.Lexicon
@@ -12,6 +13,7 @@ import org.litote.motis.mcp.dto.OtherTrainDto
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.SharedImages.Attachment
+import org.litote.motis.mcp.tools.UnloggedArguments
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -275,6 +277,27 @@ class BotResponderTest {
         }
 
     @Test
+    fun `a train of a day without hour is searched from the start of that day, a mission code around the hour of now`() =
+        runBlocking {
+            val responder = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No train") }
+            suspend fun time(number: String, time: QueryTime?): String? {
+                asked.clear()
+                responder.reply(BotQuery.Train(number, "Bordeaux", time), fr)
+                return asked.single().second["time"]
+            }
+            val today = checkNotNull(time("JILL", QueryTime())).substringBefore('T')
+            val tomorrow = java.time.LocalDate.parse(today).plusDays(1)
+            // the search reads from 2 hours before to 24 after
+            assertEquals("${tomorrow}T02:00", time("8414", QueryTime(1)))
+            assertEquals("${today}T02:00", time("8414", QueryTime()))
+            assertEquals("${tomorrow}T18:30", time("8414", QueryTime(1, time = LocalTime.of(18, 30))))
+            assertEquals("${tomorrow}T02:00", time("ICE597", QueryTime(1)))
+            // a line, with many trains a day
+            listOf("JILL", "RE1", "S11").forEach { assertTrue(time(it, QueryTime(1)) != "${tomorrow}T02:00", it) }
+            assertEquals(null, time("8414", null))
+        }
+
+    @Test
     fun `a train without station, and a train not found at its station`() =
         runBlocking {
             val responder = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No train 8414 found") }
@@ -365,4 +388,21 @@ class BotResponderTest {
             assertTrue(example is BotQuery.Journey && example.time?.dayOffset == 1 && example.time.time == LocalTime.of(8, 0), "$language: $example")
         }
     }
+
+    @Test
+    fun `the tools are called without logging what is asked`() =
+        runBlocking {
+            var unlogged = false
+            val responder =
+                BotResponder(
+                    { _, _, _ ->
+                        unlogged = currentCoroutineContext()[UnloggedArguments] != null
+                        Attachment.Failure(HttpStatusCode.NotFound, "No train")
+                    },
+                    publicUrl = null,
+                    zone = ZoneId.of("Europe/Paris"),
+                )
+            responder.reply(BotQuery.Train("8414", "Bordeaux"), fr)
+            assertTrue(unlogged)
+        }
 }

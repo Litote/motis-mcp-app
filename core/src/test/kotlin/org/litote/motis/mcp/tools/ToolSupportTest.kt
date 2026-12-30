@@ -13,7 +13,9 @@ import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
+import io.ktor.http.parametersOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -23,6 +25,7 @@ import kotlinx.serialization.json.putJsonArray
 import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.InMemoryTransport
 import org.litote.motis.mcp.MotisToolException
+import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.reports.ErrorReports
 import org.litote.motis.mcp.reports.ProblemReport
 import java.util.Collections
@@ -157,5 +160,34 @@ class ToolSupportTest {
             } finally {
                 client.close()
             }
+        }
+
+    @Test
+    fun `the arguments of a call made for someone whose trips are not logged are left out of its report`() =
+        runBlocking {
+            val stored = Collections.synchronizedList(mutableListOf<ProblemReport>())
+            val initial = ErrorReports.current
+            ErrorReports.current = ErrorReports({ report, _ -> stored += report }, "https://api.transitous.org/")
+            try {
+                val server =
+                    Server(
+                        Implementation("tests", "1.0"),
+                        ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
+                    ).apply {
+                        motisTool(
+                            name = "trip_details",
+                            labels = ToolLabels("Broken", "Failing…", "Failed"),
+                            description = "Fails.",
+                            output = OutputSchema(SearchResult.serializer()),
+                        ) { error("broken") }
+                    }
+                val images = SharedImages(server, null, null, null)
+                withContext(UnloggedArguments()) { images.attachment("trip", parametersOf("train" to listOf("8414"), "stop" to listOf("Bordeaux"))) }
+            } finally {
+                ErrorReports.current = initial
+            }
+            val context = stored.single().context!!
+            assertTrue(context.startsWith("Tool trip_details failed unexpectedly"), context)
+            assertFalse("8414" in context || "Bordeaux" in context, context)
         }
 }
