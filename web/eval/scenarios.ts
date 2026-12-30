@@ -3,7 +3,7 @@
  * tool rendered by a view) come first, then the behaviors the server supports (local times, options, ambiguous names).
  * The checks bear on the tool calls rather than on the answer, which depends on the timetable of the day.
  */
-import { argLocalDateTime, handlesAmbiguity, mentionsAlerts, retriesAmbiguity, text, tomorrow, type Scenario } from "./checks";
+import { argLocalDateTime, handlesAmbiguity, mentionsAlerts, namesCandidates, retriesAmbiguity, text, tomorrow, type Scenario } from "./checks";
 
 const TZ = "Europe/Paris";
 
@@ -401,6 +401,78 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       args: [{ tool: "plan_journey", label: "Paris → Lyon", check: fromTo("paris", "lyon") }],
+    },
+  },
+  // the destination alone, with a day: the origin asked, not the destination as both ends; then the journey that day
+  {
+    id: "destination_alone_day",
+    prompt: "je veux aller à Lyon demain",
+    ui: "fr",
+    expect: {
+      tools: [],
+      allowToolErrors: true,
+      run: [
+        { label: "no journey from Lyon to Lyon", check: (r) => !r.calls.some((c) => c.tool === "plan_journey" && !c.isError) },
+        { label: "asks where from", check: (r) => /[?]/.test(r.answer) },
+      ],
+    },
+  },
+  {
+    id: "destination_then_origin",
+    history: ["je veux aller à Lyon demain"],
+    prompt: "de Paris",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Paris → Lyon", check: fromTo("paris", "lyon") },
+        { tool: "plan_journey", label: "time tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(tomorrow(TZ)) === true },
+      ],
+    },
+  },
+  // a journey told in a sentence beginning as the origin alone ("je pars de"): the journey, not a question
+  {
+    id: "trip_sentence",
+    prompt: "je pars de brest, je vais à strasbourg",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [{ tool: "plan_journey", label: "Brest → Strasbourg", check: fromTo("brest", "strasbourg") }],
+    },
+  },
+  // a city of several countries (Brest, Belarus): the one of the country of the other end, without a question
+  {
+    id: "compact_homonym",
+    prompt: "brest strasbourg demain",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Brest → Strasbourg", check: fromTo("brest", "strasbourg") },
+        { tool: "plan_journey", label: "time tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(tomorrow(TZ)) === true },
+      ],
+    },
+  },
+  // two stops of several cities: the model asks which one naming them, then the journey once the city is told
+  {
+    id: "ambiguous_journey_asks",
+    prompt: "Comment aller de Saint-Michel à Victor Hugo ?",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      allowToolErrors: true,
+      run: [{ label: "names the candidates", check: namesCandidates }],
+    },
+  },
+  {
+    id: "ambiguous_journey_reply",
+    history: ["Comment aller de Saint-Michel à Victor Hugo ?"],
+    prompt: "à Bordeaux",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      allowToolErrors: true,
+      run: [{ label: "the journey of the candidate told", check: (r) => r.calls.some((c) => c.tool === "plan_journey" && !c.isError) }],
     },
   },
   // a journey, then a word or two: the same journey then

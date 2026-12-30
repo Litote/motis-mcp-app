@@ -14,7 +14,7 @@
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, it, vi } from "vitest";
-import { handlesAmbiguity, mentionsAlerts, technicalIds, wrongWeekdays, type RunRecord } from "../checks";
+import { handlesAmbiguity, mentionsAlerts, namesCandidates, technicalIds, wrongWeekdays, type RunRecord } from "../checks";
 import { BROWSER_PROFILE, liteResult, liteTools } from "../lite";
 import { addDays, ambiguousCityPrompt, cases, random, type Case, type Lang } from "./cases";
 import { ToolCache } from "./toolCache";
@@ -183,7 +183,7 @@ const LANGUAGE_NAMES: Record<Lang, string> = {
 };
 
 /** The kinds of a trip, of which the answer tells the service alerts given by the tools. */
-const TRIP_KINDS: Case["kind"][] = ["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "period", "trip_details", "ambiguous_journey", "follow_up", "ask_trip"];
+const TRIP_KINDS: Case["kind"][] = ["arrive_by", "depart_at", "journey", "wheelchair", "whole_day", "last_evening", "period", "trip_details", "ambiguous_journey", "follow_up", "ask_trip", "trip_sentence", "ambiguous_reply"];
 
 /** The service alerts of the results told, for a trip ([TRIP_KINDS]). */
 const alertsTold = (kind: Case["kind"], r: RunRecord) => (!TRIP_KINDS.includes(kind) || mentionsAlerts(r) ? [] : ["alerts not told"]);
@@ -351,7 +351,36 @@ describe("fine-tuning data", () => {
       const record = (answer: string): RunRecord => ({ calls: [...calls], answer, complete: true, steps: calls.length + 1 });
       // a day of the week told that is not the one of the date: learnt, the model names the days of the data
       const weekdays = (r: RunRecord, question: string) => wrongWeekdays(r, c.now, question).map((name) => `weekday ${name}`);
-      if (c.kind === "ambiguous_city" || c.kind === "ambiguous_journey") {
+      if (c.kind === "ambiguous_reply") {
+        // the model asks which one, naming the candidates; the user tells the city of one of them: the journey again
+        const probe = await callPaced(mcp, c.call.tool, c.call.args);
+        const listed = candidates(resultText(probe)).filter((candidate) => !candidate.value.includes("@"));
+        if (!probe.isError || listed.length < 2) return "not ambiguous";
+        messages.push({ role: "user", content: prompt });
+        const first = await run(c.call.tool, c.call.args);
+        if (!first.isError) return "not ambiguous";
+        const asking = await finalAnswer(withContext(messages, context()), tools, hint("ambiguous_ask", c.lang, null), (a) => [
+          ...faithful(a, [first.text, prompt].join("\n")),
+          ...(inLanguage(c.lang, a) ? [] : [`not in ${c.lang}`]),
+          ...technicalIds(record(a)).map((id) => `id ${id}`),
+          ...(namesCandidates(record(a)) ? [] : ["candidates not named"]),
+        ]);
+        if (asking === null) return `refused (${refused})`;
+        messages.push({ role: "assistant", content: asking });
+        // the city of a candidate the model named
+        const cityOf = (candidate: { area: string }) => candidate.area.split(" - ")[0].trim();
+        const named = listed.filter((candidate) => asking.toLowerCase().includes(cityOf(candidate).toLowerCase()));
+        if (!named.length) return "no candidate named";
+        const chosen = named[Math.floor(rnd() * named.length)];
+        const city = cityOf(chosen);
+        prompt = c.prompt = c.replyOf!({ city: rnd() < 0.35 ? city.toLowerCase() : city });
+        messages.push({ role: "user", content: prompt });
+        const args = { ...c.call.args, [chosen.argument]: chosen.value };
+        let retried = await run(c.call.tool, args);
+        const other = retried.isError ? candidates(retried.text).find((candidate) => candidate.argument !== chosen.argument && candidate.area === chosen.area) : undefined;
+        if (other) retried = await run(c.call.tool, { ...args, [other.argument]: other.value });
+        if (retried.isError) return `retry failed: ${retried.text.slice(0, 100)}`;
+      } else if (c.kind === "ambiguous_city" || c.kind === "ambiguous_journey") {
         // the city of the question: one of the candidates of the server, then retried with it
         const probe = await callPaced(mcp, c.call.tool, c.call.args);
         // the stops only, not the places of the geocoder (`République du Mali@16.37,-2.29`)
@@ -446,6 +475,8 @@ describe("fine-tuning data", () => {
           ...alertsTold(c.kind, record(a)),
           ...technicalIds(record(a)).map((id) => `id ${id}`),
           ...(c.kind !== "ambiguous_ask" || handlesAmbiguity(record(a)) ? [] : ["does not ask"]),
+          // "plusieurs arrêts nommés Brest, lequel ?": the candidates named, the user chooses among them
+          ...(c.kind !== "ambiguous_ask" || namesCandidates(record(a)) ? [] : ["candidates not named"]),
           ...(expected === null || answerTimes(a).some((t) => expected.includes(t)) ? [] : [`none of ${expected.join(" ")}`]),
         ],
       );

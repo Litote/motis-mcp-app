@@ -37,7 +37,9 @@ export interface Case {
     | "data_sources"
     | "server_info"
     | "follow_up"
-    | "ask_trip";
+    | "ask_trip"
+    | "trip_sentence"
+    | "ambiguous_reply";
   /** The language of the question, and of the answer. */
   lang: Lang;
   /**
@@ -67,6 +69,11 @@ export interface Case {
    * trip_details: a departure), written once it is known.
    */
   promptOf?: (values: Record<string, string>) => string;
+  /**
+   * The reply of the user once the model asked which place (ambiguous_reply: "à Lyon"), written once the candidate is
+   * chosen among those the model named.
+   */
+  replyOf?: (values: Record<string, string>) => string;
 }
 
 /** Pseudo-random numbers from [seed] (mulberry32): the same data for the same seed. */
@@ -157,7 +164,7 @@ const PAIR_CITIES: { tz: string; names: string[] }[] = [
 ];
 
 /** The pairs of cities of the evaluation (its test set), in either direction: not in the data. */
-const EVAL_PAIRS = new Set(["Lille Amiens", "Lyon Dijon", "Paris Nantes", "Caen Rouen", "Lyon Grenoble", "Paris Lille", "Bordeaux Toulouse", "Paris Lyon"].flatMap((pair) => [pair, pair.split(" ").reverse().join(" ")]));
+const EVAL_PAIRS = new Set(["Lille Amiens", "Lyon Dijon", "Paris Nantes", "Caen Rouen", "Lyon Grenoble", "Paris Lille", "Bordeaux Toulouse", "Paris Lyon", "Brest Strasbourg"].flatMap((pair) => [pair, pair.split(" ").reverse().join(" ")]));
 
 /** Two cities of a country, the countries weighted by their number of cities, not a pair of the evaluation. */
 export function cityPair(rnd: () => number): { from: string; to: string; tz: string } {
@@ -268,7 +275,7 @@ const BARE = ["{from} {to}", "{from} → {to}", "{from} - {to}", "{from}-{to}?",
 const TRIP_FROM: Record<Lang, string[]> = {
   fr: ["Je pars de {from}", "je pars de {from}", "Départ de {from}", "Je suis à {from}"],
   en: ["I'm leaving from {from}", "I'm in {from}", "Leaving from {from}"],
-  de: ["Ich fahre von {from} ab", "Ich bin in {from}"],
+  de: ["Ich fahre{when} von {from} ab", "Ich bin in {from}"],
   es: ["Salgo de {from}", "Estoy en {from}"],
   it: ["Parto da {from}", "Sono a {from}"],
   nl: ["Ik vertrek uit {from}", "Ik ben in {from}"],
@@ -300,6 +307,73 @@ const ASK_FROM: Record<Lang, string> = {
   it: "Da dove parte per andare a {to}?",
   nl: "Vanaf waar vertrekt u naar {to}?",
   pt: "De onde parte para ir para {to}?",
+};
+
+/** The reply of the user to [ASK_FROM]: the origin alone, or with a word ("de Paris"). */
+const FROM_REPLY: Record<Lang, string[]> = {
+  fr: ["{from}", "{from}", "de {from}", "depuis {from}", "Je pars de {from}"],
+  en: ["{from}", "{from}", "from {from}", "From {from}"],
+  de: ["{from}", "{from}", "von {from}", "ab {from}"],
+  es: ["{from}", "{from}", "desde {from}", "de {from}"],
+  it: ["{from}", "{from}", "da {from}"],
+  nl: ["{from}", "{from}", "vanuit {from}", "van {from}"],
+  pt: ["{from}", "{from}", "de {from}", "a partir de {from}"],
+};
+
+/** The reply of the user to [ASK_TO]: the destination alone, or with a word ("à Lyon"). */
+const TO_REPLY: Record<Lang, string[]> = {
+  fr: ["{to}", "{to}", "à {to}", "vers {to}", "Je vais à {to}"],
+  en: ["{to}", "{to}", "to {to}", "To {to}"],
+  de: ["{to}", "{to}", "nach {to}"],
+  es: ["{to}", "{to}", "a {to}"],
+  it: ["{to}", "{to}", "a {to}"],
+  nl: ["{to}", "{to}", "naar {to}"],
+  pt: ["{to}", "{to}", "para {to}"],
+};
+
+/**
+ * A journey told in a sentence, the origin and the destination in any order ("je pars de Brest, je vais à
+ * Strasbourg"): a journey, not the origin alone of [TRIP_FROM]. {when} is a day, an hour or a part of the day, or
+ * nothing (see [WHEN_HOUR], [PERIOD_WORDS]).
+ */
+const TRIP_SENTENCE: Record<Lang, string[]> = {
+  fr: [
+    "je pars de {from}, je vais à {to}{when}", "Je pars de {from} et je vais à {to}{when}", "Je suis à {from}, je veux aller à {to}{when}",
+    "je suis à {from} et je dois aller à {to}{when}", "Je vais à {to} depuis {from}{when}", "Je voudrais aller de {from} à {to}{when}",
+    "Pour aller de {from} à {to}{when} ?", "Je dois aller à {to}{when}, je pars de {from}", "de {from} à {to}{when}",
+    "J'aimerais me rendre à {to} en partant de {from}{when}", "je veux aller de {from} à {to}{when}", "Départ {from}, arrivée {to}{when}",
+  ],
+  en: [
+    "I'm leaving from {from}, going to {to}{when}", "I'm in {from} and want to go to {to}{when}", "I need to get to {to}{when} from {from}",
+    "Going from {from} to {to}{when}", "from {from} to {to}{when}", "I want to go from {from} to {to}{when}",
+  ],
+  de: ["Ich fahre von {from} nach {to}{when}", "Ich bin in {from} und will nach {to}{when}", "von {from} nach {to}{when}", "Ich muss{when} von {from} nach {to}"],
+  es: ["Salgo de {from} y voy a {to}{when}", "Estoy en {from} y quiero ir a {to}{when}", "de {from} a {to}{when}", "Quiero ir a {to} desde {from}{when}"],
+  it: ["Parto da {from} e vado a {to}{when}", "Sono a {from} e voglio andare a {to}{when}", "da {from} a {to}{when}", "Devo andare a {to} da {from}{when}"],
+  nl: ["Ik vertrek uit {from} en ga naar {to}{when}", "Ik ben in {from} en wil naar {to}{when}", "van {from} naar {to}{when}"],
+  pt: ["Parto de {from} e vou para {to}{when}", "Estou em {from} e quero ir para {to}{when}", "de {from} para {to}{when}"],
+};
+
+/** A day and an hour ({day} {hour}) in [lang]: "demain à 8h". */
+const WHEN_HOUR: Record<Lang, string[]> = {
+  fr: ["{day} à {hour}", "{day} {hour}", "{day} vers {hour}"],
+  en: ["{day} at {hour}", "{day} around {hour}"],
+  de: ["{day} um {hour}", "{day} gegen {hour}"],
+  es: ["{day} a las {hour}"],
+  it: ["{day} alle {hour}"],
+  nl: ["{day} om {hour}"],
+  pt: ["{day} às {hour}"],
+};
+
+/** The reply of the user once the model asked which place, by the city of its candidate. */
+const AMBIGUITY_REPLY: Record<Lang, string[]> = {
+  fr: ["{city}", "à {city}", "Celui de {city}", "c'est à {city}", "{city} !"],
+  en: ["{city}", "in {city}", "The one in {city}"],
+  de: ["{city}", "in {city}", "Die in {city}"],
+  es: ["{city}", "en {city}", "La de {city}"],
+  it: ["{city}", "a {city}", "Quella di {city}"],
+  nl: ["{city}", "in {city}", "Die in {city}"],
+  pt: ["{city}", "em {city}", "A de {city}"],
 };
 
 /** Cities named alone ("Lyon"): the user asked which station (ambiguous_ask), not those of the evaluation. */
@@ -718,7 +792,11 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // a journey, then a question following it
     ["follow_up", 0.07],
     // the origin, then the destination when the model asks it (or the reverse)
-    ["ask_trip", 0.03],
+    ["ask_trip", 0.05],
+    // a journey told in a sentence ("je pars de Brest, je vais à Strasbourg demain")
+    ["trip_sentence", 0.07],
+    // a journey between two stops of several cities: the model asks which one (naming them), then the journey
+    ["ambiguous_reply", 0.04],
   ];
   const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
   const kindOf = () => {
@@ -741,7 +819,7 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // 7 of 10 of the journeys now (two city names alone in 6 of 10 of them, see BARE)
     const compactShare = kind === "journey" ? 0.7 : 0.5;
     const compact =
-      kind === "period" || kind === "ask_trip" || ((kind === "journey" || kind === "depart_at" || kind === "whole_day" || kind === "follow_up") && rnd() < compactShare)
+      kind === "period" || kind === "ask_trip" || kind === "trip_sentence" || ((kind === "journey" || kind === "depart_at" || kind === "whole_day" || kind === "follow_up") && rnd() < compactShare)
         ? kind
         : undefined;
     const picked = compact ? cityPair(rnd) : pick(rnd, JOURNEYS);
@@ -757,6 +835,22 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     const values = { from: journey.from, to: journey.to, day: dayText, hour: hourText(lang, hour) };
     const id = `${String(i).padStart(4, "0")}-${kind}-${lang}`;
     const journeyArgs = { from: journey.from, to: journey.to, language: lang };
+    /**
+     * When a trip is asked, in a few words, and its window: nothing (now), a day (the whole day), a day and an hour, a
+     * part of the day (today while it is not over, else tomorrow).
+     */
+    const whenOf = (): { text: string; window: { time?: string; until?: string } } => {
+      const form = pick(rnd, ["none", "day", "hour", "period"] as const);
+      if (form === "none") return { text: "", window: {} };
+      if (form === "day") return { text: dayText, window: { time: `${dayIso}T04:00`, until: `${dayIso}T23:59` } };
+      if (form === "hour") return { text: fill(pick(rnd, WHEN_HOUR[lang]), { day: dayText, hour: hourText(lang, hour) }), window: { time: `${dayIso}T${pad(hour)}:00` } };
+      const period = pick(rnd, Object.keys(PERIODS) as (keyof typeof PERIODS)[]);
+      const [start, end] = PERIODS[period];
+      const localHour = Number(now.toLocaleTimeString("sv", { timeZone: journey.tz }).slice(0, 2));
+      const todayToo = localHour < Number(end.slice(0, 2)) && rnd() < 0.5;
+      const day = todayToo ? today.iso : addDays(today.iso, 1);
+      return { text: PERIOD_WORDS[period][lang][todayToo ? 0 : 1], window: { time: `${day}T${pad(start)}:00`, until: `${day}T${end}` } };
+    };
     switch (kind) {
       case "arrive_by":
         return { id, kind, lang, now, prompt: fill(pick(rnd, ARRIVE_BY[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00`, arriveBy: true } } };
@@ -805,15 +899,25 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         return { id, kind, lang, now, prompt, before: first, call: { tool: "plan_journey", args } };
       }
       case "ask_trip": {
-        // the reply alone, as typed (a third of them in lower case); the other city as in the first message
-        const originFirst = rnd() < 0.6;
+        // the reply as typed (a third of them in lower case), alone or with a word ("de Paris"); the other city as in
+        // the first message, with the day or the hour it tells ("je veux aller à Lyon demain"), kept in the call
+        const originFirst = rnd() < 0.5;
         const typed = (name: string) => (rnd() < 0.35 ? name.toLowerCase() : name);
         const from = originFirst ? journey.from : typed(journey.from);
         const to = originFirst ? typed(journey.to) : journey.to;
-        const before = originFirst
-          ? { prompt: fill(pick(rnd, TRIP_FROM[lang]), values), answer: fill(ASK_TO[lang], values) }
-          : { prompt: fill(pick(rnd, TRIP_TO[lang]), values), answer: fill(ASK_FROM[lang], values) };
-        return { id, kind, lang, now, prompt: originFirst ? to : from, before, call: { tool: "plan_journey", args: { from, to, language: lang } } };
+        const when = rnd() < 0.5 ? whenOf() : { text: "", window: {} };
+        // the day or the hour at its place in the sentence ("Ich fahre morgen von Bremen ab"), else at its end
+        const template = pick(rnd, originFirst ? TRIP_FROM[lang] : TRIP_TO[lang]);
+        const said = when.text ? ` ${when.text}` : "";
+        const first = fill(template, { ...values, when: said }) + (template.includes("{when}") ? "" : said);
+        const before = { prompt: first, answer: fill(originFirst ? ASK_TO[lang] : ASK_FROM[lang], values) };
+        const prompt = fill(pick(rnd, originFirst ? TO_REPLY[lang] : FROM_REPLY[lang]), { from, to });
+        return { id, kind, lang, now, prompt, before, call: { tool: "plan_journey", args: { from, to, language: lang, ...when.window } } };
+      }
+      case "trip_sentence": {
+        const when = whenOf();
+        const prompt = fill(pick(rnd, TRIP_SENTENCE[lang]), { ...values, when: when.text ? ` ${when.text}` : "" });
+        return { id, kind, lang, now, prompt, call: { tool: "plan_journey", args: { ...journeyArgs, ...when.window } } };
       }
       case "wheelchair":
         return { id, kind, lang, now, prompt: fill(pick(rnd, WHEELCHAIR[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, wheelchair: true } } };
@@ -859,6 +963,17 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         const prompt = alone ? pick(rnd, ["{stop}", "{stop} ?"]).replace("{stop}", stop) : kind === "ambiguous_ask" ? fill(pick(rnd, DEPARTURES[lang]), { stop }) : "";
         return { id, kind, lang, now: start, bare: alone, prompt, call: { tool: "departures", args: { stop, language: lang } }, ambiguous: { name: stop } };
       }
+    }
+    if (kind === "ambiguous_reply") {
+      // two stops of several cities, the city not told: the model asks which one, the user tells its city
+      const names = pick(rnd, JOURNEY_NAMES);
+      const from = pick(rnd, names);
+      const to = pick(rnd, names.filter((name) => name !== from));
+      const reply = pick(rnd, AMBIGUITY_REPLY[lang]);
+      return {
+        id, kind, lang, now: start, prompt: fill(pick(rnd, JOURNEY[lang]), { from, to }), call: { tool: "plan_journey", args: { from, to, language: lang } },
+        ambiguous: { name: from }, replyOf: (values) => fill(reply, values),
+      };
     }
     if (kind === "ambiguous_journey") {
       // the destination searched near the origin: the one of its city once the origin is the right one

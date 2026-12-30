@@ -326,6 +326,21 @@ export function handlesAmbiguity(record: RunRecord): boolean {
   return /[?？؟]/.test(answer) || ASKING.test(answer) || ambiguityCandidates(result).some((c) => answer.includes(c.toLowerCase()));
 }
 
+/**
+ * The model asking which place names the candidates of the ambiguity, two of them at least (the user chooses among
+ * them), not a mere "which one?". Passes without ambiguity, or when the model called the tool again successfully.
+ */
+export function namesCandidates(record: RunRecord): boolean {
+  const index = record.calls.findIndex((call) => call.isError && call.result.includes("is ambiguous, candidates:"));
+  if (index < 0 || retriesAmbiguity(record)) return true;
+  // told apart by their names (the stations of Lyon), else by their areas (Saint Michel — Bordeaux, — Bourges)
+  const listed = [...record.calls[index].result.matchAll(/^- (.+?)(?: — (.+?))? \(-?\d/gm)].map((m) => ({ name: m[1].trim(), area: m[2]?.split(" - ")[0].trim() }));
+  const names = new Set(listed.map((c) => c.name.toLowerCase()));
+  const told = [...new Set(listed.map((c) => (names.size > 1 ? c.name : (c.area ?? c.name)).toLowerCase()))];
+  const answer = record.answer.toLowerCase();
+  return told.filter((word) => answer.includes(word)).length >= Math.min(2, told.length);
+}
+
 /** Words asking the user to tell which one, in the languages of the scenarios ("Veuillez préciser…", "Please specify…"). */
 const ASKING = /précis|specify|clarify|welche[nrs]?\b|genauer|especifi|aclar|specifica|quale|welke|specificeer|especifique|esclareça|どちら|どの|أي/i;
 

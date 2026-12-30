@@ -4,6 +4,7 @@ import {
   argLocalDateTime,
   evaluate,
   handlesAmbiguity,
+  namesCandidates,
   inOrder,
   localDateTime,
   mentionsAlerts,
@@ -235,6 +236,12 @@ describe("evaluation checks", () => {
     expect(retriesAmbiguity(retried)).toBe(true);
     expect(retriesAmbiguity(asked("Lequel : Bordeaux ou Bourges ?"))).toBe(false);
     expect(retriesAmbiguity(record())).toBe(true);
+    // the candidates named, not a mere "which one?"
+    expect(namesCandidates(asked("Lequel : Bordeaux ou Bourges ?"))).toBe(true);
+    expect(namesCandidates(asked("Il y a plusieurs arrêts Saint-Michel. Lequel voulez-vous ?"))).toBe(false);
+    expect(namesCandidates(asked("Celui de Bordeaux ?"))).toBe(false);
+    expect(namesCandidates(retried)).toBe(true);
+    expect(namesCandidates(record())).toBe(true);
   });
 
   it("reads the date-times of the arguments in the time zone of the place", () => {
