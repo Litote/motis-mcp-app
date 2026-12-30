@@ -293,9 +293,9 @@ class MastodonBot(
         return outcome
     }
 
-    /** Replies [reply] to [status], with the mention of its author. */
+    /** Replies [reply] to [status], with the mention of its author, and of no one else. */
     private suspend fun send(status: Status, reply: BotReply, lexicon: Lexicon): Outcome {
-        val text = "@${status.account.acct} ${reply.text}"
+        val text = "@${status.account.acct} ${StatusText.withoutMentions(reply.text)}"
         val visibility =
             when (status.visibility) {
                 StatusVisibilityEnum.DIRECT -> StatusVisibilityEnum.DIRECT
