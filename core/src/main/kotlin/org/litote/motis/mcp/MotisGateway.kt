@@ -128,7 +128,7 @@ class MotisUnavailableException(message: String, val server: String, val retryAf
  * (`name@lat,lon`), to give instead of the ambiguous one, the geocoder not always finding it again by its [text]
  * (`Lyon, Auvergne-Rhône-Alpes`: Lyon as the area, the region as the name).
  */
-data class PlaceCandidate(val name: String, val area: String?, val text: String, val place: String)
+data class PlaceCandidate(val name: String, val area: String?, val text: String, val place: String, val isStop: Boolean = false)
 
 /** The place given in [argument] ([input]) has several [candidates]. */
 class AmbiguousPlaceException(message: String, val input: String, val argument: String, val candidates: List<PlaceCandidate>) :
@@ -808,6 +808,7 @@ class MotisGateway(
                     dto.area,
                     listOfNotNull(dto.name, dto.area?.takeIf { it != dto.name }).joinToString(", "),
                     "${m.name}@${latLon(m.lat, m.lon)}",
+                    isStop = m.type == LocationType.STOP,
                 )
             },
         )

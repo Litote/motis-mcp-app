@@ -2429,6 +2429,37 @@ class MotisToolsTest {
     }
 
     @Test
+    fun `a city named as a station of the metro of the origin is the city`() {
+        // from Paris, "Rennes" is a station of its metro, and a city
+        val motis =
+            MockMotis { request ->
+                fun place(id: String, name: String, type: String, lat: Double, lon: Double) =
+                    """{"type":"$type","category":"place_6","name":"$name","id":"$id","lat":$lat,"lon":$lon,"score":-10.0,"tokens":[],"areas":[]}"""
+                when (request.url.encodedPath) {
+                    "/api/v1/geocode" -> {
+                        val text = request.url.parameters["text"].orEmpty()
+                        val near = request.url.parameters["place"]
+                        respondJson(
+                            when {
+                                text == "Paris" -> "[" + place("paris", "Paris", "PLACE", 48.857, 2.352) + "]"
+                                near != null && near.startsWith("48.85") -> "[" + place("rennes-metro", "Rennes", "STOP", 48.848, 2.328) + "]"
+                                else -> "[" + place("rennes", "Rennes", "PLACE", 48.111, -1.680) + "]"
+                            },
+                        )
+                    }
+                    "/api/v6/plan" -> respondJson(fixture("plan"))
+                    else -> respondJson(fixture(FIXTURES.getValue(request.url.encodedPath)))
+                }
+            }
+        withMcpClient(motis) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "Paris", "to" to "Rennes"))
+
+            assertNotEquals(true, result.isError, result.text())
+            assertEquals("48.111,-1.68", motis.request("/api/v6/plan").url.parameters["toPlace"])
+        }
+    }
+
+    @Test
     fun `a journey from a place to the same place asks the origin`() {
         val motis = brestMotis("Lyon" to "45.76,4.83")
         withMcpClient(motis) { client ->
