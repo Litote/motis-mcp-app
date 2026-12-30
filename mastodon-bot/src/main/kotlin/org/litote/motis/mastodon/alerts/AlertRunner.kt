@@ -139,7 +139,13 @@ class AlertRunner(
             if (sending == Sending.FAILED) store.update(alert.copy(nextAt = again))
             if (sending != Sending.SENT) return
         }
-        val next = recurring.next(maxOf(now, dueAt))
+        prepareNext(alert, recurring, bot, now)
+    }
+
+    /** Keeps [alert] until the next time of [recurring] after [now], or ends it, told, after the last one. */
+    private suspend fun prepareNext(alert: Alert, recurring: RecurringRequest, bot: MastodonBot, now: Instant) {
+        val lexicon = lexicon(alert)
+        val next = recurring.next(maxOf(now, Instant.ofEpochSecond(recurring.dueAt)))
         if (next.epochSecond <= recurring.endsAt) {
             store.update(alert.copy(nextAt = next, content = recurring.copy(dueAt = next.epochSecond)))
         } else {
