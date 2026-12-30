@@ -443,13 +443,24 @@ describe("fine-tuning data", () => {
           ]);
           if (earlierAnswer === null) return `refused (${refused})`;
           messages.push({ role: "assistant", content: earlierAnswer });
-          // the case dated by the result of the journey it follows (see run): "tomorrow" that of the context
-          // its time, and the end of its window (until)
-          const redated = (key: "time" | "until") => {
-            const value = c.call.args[key];
-            return typeof value === "string" ? { [key]: `${dayAfter(c.now)}${value.slice(10)}` } : {};
-          };
-          c.call = { ...c.call, args: { ...c.call.args, ...redated("time"), ...redated("until") } };
+          if (c.later) {
+            // later: the same journey after the last itinerary given (one the model sees in its cut result)
+            const shown = ((lastStructured as { itineraries?: Itinerary[] } | undefined)?.itineraries ?? [])
+              .filter((i) => i.startTime && earlierCall.text.includes(localTime(i.startTime, i.legs[0]?.from.tz)));
+            if (!shown.length) return "no itinerary to go on from";
+            const last = shown.reduce((latest, i) => (i.startTime > latest.startTime ? i : latest));
+            const after = new Date(new Date(last.startTime).getTime() + 60_000);
+            const time = after.toLocaleString("sv", { timeZone: last.legs[0]?.from.tz ?? "Europe/Paris" }).slice(0, 16).replace(" ", "T");
+            c.call = { ...c.call, args: { ...c.call.args, time } };
+          } else {
+            // the case dated by the result of the journey it follows (see run): "tomorrow" that of the context
+            // its time, and the end of its window (until)
+            const redated = (key: "time" | "until") => {
+              const value = c.call.args[key];
+              return typeof value === "string" ? { [key]: `${dayAfter(c.now)}${value.slice(10)}` } : {};
+            };
+            c.call = { ...c.call, args: { ...c.call.args, ...redated("time"), ...redated("until") } };
+          }
         }
         messages.push({ role: "user", content: prompt });
         const first = await run(c.call.tool, c.call.args);

@@ -74,6 +74,8 @@ export interface Case {
    * chosen among those the model named.
    */
   replyOf?: (values: Record<string, string>) => string;
+  /** A follow-up asking later ("plus tard"): its time set from the itineraries of the journey it follows. */
+  later?: boolean;
 }
 
 /** Pseudo-random numbers from [seed] (mulberry32): the same data for the same seed. */
@@ -164,7 +166,7 @@ const PAIR_CITIES: { tz: string; names: string[] }[] = [
 ];
 
 /** The pairs of cities of the evaluation (its test set), in either direction: not in the data. */
-const EVAL_PAIRS = new Set(["Lille Amiens", "Lyon Dijon", "Paris Nantes", "Caen Rouen", "Lyon Grenoble", "Paris Lille", "Bordeaux Toulouse", "Paris Lyon", "Brest Strasbourg"].flatMap((pair) => [pair, pair.split(" ").reverse().join(" ")]));
+const EVAL_PAIRS = new Set(["Lille Amiens", "Lyon Dijon", "Paris Nantes", "Caen Rouen", "Lyon Grenoble", "Paris Lille", "Bordeaux Toulouse", "Paris Lyon", "Brest Strasbourg", "Nantes Rennes"].flatMap((pair) => [pair, pair.split(" ").reverse().join(" ")]));
 
 /** Two cities of a country, the countries weighted by their number of cities, not a pair of the evaluation. */
 export function cityPair(rnd: () => number): { from: string; to: string; tz: string } {
@@ -396,6 +398,39 @@ const SHORT_FOLLOW_UP: Record<Lang, string[]> = {
   pt: ["{when}", "{when}?", "E {when}?"],
 };
 
+/** A question following a journey: later than the itineraries given (the same journey after the last one). */
+const LATER: Record<Lang, string[]> = {
+  fr: ["plus tard", "Plus tard ?", "Et plus tard ?", "Il y a plus tard ?", "Un peu plus tard ?"],
+  en: ["later", "Later?", "Anything later?"],
+  de: ["später", "Später?", "Gibt es später etwas?"],
+  es: ["más tarde", "¿Más tarde?"],
+  it: ["più tardi", "Più tardi?"],
+  nl: ["later", "Later?"],
+  pt: ["mais tarde", "Mais tarde?"],
+};
+
+/** A question following a journey of a day: arriving by an hour that day. */
+const ARRIVE_FOLLOW_UP: Record<Lang, string[]> = {
+  fr: ["en arrivant avant {hour}", "Pour arriver avant {hour} ?", "Et pour être là-bas à {hour} ?", "je dois arriver à {hour}"],
+  en: ["arriving by {hour}", "To arrive before {hour}?", "I need to be there by {hour}"],
+  de: ["Ankunft vor {hour}", "Um vor {hour} anzukommen?"],
+  es: ["llegando antes de las {hour}", "¿Para llegar antes de las {hour}?"],
+  it: ["arrivando prima delle {hour}", "Per arrivare entro le {hour}?"],
+  nl: ["aankomst voor {hour}", "Om voor {hour} aan te komen?"],
+  pt: ["chegando antes das {hour}", "Para chegar antes das {hour}?"],
+};
+
+/** A question following a journey: the way back, at a time ("et le retour demain soir ?"). */
+const BACK_WHEN: Record<Lang, string[]> = {
+  fr: ["et le retour {when} ?", "Et le retour {when} ?", "retour {when}", "Et pour revenir {when} ?"],
+  en: ["and back {when}?", "The way back {when}?"],
+  de: ["und zurück {when}?", "Rückfahrt {when}?"],
+  es: ["¿y la vuelta {when}?", "vuelta {when}"],
+  it: ["e il ritorno {when}?", "ritorno {when}"],
+  nl: ["en terug {when}?", "terugreis {when}"],
+  pt: ["e o regresso {when}?", "regresso {when}"],
+};
+
 /** A question following a journey: the same one tomorrow morning, the other way, tomorrow at an hour. */
 const FOLLOW_UP: Record<"morning" | "back" | "hour", Record<Lang, string[]>> = {
   morning: {
@@ -461,6 +496,18 @@ const WEEKDAYS: Record<Lang, string[]> = {
 };
 
 const TOMORROW: Record<Lang, string> = { fr: "demain", en: "tomorrow", de: "morgen", es: "mañana", it: "domani", nl: "morgen", pt: "amanhã" };
+
+/** The day after tomorrow, in [lang]. */
+const DAY_AFTER_TOMORROW: Record<Lang, string> = {
+  fr: "après-demain", en: "the day after tomorrow", de: "übermorgen", es: "pasado mañana", it: "dopodomani", nl: "overmorgen", pt: "depois de amanhã",
+};
+
+/** "le 3 janvier" in [lang], the day [iso] (YYYY-MM-DD): a date told without its year (the next one, in January). */
+function onDate(lang: Lang, iso: string): string {
+  const day = Number(iso.slice(8, 10));
+  const month = new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang, { month: "long", timeZone: "UTC" });
+  return { fr: `le ${day} ${month}`, en: `on ${month} ${day}`, de: `am ${day}. ${month}`, es: `el ${day} de ${month}`, it: `il ${day} ${month}`, nl: `op ${day} ${month}`, pt: `a ${day} de ${month}` }[lang];
+}
 
 /** "on Saturday" in [lang]. */
 function onWeekday(lang: Lang, day: number): string {
@@ -828,9 +875,14 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     const journey = lower ? { ...picked, from: picked.from.toLowerCase(), to: picked.to.toLowerCase() } : picked;
     const today = localDay(now, journey.tz);
     // tomorrow, or a day of the week 2 to 6 days later
-    const inDays = rnd() < 0.6 ? 1 : 2 + Math.floor(rnd() * 5);
+    // tomorrow, the day after tomorrow, or a day 2 to 6 days later: by its weekday ("samedi") or its date ("le 3
+    // janvier", into the next month or year)
+    const r = rnd();
+    const inDays = r < 0.45 ? 1 : r < 0.6 ? 2 : 2 + Math.floor(rnd() * 5);
     const dayIso = addDays(today.iso, inDays);
-    const dayText = inDays === 1 ? TOMORROW[lang] : onWeekday(lang, (today.weekday + inDays) % 7);
+    const said = rnd();
+    const dayText =
+      inDays === 1 ? TOMORROW[lang] : inDays === 2 && said < 0.4 ? DAY_AFTER_TOMORROW[lang] : said < 0.7 ? onWeekday(lang, (today.weekday + inDays) % 7) : onDate(lang, dayIso);
     const hour = 7 + Math.floor(rnd() * 14);
     const values = { from: journey.from, to: journey.to, day: dayText, hour: hourText(lang, hour) };
     const id = `${String(i).padStart(4, "0")}-${kind}-${lang}`;
@@ -860,10 +912,10 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
         const bare = compact !== undefined && rnd() < 0.6;
         const templates = bare ? BARE : compact ? COMPACT.journey[lang] : JOURNEY[lang];
         if (bare) {
-          // in the language of the interface, French in 4 of 10 of them (the most common there); a third of them typed
-          // in lower case ("paris nantes"), given so in the arguments
+          // in the language of the interface, French in 4 of 10 of them (the most common there); half of them typed in
+          // lower case ("paris marseille"), given so in the arguments
           const ui: Lang = rnd() < 0.4 ? "fr" : lang;
-          const lower = rnd() < 0.35;
+          const lower = rnd() < 0.5;
           const named = lower ? { ...values, from: values.from.toLowerCase(), to: values.to.toLowerCase() } : values;
           const args = { from: named.from, to: named.to, language: ui };
           return { id, kind, lang: ui, now, bare, prompt: fill(pick(rnd, templates), named), call: { tool: "plan_journey", args } };
@@ -873,7 +925,28 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "follow_up": {
         const first = { prompt: fill(pick(rnd, compact ? COMPACT.journey[lang] : JOURNEY[lang]), values), call: { tool: "plan_journey", args: journeyArgs } };
         const tomorrow = addDays(today.iso, 1);
-        const which = pick(rnd, ["morning", "back", "hour", "short", "short"] as const);
+        const which = pick(rnd, ["morning", "back", "hour", "short", "short", "later", "arrive", "back_when"] as const);
+        if (which === "later") {
+          // the time of the call: after the last itinerary given (set by the generation from the result)
+          const prompt = fill(pick(rnd, LATER[lang]), values);
+          return { id, kind, lang, now, prompt, before: first, later: true, call: { tool: "plan_journey", args: journeyArgs } };
+        }
+        if (which === "arrive") {
+          // a journey of tomorrow, then arriving by an hour that day
+          const day = { prompt: fill(pick(rnd, COMPACT.whole_day[lang]), { ...values, day: TOMORROW[lang] }), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${tomorrow}T04:00`, until: `${tomorrow}T23:59` } } };
+          const prompt = fill(pick(rnd, ARRIVE_FOLLOW_UP[lang]), values);
+          return { id, kind, lang, now, prompt, before: day, call: { tool: "plan_journey", args: { ...journeyArgs, time: `${tomorrow}T${pad(hour)}:00`, arriveBy: true } } };
+        }
+        if (which === "back_when") {
+          // the other way, tomorrow at an hour or at a part of the day
+          const period = pick(rnd, Object.keys(PERIODS) as (keyof typeof PERIODS)[]);
+          const [start, end] = PERIODS[period];
+          const atHour = rnd() < 0.4;
+          const when = atHour ? fill(pick(rnd, WHEN_HOUR[lang]), { day: TOMORROW[lang], hour: hourText(lang, hour) }) : PERIOD_WORDS[period][lang][1];
+          const window = atHour ? { time: `${tomorrow}T${pad(hour)}:00` } : { time: `${tomorrow}T${pad(start)}:00`, until: `${tomorrow}T${end}` };
+          const prompt = fill(pick(rnd, BACK_WHEN[lang]), { when });
+          return { id, kind, lang, now, prompt, before: first, call: { tool: "plan_journey", args: { from: journey.to, to: journey.from, language: lang, ...window } } };
+        }
         if (which === "short") {
           // in a word or two: tomorrow (the whole day), tomorrow at an hour, tomorrow at a part of the day
           const form = pick(rnd, ["day", "hour", "period"] as const);
