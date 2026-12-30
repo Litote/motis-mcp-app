@@ -54,12 +54,17 @@ run_function refresh 9001 refresh
 run_function bot 9002 bot
 sleep 3
 
-# an alert due is read, and kept for later, its bot having no configuration here
-dynamodb PutItem '{"TableName":"bot-alerts","Item":{"owner":{"S":"none#alice"},"number":{"N":"1"},"bot":{"S":"none"},
-  "acct":{"S":"alice"},"status":{"S":"1"},"createdAt":{"N":"1"},"due":{"S":"1"},"nextAt":{"N":"1"},"expiresAt":{"N":"1"},
-  "content":{"S":"{\"type\":\"train\",\"train\":\"8414\",\"tripId\":\"t\",\"origin\":{\"name\":\"A\",\"stopId\":null,\"time\":1,\"zone\":null},\"destination\":{\"name\":\"B\",\"stopId\":null,\"time\":2,\"zone\":null}}"}}}' > /dev/null
+# of two alerts due, the one past its expiry is deleted; the other is kept as it is, the bots not being read (no SSM here)
+alert() {
+  dynamodb PutItem '{"TableName":"bot-alerts","Item":{"owner":{"S":"none#alice"},"number":{"N":"'"$1"'"},"bot":{"S":"none"},
+    "acct":{"S":"alice"},"status":{"S":"1"},"createdAt":{"N":"1"},"due":{"S":"1"},"nextAt":{"N":"1"},"expiresAt":{"N":"'"$2"'"},
+    "content":{"S":"{\"type\":\"train\",\"train\":\"8414\",\"tripId\":\"t\",\"origin\":{\"name\":\"A\",\"stopId\":null,\"time\":1,\"zone\":null},\"destination\":{\"name\":\"B\",\"stopId\":null,\"time\":2,\"zone\":null}}"}}}' > /dev/null
+}
+alert 1 1
+alert 2 4102444800
 curl -sf -d '{"alerts":true}' http://localhost:9002/2015-03-31/functions/function/invocations | jq -e '. == {}'
-dynamodb GetItem '{"TableName":"bot-alerts","Key":{"owner":{"S":"none#alice"},"number":{"N":"1"}}}' | jq -e '.Item.nextAt.N | tonumber > 1'
+dynamodb GetItem '{"TableName":"bot-alerts","Key":{"owner":{"S":"none#alice"},"number":{"N":"1"}}}' | jq -e 'has("Item") | not'
+dynamodb GetItem '{"TableName":"bot-alerts","Key":{"owner":{"S":"none#alice"},"number":{"N":"2"}}}' | jq -e '.Item.nextAt.N == "1"'
 
 # refresh of the three feeds into DynamoDB, train by train (the alerts feed of the mock has no alert)
 for feed in trip-updates tracks alerts; do

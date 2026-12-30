@@ -107,16 +107,11 @@ class AlertRunner(
             val lexicon = lexicon(one.alert)
             val link = responder.tripLink(train.tripId, lexicon).takeUnless { event == TripEvent.Lost }
             val reply = AlertTexts.reply(AlertTexts(lexicon, zone).event(train, event), link)
-            when (send(one.alert, one.bot, "${train.sent}#${event.javaClass.simpleName}", reply, lexicon)) {
-                Sending.SENT -> {}
-                // checked, and sent, again at the next tick
-                Sending.BUSY -> return
-                Sending.FAILED -> {
-                    // the arrival is near: tried at the next tick
-                    if (event !is TripEvent.Arriving) store.update(one.alert.copy(nextAt = clock.instant().plus(RETRY)))
-                    return
-                }
-            }
+            val sending = send(one.alert, one.bot, "${train.sent}#${event.javaClass.simpleName}", reply, lexicon)
+            // near the arrival, tried at the next tick
+            if (sending == Sending.FAILED && event !is TripEvent.Arriving) store.update(one.alert.copy(nextAt = clock.instant().plus(RETRY)))
+            // checked, and sent, again by a next tick
+            if (sending != Sending.SENT) return
         }
         val next = check.nextAt
         if (next == null) store.delete(one.alert) else store.update(one.alert.copy(nextAt = next, content = check.train))
@@ -140,24 +135,17 @@ class AlertRunner(
                 store.update(alert.copy(nextAt = again))
                 return
             }
-            when (send(alert, bot, "${recurring.dueAt}", reply, lexicon)) {
-                Sending.SENT -> {}
-                Sending.BUSY -> return
-                Sending.FAILED -> {
-                    store.update(alert.copy(nextAt = again))
-                    return
-                }
-            }
+            val sending = send(alert, bot, "${recurring.dueAt}", reply, lexicon)
+            if (sending == Sending.FAILED) store.update(alert.copy(nextAt = again))
+            if (sending != Sending.SENT) return
         }
         val next = recurring.next(maxOf(now, dueAt))
         if (next.epochSecond <= recurring.endsAt) {
             store.update(alert.copy(nextAt = next, content = recurring.copy(dueAt = next.epochSecond)))
         } else {
-            when (send(alert, bot, "end", BotReply(AlertTexts(lexicon, zone).ended(recurring)), lexicon)) {
-                Sending.SENT -> store.delete(alert)
-                Sending.BUSY -> {}
-                Sending.FAILED -> store.update(alert.copy(nextAt = now.plus(RETRY)))
-            }
+            val sending = send(alert, bot, "end", BotReply(AlertTexts(lexicon, zone).ended(recurring)), lexicon)
+            if (sending == Sending.SENT) store.delete(alert)
+            if (sending == Sending.FAILED) store.update(alert.copy(nextAt = now.plus(RETRY)))
         }
     }
 
