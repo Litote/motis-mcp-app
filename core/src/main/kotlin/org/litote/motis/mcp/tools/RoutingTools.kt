@@ -1,6 +1,7 @@
 package org.litote.motis.mcp.tools
 
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import org.litote.motis.mcp.AmbiguousPlaceException
 import org.litote.motis.mcp.BikeOption
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisToolException
@@ -118,14 +119,38 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                     if (args.string("from") == null) "Invalid argument: 'from' or 'position' is required"
                     else "Invalid argument: 'from' is unknown (no position of the user): ask the user where they leave from",
                 )
-        val from =
-            gateway.resolvePlace(
-                start,
-                argument = if (origin != null) "from" else "position",
-                near = position,
-                language = language,
+        val destination = args.requireString("to")
+        // "je veux aller à Lyon": a model knowing no origin copies the destination
+        if (origin != null && normalizeName(origin) == normalizeName(destination)) {
+            throw MotisToolException(
+                "Invalid argument: 'from' and 'to' are the same place (\"$destination\"): ask the user where they leave " +
+                    "from, or where they go.",
             )
-        val to = gateway.resolvePlace(args.requireString("to"), "to", near = from.coordinates(), language = language)
+        }
+        val from =
+            try {
+                gateway.resolvePlace(
+                    start,
+                    argument = if (origin != null) "from" else "position",
+                    near = position,
+                    language = language,
+                )
+            } catch (e: AmbiguousPlaceException) {
+                // "brest strasbourg": Brest, France, the only one in the country of the destination
+                val other =
+                    try {
+                        gateway.resolvePlace(destination, "to", language = language)
+                    } catch (_: MotisToolException) {
+                        throw e
+                    }
+                gateway.candidateInCountryOf(e, other, language) ?: throw e
+            }
+        val to =
+            try {
+                gateway.resolvePlace(destination, "to", near = from.coordinates(), language = language)
+            } catch (e: AmbiguousPlaceException) {
+                gateway.candidateInCountryOf(e, from, language) ?: throw e
+            }
         // MOTIS rides a bike only from/to coordinates, not from/to stops
         val fromPlace = if (bike != BikeOption.NONE) from.coordinates() else from.id
         val toPlace = if (bike == BikeOption.ON_BOARD) to.coordinates() else to.id
@@ -181,6 +206,20 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
 }
 
 private fun ResolvedPlace.coordinates(): String = latLon(lat, lon)
+
+/**
+ * The candidate of the ambiguous place [e] in the country of [other], the other end of the journey, resolved: null when
+ * none or several are, or when a country is unknown.
+ */
+private suspend fun MotisGateway.candidateInCountryOf(e: AmbiguousPlaceException, other: ResolvedPlace, language: List<String>?): ResolvedPlace? {
+    val country = country(other.lat, other.lon) ?: return null
+    val inCountry =
+        e.candidates.filter { candidate ->
+            val [lat, lon] = MotisGateway.parseNamedCoordinates(candidate.place)?.second ?: return null
+            (country(lat, lon) ?: return null) == country
+        }
+    return inCountry.singleOrNull()?.let { resolvePlace(it.place, e.argument, language = language) }
+}
 
 /** Journeys of [query] from [from] to [to]: from station to station between two cities (see [CityJourneys]). */
 private suspend fun searchJourneys(

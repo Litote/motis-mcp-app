@@ -2365,6 +2365,81 @@ class MotisToolsTest {
         }
     }
 
+    /**
+     * Geocoding of `Brest` (Belarus before France, as Transitous in French) and of [others] (`name lat,lon`), the countries
+     * of their coordinates (Belarus beyond 51° north, Spain south of 43.5°, France else), the plan otherwise.
+     */
+    private fun brestMotis(vararg others: Pair<String, String>) =
+        MockMotis { request ->
+            fun place(id: String, name: String, lat: Double, lon: Double) =
+                """{"type":"PLACE","category":"place_6","name":"$name","id":"$id","lat":$lat,"lon":$lon,"score":-17.0,"tokens":[],"areas":[]}"""
+            when (request.url.encodedPath) {
+                "/api/v1/geocode" -> {
+                    val text = request.url.parameters["text"].orEmpty()
+                    val other = others.firstOrNull { it.first.equals(text, ignoreCase = true) }
+                    respondJson(
+                        if (other == null) {
+                            "[" + place("by", "Brest", 52.094, 23.685) + "," + place("fr", "Brest", 48.391, -4.485) + "]"
+                        } else {
+                            val (lat, lon) = other.second.split(",").map(String::toDouble)
+                            "[" + place(other.first, other.first, lat, lon) + "]"
+                        },
+                    )
+                }
+                "/api/v1/reverse-geocode" -> {
+                    val (lat, lon) = request.url.parameters["place"]!!.split(",").map(String::toDouble)
+                    val country = if (lat > 51) "BY" else if (lat < 43.5) "ES" else "FR"
+                    respondJson("[" + place("r", "here", lat, lon).dropLast(1) + ""","country":"$country"}]""")
+                }
+                "/api/v6/plan" -> respondJson(fixture("plan"))
+                else -> error("unexpected ${request.url}")
+            }
+        }
+
+    @Test
+    fun `an ambiguous origin is the only candidate in the country of the destination`() {
+        val motis = brestMotis("Strasbourg" to "48.585,7.735")
+        withMcpClient(motis) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "Brest", "to" to "Strasbourg"))
+
+            assertNotEquals(true, result.isError, result.text())
+            assertEquals("48.391,-4.485", motis.request("/api/v6/plan").url.parameters["fromPlace"])
+        }
+    }
+
+    @Test
+    fun `an ambiguous destination is the only candidate in the country of the origin`() {
+        val motis = brestMotis("Strasbourg" to "48.585,7.735")
+        withMcpClient(motis) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "Strasbourg", "to" to "Brest"))
+
+            assertNotEquals(true, result.isError, result.text())
+            assertEquals("48.391,-4.485", motis.request("/api/v6/plan").url.parameters["toPlace"])
+        }
+    }
+
+    @Test
+    fun `an ambiguous origin without candidate in the country of the destination is still ambiguous`() {
+        withMcpClient(brestMotis("Madrid" to "40.417,-3.704")) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "Brest", "to" to "Madrid"))
+
+            assertEquals(true, result.isError)
+            assertTrue(result.text().startsWith("\"Brest\" ('from') is ambiguous, candidates:\n"), result.text())
+        }
+    }
+
+    @Test
+    fun `a journey from a place to the same place asks the origin`() {
+        val motis = brestMotis("Lyon" to "45.76,4.83")
+        withMcpClient(motis) { client ->
+            val result = client.callTool("plan_journey", mapOf("from" to "lyon", "to" to "Lyon"))
+
+            assertEquals(true, result.isError)
+            assertTrue(result.text().contains("'from' and 'to' are the same place (\"Lyon\")"), result.text())
+            assertTrue(motis.requests.isEmpty())
+        }
+    }
+
     /** Geocoding of `Versailles`: [matches] as `name lat,lon` places of equal score, the plan otherwise. */
     private fun versaillesMotis(vararg matches: Pair<String, String>) =
         MockMotis { request ->
