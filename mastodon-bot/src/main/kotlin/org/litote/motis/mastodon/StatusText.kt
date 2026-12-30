@@ -13,9 +13,11 @@ object StatusText {
     private val BREAKS: Regex = Regex("""<br\s*/?>|</p>\s*<p[^>]*>""", RegexOption.IGNORE_CASE)
     private val TAGS: Regex = Regex("""<[^>]*>""")
     private val ENTITIES: Regex = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
-    private val MENTIONS: Regex = Regex("""(?<![\p{L}\p{N}_])@[\p{L}\p{N}_.-]+(?:@[\p{L}\p{N}.-]+)?""")
+
+    /** With all what is stuck to a mention: `@a@b.c@bob@d.e` would leave `@bob@d.e`. */
+    private val MENTIONS: Regex = Regex("""(?<![\p{L}\p{N}_])@[\p{L}\p{N}_.-][\p{L}\p{N}_.@-]*""")
     private val LINKS: Regex = Regex("""https?://\S+""")
-    private val HASHTAGS: Regex = Regex("""(?<![\p{L}\p{N}_&])#(?=[\p{L}\p{N}_])""")
+    private val HASHTAGS: Regex = Regex("""(?<![\p{L}\p{N}_&#])#+(?=[\p{L}\p{N}_])""")
     private val SPACES: Regex = Regex("""\s+""")
     private val NEW_LINES: Regex = Regex("""\r?\n""")
 
@@ -47,12 +49,19 @@ object StatusText {
     fun of(html: String): String {
         // the new lines of the source are spaces in HTML: only its breaks are lines
         val text = html.replace(NEW_LINES, " ").replace(BREAKS, "\n").replace(TAGS, "").let(::decodeEntities)
-        return text.replace(LINKS, " ").replace(MENTIONS, " ").replace(HASHTAGS, "")
+        // the # before the mentions: "@#bob" is one without it
+        return text.replace(LINKS, " ").replace(HASHTAGS, "").replace(MENTIONS, " ")
             .lines()
             .map { it.replace(SPACES, " ").trim() }
             .filter { it.isNotEmpty() }
             .joinToString("\n")
     }
+
+    /**
+     * [text] written by the bot, mentioning no one: it quotes the request, and the names of the timetables, where an `@`
+     * would notify an account that asked nothing. Of the same length.
+     */
+    fun withoutMentions(text: String): String = text.replace('@', '\uFF20')
 
     private fun decodeEntities(text: String): String =
         text.replace(ENTITIES) { match ->
