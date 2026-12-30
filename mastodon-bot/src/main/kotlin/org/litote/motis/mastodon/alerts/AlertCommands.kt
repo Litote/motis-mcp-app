@@ -104,7 +104,14 @@ class AlertCommands(
         if (time == null || written == null || written.length > MAX_REQUEST) return BotReply(alerts.recurringUsage)
         val asked = parser.parse(written, request.language)
         if (asked is BotQuery.UnknownTime) return responder.reply(asked, request.lexicon)
-        if (asked !is BotQuery.Departures && asked !is BotQuery.Journey) return BotReply(alerts.recurringUsage)
+        val askedTime =
+            when (asked) {
+                is BotQuery.Departures -> asked.time
+                is BotQuery.Journey -> asked.time
+                else -> return BotReply(alerts.recurringUsage)
+            }
+        // a date: the same day each time, past soon
+        if (askedTime?.date != null || askedTime?.monthDay != null) return BotReply(alerts.recurringUsage)
         val own = alertsOf(request)
         (own.firstOrNull { it.statusId == request.statusId }?.content as? RecurringRequest)?.let { return confirmed(it, request) }
         refused(own, request)?.let { return it }

@@ -20,6 +20,7 @@ import org.litote.motis.mastodon.MastodonBots
 import org.litote.motis.mastodon.MockMastodon
 import org.litote.motis.mastodon.PushReceiver
 import org.litote.motis.mastodon.PushSender
+import org.litote.motis.mastodon.grammar.Lexicon
 import org.litote.motis.mcp.MotisToolException
 import org.litote.motis.mcp.ToolErrorKind
 import org.litote.motis.mcp.dto.ItineraryDto
@@ -244,7 +245,7 @@ class AlertsTest {
         }
 
     @Test
-    fun `a message not sent is sent by the next tick, once`() =
+    fun `a message refused is sent some minutes later, once`() =
         runBlocking {
             ask("/suivre 8414 Bordeaux")
             delay = 7
@@ -253,8 +254,10 @@ class AlertsTest {
             assertEquals(1, mastodon.posted.size)
             refused = { false }
             tickAt("10:21")
+            assertEquals(1, mastodon.posted.size)
+            tickAt("10:25")
             assertEquals(2, mastodon.posted.size)
-            tickAt("10:26")
+            tickAt("10:30")
             assertEquals(2, mastodon.posted.size)
         }
 
@@ -281,6 +284,55 @@ class AlertsTest {
             tickAt("10:21")
             assertEquals(2, mastodon.posted.size)
             assertEquals(7, (store.of(before.owner).single().content as FollowedTrain).announced)
+        }
+
+    @Test
+    fun `a message whose tick was cut before sending it is sent by a next one`() =
+        runBlocking {
+            ask("/suivre 8414 Bordeaux")
+            val alert = store.of("test#alice@other.social").single()
+            now = Instant.parse("2026-12-10T10:20:00Z")
+            claims.claim("alert#${alert.id}#0#Late#sending", Duration.ofMinutes(2))
+            delay = 7
+            tickAt("10:20")
+            tickAt("10:21")
+            assertEquals(1, mastodon.posted.size)
+            tickAt("10:23")
+            assertEquals(2, mastodon.posted.size)
+            assertTrue("7 min de retard" in last("status"))
+        }
+
+    @Test
+    fun `the last message always refused is given up when the alert expires`() =
+        runBlocking {
+            ask("/suivre 8414 Bordeaux")
+            failure = ToolErrorKind.NOT_FOUND
+            refused = { true }
+            listOf("10:20", "10:25", "10:30").forEach { tickAt(it) }
+            val reads = tracked.size
+            tickAt("10:31")
+            assertEquals(reads, tracked.size)
+            assertEquals(1, store.count())
+            tickOn("2026-12-11T12:01:00Z")
+            assertEquals(0, store.count())
+            assertEquals(1, mastodon.posted.size)
+        }
+
+    @Test
+    fun `the alerts wait for the next tick when the bots cannot be read, an hour when theirs is gone`() =
+        runBlocking {
+            ask("/alerte 8h Montparnasse,D 4")
+            var read: () -> List<BotConfig> = { error("throttled") }
+            val unread = MastodonBots({ read() }, clock) { error("no bot") }
+            now = Instant.parse("2026-12-11T07:00:00Z")
+            runner.tick(unread)
+            assertEquals(now, store.of("test#alice@other.social").single().nextAt)
+            tickOn("2026-12-11T07:01:00Z")
+            assertEquals(2, mastodon.posted.size)
+            read = { emptyList() }
+            now = Instant.parse("2026-12-14T07:00:00Z")
+            runner.tick(unread)
+            assertEquals(Instant.parse("2026-12-14T08:00:00Z"), store.of("test#alice@other.social").single().nextAt)
         }
 
     @Test
@@ -373,11 +425,42 @@ class AlertsTest {
         }
 
     @Test
+    fun `the last try planned before the limit and run after it tells the failure`() =
+        runBlocking {
+            ask("/alerte 8h Montparnasse,D 4")
+            boardFailure = HttpStatusCode.ServiceUnavailable
+            // ticks at 20 seconds, each try planned 5 minutes after a clock some seconds later
+            tickOn("2026-12-11T07:00:20Z")
+            val alert = store.of("test#alice@other.social").single()
+            store.update(alert.copy(nextAt = Instant.parse("2026-12-11T07:29:30Z")))
+            tickOn("2026-12-11T07:30:20Z")
+            assertEquals(2, mastodon.posted.size)
+            assertTrue("Le service des horaires ne répond pas" in last("status"), last("status"))
+        }
+
+    @Test
+    fun `the longest list of alerts fits in a post, in every language`() {
+        val end = Instant.parse("2027-06-10T06:00:00Z").epochSecond
+        val recurring = RecurringRequest("Paris Gare de Lyon.Aix-en-Provence TGV;demain 18h ".repeat(2), 8, 0, "Europe/Paris", false, false, end, now.epochSecond)
+        val stop = FollowedStop("Saint-Germain-en-Laye - Bel-Air - Fourqueux", "id", now.epochSecond, "Europe/Paris")
+        val train = FollowedTrain(train = "888888", tripId = "trip", realTimeTripId = null, origin = stop, boarding = null, destination = stop)
+        Lexicon.LANGUAGES.forEach { language ->
+            listOf(recurring, train).forEach { content ->
+                val all = (1..5).map { Alert("test", "alice", it, "s", language, now, now, now, content) }
+                val list = AlertTexts(Lexicon.of(language)!!, PARIS).list(all, now)
+                assertTrue(list.length <= BotResponder.MAX_TEXT, "$language: ${list.length} $list")
+                assertTrue("/stop 1" in list && "5. " in list, list)
+            }
+        }
+    }
+
+    @Test
     fun `a request that cannot be answered each day is not kept`() =
         runBlocking {
             assertTrue(ask("/alerte Montparnasse").startsWith("Donnez l'heure, puis votre demande"))
             assertTrue(ask("/alerte 8h").startsWith("Donnez l'heure, puis votre demande"))
             assertTrue(ask("/alerte 8h /stop").startsWith("Donnez l'heure, puis votre demande"))
+            assertTrue(ask("/alerte 8h Paris.Avignon;24/12").startsWith("Donnez l'heure, puis votre demande"))
             assertTrue("« lundi »" in ask("/alerte 8h Montparnasse;lundi"))
             boardFailure = HttpStatusCode.NotFound
             assertTrue("Je n'ai pas trouvé" in ask("/alerte 8h Montparnasse,D"))

@@ -378,15 +378,20 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
             }
         }
         skipEveryDay()
-        // the fewest words of an hour ("8", then "h"), and the word after it when it changes it ("8:30 pm")
-        val [time, length] =
+        // the fewest words of an hour ("8"), then each one after it changing it ("h", "30", "pm")
+        var [time, length] =
             (1..MAX_HOUR_WORDS).firstNotNullOfOrNull { count -> hour(words, next, count, lexicons)?.let { it to count } }
                 ?: return BotQuery.Recurring(null, everyDay, null)
-        val longer = words.getOrNull(next + length)?.takeIf { !it.value.first().isDigit() }?.let { hour(words, next, length + 1, lexicons) }
-        next += if (longer != null) length + 1 else length
+        while (true) {
+            val word = words.getOrNull(next + length)?.value ?: break
+            if (word.first().isDigit() && !MINUTES.matches(trimPunctuation(word))) break
+            time = hour(words, next, length + 1, lexicons) ?: break
+            length++
+        }
+        next += length
         skipEveryDay()
         val request = words.getOrNull(next)?.let { text.substring(it.range.first).trim() }?.takeIf { it.isNotEmpty() }
-        return BotQuery.Recurring(longer ?: time, everyDay, request)
+        return BotQuery.Recurring(time, everyDay, request)
     }
 
     /** The hour written by the [count] words from [start], and nothing else: neither a day nor a place. */
@@ -649,7 +654,8 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
         // the characters that cannot touch an hour: letters too in a language written with spaces
         val near = if (lexicon.spaced) """\p{L}\p{N}""" else """\p{N}"""
         fun words(list: List<String>) = list.sortedByDescending { it.length }.joinToString("|") { Regex.escape(fold(it)) }
-        val minutes = lexicon.minuteSuffixes.takeIf { it.isNotEmpty() }?.let { """(?: ?(?<m2>\d{1,2}) ?(?:${words(it)}))?""" }.orEmpty()
+        // after the word of the hour: "8時30分", else "8 heures 30"
+        val minutes = lexicon.minuteSuffixes.takeIf { it.isNotEmpty() }?.let { """(?: ?(?<m2>\d{1,2}) ?(?:${words(it)}))?""" } ?: """(?: (?<m2>[0-5]\d))?"""
         val patterns =
             listOfNotNull(
                 Regex("""(?<![$near])(?<h>\d{1,2})(?::(?<m>\d{2}))? ?(?<ap>am|pm)(?![$near])"""),
@@ -782,6 +788,9 @@ class QueryParser(private val maxRoutes: Int = MAX_ROUTES) {
 
         /** The words of an hour at most: `8 heures 30`. */
         private const val MAX_HOUR_WORDS: Int = 3
+
+        /** The minutes of an hour written apart, with their unit or not ("30", "30分"): not the number of a place ("4"). */
+        private val MINUTES: Regex = Regex("[0-5]\\d\\p{L}{0,3}")
 
         /** The command of the stops of a train by its number (see [train]), folded. */
         private val TRAIN_COMMANDS: Set<String> = setOf("/train")

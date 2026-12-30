@@ -28,8 +28,9 @@ import java.time.ZoneId
 private val logger: KLogger = KotlinLogging.logger {}
 
 /**
- * Checks the alerts due, every minute ([tick]), and sends their messages: a message is taken in [claims] first, so that
- * it is sent once by two ticks at the same time, or by the next one when a tick was cut before keeping its alert.
+ * Checks the alerts due, every minute ([tick]), and sends their messages: a message is taken in [claims] first, then
+ * marked there as sent, so that it is sent once by two ticks at the same time, or when a tick was cut before keeping its
+ * alert; twice at worst, never lost.
  */
 class AlertRunner(
     private val store: AlertStore,
@@ -42,12 +43,14 @@ class AlertRunner(
 ) {
     /** Checks the alerts due of [bots], one failing not stopping the others. */
     suspend fun tick(bots: MastodonBots) {
-        val due = store.due(clock.instant(), MAX_DUE)
+        // one past its expiry, its last message never sent: given up
+        val [expired, due] = store.due(clock.instant(), MAX_DUE).partition { it.expiresAt <= clock.instant() }
+        expired.forEach { alert -> guarded { store.delete(alert) } }
         if (due.isEmpty()) return
         val checks = Semaphore(PARALLEL)
-        // an alert whose bot is gone, or not read: later, until it expires
+        // an alert whose bot is gone: later, until it expires; at the next tick when the bots could not be read
         val [known, orphans] = due.map { it to bots.find(it.bot)?.bot }.partition { it.second != null }
-        orphans.forEach { [alert, _] -> guarded { store.update(alert.copy(nextAt = clock.instant().plus(NO_BOT))) } }
+        if (!bots.unread) orphans.forEach { [alert, _] -> guarded { store.update(alert.copy(nextAt = clock.instant().plus(NO_BOT))) } }
         val recurring = known.mapNotNull { [alert, bot] -> (alert.content as? RecurringRequest)?.let { Triple(alert, it, checkNotNull(bot)) } }
         val follows = known.mapNotNull { [alert, bot] -> (alert.content as? FollowedTrain)?.let { Follow(alert, it, checkNotNull(bot)) } }
         coroutineScope {
@@ -104,8 +107,16 @@ class AlertRunner(
             val lexicon = lexicon(one.alert)
             val link = responder.tripLink(train.tripId, lexicon).takeUnless { event == TripEvent.Lost }
             val reply = AlertTexts.reply(AlertTexts(lexicon, zone).event(train, event), link)
-            // not sent: checked, and sent, again at the next tick
-            if (!send(one.alert, one.bot, "${train.sent}", reply, lexicon)) return
+            when (send(one.alert, one.bot, "${train.sent}#${event.javaClass.simpleName}", reply, lexicon)) {
+                Sending.SENT -> {}
+                // checked, and sent, again at the next tick
+                Sending.BUSY -> return
+                Sending.FAILED -> {
+                    // the arrival is near: tried at the next tick
+                    if (event !is TripEvent.Arriving) store.update(one.alert.copy(nextAt = clock.instant().plus(RETRY)))
+                    return
+                }
+            }
         }
         val next = check.nextAt
         if (next == null) store.delete(one.alert) else store.update(one.alert.copy(nextAt = next, content = check.train))
@@ -113,51 +124,73 @@ class AlertRunner(
 
     /**
      * Sends the answer of [recurring], due at its time: tried again every [RETRY] when the request is not answered, told
-     * so at the last try; not sent [TOO_LATE] after its time, whose departures are gone. The last one, after six months,
-     * says so.
+     * so at the last try; not sent [TOO_LATE] after its time, whose departures are gone, but for a last try planned just
+     * before it. The last one, after six months, says so.
      */
     private suspend fun answer(alert: Alert, recurring: RecurringRequest, bot: MastodonBot) {
         val now = clock.instant()
         val dueAt = Instant.ofEpochSecond(recurring.dueAt)
         val limit = dueAt.plus(TOO_LATE)
         val lexicon = lexicon(alert)
-        if (now <= limit) {
+        val tried = alert.nextAt > dueAt
+        if (now <= if (tried) limit.plus(RETRY) else limit) {
             val reply = responder.reply(parser.parse(recurring.request, alert.language), lexicon, alert.language, recurring.images, recurring.request)
             val again = now.plus(RETRY)
             if (reply.answeredIn == null && again <= limit) {
                 store.update(alert.copy(nextAt = again))
                 return
             }
-            // not sent: tried again at the next tick
-            if (!send(alert, bot, "${recurring.dueAt}", reply, lexicon)) return
+            when (send(alert, bot, "${recurring.dueAt}", reply, lexicon)) {
+                Sending.SENT -> {}
+                Sending.BUSY -> return
+                Sending.FAILED -> {
+                    store.update(alert.copy(nextAt = again))
+                    return
+                }
+            }
         }
         val next = recurring.next(maxOf(now, dueAt))
         if (next.epochSecond <= recurring.endsAt) {
             store.update(alert.copy(nextAt = next, content = recurring.copy(dueAt = next.epochSecond)))
-        } else if (send(alert, bot, "end", BotReply(AlertTexts(lexicon, zone).ended(recurring)), lexicon) || now > alert.expiresAt) {
-            store.delete(alert)
+        } else {
+            when (send(alert, bot, "end", BotReply(AlertTexts(lexicon, zone).ended(recurring)), lexicon)) {
+                Sending.SENT -> store.delete(alert)
+                Sending.BUSY -> {}
+                Sending.FAILED -> store.update(alert.copy(nextAt = now.plus(RETRY)))
+            }
         }
     }
 
     private fun lexicon(alert: Alert): Lexicon = Lexicon.of(alert.language) ?: Lexicon.default
 
-    /** Sends the message [event] of [alert]: true once sent, by this call or by another one. */
-    private suspend fun send(alert: Alert, bot: MastodonBot, event: String, reply: BotReply, lexicon: Lexicon): Boolean {
-        val key = "alert#${alert.id}#$event"
-        if (!claims.claim(key, CLAIM_TTL)) return true
-        val outcome =
+    /** What became of a message: sent, by this tick or another one; being sent by another one, maybe cut; or refused. */
+    private enum class Sending { SENT, BUSY, FAILED }
+
+    /**
+     * Sends the message [event] of [alert], unless it was. It is taken for [SENDING] only, then marked as sent once it is:
+     * a tick cut in between leaves it to a next one, which may send it twice rather than never.
+     */
+    private suspend fun send(alert: Alert, bot: MastodonBot, event: String, reply: BotReply, lexicon: Lexicon): Sending {
+        val sent = "alert#${alert.id}#$event"
+        val sending = "$sent#sending"
+        if (claims.exists(sent)) return Sending.SENT
+        if (!claims.claim(sending, SENDING)) return Sending.BUSY
+        val failure =
             try {
-                bot.notify(alert.acct, alert.statusId, reply, lexicon)
-            } catch (e: Exception) {
-                claims.release(key)
+                (bot.notify(alert.acct, alert.statusId, reply, lexicon) as? MastodonBot.Outcome.Failed)?.message
+            } catch (e: CancellationException) {
                 throw e
+            } catch (e: Exception) {
+                // not its text, which may quote the account
+                e.javaClass.simpleName
             }
-        if (outcome is MastodonBot.Outcome.Failed) {
-            claims.release(key)
-            logger.warn { "Bot failure: alert of bot ${alert.bot} not sent: ${outcome.message}" }
-            return false
+        if (failure != null) {
+            claims.release(sending)
+            logger.warn { "Bot failure: alert of bot ${alert.bot} not sent: $failure" }
+            return Sending.FAILED
         }
-        return true
+        claims.put(sent, CLAIM_TTL)
+        return Sending.SENT
     }
 
     /** Runs [check], its failure reported without the alert: neither its account nor its trip are logged. */
@@ -181,11 +214,14 @@ class AlertRunner(
         /** The trains read at the same time. */
         private const val PARALLEL: Int = 8
 
-        /** Between two tries of a request not answered, and how late its answer may be sent. */
+        /** Between two tries of a request not answered or of a message refused, and how late its answer may be sent. */
         private val RETRY: Duration = Duration.ofMinutes(5)
         private val TOO_LATE: Duration = Duration.ofMinutes(30)
 
         private val NO_BOT: Duration = Duration.ofHours(1)
         private val CLAIM_TTL: Duration = Duration.ofDays(2)
+
+        /** More than a tick lasts (the timeout of the function, a minute). */
+        private val SENDING: Duration = Duration.ofMinutes(2)
     }
 }

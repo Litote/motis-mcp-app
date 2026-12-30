@@ -275,6 +275,25 @@ class BotResponderTest {
         }
 
     @Test
+    fun `a train of a day without hour is searched from the start of that day, a mission code around the hour of now`() =
+        runBlocking {
+            val responder = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No train") }
+            suspend fun time(number: String, time: QueryTime?): String? {
+                asked.clear()
+                responder.reply(BotQuery.Train(number, "Bordeaux", time), fr)
+                return asked.single().second["time"]
+            }
+            val today = checkNotNull(time("JILL", QueryTime())).substringBefore('T')
+            val tomorrow = java.time.LocalDate.parse(today).plusDays(1)
+            // the search reads from 2 hours before to 24 after
+            assertEquals("${tomorrow}T02:00", time("8414", QueryTime(1)))
+            assertEquals("${today}T02:00", time("8414", QueryTime()))
+            assertEquals("${tomorrow}T18:30", time("8414", QueryTime(1, time = LocalTime.of(18, 30))))
+            assertTrue(time("JILL", QueryTime(1)) != "${tomorrow}T02:00")
+            assertEquals(null, time("8414", null))
+        }
+
+    @Test
     fun `a train without station, and a train not found at its station`() =
         runBlocking {
             val responder = responder { _, _ -> Attachment.Failure(HttpStatusCode.NotFound, "No train 8414 found") }

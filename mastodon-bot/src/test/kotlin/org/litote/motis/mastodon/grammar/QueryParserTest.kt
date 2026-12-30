@@ -472,6 +472,13 @@ class QueryParserTest {
         assertEquals(BotQuery.Recurring(eight, true, "Paris\nAvignon"), parse("/alerte 7/7 8h\nParis\nAvignon"))
         assertEquals(BotQuery.Recurring(LocalTime.of(20, 30), false, "London"), parse("/alert 8:30 pm London", "en"))
         assertEquals(BotQuery.Recurring(eight, false, "Berlin Hbf"), parse("/alert 8 Uhr Berlin Hbf", "de"))
+        // the minutes written apart
+        listOf("/alerte 8 h 30 Paris.Avignon", "/alerte 8h 30 Paris.Avignon", "/alerte 8 heures 30 Paris.Avignon").forEach {
+            assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "Paris.Avignon"), parse(it), it)
+        }
+        assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "Berlin Hbf"), parse("/alert 8 Uhr 30 Berlin Hbf", "de"))
+        assertEquals(BotQuery.Recurring(LocalTime.of(8, 30), false, "東京"), parse("/alert 8時 30分 東京", "ja"))
+        assertEquals(LocalTime.of(18, 30), (parse("Paris.Avignon;18 heures 30") as BotQuery.Journey).time?.time)
         // a station starting by a number
         assertEquals(BotQuery.Recurring(eight, false, "4 Septembre"), parse("/alerte 8h 4 Septembre"))
         assertEquals(BotQuery.Recurring(null, false, null), parse("/alerte Montparnasse"))

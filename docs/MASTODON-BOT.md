@@ -137,11 +137,13 @@ moment, which Transitous asks to coordinate. The page `/v/bot` then tells how to
   running without real time (three checks in a row, the MOTIS server not answering included) is told once, as its
   delays cannot be; its arrival is then the last one known, or the one of the timetable, and the message says so. 10 messages at most.
 - Any request of departures or of a journey can be sent each day, its hour first, in the time zone of its place; it is
-  answered once when it is asked, and not kept if it cannot be. Not answered at its hour, it is tried again every 5 minutes
-  for 30 minutes. It ends after six months, which the last message says.
+  answered once when it is asked, and not kept if it cannot be, nor with a date (`;24/12`). Not answered at its hour, it is
+  tried again every 5 minutes for 30 minutes, the last try telling the failure. It ends after six months, which the last message says.
 - **The messages are always private** (direct), whatever the visibility of the request: they tell where someone is.
   Mastodon hides the private messages of an account one does not follow, unless they reply to a private message of
   one's own: they reply to the request, and the confirmation of a request that was not private says to follow the bot.
+- A message refused by Mastodon is tried again every 5 minutes (each minute near the arrival), until the alert expires. One
+  whose tick was cut while sending it is sent again: twice at worst, rather than never.
 - 5 alerts by account, 200 in all (`AlertLimits`).
 
 Every minute, EventBridge Scheduler calls the bot function with `{"alerts":true}` (a loop in Docker), which reads the

@@ -14,6 +14,7 @@ import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.tools.hhmm
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -99,7 +100,7 @@ class BotResponder(
     /** The train of [query], asked as `/train` does (its station given), [request] being the text of the request as written. */
     suspend fun findTrain(query: BotQuery.Train, lexicon: Lexicon, request: String): TrainAnswer {
         val context = context(query, lexicon, null, images = false, request)
-        val asked = ask("trip", trainParameters(query), query.time, context)
+        val asked = ask("trip", trainParameters(query), query.time, context, wholeDay(query))
         val trip = (asked.attachment as? SharedImages.Attachment.Text)?.trip
         return if (trip != null) TrainAnswer(trip, null) else TrainAnswer(null, written("trip", asked, context, trainTexts(query, context)).first)
     }
@@ -151,8 +152,14 @@ class BotResponder(
     private suspend fun train(query: BotQuery.Train, context: Context): BotReply {
         val messages = context.messages
         if (query.stop == null) return BotReply(messages.format(messages.trainUsage, "train" to query.number))
-        return replyOrFailure("trip", trainParameters(query), query.time, context, trainTexts(query, context)).first
+        return replyOrFailure("trip", trainParameters(query), query.time, context, trainTexts(query, context), wholeDay(query)).first
     }
+
+    /**
+     * Whether the train of [query] is any one of the day asked, rather than the closest to the hour of now: its number, as
+     * it runs once a day; not a mission code, that of many trains.
+     */
+    private fun wholeDay(query: BotQuery.Train): Boolean = query.time != null && query.time.time == null && query.number.any(Char::isDigit)
 
     private fun trainParameters(query: BotQuery.Train): Parameters =
         Parameters.build {
@@ -261,8 +268,9 @@ class BotResponder(
         time: QueryTime?,
         context: Context,
         texts: Texts,
+        wholeDay: Boolean = false,
     ): Pair<BotReply, HttpStatusCode?> {
-        val asked = ask(view, query, time, context)
+        val asked = ask(view, query, time, context, wholeDay)
         val result = written(view, asked, context, texts)
         if (asked.attachment !is SharedImages.Attachment.Failure) result.first.answeredIn(asked.attachment.zone ?: zone)
         return result
@@ -271,18 +279,18 @@ class BotResponder(
     /** What the tools answered: the [attachment], asked with these [parameters]. */
     private class Asked(val attachment: SharedImages.Attachment, val parameters: Parameters)
 
-    /** The result of [view] for [query], at [time] read in the time zone of its place. */
-    private suspend fun ask(view: String, query: Parameters, time: QueryTime?, context: Context): Asked {
+    /** The result of [view] for [query], at [time] read in the time zone of its place, or in its [wholeDay]. */
+    private suspend fun ask(view: String, query: Parameters, time: QueryTime?, context: Context, wholeDay: Boolean = false): Asked {
         val lang = context.lang
         val images = context.images
         val now = clock()
-        val asked = localTime(time, now, zone)
+        val asked = localTime(time, now, zone, wholeDay)
         var parameters = withTime(query, asked)
         var attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
         // the time asked, in the time zone of the place rather than the one of the bot: asked again when it differs
         val placeZone = attachment.zone
         if (time != null && placeZone != null && placeZone != zone) {
-            val inPlace = localTime(time, now, placeZone)
+            val inPlace = localTime(time, now, placeZone, wholeDay)
             if (inPlace != asked) {
                 parameters = withTime(query, inPlace)
                 attachment = renderer.attachment(view, imageParameters(parameters, lang), images)
@@ -417,9 +425,13 @@ class BotResponder(
     /** The link of the page telling all the requests (`/v/bot`), in the language of [lexicon]. */
     private fun helpLink(lexicon: Lexicon): String? = publicUrl?.let { "${it.trimEnd('/')}/v/bot?lang=${lexicon.language}" }
 
-    /** The local date-time of [time] in [zone] at [now], as the `time` of the URLs. */
-    private fun localTime(time: QueryTime?, now: Instant, zone: ZoneId): String? =
-        time?.resolve(LocalDateTime.ofInstant(now, zone))?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)?.take("yyyy-MM-ddTHH:mm".length)
+    /** The local date-time of [time] in [zone] at [now], as the `time` of the URLs: that finding the trains of its [wholeDay]. */
+    private fun localTime(time: QueryTime?, now: Instant, zone: ZoneId, wholeDay: Boolean): String? =
+        time
+            ?.resolve(LocalDateTime.ofInstant(now, zone))
+            ?.let { if (wholeDay) LocalDateTime.of(it.toLocalDate(), WHOLE_DAY) else it }
+            ?.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            ?.take("yyyy-MM-ddTHH:mm".length)
 
     companion object {
         /**
@@ -434,6 +446,9 @@ class BotResponder(
          * (404), or refused by the server of the timetables (502, its error).
          */
         private val REFUSED: Set<HttpStatusCode> = setOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound, HttpStatusCode.BadGateway)
+
+        /** The hour whose search of a train, from 2 hours before it to 24 after it, starts with the day. */
+        private val WHOLE_DAY: LocalTime = LocalTime.of(2, 0)
 
         /** Characters of a post, less the mention of the author. */
         const val MAX_TEXT: Int = 420

@@ -29,10 +29,10 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
         }
     }
 
-    private fun arrival(template: String, train: FollowedTrain, now: Instant): String {
+    private fun arrival(template: String, train: FollowedTrain, now: Instant, maxName: Int = Int.MAX_VALUE): String {
         val stop = train.destination
         val time = Instant.ofEpochSecond(stop.time)
-        return messages.format(template, "train" to train.train, "stop" to stop.name, "day" to day(time, zone(stop), now), "time" to hour(time, zone(stop)))
+        return messages.format(template, "train" to train.train, "stop" to cut(stop.name, maxName), "day" to day(time, zone(stop), now), "time" to hour(time, zone(stop)))
     }
 
     fun followed(train: FollowedTrain, now: Instant): String = arrival(alerts.followed, train, now)
@@ -68,7 +68,7 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
         }
     }
 
-    private fun recurring(template: String, recurring: RecurringRequest, day: String = ""): String {
+    private fun recurring(template: String, recurring: RecurringRequest, day: String = "", maxName: Int = MAX_NAME): String {
         val end = Instant.ofEpochSecond(recurring.endsAt).atZone(ZoneId.of(recurring.zone)).toLocalDate()
         return messages.format(
             template,
@@ -76,7 +76,7 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
             "day" to day,
             "end" to end.format(DateTimeFormatter.ofPattern(messages.dateFormat)),
             // last: the text of the account, where nothing is replaced
-            "request" to recurring.request.lines().map(String::trim).filter(String::isNotEmpty).joinToString(" ").take(MAX_NAME),
+            "request" to cut(recurring.request.lines().map(String::trim).filter(String::isNotEmpty).joinToString(" "), maxName),
         )
     }
 
@@ -87,15 +87,22 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
 
     fun ended(recurring: RecurringRequest): String = recurring(alerts.ended, recurring)
 
-    /** The list of [all] the alerts of an account, each with its number. */
+    private fun cut(name: String, max: Int): String = if (name.length <= max) name else name.take(max - 1) + "…"
+
+    /** The list of [all] the alerts of an account, each with its number: their requests and stations cut to fit in a post. */
     fun list(all: List<Alert>, now: Instant): String {
         if (all.isEmpty()) return alerts.none
+        val texts = (MAX_NAME downTo MIN_NAME).asSequence().map { list(all, now, it) }
+        return texts.firstOrNull { it.length <= BotResponder.MAX_TEXT } ?: list(all, now, MIN_NAME)
+    }
+
+    private fun list(all: List<Alert>, now: Instant, maxName: Int): String {
         val lines =
             all.map { alert ->
                 val text =
                     when (val content = alert.content) {
-                        is FollowedTrain -> arrival(alerts.listedTrain, content, now)
-                        is RecurringRequest -> recurring(if (content.everyDay) alerts.listedEveryDay else alerts.listedWorkingDays, content)
+                        is FollowedTrain -> arrival(alerts.listedTrain, content, now, maxName)
+                        is RecurringRequest -> recurring(if (content.everyDay) alerts.listedEveryDay else alerts.listedWorkingDays, content, maxName = maxName)
                     }
                 "${alert.number}. $text"
             }
@@ -112,6 +119,7 @@ internal class AlertTexts(private val lexicon: Lexicon, private val zone: ZoneId
 
     companion object {
         private const val MAX_NAME: Int = 100
+        private const val MIN_NAME: Int = 10
 
         fun reply(text: String, link: String? = null): BotReply = BotReply(listOfNotNull(text, link).joinToString("\n"))
     }

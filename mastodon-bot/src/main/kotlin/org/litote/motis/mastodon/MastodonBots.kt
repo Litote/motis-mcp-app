@@ -84,6 +84,11 @@ class MastodonBots(
     /** When [configs] were last read, under [loading]. */
     private var lastRead: Instant? = null
 
+    /** Whether [configs] could not be read the last time: a bot not known may only be one not read. */
+    @Volatile
+    var unread: Boolean = false
+        private set
+
     /** The bots read so far. */
     val bots: Map<String, EnrolledBot> get() = loaded.toMap()
 
@@ -153,7 +158,7 @@ class MastodonBots(
             loaded[id]
         }
 
-    /** The bot [id], null when unknown, or when the configurations cannot be read (its failure reported). */
+    /** The bot [id], null when unknown, or when the configurations cannot be read (its failure reported, see [unread]). */
     suspend fun find(id: String): EnrolledBot? =
         try {
             bot(id)
@@ -184,6 +189,7 @@ class MastodonBots(
      */
     private suspend fun read() {
         lastRead = clock.instant()
+        unread = true
         val byId = configs.all().filter { BotConfigs.ID.matches(it.id) }.associateBy { it.id }
         (loaded.keys - byId.keys).forEach { id ->
             loaded.remove(id)
@@ -195,6 +201,7 @@ class MastodonBots(
                 logger.info { "Bot $id loaded" }
             }
         }
+        unread = false
     }
 
     /** Reads the configurations of the bots now, whatever [READ_INTERVAL]: after a bot installed, or installed again. */
