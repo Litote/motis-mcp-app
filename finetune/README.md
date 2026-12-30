@@ -93,19 +93,20 @@ A generation and a training take about 15 hours of the Mac: not the answer to ea
 
 ### Reference
 
-`motis-lfm350m-tools9` (the model of the web chat, `BROWSER_MODEL_REVISION`), Eval of `main` on 2026-12-29 (3 runs):
-**31, 31 and 32/39 scenarios**; `motis-lfm350m-tools7` 30, 30 and 31 the same morning. The results of the tools vary
-with the time of the day (real time, the trains of the night): compare two models evaluated at the same time. The
-scores of an earlier evaluation are not comparable: the scenarios and the checks changed.
+`motis-lfm350m-tools10` (the model of the web chat, `BROWSER_MODEL_REVISION`), trained on the data of the teacher
+too (Litote/fine-tuning#16), Eval of `main` on 2026-12-30 (3 runs): **38, 40 and 39/45 scenarios**;
+`motis-lfm350m-tools9` 33, 34 and 34 the same afternoon. The results of the tools vary with the time of the day (real
+time, the trains of the night): compare two models evaluated at the same time. The scores of an earlier evaluation are
+not comparable: the scenarios and the checks changed.
 
 | Scenario | Check failed | Cause |
 |---|---|---|
-| `bare_ui_fr`, `history_new_tool` | "Lille Amiens" answered in English in a French interface | the model chooses the language (the app to give it: #516) |
-| `fastest_of_day` | "Paris Nantes" as both `from` and `to` | "un Paris Nantes" in a sentence (data: #517) |
-| `ambiguous` | the id of the candidate copied wrong | a long id copied by a small model |
+| `compact_morning` | "caen rouen demain matin": `to` is "demain", Rouen dropped | lowercase city pair before a part of the day (data) |
+| `follow_up_back` | the way back from Lyon Part-Dieu to Lyon Part-Dieu | the return of a journey asked in a follow-up (data) |
+| `nl_arrive_by` (2 of 3) | `time` and `until` instead of `arriveBy` | arrival time in Dutch (data) |
 | `route_details` | `explore_area` without `route_details` after it | two tools chained (data, or the app) |
-| `station line` | `radiusKm` made up for `departures` | the line of a stop not filtered (data) |
-| `ja_journey` | the answer in English | language not covered by the model (OpenRouter) |
+| `search_places` | `server_info` called, an id made up | the id of a stop asked (data) |
+| `ar_departures` | the stop "Barcelo" instead of Gare du Nord | language not covered by the model (OpenRouter) |
 
 ## The runner on the Mac
 

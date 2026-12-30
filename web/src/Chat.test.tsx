@@ -140,7 +140,7 @@ describe("Chat", () => {
     render(<Chat apiKey={null} />);
 
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;
-    expect([...picker.options].map((o) => o.textContent)).toEqual(["MOTIS explorer: LFM2.5 350M (local, Dec 29, 260 MB)"]);
+    expect([...picker.options].map((o) => o.textContent)).toEqual(["MOTIS explorer: LFM2.5 350M (local, Dec 30, 260 MB)"]);
     expect(mocks.loadBrowserModel).toHaveBeenCalled();
     // no request to OpenRouter without an account
     expect(mocks.listModels).not.toHaveBeenCalled();
@@ -306,7 +306,7 @@ describe("Chat", () => {
     const picker = screen.getByLabelText("Model") as HTMLSelectElement;
     await waitFor(() => expect(picker.options.length).toBe(6));
     expect([...picker.options].map((o) => o.textContent)).toEqual([
-      "MOTIS explorer: LFM2.5 350M (local, Dec 29, 260 MB)",
+      "MOTIS explorer: LFM2.5 350M (local, Dec 30, 260 MB)",
       "Nemotron (recommended)",
       "Nemotron Ultra",
       "Llama",
