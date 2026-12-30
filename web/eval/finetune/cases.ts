@@ -631,17 +631,20 @@ const RENTALS: Record<Lang, string[]> = {
   pt: ["Bicicletas partilhadas perto de {bare} em {city}", "Há trotinetes para alugar perto de {bare}, em {city}?"],
 };
 
-/** Places searched themselves: the id of a stop ({stop}) or the stations of a city ({city}). */
+/**
+ * Places searched themselves: a stop or a station ({stop}), the stations of a city ({city}). Not their ids: the
+ * answer never gives them (systemPrompt), the user would learn nothing from them.
+ */
 const SEARCH_PLACES: Record<Lang, [string[], string[]]> = {
-  fr: [["Quel est l'identifiant de l'arrêt {stop} ?", "Donne-moi l'id MOTIS de la gare {stop}", "Quel est le stopId de {stop} dans MOTIS ?", "Coordonnées et identifiant de {stop}"],
+  fr: [["Où se trouve l'arrêt {stop} ?", "Trouve la gare {stop}", "Cherche l'arrêt {stop}", "Coordonnées de {stop}"],
     ["Quelles gares y a-t-il à {city} ?", "Liste les gares de {city}"]],
-  en: [["What is the stop id of {stop}?", "Give me the MOTIS id of {stop} station", "What is the stopId of {stop} in MOTIS?", "Coordinates and id of {stop}"],
+  en: [["Where is the {stop} stop?", "Find the station {stop}", "Search the stop {stop}", "Coordinates of {stop}"],
     ["Which stations are there in {city}?", "List the stations of {city}"]],
-  de: [["Was ist die Haltestellen-ID von {stop}?", "Welche MOTIS-ID hat {stop}?"], ["Welche Bahnhöfe gibt es in {city}?"]],
-  es: [["¿Cuál es el identificador de la parada {stop}?", "¿Qué id tiene {stop} en MOTIS?"], ["¿Qué estaciones hay en {city}?"]],
-  it: [["Qual è l'identificativo della fermata {stop}?", "Qual è l'id MOTIS di {stop}?"], ["Quali stazioni ci sono a {city}?"]],
-  nl: [["Wat is de halte-ID van {stop}?", "Wat is het MOTIS-id van {stop}?"], ["Welke stations zijn er in {city}?"]],
-  pt: [["Qual é o identificador da paragem {stop}?", "Qual é o id MOTIS de {stop}?"], ["Que estações há em {city}?"]],
+  de: [["Wo ist die Haltestelle {stop}?", "Suche den Bahnhof {stop}"], ["Welche Bahnhöfe gibt es in {city}?"]],
+  es: [["¿Dónde está la parada {stop}?", "Busca la estación {stop}"], ["¿Qué estaciones hay en {city}?"]],
+  it: [["Dov'è la fermata {stop}?", "Cerca la stazione {stop}"], ["Quali stazioni ci sono a {city}?"]],
+  nl: [["Waar is halte {stop}?", "Zoek station {stop}"], ["Welke stations zijn er in {city}?"]],
+  pt: [["Onde fica a paragem {stop}?", "Procura a estação {stop}"], ["Que estações há em {city}?"]],
 };
 
 const DATA_SOURCES: Record<Lang, string[]> = {

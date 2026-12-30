@@ -80,7 +80,8 @@ export const SCENARIOS: Scenario[] = [
   // tools without a view
   {
     id: "search_places",
-    prompt: "Quel est l'identifiant de l'arrêt Lyon Part-Dieu dans MOTIS ?",
+    // a place searched, named in the answer: not its id (systemPrompt), even if the user asked it
+    prompt: "Cherche l'arrêt Lyon Part-Dieu",
     expect: { tools: ["search_places"] },
   },
   {
