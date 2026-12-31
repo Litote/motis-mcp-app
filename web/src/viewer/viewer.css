@@ -13,6 +13,8 @@
 .viewer-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 12px; }
 .viewer-field { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; color: var(--muted); flex: 1 1 180px; }
 .viewer-field input { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--bg); color: var(--fg); font-size: 1rem; }
+.viewer-datetime { display: flex; gap: 4px; }
+.viewer-datetime input { flex: 1 1 auto; min-width: 0; }
 .viewer-check { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; padding-bottom: 8px; }
 .viewer-hint, .viewer-credit { color: var(--muted); font-size: 0.85rem; }
 .viewer-credit { text-align: end; margin: 4px 8px; }

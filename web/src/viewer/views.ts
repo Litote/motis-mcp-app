@@ -208,7 +208,7 @@ function withOffset(value: string): string {
 }
 
 /**
- * Value of a `datetime-local` input for the date-time [value] of a URL: its local time as written (the time of the place
+ * Value of a date and time field (`yyyy-MM-ddTHH:mm`) for the date-time [value] of a URL: its local time as written (the time of the place
  * with its offset), an instant in UTC (`Z`) at the local time of the browser; empty if not a date-time. With the time zone
  * [tz] of the place, known from its result, a date-time with an offset is at the local time of the place.
  */
