@@ -99,31 +99,43 @@ export function unsaidPlace(tool: string, args: Record<string, unknown>, chat: r
   for (const argument of names) {
     const value = args[argument];
     if (typeof value !== "string" || !value.trim() || COORDINATES.test(value.trim())) continue;
-    if (fromResults(value)) {
-      if (!results.some((result) => result.includes(value))) {
-        return `"${value}" ('${argument}') is not in the tool results: give the place as the user wrote it, or copy the id exactly.`;
-      }
-      const chosen = candidateWords(results, value);
-      // the user told which one: its area ("à Lyon", "en France"), or its name ("Part-Dieu")
-      if (chosen?.length && !chosen.some((word) => said(word, userText))) {
-        return (
-          `"${value}" ('${argument}') is a candidate the user did not choose: ask the user which one they mean, naming ` +
-          "the candidates, without calling a tool."
-        );
-      }
-      continue;
-    }
-    const words = placeWords(value);
-    // words of the question only ("demain", "et le retour"), or words the conversation does not tell ("Vodou")
-    const question = !words.length && normalized(value).split(" ").some((word) => NOT_PLACES.has(word));
-    if (question || (words.length && !words.some((word) => said(word, allText)))) {
-      return (
-        `"${value}" ('${argument}') is not a place of the conversation: give the places as the user wrote them. If the ` +
-        `user did not tell it, ask them (where they leave from, or where they go), without calling a tool.`
-      );
-    }
+    const refusal = fromResults(value) ? unchosenResult(value, argument, results, userText) : unsaidName(value, argument, allText);
+    if (refusal) return refusal;
   }
   return null;
+}
+
+/**
+ * Why [value], an id or a position of the tool results, is not a place of the conversation: not copied exactly from
+ * [results], or a candidate of an ambiguity the user ([userText]) did not choose; null else.
+ */
+function unchosenResult(value: string, argument: string, results: readonly string[], userText: string): string | null {
+  if (!results.some((result) => result.includes(value))) {
+    return `"${value}" ('${argument}') is not in the tool results: give the place as the user wrote it, or copy the id exactly.`;
+  }
+  const chosen = candidateWords(results, value);
+  // the user told which one: its area ("à Lyon", "en France"), or its name ("Part-Dieu")
+  if (chosen?.length && !chosen.some((word) => said(word, userText))) {
+    return (
+      `"${value}" ('${argument}') is a candidate the user did not choose: ask the user which one they mean, naming ` +
+      "the candidates, without calling a tool."
+    );
+  }
+  return null;
+}
+
+/**
+ * Why [value], a name, is not a place of the conversation ([allText]): words of the question only ("demain", "et le
+ * retour"), or words the conversation does not tell ("Vodou"); null else.
+ */
+function unsaidName(value: string, argument: string, allText: string): string | null {
+  const words = placeWords(value);
+  const question = !words.length && normalized(value).split(" ").some((word) => NOT_PLACES.has(word));
+  if (!question && !(words.length && !words.some((word) => said(word, allText)))) return null;
+  return (
+    `"${value}" ('${argument}') is not a place of the conversation: give the places as the user wrote them. If the ` +
+    `user did not tell it, ask them (where they leave from, or where they go), without calling a tool.`
+  );
 }
 
 /**

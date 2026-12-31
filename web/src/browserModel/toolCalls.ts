@@ -144,7 +144,8 @@ export function readPythonCalls(s: string): [string, Record<string, Value>][] {
   try {
     return parsePythonCalls(s);
   } catch {
-    return [[/^\s*\[?\s*([A-Za-z_]\w*)\s*\(/.exec(s)?.[1] ?? "unknown", { [MALFORMED]: s.trim() }]];
+    const name = /^([A-Za-z_]\w*)\s*\(/.exec(s.trim().replace(/^\[/, "").trimStart())?.[1];
+    return [[name ?? "unknown", { [MALFORMED]: s.trim() }]];
   }
 }
 
