@@ -31,6 +31,14 @@ describe("unsaidPlace", () => {
     expect(unsaidPlace("plan_journey", journey("Vodou", "Bordeaux"), again)).toBe(refusal);
   });
 
+  it("refuses a place left empty, the destination missing, not the origin missing (the position)", () => {
+    const chat = [user("je pars de Paris")];
+    expect(unsaidPlace("plan_journey", { from: "Paris", to: "" }, chat)).toBe("'to' is empty: ask the user where they go, without calling a tool.");
+    expect(unsaidPlace("plan_journey", { from: "Paris" }, chat)).toBe("'to' is empty: ask the user where they go, without calling a tool.");
+    expect(unsaidPlace("plan_journey", { from: " ", to: "Paris" }, chat)).toBe("'from' is empty: ask the user where they leave from, without calling a tool.");
+    expect(unsaidPlace("plan_journey", { to: "Paris" }, [user("je vais à Paris")])).toBeNull();
+  });
+
   it("refuses words of the question taken for a place", () => {
     expect(unsaidPlace("plan_journey", journey("caen", "demain"), [user("caen rouen demain matin")])).toContain("\"demain\" ('to')");
     expect(unsaidPlace("plan_journey", journey("et le retour", "paris lyon"), [user("paris lyon", false), user("et le retour demain soir ?")])).toContain(

@@ -40,7 +40,7 @@ const NOT_PLACES = new Set([
 ]);
 
 /** A refusal of this guard (see unsaidPlace, malformedCallError). */
-const GUARD_REFUSAL = /\) is not in the tool results: |\) is a candidate the user did not choose: |\) is not a place of the conversation: |^The call .* could not be read: /s;
+const GUARD_REFUSAL = /^'\w+' is empty: |\) is not in the tool results: |\) is a candidate the user did not choose: |\) is not a place of the conversation: |^The call .* could not be read: /s;
 
 /** The words of [text] that may tell a place: 3 letters at least, not [COMMON_WORDS] nor [NOT_PLACES]. */
 const placeWords = (text: string) => normalized(text).split(" ").filter((word) => word.length >= 3 && !COMMON_WORDS.has(word) && !NOT_PLACES.has(word));
@@ -98,11 +98,23 @@ export function unsaidPlace(tool: string, args: Record<string, unknown>, chat: r
     .join(" ");
   for (const argument of names) {
     const value = args[argument];
-    if (typeof value !== "string" || !value.trim() || COORDINATES.test(value.trim())) continue;
+    const missing = missingPlace(value, argument);
+    if (missing) return missing;
+    if (typeof value !== "string" || COORDINATES.test(value.trim())) continue;
     const refusal = fromResults(value) ? unchosenResult(value, argument, results, userText) : unsaidName(value, argument, allText);
     if (refusal) return refusal;
   }
   return null;
+}
+
+/**
+ * The refusal of a place not given, for the model to ask the user for it: [value] of [argument] empty ("je pars de
+ * Paris": 'to' empty), or the destination missing (the origin missing: the position of the user); null else.
+ */
+function missingPlace(value: unknown, argument: string): string | null {
+  if (!(typeof value === "string" && !value.trim()) && !(value === undefined && argument === "to")) return null;
+  const asked = argument === "to" ? "where they go" : "where they leave from";
+  return `'${argument}' is empty: ask the user ${asked}, without calling a tool.`;
 }
 
 /**
