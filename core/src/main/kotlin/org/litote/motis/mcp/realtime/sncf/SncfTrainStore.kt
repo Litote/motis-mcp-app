@@ -188,7 +188,7 @@ internal object SncfTrainItems {
     const val TRACKS: String = "tr"
 
     /**
-     * Alerts of a train: their ids ([AlertIds]), each one an item `alert#<id>` of its own. Written apart, an id may name
+     * Alerts of a train, or of a station (see [stationKey]): their ids ([AlertIds]), each one an item `alert#<id>` of its own. Written apart, an id may name
      * an item missing for a while (an alert written late, or removed already): a read skips it.
      */
     const val ALERT_IDS: String = "al"
@@ -200,6 +200,9 @@ internal object SncfTrainItems {
     const val META: String = "meta"
 
     fun trainKey(number: String): String = "train#$number"
+
+    /** Item of the station of UIC code [code]: the alerts informing it, not a train ([ALERT_IDS]). */
+    fun stationKey(code: String): String = "station#$code"
 
     fun alertKey(id: String): String = "alert#$id"
 
@@ -226,9 +229,9 @@ internal object SncfTrainItems {
         index.byTrain().map { (number, train) -> SncfTrainAttribute(trainKey(number), TRACKS) to train.encode() }.toMap()
 
     /**
-     * The alerts of [feed] informing a train, each one by its id (an alert without one, or sharing it with another one,
-     * by the hash of its content), and the ids of the alerts of each train they inform, in the order of the feed (as
-     * [SncfAlertIndex] gives them).
+     * The alerts of [feed] informing a train or a station, each one by its id (an alert without one, or sharing it with
+     * another one, by the hash of its content), and the ids of the alerts of each train and station they inform, in the
+     * order of the feed (as [SncfAlertIndex] gives them).
      */
     fun alerts(feed: FeedMessage): Map<SncfTrainAttribute, ByteArray> {
         val entities = feed.entity.mapNotNull { e -> e.alert?.let { e.id to it } }
@@ -239,18 +242,18 @@ internal object SncfTrainItems {
                 val unique = if (id.isNotEmpty() && counts.getValue(id) == 1) id else "$id~${"%016x".format(hashOf(bytes))}"
                 Triple(unique, alert, bytes)
             }
-        val byTrain =
+        val byItem =
             alerts
-                .flatMap { [id, alert, _] -> alert.informedEntity.mapNotNull { s -> s.trip?.let { SncfTrains.feedNumber(it.tripId) } }.distinct().map { it to id } }
+                .flatMap { [id, alert, _] -> (alert.informedTrains().map(::trainKey) + alert.informedStations().map(::stationKey)).map { it to id } }
                 .groupBy({ it.first }, { it.second })
-        val informing = byTrain.values.flatten().toSet()
+        val informing = byItem.values.flatten().toSet()
         return alerts.filter { it.first in informing }.associate { [id, _, bytes] -> SncfTrainAttribute(alertKey(id), ALERT) to bytes } +
-            byTrain.map { (number, ids) ->
-                SncfTrainAttribute(trainKey(number), ALERT_IDS) to ProtoBuf.encodeToByteArray(AlertIds.serializer(), AlertIds(ids.distinct()))
+            byItem.map { (key, ids) ->
+                SncfTrainAttribute(key, ALERT_IDS) to ProtoBuf.encodeToByteArray(AlertIds.serializer(), AlertIds(ids.distinct()))
             }
     }
 
-    /** The ids of the alerts of a train. */
+    /** The ids of the alerts of a train or of a station. */
     @Serializable
     class AlertIds(@ProtoNumber(1) val ids: List<String> = emptyList())
 }

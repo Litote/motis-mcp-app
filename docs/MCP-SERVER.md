@@ -207,7 +207,9 @@ Transitous has no service alerts for the SNCF trains: they are taken from the op
 [SNCF GTFS-RT service alerts](https://transport.data.gouv.fr/datasets/horaires-sncf) (~700 kB, downloaded at most every
 2 minutes, only for results with SNCF trains, served up to 30 minutes old while downloaded again in the background) and added to their departures, trips and legs, matched by train number, in
 the language asked (fr, en, de, es, it, nl; else French). The stops named by an alert are not matched (the stop ids of
-Transitous are not those of the SNCF): the alert goes with the whole trip, its text names the stations.
+Transitous are not those of the SNCF): the alert goes with the whole trip, its text names the stations. An alert of
+stations only (a ticket office closed, a storm) goes with the SNCF trains of the board of these stations, and with the legs
+starting or ending there, the station being known by its UIC code from its position.
 This feed gives the reason of most cancellations, but of few delays: the reasons read in SNCF Connect are often missing.
 `MOTIS_SNCF_REALTIME=false` disables the real time and the alerts of the SNCF.
 

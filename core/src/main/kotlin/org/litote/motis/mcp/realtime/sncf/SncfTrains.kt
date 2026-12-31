@@ -33,6 +33,12 @@ internal object SncfTrains {
      */
     private val NETEX_FEED_TRIP: Regex = Regex("""ServiceJourney::[A-Z]{2}0*(\d+)""")
 
+    /** Stop of the GTFS of the SNCF: `OCE`, then the UIC code of its station and a check digit, e.g. `StopArea:OCE87473009`. */
+    private val FEED_STOP: Regex = Regex("""OCE\D*(\d{7})\d$""")
+
+    /** UIC code (7 digits) of the station of a stop of the feeds of the SNCF, null when it has none. */
+    fun feedStation(feedStopId: String): String? = FEED_STOP.find(feedStopId)?.groupValues?.get(1)
+
     fun isSncfTrip(tripId: String?): Boolean =
         tripId != null && (TRANSITOUS_TRIP.containsMatchIn(tripId) || TRANSITOUS_OCE_TRIP.containsMatchIn(tripId))
 

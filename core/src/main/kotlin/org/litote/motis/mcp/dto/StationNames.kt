@@ -96,6 +96,7 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
     }
 
     private class Station(
+        val uic: String,
         val name: String,
         val city: String,
         val lat: Double,
@@ -131,6 +132,7 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
                 if (cells.size < 6 + STATION_LANGUAGES.size) return@mapNotNull null
                 val name = cells[4]
                 Station(
+                    uic = cells[0],
                     name = name,
                     city = cells[5],
                     lat = cells[1].toDoubleOrNull() ?: return@mapNotNull null,
@@ -290,6 +292,9 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
         if (!isGenericStationName(name)) return null
         return nearby(lat, lon).minByOrNull { distance(it, lat, lon) }?.name
     }
+
+    /** The UIC codes (7 digits) of the railway stations at [lat], [lon]: several for a station with a code by part. */
+    fun codesNear(lat: Double, lon: Double): Set<String> = nearby(lat, lon).map { it.uic }.toSet()
 
     private fun distance(station: Station, lat: Double, lon: Double): Double =
         hypot((station.lat - lat) * METERS_PER_DEGREE, (station.lon - lon) * METERS_PER_DEGREE * cos(Math.toRadians(lat)))
