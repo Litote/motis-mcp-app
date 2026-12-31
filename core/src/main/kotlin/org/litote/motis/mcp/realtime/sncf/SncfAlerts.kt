@@ -16,12 +16,15 @@ import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.client.model.TimeRange
 import org.litote.motis.mcp.dto.StationNames
+import org.litote.motis.mcp.dto.plainText
 import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.CachedFeed
 import org.litote.motis.mcp.realtime.FEED_REFRESH_SCOPE
 import org.litote.motis.mcp.realtime.FeedMessage
 import org.litote.motis.mcp.realtime.GtfsAlert
+import org.litote.motis.mcp.realtime.GtfsTimeRange
 import org.litote.motis.mcp.realtime.TranslatedString
+import java.time.ZoneId
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -185,8 +188,35 @@ internal fun GtfsAlert.toMotis(language: List<String>?): Alert =
         url = url.text(language).ifBlank { null },
         cause = CAUSES.getOrNull(cause - 1),
         effect = EFFECTS.getOrNull(effect - 1),
-        communicationPeriod = activePeriod.map { TimeRange(start = Instant.fromEpochSeconds(it.start), end = Instant.fromEpochSeconds(it.end)) },
+        communicationPeriod = periods().map { TimeRange(start = Instant.fromEpochSeconds(it.start), end = Instant.fromEpochSeconds(it.end)) },
     )
+
+/** Header of the alerts telling that their trains are cancelled, without their day. */
+private val UNDATED_CANCELLATION: Regex = Regex("""trains? supprimés?\s*[.!]?""", RegexOption.IGNORE_CASE)
+
+/** The days of a cancellation told by its description, e.g. "supprimé les 30 et 31/12". */
+private val CANCELLATION_DAYS: Regex = Regex("""supprimée?s?\s+(?:le|les|du|jusqu|à partir|à compter)(?!\p{L})""", RegexOption.IGNORE_CASE)
+
+private val SNCF_ZONE: ZoneId = ZoneId.of("Europe/Paris")
+
+/** A period ending in the night is that of the trains of the day before. */
+private const val NIGHT_HOURS: Long = 4
+
+/**
+ * The active periods, that of an undated cancellation from its last day only. The feed does not tell the day of the trains
+ * cancelled: its period starts when the alert is published, the day before for a storm, and ends on the day of the
+ * cancellation. The alert "Train supprimé" of the TGV 8630 of 2027-01-01, published on 12-31, was so given to the one of
+ * 12-31 too; the other trains of such alerts were running on that day, by the trip updates. An alert telling its days
+ * keeps its whole period.
+ */
+private fun GtfsAlert.periods(): List<GtfsTimeRange> {
+    val period = activePeriod.singleOrNull()?.takeIf { it.end > it.start } ?: return activePeriod
+    val french = listOf("fr")
+    if (!UNDATED_CANCELLATION.matches(plainText(headerText.text(french)))) return activePeriod
+    if (CANCELLATION_DAYS.containsMatchIn(plainText(descriptionText.text(french)))) return activePeriod
+    val lastDay = java.time.Instant.ofEpochSecond(period.end).atZone(SNCF_ZONE).minusHours(NIGHT_HOURS).toLocalDate()
+    return listOf(period.copy(start = maxOf(period.start, lastDay.atStartOfDay(SNCF_ZONE).toEpochSecond())))
+}
 
 /** Text in the first of the [language]s translated (`fr-FR` read as `fr`), else in French, else the first one. */
 internal fun TranslatedString?.text(language: List<String>?): String {

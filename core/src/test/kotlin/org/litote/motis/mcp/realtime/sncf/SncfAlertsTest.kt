@@ -21,6 +21,7 @@ import org.litote.motis.mcp.MockMotis
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.StopTimesQuery
+import org.litote.motis.mcp.dto.isActive
 import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.realtime.EntitySelector
 import org.litote.motis.mcp.realtime.FeedEntity
@@ -33,6 +34,7 @@ import org.litote.motis.mcp.realtime.TripDescriptor
 import org.litote.motis.mcp.respondJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -230,6 +232,36 @@ class SncfAlertsTest {
         assertEquals(Instant.fromEpochSeconds(1787562540), alert.communicationPeriod?.single()?.start)
         assertNull(alert("1").copy(cause = 0, effect = 99).toMotis(null).cause)
         assertNull(alert("1").copy(effect = 99).toMotis(null).effect)
+    }
+
+    /** Whether the alert of [header] and [description], active from [start] to [end], is given to a train at [time]. */
+    private fun given(time: String, header: String, description: String = "", start: String = "2026-12-31T12:21:00+01:00", end: String = "2027-01-01T23:59:00+01:00") =
+        GtfsAlert(
+            activePeriod = listOf(GtfsTimeRange(Instant.parse(start).epochSeconds, Instant.parse(end).epochSeconds)),
+            headerText = translated("de" to "Der Zug wird gelöscht", "fr" to header),
+            descriptionText = translated("fr" to description),
+        ).toMotis(listOf("de")).isActive(Instant.parse(time), Instant.parse(time))
+
+    @Test
+    fun `a cancellation without its day is that of the last day of its period`() {
+        // the TGV 8630 of Brest, with the alert of the storm of the next day
+        assertFalse(given("2026-12-31T14:13:00+01:00", "Train supprimé"))
+        assertTrue(given("2027-01-01T14:13:00+01:00", "Train supprimé"))
+        assertTrue(given("2027-01-01T00:10:00+01:00", "<p>Train supprimé.</p>", "<p>certains TGV sont supprimés sur les plages horaires</p>"))
+        // published on the day of the train
+        assertTrue(given("2026-12-31T14:13:00+01:00", "Train supprimé.", end = "2026-12-31T20:00:00+01:00"))
+        // until the arrival after midnight of a train of the day before
+        assertTrue(given("2026-12-31T21:00:00+01:00", "Train supprimé", end = "2027-01-01T01:14:00+01:00"))
+    }
+
+    @Test
+    fun `a cancellation telling its days, and the other alerts, keep their whole period`() {
+        val first = "2026-12-31T14:13:00+01:00"
+
+        assertTrue(given(first, "860666 : train supprimé les 31/12/2026 et 01/01/2027."))
+        assertTrue(given(first, "Train supprimé", "Le train 860666 est supprimé les 31/12 et 01/01."))
+        assertTrue(given(first, "Trafic fortement perturbé"))
+        assertTrue(given(first, "Attention, certaines gares non desservies"))
     }
 
     @Test
