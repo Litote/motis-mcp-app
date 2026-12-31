@@ -16,12 +16,15 @@ import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.client.model.TimeRange
 import org.litote.motis.mcp.dto.StationNames
+import org.litote.motis.mcp.dto.plainText
 import org.litote.motis.mcp.realtime.AlertSource
 import org.litote.motis.mcp.realtime.CachedFeed
 import org.litote.motis.mcp.realtime.FEED_REFRESH_SCOPE
 import org.litote.motis.mcp.realtime.FeedMessage
 import org.litote.motis.mcp.realtime.GtfsAlert
+import org.litote.motis.mcp.realtime.GtfsTimeRange
 import org.litote.motis.mcp.realtime.TranslatedString
+import java.time.ZoneId
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -86,7 +89,11 @@ abstract class SncfAlertSource : AlertSource {
         val index = index(sncf.trainNumbers(), sncf.stationCodes()) ?: return stopTimes
         return stopTimes.map { st ->
             val alerts =
-                if (SncfTrains.isSncfTrip(st.tripId)) index.alerts(st.tripId, st.tripShortName, language) + index.stationAlerts(st.place, language) else emptyList()
+                if (SncfTrains.isSncfTrip(st.tripId)) {
+                    index.alerts(st.tripId, st.tripShortName, language, cancelled = st.cancelled || st.tripCancelled) + index.stationAlerts(st.place, language)
+                } else {
+                    emptyList()
+                }
             if (alerts.isEmpty()) st else st.copy(place = st.place.copy(alerts = st.place.alerts.orEmpty() + alerts))
         }
     }
@@ -117,7 +124,7 @@ private fun Leg.isSncf(): Boolean = SncfTrains.isSncfTrip(tripId)
 
 private fun Leg.withAlerts(index: SncfAlertIndex, language: List<String>?): Leg {
     if (!isSncf()) return this
-    val added = index.alerts(tripId, tripShortName, language)
+    val added = index.alerts(tripId, tripShortName, language, cancelled = cancelled == true)
     return copy(
         alerts = if (added.isEmpty()) alerts else alerts.orEmpty() + added,
         from = from.withStationAlerts(index, language),
@@ -151,9 +158,12 @@ internal class SncfAlertIndex(private val byTrain: Map<String, List<GtfsAlert>>,
     fun stationAlerts(place: Place, language: List<String>?): List<Alert> =
         if (byStation.isEmpty()) emptyList() else place.stationCodes().flatMap { byStation[it].orEmpty() }.distinct().map { it.toMotis(language) }
 
-    /** Alerts of the train of [tripId] and [tripShortName] (Transitous), in the first of the [language]s translated, else in French. */
-    fun alerts(tripId: String?, tripShortName: String?, language: List<String>?): List<Alert> =
-        SncfTrains.number(tripId, tripShortName)?.let { byTrain[it] }.orEmpty().map { it.toMotis(language) }
+    /**
+     * Alerts of the train of [tripId] and [tripShortName] (Transitous), [cancelled] or not by the real time, in the first of
+     * the [language]s translated, else in French.
+     */
+    fun alerts(tripId: String?, tripShortName: String?, language: List<String>?, cancelled: Boolean): List<Alert> =
+        SncfTrains.number(tripId, tripShortName)?.let { byTrain[it] }.orEmpty().map { it.toMotis(language, cancelled) }
 }
 
 private fun FeedMessage.alertsBy(informed: (GtfsAlert) -> List<String>): Map<String, List<GtfsAlert>> =
@@ -176,17 +186,45 @@ private val EFFECTS: List<AlertEffect> =
 /**
  * The alert as MOTIS gives it: its periods are open when 0 (an end of 0 is read as open, see the mapping of the alerts).
  * An alert of a train: its period, that of the train, is kept to filter the active alerts, as communication period
- * not to be told as end of the impact ("until Sun. 22 Nov. 13:00" tells nothing on a train).
+ * not to be told as end of the impact ("until Sun. 22 Nov. 13:00" tells nothing on a train). A train [cancelled] by the
+ * real time keeps the whole period of a cancellation without its day, which tells its reason.
  */
-internal fun GtfsAlert.toMotis(language: List<String>?): Alert =
+internal fun GtfsAlert.toMotis(language: List<String>?, cancelled: Boolean = false): Alert =
     Alert(
         headerText = headerText.text(language),
         descriptionText = descriptionText.text(language),
         url = url.text(language).ifBlank { null },
         cause = CAUSES.getOrNull(cause - 1),
         effect = EFFECTS.getOrNull(effect - 1),
-        communicationPeriod = activePeriod.map { TimeRange(start = Instant.fromEpochSeconds(it.start), end = Instant.fromEpochSeconds(it.end)) },
+        communicationPeriod = (if (cancelled) activePeriod else periods()).map { TimeRange(start = Instant.fromEpochSeconds(it.start), end = Instant.fromEpochSeconds(it.end)) },
     )
+
+/** Header of the alerts telling that their trains are cancelled, without their day. */
+private val UNDATED_CANCELLATION: Regex = Regex("""trains? supprimés?\s*[.!]?""", RegexOption.IGNORE_CASE)
+
+/** The days of a cancellation told by its description, e.g. "supprimé les 30 et 31/12". */
+private val CANCELLATION_DAYS: Regex = Regex("""supprimée?s?\s+(?:le|les|du|jusqu|à partir|à compter)(?!\p{L})""", RegexOption.IGNORE_CASE)
+
+private val SNCF_ZONE: ZoneId = ZoneId.of("Europe/Paris")
+
+/** A period ending in the night is that of the trains of the day before. */
+private const val NIGHT_HOURS: Long = 4
+
+/**
+ * The active periods, that of an undated cancellation from its last day only. The feed does not tell the day of the trains
+ * cancelled: its period starts when the alert is published, the day before for a storm, and ends on the day of the
+ * cancellation. The alert "Train supprimé" of the TGV 8630 of 2027-01-01, published on 12-31, was so given to the one of
+ * 12-31 too; the other trains of such alerts were running on that day, by the trip updates. An alert telling its days
+ * keeps its whole period.
+ */
+private fun GtfsAlert.periods(): List<GtfsTimeRange> {
+    val period = activePeriod.singleOrNull()?.takeIf { it.end > it.start } ?: return activePeriod
+    val french = listOf("fr")
+    if (!UNDATED_CANCELLATION.matches(plainText(headerText.text(french)))) return activePeriod
+    if (CANCELLATION_DAYS.containsMatchIn(plainText(descriptionText.text(french)))) return activePeriod
+    val lastDay = java.time.Instant.ofEpochSecond(period.end).atZone(SNCF_ZONE).minusHours(NIGHT_HOURS).toLocalDate()
+    return listOf(period.copy(start = maxOf(period.start, lastDay.atStartOfDay(SNCF_ZONE).toEpochSecond())))
+}
 
 /** Text in the first of the [language]s translated (`fr-FR` read as `fr`), else in French, else the first one. */
 internal fun TranslatedString?.text(language: List<String>?): String {
