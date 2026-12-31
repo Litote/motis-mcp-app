@@ -194,9 +194,9 @@ class SncfTrainRealtimeOverlay(private val reader: SncfTrainReader) : RealtimeOv
 
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {
         val candidates = sncfWithoutRealTime(stopTimes)
-        if (candidates.none { SncfTrains.number(it.value.tripShortName) != null }) return emptyMap()
+        if (candidates.none { SncfTrains.number(it.value.tripId, it.value.tripShortName) != null }) return emptyMap()
         // all the SNCF trains of the stop times, with real time in MOTIS too: their alerts then read with them
-        val numbers = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }.mapNotNull { SncfTrains.number(it.tripShortName) }.toSet()
+        val numbers = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }.mapNotNull { SncfTrains.number(it.tripId, it.tripShortName) }.toSet()
         val realtime = reader.read(numbers) ?: return emptyMap()
         return patchSncf(candidates, realtime.tripUpdates, realtime.tracks)
     }
@@ -204,7 +204,7 @@ class SncfTrainRealtimeOverlay(private val reader: SncfTrainReader) : RealtimeOv
     /** [leg] of an SNCF trip without real time with its times and cancellations (not the tracks), as [SncfRealtimeOverlay]. */
     override suspend fun patch(leg: Leg): Leg? {
         if (leg.realTime || !SncfTrains.isSncfTrip(leg.tripId)) return null
-        val number = SncfTrains.number(leg.tripShortName) ?: return null
+        val number = SncfTrains.number(leg.tripId, leg.tripShortName) ?: return null
         return reader.read(setOf(number))?.tripUpdates?.patch(leg)
     }
 }

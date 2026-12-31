@@ -213,7 +213,7 @@ class SncfTrainReaderTest {
             publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
             publishAlerts("a1" to alert("Grève", "886865"))
             val patchedNumber = SncfTrainRealtimeOverlay(SncfTrainReader(trains, clock, time)).patch(stopTimes).values.first().tripShortName
-            trains.attributes[SncfTrainAttribute(SncfTrainItems.trainKey(SncfTrains.number(patchedNumber)!!), SncfTrainItems.TRIP_UPDATES)] = byteArrayOf(-1, -1, -1)
+            trains.attributes[SncfTrainAttribute(SncfTrainItems.trainKey(SncfTrains.number(null, patchedNumber)!!), SncfTrainItems.TRIP_UPDATES)] = byteArrayOf(-1, -1, -1)
             trains.attributes[SncfTrainAttribute(SncfTrainItems.trainKey("886865"), SncfTrainItems.ALERT_IDS)] = byteArrayOf(-1, -1, -1)
 
             val reader = SncfTrainReader(trains, clock, time)

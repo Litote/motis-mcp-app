@@ -77,18 +77,18 @@ abstract class SncfAlertSource : AlertSource {
 
     /** [stopTimes] with the alerts of their SNCF trains added to those of their place. Never fails: unchanged instead. */
     override suspend fun addToStopTimes(stopTimes: List<StopTime>, language: List<String>?): List<StopTime> {
-        val numbers = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }.mapNotNull { SncfTrains.number(it.tripShortName) }.toSet()
+        val numbers = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }.mapNotNull { SncfTrains.number(it.tripId, it.tripShortName) }.toSet()
         if (numbers.isEmpty()) return stopTimes
         val index = index(numbers) ?: return stopTimes
         return stopTimes.map { st ->
-            val alerts = if (SncfTrains.isSncfTrip(st.tripId)) index.alerts(st.tripShortName, language) else emptyList()
+            val alerts = if (SncfTrains.isSncfTrip(st.tripId)) index.alerts(st.tripId, st.tripShortName, language) else emptyList()
             if (alerts.isEmpty()) st else st.copy(place = st.place.copy(alerts = st.place.alerts.orEmpty() + alerts))
         }
     }
 
     /** [itineraries] with the alerts of their SNCF trains added to those of their legs. Never fails: unchanged instead. */
     override suspend fun addToItineraries(itineraries: List<Itinerary>, language: List<String>?): List<Itinerary> {
-        val numbers = itineraries.flatMap { it.legs }.filter(Leg::isSncf).mapNotNull { SncfTrains.number(it.tripShortName) }.toSet()
+        val numbers = itineraries.flatMap { it.legs }.filter(Leg::isSncf).mapNotNull { SncfTrains.number(it.tripId, it.tripShortName) }.toSet()
         if (numbers.isEmpty()) return itineraries
         val index = index(numbers) ?: return itineraries
         return itineraries.map { if (it.legs.any(Leg::isSncf)) it.copy(legs = it.legs.map { leg -> leg.withAlerts(index, language) }) else it }
@@ -99,7 +99,7 @@ private fun Leg.isSncf(): Boolean = SncfTrains.isSncfTrip(tripId)
 
 private fun Leg.withAlerts(index: SncfAlertIndex, language: List<String>?): Leg {
     if (!isSncf()) return this
-    val added = index.alerts(tripShortName, language)
+    val added = index.alerts(tripId, tripShortName, language)
     return if (added.isEmpty()) this else copy(alerts = alerts.orEmpty() + added)
 }
 
@@ -113,9 +113,9 @@ internal class SncfAlertIndex(private val byTrain: Map<String, List<GtfsAlert>>)
             }.groupBy({ it.first }, { it.second }),
     )
 
-    /** Alerts of the train of [tripShortName] (Transitous), in the first of the [language]s translated, else in French. */
-    fun alerts(tripShortName: String?, language: List<String>?): List<Alert> =
-        SncfTrains.number(tripShortName)?.let { byTrain[it] }.orEmpty().map { it.toMotis(language) }
+    /** Alerts of the train of [tripId] and [tripShortName] (Transitous), in the first of the [language]s translated, else in French. */
+    fun alerts(tripId: String?, tripShortName: String?, language: List<String>?): List<Alert> =
+        SncfTrains.number(tripId, tripShortName)?.let { byTrain[it] }.orEmpty().map { it.toMotis(language) }
 }
 
 /** GTFS-RT `Cause` and `Effect` values (1 to 12, 1 to 11), in their order. */

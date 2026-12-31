@@ -31,7 +31,7 @@ private val logger: KLogger = KotlinLogging.logger {}
 /**
  * Real time of the SNCF trains (TGV, Intercités, TER) from the open data of the SNCF, for their stop times without real
  * time in Transitous: those of the `fr-horaires-sncf` feed, and of the regional feeds of TER taken from the NeTEx of the
- * SNCF (e.g. ZOU ! in Provence), told by their trip id. Times and cancellations come from the GTFS-RT trip updates, tracks
+ * SNCF (e.g. ZOU ! in Provence) or its GTFS (Hauts-de-France, Brittany), told by their trip id. Times and cancellations come from the GTFS-RT trip updates, tracks
  * from the SIRI Lite estimated timetable (the GTFS-RT feed has none, nor the timetable of Transitous).
  *
  * Transitous imports the timetable of the SNCF from its NeTEx export: its trip and stop ids are not those of these feeds.
@@ -162,7 +162,7 @@ internal class TrainIndex(feed: FeedMessage) {
      * its stops cancelled when the trip is.
      */
     fun patch(leg: Leg): Leg? {
-        val number = SncfTrains.number(leg.tripShortName) ?: return null
+        val number = SncfTrains.number(leg.tripId, leg.tripShortName) ?: return null
         val places = listOf(leg.from) + leg.intermediateStops.orEmpty() + leg.to
         val trip = trips[number]?.filter { trip -> places.any(trip::matches) }?.singleOrNull() ?: return null
         val from = trip.withRealTime(leg.from)
@@ -180,7 +180,7 @@ internal class TrainIndex(feed: FeedMessage) {
 
     /** [stopTime] with the real time of its trip, null when no trip of the feed, or more than one, matches. */
     fun patch(stopTime: StopTime): StopTime? {
-        val number = SncfTrains.number(stopTime.tripShortName) ?: return null
+        val number = SncfTrains.number(stopTime.tripId, stopTime.tripShortName) ?: return null
         val departure = stopTime.place.scheduledDeparture
         val arrival = stopTime.place.scheduledArrival
         val trip =

@@ -2,7 +2,9 @@ package org.litote.motis.mcp.realtime.sncf
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SncfTrainsTest {
     @Test
@@ -27,5 +29,29 @@ class SncfTrainsTest {
         assertNull(SncfTrains.feedNumber("FR:ServiceJourney::BUS_42"))
         assertNull(SncfTrains.feedNumber("trip-123"))
         assertNull(SncfTrains.feedNumber("XOCESN5537F"))
+    }
+
+    @Test
+    fun `the trips of the regional feeds with the ids of the GTFS of the SNCF are SNCF trains, their number in their id`() {
+        val hautsDeFrance = "20261231_11:21_fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport_OCESN847633F1187_F:TER:FR:Line::X"
+        val brittany = "20261231_11:35_fr-breizhgo-ter_OCESN854333F12860616"
+
+        assertTrue(SncfTrains.isSncfTrip(hautsDeFrance))
+        assertTrue(SncfTrains.isSncfTrip(brittany))
+        assertEquals("847633", SncfTrains.number(hautsDeFrance, ""))
+        assertEquals("854333", SncfTrains.number(brittany, null))
+    }
+
+    @Test
+    fun `the number of the other trips is their short name`() {
+        val netex = "20261231_12:34_fr-horaires-sncf_FR:ServiceJourney::SN8921FERRE_12762699"
+
+        assertTrue(SncfTrains.isSncfTrip(netex))
+        assertEquals("8921", SncfTrains.number(netex, "08921"))
+        assertNull(SncfTrains.number(netex, "TER"))
+        assertNull(SncfTrains.number(netex, ""))
+        assertFalse(SncfTrains.isSncfTrip("20261231_11:11_fr-reseau-urbain-et-interurbain-dile-de-france-mobilites_IDFM:TN:SNCF:cf2dace4"))
+        assertFalse(SncfTrains.isSncfTrip("20261231_11:12_be-sncb_88____:102::8727100"))
+        assertFalse(SncfTrains.isSncfTrip(null))
     }
 }
