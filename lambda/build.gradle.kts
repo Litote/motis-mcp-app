@@ -39,6 +39,17 @@ kotlin.target.compilations.named("tracing") {
     associateWith(kotlin.target.compilations.getByName("main"))
 }
 
+/**
+ * The classes of `StationNames.default` and `StationCodes.default`, kept in the heap of the native image, and the ones
+ * their construction initializes.
+ */
+val stationTables: List<String> =
+    listOf(
+        "CityNames", "CityNames\$City", "CityNames\$Companion", "CodedStation", "PlaceSearchKt",
+        "StationCodes", "StationCodes\$Companion", "StationCodes\$Default", "StationCodesKt",
+        "StationNames", "StationNames\$Companion", "StationNames\$Default", "StationNames\$Known", "StationNames\$Station", "StationNamesKt",
+    ).map { "org.litote.motis.mcp.dto.$it" } + listOf("kotlin.Pair", "kotlin.text.Regex", "kotlin.text.Regex\$Companion")
+
 graalvmNative {
     // The toolchain of the build (GraalVM image of `make build`): no toolchain detection
     toolchainDetection.set(false)
@@ -49,6 +60,8 @@ graalvmNative {
             mainClass.set("org.litote.motis.mcp.lambda.MainKt")
             buildArgs.addAll(
                 "--initialize-at-build-time=io.github.oshai.kotlinlogging",
+                // the tables of the stations, built here rather than during the first request of an instance
+                "--initialize-at-build-time=${stationTables.joinToString(",")}",
                 "--enable-url-protocols=https,http",
                 "--enable-native-access=ALL-UNNAMED",
                 "--no-fallback",

@@ -1,11 +1,7 @@
 package org.litote.motis.mcp.dto
 
-import io.github.oshai.kotlinlogging.KLogger
-import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlin.math.cos
 import kotlin.math.hypot
-
-private val logger: KLogger = KotlinLogging.logger {}
 
 /** The year or the version ending the name of a feed ("…-Reference-Data-2027"), as in the generator of the codes. */
 private val FEED_VERSION: Regex = Regex("""(-20\d\d|--\d+)$""")
@@ -70,11 +66,16 @@ class StationCodes(tsv: String) {
         /** Distance (m) between a stop and its station in the same feed: its platforms, or the next version of the feed. */
         private const val SAME_STOP_M: Double = 700.0
 
-        /** The codes of the application, empty when the resource is missing. */
-        val default: StationCodes by lazy {
-            val tsv = StationCodes::class.java.getResourceAsStream("/stations/station-codes.tsv")?.use { String(it.readBytes(), Charsets.UTF_8) }
-            if (tsv == null) logger.warn { "No codes of the stations: the names of the feeds are compared" }
-            StationCodes(tsv.orEmpty())
-        }
+        /** The codes of the application (see [Default]). */
+        val default: StationCodes get() = Default.codes
+    }
+
+    /** Built when the native image of the Lambda is compiled, as the stations of [StationNames.default]. */
+    private object Default {
+        val codes: StationCodes =
+            StationCodes(
+                checkNotNull(StationCodes::class.java.getResourceAsStream("/stations/station-codes.tsv")) { "station-codes.tsv is missing" }
+                    .use { String(it.readBytes(), Charsets.UTF_8) },
+            )
     }
 }

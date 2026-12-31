@@ -312,9 +312,14 @@ class MotisGateway(
 
     /**
      * Starts opening the connection of the [sharedCache] in the background, without waiting for it: called when a server
-     * or a Lambda instance starts, its first tool calls do not miss the shared cache while connecting to it.
+     * or a Lambda instance starts, its first tool calls do not miss the shared cache while connecting to it. Builds the
+     * tables of the stations too, which the native image of the Lambda already holds.
      */
     fun warmUp() {
+        SHARED_CACHE_SCOPE.launch {
+            StationNames.default
+            StationCodes.default
+        }
         if (sharedCache !== NoSharedCache) SHARED_CACHE_SCOPE.launch { sharedCache.warmUp() }
     }
 
