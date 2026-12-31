@@ -860,7 +860,11 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     const lang = pick(rnd, LANGS);
     // the current date: from now to 6 days later (each day of the week: else the model learns the days of the week of
     // the dates of the data, not those of the context), between 06:00 and 20:00 UTC
-    const now = new Date(start.getTime() + Math.floor(rnd() * 7) * 86_400_000);
+    // the last day of a month in 3 of 10 of them when there is one: "demain" in the next month, or year (tools10 gave
+    // 2026-12-31 for tomorrow on December 31)
+    const days = Array.from({ length: 7 }, (_, d) => new Date(start.getTime() + d * 86_400_000));
+    const monthEnd = days.find((day) => new Date(day.getTime() + 86_400_000).getUTCDate() === 1);
+    const now = new Date(monthEnd && rnd() < 0.3 ? monthEnd : pick(rnd, days));
     now.setUTCHours(6 + Math.floor(rnd() * 14), Math.floor(rnd() * 60), 0, 0);
     // half of the journeys at an hour or over a day asked in a few words, between two cities ("paris nantes demain");
     // 7 of 10 of the journeys now (two city names alone in 6 of 10 of them, see BARE)
