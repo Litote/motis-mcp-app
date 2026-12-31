@@ -11,6 +11,7 @@ import type {
 } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { callTool, connectMcp, modelTools, resultText, withLanguage, type McpServer } from "./mcp";
+import { malformedCallError, unsaidPlace } from "./placeGuard";
 import { language, t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
@@ -309,6 +310,46 @@ function backends(settings: AgentSettings): { selected: Backend; fallback?: Back
   return { selected: openRouterBackend(key, settings.model(), settings.fallbackModels()) };
 }
 
+/** The refusals of the tool calls of a turn (see unsaidPlace): [again], the same one twice. */
+class Refusals {
+  private readonly seen = new Set<string>();
+  again = false;
+
+  add(refusal: string): void {
+    if (this.seen.has(refusal)) this.again = true;
+    this.seen.add(refusal);
+  }
+}
+
+/**
+ * The result of [call]: refused without calling the server when it cannot be read or names a place [chat] does not
+ * tell (made up, an id copied wrong), the model asking the user instead.
+ */
+function runCall(mcp: McpServer, call: ChatToolCall, chat: readonly ChatMessage[], refusals: Refusals, signal: AbortSignal): Promise<CallToolResult> {
+  const args = { ...parseArguments(call.function.arguments) };
+  const refusal = malformedCallError(args, [...mcp.tools.keys()]) ?? unsaidPlace(call.function.name, args, chat);
+  if (refusal) {
+    refusals.add(refusal);
+    return Promise.resolve({ content: [{ type: "text", text: refusal }], isError: true });
+  }
+  return callTool(mcp, call.function.name, withLanguage(mcp, call.function.name, args, language()), signal);
+}
+
+/**
+ * The answer [text] of a step without tool calls: at the last step, without the calls written as text (as the chat
+ * without tools shows them, see withoutToolCalls); nothing left after a place refused again, the user asked for it.
+ */
+function finalText(text: string, last: boolean, refusedAgain: boolean): string {
+  const answered = last ? text.replace(/^\[tool call\].*$/gm, "").trim() : text;
+  return refusedAgain && !answered ? t("agent.askPlace") : answered;
+}
+
+/** The parts of an answer stopped with tool calls asked for anyway: the user asked for a place refused again. */
+function stoppedParts(text: string, refusedAgain: boolean): ThreadAssistantMessagePart[] {
+  if (refusedAgain) return [{ type: "text", text: t("agent.askPlace") }];
+  return [...(text ? [{ type: "text" as const, text }] : []), { type: "text", text: `\n\n_${t("agent.tooManySteps")}_` }];
+}
+
 export function createAgent(settings: AgentSettings): ChatModelAdapter {
   return {
     async *run({ messages, abortSignal }) {
@@ -336,6 +377,8 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
         if (model && !models.includes(model)) models.push(model);
       };
       try {
+        // the refusals of the calls (see unsaidPlace): the same one twice, the model answers without tools (it asks the user)
+        const refusals = new Refusals();
         for (let step = 0; step < MAX_STEPS; step++) {
           let streamed: ThreadAssistantMessagePart[] = [];
           // ids of the tool calls without one (some providers), by index: the same while streaming and once complete
@@ -357,7 +400,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           const updates: ThreadAssistantMessagePart[][] = [];
           let wake: (() => void) | undefined;
           let finished = false;
-          const last = step === MAX_STEPS - 1;
+          const last = step === MAX_STEPS - 1 || refusals.again;
           const onDelta = (delta: ChatDelta) => {
             addModel(delta.model);
             updates.push(parts(delta.text, last ? [] : delta.toolCalls));
@@ -404,14 +447,15 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           addModel(result.model);
           const toolCalls = withIds(result.toolCalls);
           if (!toolCalls.length) {
-            done.push(...parts(result.text, []));
+            // the last step: the calls written as text, as the chat without tools shows them (see withoutToolCalls)
+            done.push(...parts(finalText(result.text, last, refusals.again), []));
             noAnswerNotice(done);
             yield { content: done, status: { type: "complete", reason: "stop" }, metadata: metadata() };
             return;
           }
           if (last) {
-            // tool calls asked for anyway (in a provider specific format…)
-            done.push(...parts(result.text, []), { type: "text", text: `\n\n_${t("agent.tooManySteps")}_` });
+            // tool calls asked for anyway (in a provider specific format…); a place refused again: the user asked for it
+            done.push(...stoppedParts(result.text, refusals.again));
             yield { content: done, status: { type: "incomplete", reason: "other" }, metadata: metadata() };
             return;
           }
@@ -420,7 +464,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           const running = parts(result.text, toolCalls);
           yield { content: [...done, ...running], metadata: metadata() };
           const results = await Promise.all( // NOSONAR each step needs the tool results of the previous one
-            toolCalls.map((call) => callTool(mcp, call.function.name, withLanguage(mcp, call.function.name, { ...parseArguments(call.function.arguments) }, language()), abortSignal)),
+            toolCalls.map((call) => runCall(mcp, call, chat, refusals, abortSignal)),
           );
           results.forEach((toolResult, i) => {
             chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(model.resultText(toolResult)) });

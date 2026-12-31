@@ -4,7 +4,7 @@
 // <|tool_call_start|>[NAME(p='value', n=1), ...]<|tool_call_end|>) or functiongemma (that of Gemma 4, but
 // <start_function_call>call:NAME{key:<escape>str<escape>}<end_function_call>).
 // The pythonic format: read by the application itself (its model is LFM2), for the same calls in the evaluation.
-import { parsePythonCalls } from "../../web/src/browserModel/toolCalls.ts";
+import { readPythonCalls } from "../../web/src/browserModel/toolCalls.ts";
 
 /** The index of the first character of [s] from [i] that is not a space. */
 function skipSpaces(s, i) {
@@ -120,14 +120,16 @@ const CALLS = {
   pythonic: {
     start: "<|tool_call_start|>",
     pattern: /<\|tool_call_start\|>([\s\S]*?)<\|tool_call_end\|>/g,
-    read: (match) => parsePythonCalls(match[1]),
+    // a malformed call with its text, as the application reads it
+    read: (match) => readPythonCalls(match[1]),
   },
 };
 
 /**
  * The text and the tool calls of an output of the model, in the format of its family (see CALLS). The ids are unique in
  * the conversation, not only in the output: the results of the tools are matched to their call by them (chat.js).
- * A malformed call is left out, and one not closed too (cut by the token limit), as the application does. [tools]: those
+ * A malformed call is left out (a pythonic one kept with its text, as the application does), and one not closed too
+ * (cut by the token limit). [tools]: those
  * of the request, for the types of the parameters (xml).
  */
 export function parseOutput(output, format = "gemma4", tools = []) {

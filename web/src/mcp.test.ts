@@ -127,7 +127,11 @@ describe("tools", () => {
     );
     expect(resultText(result)).toBe("ok\n[image]");
 
-    expect(await callTool(server, "unknown", {})).toEqual({ content: [{ type: "text", text: "Unknown tool: unknown" }], isError: true });
+    // the tools named: the model calls one of them next
+    expect(await callTool(server, "unknown", {})).toEqual({
+      content: [{ type: "text", text: `Unknown tool: unknown. The tools: ${[...server.tools.keys()].join(", ")}.` }],
+      isError: true,
+    });
 
     client.callTool.mockRejectedValueOnce(new Error("timeout"));
     expect(await callTool(server, "departures", {})).toEqual({ content: [{ type: "text", text: "Tool call failed: timeout" }], isError: true });

@@ -63,16 +63,19 @@ test("a malformed call: no call, no endless recursion", () => {
   assert.equal(out.toolCalls.length, 0);
 });
 
-test("a list not closed: no call, no endless loop", () => {
+test("a list not closed: no call read, no endless loop", () => {
   const python = (call) => `<|tool_call_start|>[${call}]<|tool_call_end|>`;
-  assert.equal(parseOutput(python("plan_journey(from='A', modes=['TRAM')"), "pythonic").toolCalls.length, 0);
-  assert.equal(parseOutput(python("plan_journey(from='A', modes=('TRAM'])"), "pythonic").toolCalls.length, 0);
-  assert.equal(parseOutput(python("plan_journey(from=, to='B')"), "pythonic").toolCalls.length, 0);
+  // pythonic: the call kept with its text, the agent tells the model (as the application does)
+  const malformed = (call) => parseOutput(python(call), "pythonic").toolCalls.map((c) => JSON.parse(c.function.arguments)._malformed);
+  assert.deepEqual(malformed("plan_journey(from='A', modes=['TRAM')"), ["[plan_journey(from='A', modes=['TRAM')]"]);
+  assert.deepEqual(malformed("plan_journey(from='A', modes=('TRAM'])"), ["[plan_journey(from='A', modes=('TRAM'])]"]);
+  assert.deepEqual(malformed("plan_journey(from=, to='B')"), ["[plan_journey(from=, to='B')]"]);
   assert.equal(parseOutput('<|tool_call>call:plan_journey{modes:[<|"|>TRAM<|"|>}<tool_call|>').toolCalls.length, 0);
 });
 
-test("pythonic: a call with a character missing left out, as the application does", () => {
-  assert.equal(parseOutput('<|tool_call_start|>[departures(stop "A")]<|tool_call_end|>', "pythonic").toolCalls.length, 0);
+test("pythonic: a call with a character missing kept with its text, as the application does", () => {
+  const { toolCalls } = parseOutput('<|tool_call_start|>[departures(stop "A")]<|tool_call_end|>', "pythonic");
+  assert.deepEqual(toolCalls.map((c) => [c.function.name, JSON.parse(c.function.arguments)]), [["departures", { _malformed: '[departures(stop "A")]' }]]);
 });
 
 test("a call cut by the token limit: neither a call nor text", () => {

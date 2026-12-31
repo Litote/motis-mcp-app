@@ -112,6 +112,7 @@
   "export.downloaded": "已下载 ✓",
   "thinking": "思考中…",
   "agent.tooManySteps": "已停止：一个问题的步骤过多。",
+  "agent.askPlace": "我没有在您的消息中找到这个地点：您从哪里出发，要去哪里？",
   "agent.emptyAnswer": "模型没有给出回答：请重试，或选择其他模型。",
   "model.fallbackOf": "{requested} 的替代：不可用或受到速率限制",
   "tool.running": "运行中…",

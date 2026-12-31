@@ -113,6 +113,7 @@
   "export.downloaded": "Gedownload ✓",
   "thinking": "Aan het nadenken…",
   "agent.tooManySteps": "Gestopt: te veel stappen voor één vraag.",
+  "agent.askPlace": "Ik vond deze plaats niet in uw bericht: waar vertrekt u en waar gaat u naartoe?",
   "agent.emptyAnswer": "Het model gaf geen antwoord: probeer het opnieuw of kies een ander model.",
   "model.fallbackOf": "terugval van {requested}: niet beschikbaar of beperkt",
   "tool.running": "bezig…",

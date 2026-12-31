@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOutput, parsePythonCalls, streamedText } from "./toolCalls";
+import { MALFORMED, parseOutput, parsePythonCalls, readPythonCalls, streamedText } from "./toolCalls";
 
 describe("toolCalls", () => {
   it("reads the calls of LFM2: strings, numbers, booleans, None, lists", () => {
@@ -22,14 +22,17 @@ describe("toolCalls", () => {
     expect(toolCalls[0].id).toMatch(/^call-/);
   });
 
-  it("reads several calls, escapes, and leaves out a malformed one", () => {
+  it("reads several calls, escapes, and keeps a malformed one with its text", () => {
     expect(parsePythonCalls("[departures(stop='l\\'Isle'), search_places(text='Lyon')]")).toEqual([
       ["departures", { stop: "l'Isle" }],
       ["search_places", { text: "Lyon" }],
     ]);
     const { text, toolCalls } = parseOutput("Je cherche.<|tool_call_start|>[departures(stop='Lyon'<|tool_call_end|>");
     expect(text).toBe("Je cherche.");
-    expect(toolCalls).toEqual([]);
+    expect(toolCalls.map((c) => [c.function.name, JSON.parse(c.function.arguments)])).toEqual([["departures", { [MALFORMED]: "[departures(stop='Lyon'" }]]);
+    // "train nantes angers": no tool of this name, no named arguments
+    expect(readPythonCalls("[train(nantes angers)]")).toEqual([["train", { [MALFORMED]: "[train(nantes angers)]" }]]);
+    expect(readPythonCalls("nantes angers")).toEqual([["unknown", { [MALFORMED]: "nantes angers" }]]);
   });
 
   it("leaves out a call that is not closed (token limit, loop), the closed ones kept", () => {

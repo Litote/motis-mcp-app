@@ -113,6 +113,7 @@
   "export.downloaded": "Letöltve ✓",
   "thinking": "Gondolkodik…",
   "agent.tooManySteps": "Leállítva: túl sok lépés egyetlen kérdéshez.",
+  "agent.askPlace": "Ezt a helyet nem találtam az üzenetében: honnan indul, és hová megy?",
   "agent.emptyAnswer": "A modell nem adott választ: próbálja újra, vagy válasszon másik modellt.",
   "model.fallbackOf": "tartalék a(z) {requested} helyett: nem elérhető vagy korlátozott",
   "tool.running": "fut…",

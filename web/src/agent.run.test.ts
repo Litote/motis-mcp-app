@@ -188,6 +188,87 @@ describe("createAgent", () => {
     expect(last.content!.at(-1)).toEqual({ type: "text", text: "Which Versailles?" });
   });
 
+  it("refuses a place of a journey the conversation does not tell, without calling the server", async () => {
+    mcp.connectMcp.mockResolvedValue({
+      ...server,
+      tools: new Map([["plan_journey", { name: "plan_journey", description: "Journeys", inputSchema: { type: "object" } }]]),
+    });
+    const madeUp = { text: "", toolCalls: [{ id: "c", type: "function" as const, function: { name: "plan_journey", arguments: '{"from":"Vodou","to":"Bordeaux"}' } }] };
+    openrouter.streamChat.mockImplementationOnce(answer(madeUp)).mockImplementationOnce(answer({ text: "D'où partez-vous ?", toolCalls: [] }));
+
+    const options = {
+      messages: [{ role: "user", content: [{ type: "text", text: "Je veux aller à Bordeaux" }] }],
+      abortSignal: new AbortController().signal,
+    } as unknown as ChatModelRunOptions;
+    const results: ChatModelRunResult[] = [];
+    for await (const result of createAgent(settings()).run(options) as AsyncGenerator<ChatModelRunResult>) results.push(result);
+
+    expect(mcp.callTool).not.toHaveBeenCalled();
+    const second = openrouter.streamChat.mock.calls[1][1] as { messages: { role: string; content: string }[] };
+    expect(second.messages.at(-1)).toMatchObject({ role: "tool", content: expect.stringContaining("is not a place of the conversation") });
+    expect(results.at(-1)!.content!.at(-1)).toEqual({ type: "text", text: "D'où partez-vous ?" });
+  });
+
+  it("asks the model for an answer without tools when it calls a refused place again", async () => {
+    mcp.connectMcp.mockResolvedValue({
+      ...server,
+      tools: new Map([["plan_journey", { name: "plan_journey", description: "Journeys", inputSchema: { type: "object" } }]]),
+    });
+    const madeUp = { text: "", toolCalls: [{ id: "c", type: "function" as const, function: { name: "plan_journey", arguments: '{"from":"paris","to":"demain"}' } }] };
+    openrouter.streamChat
+      .mockImplementationOnce(answer(madeUp))
+      .mockImplementationOnce(answer(madeUp))
+      .mockImplementationOnce(answer({ text: "Où allez-vous ?", toolCalls: [] }));
+
+    const options = {
+      messages: [{ role: "user", content: [{ type: "text", text: "paris demain 10h" }] }],
+      abortSignal: new AbortController().signal,
+    } as unknown as ChatModelRunOptions;
+    const results: ChatModelRunResult[] = [];
+    for await (const result of createAgent(settings()).run(options) as AsyncGenerator<ChatModelRunResult>) results.push(result);
+
+    expect(mcp.callTool).not.toHaveBeenCalled();
+    expect(openrouter.streamChat).toHaveBeenCalledTimes(3);
+    expect((openrouter.streamChat.mock.calls[2][1] as { tools: unknown[] }).tools).toEqual([]);
+    expect(results.at(-1)!.content!.at(-1)).toEqual({ type: "text", text: "Où allez-vous ?" });
+  });
+
+  it("asks the user for the place when the model writes the refused call as text, without tools", async () => {
+    mcp.connectMcp.mockResolvedValue({
+      ...server,
+      tools: new Map([["plan_journey", { name: "plan_journey", description: "Journeys", inputSchema: { type: "object" } }]]),
+    });
+    const madeUp = { text: "", toolCalls: [{ id: "c", type: "function" as const, function: { name: "plan_journey", arguments: '{"from":"paris","to":"demain"}' } }] };
+    openrouter.streamChat
+      .mockImplementationOnce(answer(madeUp))
+      .mockImplementationOnce(answer(madeUp))
+      .mockImplementationOnce(answer({ text: '[tool call] plan_journey {"from":"paris","to":"demain"}', toolCalls: [] }));
+
+    const results = await run(settings());
+
+    expect(results.at(-1)!.content!.at(-1)).toEqual({
+      type: "text",
+      text: "I did not find this place in your message: where do you leave from, and where are you going?",
+    });
+  });
+
+  it("asks the user for the place when the model calls a refused place again even without tools", async () => {
+    mcp.connectMcp.mockResolvedValue({
+      ...server,
+      tools: new Map([["plan_journey", { name: "plan_journey", description: "Journeys", inputSchema: { type: "object" } }]]),
+    });
+    const madeUp = { text: "", toolCalls: [{ id: "c", type: "function" as const, function: { name: "plan_journey", arguments: '{"from":"paris","to":"demain"}' } }] };
+    openrouter.streamChat.mockImplementation(answer(madeUp));
+
+    const results = await run(settings());
+
+    expect(mcp.callTool).not.toHaveBeenCalled();
+    expect(results.at(-1)!.content!.at(-1)).toEqual({
+      type: "text",
+      text: "I did not find this place in your message: where do you leave from, and where are you going?",
+    });
+  });
+
   it("reports the model errors", async () => {
     mcp.connectMcp.mockResolvedValue(server);
     openrouter.streamChat.mockRejectedValue(new Error("quota"));

@@ -113,6 +113,7 @@
   "export.downloaded": "Baixada ✓",
   "thinking": "Pensando…",
   "agent.tooManySteps": "Interrompido: etapas demais para uma única pergunta.",
+  "agent.askPlace": "Não encontrei este lugar na sua mensagem: de onde você sai e para onde vai?",
   "agent.emptyAnswer": "O modelo não deu nenhuma resposta: tente novamente ou escolha outro modelo.",
   "model.fallbackOf": "alternativa a {requested}: indisponível ou limitado",
   "tool.running": "em execução…",
