@@ -60,9 +60,11 @@ import org.litote.motis.mcp.dto.WITH_ALL_WORDS
 import org.litote.motis.mcp.dto.areaName
 import org.litote.motis.mcp.dto.cityAddress
 import org.litote.motis.mcp.dto.countryName
+import org.litote.motis.mcp.dto.cityName
 import org.litote.motis.mcp.dto.displayName
 import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.endingAtHeadsigns
+import org.litote.motis.mcp.dto.hasEndsNamedAlike
 import org.litote.motis.mcp.dto.hasMunicipality
 import org.litote.motis.mcp.dto.hasNonLatinLetters
 import org.litote.motis.mcp.dto.hasStraightShape
@@ -81,6 +83,7 @@ import org.litote.motis.mcp.dto.searchWords
 import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.dto.untilDestination
 import org.litote.motis.mcp.dto.withBorrowedShape
+import org.litote.motis.mcp.dto.withCitiesOfEnds
 import org.litote.motis.mcp.dto.withRepairedShapes
 import org.litote.motis.mcp.dto.withoutDuplicatePlaces
 import org.litote.motis.mcp.realtime.AlertSource
@@ -1198,8 +1201,28 @@ class MotisGateway(
         // a train ends at its announced destination, its path cut before the repair of its shape
         val own = withOverlays(body.onlyTrip(tripId))
         val trip = borrowShapes(listOf(repairShapes(own.endingAtHeadsigns()) { withRepairedShapes(it) })).single()
-        return withAlerts(listOf(trip), language).single()
+        return withCitiesOfEnds(withAlerts(listOf(trip), language).single())
     }
+
+    /**
+     * This [trip] with the cities of its ends when they have the same name (see [hasEndsNamedAlike]): its feed does not give
+     * them, the geocoder does. As is when it does not know them, or in the same city.
+     */
+    private suspend fun withCitiesOfEnds(trip: Itinerary): Itinerary {
+        if (!trip.hasEndsNamedAlike()) return trip
+        val ends = listOf(trip.legs.first().from, trip.legs.last().to)
+        val [from, to] = coroutineScope { ends.map { async { cityAt(it.lat, it.lon) } }.awaitAll() }
+        return if (from == null || to == null || from == to) trip else trip.withCitiesOfEnds(from, to)
+    }
+
+    /** The city at this position, in Latin letters, null when the geocoder does not give it or fails. */
+    private suspend fun cityAt(lat: Double, lon: Double): String? =
+        try {
+            reverseGeocode(lat, lon, numResults = 1).firstOrNull()?.cityName()?.takeUnless { it.hasNonLatinLetters() }
+        } catch (e: MotisToolException) {
+            logger.debug { "No city at $lat,$lon: ${e.message}" }
+            null
+        }
 
     /**
      * Journeys of the last minute, by query (its time to the minute): the image of a journey, its text alternative and

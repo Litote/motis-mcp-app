@@ -123,6 +123,49 @@ fun Match.hasMunicipality(): Boolean = areas.any { it.adminLevel == MUNICIPALITY
 fun Match.isInDistrictOf(address: CityAddress): Boolean =
     !isIn(address) && areas.any { it.adminLevel < MUNICIPALITY_LEVEL && it.adminLevel >= MUNICIPALITY_LEVEL - 2 && searchWords(it.name) == searchWords(address.city) }
 
+/** City of a match: its default area, else its municipality, null when the geocoder does not give it. */
+fun Match.cityName(): String? = (areas.firstOrNull { it.default == true } ?: areas.firstOrNull { it.adminLevel == MUNICIPALITY_LEVEL })?.name
+
+/** Distance beyond which two stops of the same name are two places, not the two sides of a street or a loop. */
+private const val HOMONYM_STOPS_KM: Double = 1.0
+
+/**
+ * Whether the vehicle goes from a stop to another one of the same name: the coach 931 of BreizhGo from Brest to Quimper,
+ * "Gare Routière SNCF" in both. Not the trains, whose stations are known (see [StationNames.stationName]).
+ */
+internal fun Itinerary.hasEndsNamedAlike(): Boolean {
+    val from = legs.firstOrNull()?.from ?: return false
+    val to = legs.last().to
+    return legs.none { it.mode in TRAINS } &&
+        normalizeName(from.name) == normalizeName(to.name) &&
+        distanceKm(from.lat, from.lon, to.lat, to.lon) > HOMONYM_STOPS_KM
+}
+
+/** This trip, the names of its ends (and its headsign, when it is the name of its last stop) after their cities [fromCity] and [toCity]. */
+internal fun Itinerary.withCitiesOfEnds(fromCity: String, toCity: String): Itinerary {
+    val from = legs.first().from
+    val to = legs.last().to
+
+    fun Place.named(): Place =
+        when (stopId) {
+            from.stopId -> copy(name = "$fromCity - ${displayName(name, stopId)}")
+            to.stopId -> copy(name = "$toCity - ${displayName(name, stopId)}")
+            else -> this
+        }
+    return copy(
+        legs =
+            legs.map { leg ->
+                leg.copy(
+                    from = leg.from.named(),
+                    to = leg.to.named(),
+                    tripFrom = leg.tripFrom?.named(),
+                    tripTo = leg.tripTo?.named(),
+                    headsign = if (leg.headsign == to.name) to.named().name else leg.headsign,
+                )
+            },
+    )
+}
+
 /** Country of a match, null when the geocoder does not give it. */
 fun Match.countryName(): String? = areas.firstOrNull { it.adminLevel == COUNTRY_LEVEL }?.name
 
