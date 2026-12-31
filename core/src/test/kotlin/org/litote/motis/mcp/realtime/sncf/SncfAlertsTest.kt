@@ -21,6 +21,7 @@ import org.litote.motis.mcp.MockMotis
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.StopTimesQuery
+import org.litote.motis.mcp.dto.activeAlerts
 import org.litote.motis.mcp.dto.isActive
 import org.litote.motis.mcp.dto.toDto
 import org.litote.motis.mcp.realtime.EntitySelector
@@ -38,6 +39,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
@@ -253,6 +255,34 @@ class SncfAlertsTest {
         // until the arrival after midnight of a train of the day before
         assertTrue(given("2026-12-31T21:00:00+01:00", "Train supprimé", end = "2027-01-01T01:14:00+01:00"))
     }
+
+    @Test
+    fun `a train cancelled by the real time has the cancellation without its day before the last one`() =
+        runBlocking {
+            val running = stopTimes.first().copy(cancelled = false, tripCancelled = false)
+            val departure = running.place.departure!!
+            // published an hour before the departure, until the next day
+            val storm =
+                alert("886865", header = translated("fr" to "Train supprimé"))
+                    .copy(activePeriod = listOf(GtfsTimeRange((departure - 1.hours).epochSeconds, (departure + 24.hours).epochSeconds)))
+            val alerts = sncfAlerts { feed(storm) }
+            suspend fun headers(stopTime: StopTime) =
+                alerts.addToStopTimes(listOf(stopTime), null).single().place.alerts.activeAlerts(departure).map { it.header }
+
+            assertEquals(emptyList(), headers(running))
+            assertEquals(listOf("Train supprimé"), headers(running.copy(tripCancelled = true)))
+            assertEquals(listOf("Train supprimé"), headers(running.copy(cancelled = true)))
+
+            val plan = json.decodeFromString<RoutingClient.PlanResponseBody>(javaClass.getResource("/motis/plan.json")!!.readText())
+            val itinerary = plan.itineraries.first()
+            val leg = itinerary.legs.first { it.tripId != null }.copy(tripId = running.tripId, tripShortName = "886865", alerts = null)
+            suspend fun legHeaders(cancelled: Boolean?) =
+                alerts.addToItineraries(listOf(itinerary.copy(legs = listOf(leg.copy(cancelled = cancelled)))), null)
+                    .single().legs.single().alerts.activeAlerts(departure).map { it.header }
+
+            assertEquals(emptyList(), legHeaders(null))
+            assertEquals(listOf("Train supprimé"), legHeaders(true))
+        }
 
     @Test
     fun `a cancellation telling its days, and the other alerts, keep their whole period`() {

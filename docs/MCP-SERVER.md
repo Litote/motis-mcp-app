@@ -211,7 +211,8 @@ Transitous are not those of the SNCF): the alert goes with the whole trip, its t
 stations only (a ticket office closed, a storm) goes with the SNCF trains of the board of these stations, and with the legs
 starting or ending there, the station being known by its UIC code from its position.
 The feed names the trains without their day: an alert only saying "Train supprimé" is given to the trains of the last day
-of its period, which starts when the alert is published, often the day before.
+of its period, which starts when the alert is published, often the day before,
+and to a train that the real time cancels.
 This feed gives the reason of most cancellations, but of few delays: the reasons read in SNCF Connect are often missing.
 `MOTIS_SNCF_REALTIME=false` disables the real time and the alerts of the SNCF.
 
