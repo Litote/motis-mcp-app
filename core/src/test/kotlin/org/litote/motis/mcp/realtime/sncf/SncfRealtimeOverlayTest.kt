@@ -132,6 +132,19 @@ class SncfRealtimeOverlayTest {
         ProtoBuf.encodeToByteArray(FeedMessage.serializer(), FeedMessage(FeedHeader(timestamp = 1793437000), entities.toList()))
 
     @Test
+    fun `the trains of a regional feed with the ids of the GTFS of the SNCF, without short name, have its real time`() =
+        runBlocking {
+            val st = tripStopTime
+            val number = st.tripShortName
+            val ter = st.copy(tripId = "20261031_11:35_fr-breizhgo-ter_OCESN${number}F12860616", tripShortName = "", headsign = number)
+
+            val patched = overlay { encode(feedOf(st, 300)) }.patch(listOf(ter)).getValue(0)
+
+            assertTrue(patched.realTime)
+            assertEquals(ter.place.scheduledDeparture!! + 5.minutes, patched.place.departure)
+        }
+
+    @Test
     fun `the recorded SNCF feed gives the real time of the SNCF trains of the recorded departures`() =
         runBlocking {
             val patched = overlay { recordedFeed }.patch(stopTimes)

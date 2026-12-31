@@ -2,7 +2,8 @@ package org.litote.motis.mcp.realtime.sncf
 
 /**
  * Trains of the SNCF in Transitous and in the open data feeds of the SNCF: Transitous imports the timetable of the SNCF
- * from its NeTEx export, its trip ids are not those of the feeds. A trip is matched by its train number.
+ * from its NeTEx export, its trip ids are not those of the feeds, and the TER of some regions from feeds of their own. A
+ * trip is matched by its train number.
  */
 internal object SncfTrains {
     /**
@@ -11,6 +12,13 @@ internal object SncfTrains {
      * `<date>_<time>_fr-trains-express-regionaux-zou-…_SNC:FR:ServiceJourney::SN17703FERRE_…`.
      */
     private val TRANSITOUS_TRIP: Regex = Regex("""ServiceJourney::SN\d""")
+
+    /**
+     * Trip of the SNCF in a regional feed of Transitous keeping the ids of the GTFS of the SNCF (see [FEED_TRIP]), without
+     * trip short name: the TER of Hauts-de-France, e.g. `<date>_<time>_fr-horaires-theoriques-…_OCESN847633F1187_F:TER:…`,
+     * and of Brittany, e.g. `<date>_<time>_fr-breizhgo-ter_OCESN854333F12860616`.
+     */
+    private val TRANSITOUS_OCE_TRIP: Regex = Regex("""_OCE(?:[A-Z]{2}|\d{4}(?=\d))0*(\d+)""")
 
     /**
      * `OCE` + 2 letters (SN: train, SA, EA, LO: TER and coaches) + train number, e.g. `OCESN5537F…`, or the 4 digits of
@@ -25,10 +33,16 @@ internal object SncfTrains {
      */
     private val NETEX_FEED_TRIP: Regex = Regex("""ServiceJourney::[A-Z]{2}0*(\d+)""")
 
-    fun isSncfTrip(tripId: String?): Boolean = tripId != null && TRANSITOUS_TRIP.containsMatchIn(tripId)
+    fun isSncfTrip(tripId: String?): Boolean =
+        tripId != null && (TRANSITOUS_TRIP.containsMatchIn(tripId) || TRANSITOUS_OCE_TRIP.containsMatchIn(tripId))
 
-    /** Train number of a trip of Transitous, from its short name, without leading zeros; null when not a number. */
-    fun number(tripShortName: String?): String? = tripShortName?.trimStart('0')?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+    /**
+     * Train number of a trip of Transitous, without leading zeros: from its id when it is one of the GTFS of the SNCF
+     * (these trips have no short name), else from its short name; null when not a number.
+     */
+    fun number(tripId: String?, tripShortName: String?): String? =
+        tripId?.let(TRANSITOUS_OCE_TRIP::find)?.groupValues?.get(1)
+            ?: tripShortName?.trimStart('0')?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
 
     /**
      * Train number of a trip of the feeds of the SNCF, from its trip id (`OCE…` or NeTEx service journey), without

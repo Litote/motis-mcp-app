@@ -131,6 +131,21 @@ class SncfAlertsTest {
         }
 
     @Test
+    fun `the alerts of a TER of a regional feed, without short name, are added to its stop times and legs`() =
+        runBlocking {
+            val tripId = "20261231_11:21_fr-horaires-theoriques-de-loffre-du-reseau-ferre-regional-de-transport_OCESN847633F1187_F:TER:FR:Line::X"
+            val stopTime = stopTimes.first().copy(tripId = tripId, tripShortName = "", headsign = "847633")
+            val plan = json.decodeFromString<RoutingClient.PlanResponseBody>(javaClass.getResource("/motis/plan.json")!!.readText())
+            val itinerary = plan.itineraries.first()
+            val transit = itinerary.legs.indexOfFirst { it.tripId != null }
+            val ter = itinerary.copy(legs = itinerary.legs.mapIndexed { i, leg -> if (i == transit) leg.copy(tripId = tripId, tripShortName = null) else leg })
+            val alerts = sncfAlerts { feed(alert("847633")) }
+
+            assertEquals(listOf("Voitures hors quai"), alerts.addToStopTimes(listOf(stopTime), null).single().place.alerts?.map { it.headerText })
+            assertEquals(listOf("Voitures hors quai"), alerts.addToItineraries(listOf(ter), null).single().legs[transit].alerts?.map { it.headerText })
+        }
+
+    @Test
     fun `the feed is not downloaded without SNCF trains, and a feed unavailable changes nothing`() =
         runBlocking {
             val unavailable = sncfAlerts { null }

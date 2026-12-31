@@ -36,7 +36,7 @@ internal class TrackIndex(private val journeys: Map<String, List<Journey>>, val 
     /** [stopTime] with the track of its journey, null when it has one or when no journey, or more than one, matches. */
     fun patch(stopTime: StopTime): StopTime? {
         if (stopTime.place.track != null || stopTime.place.scheduledTrack != null) return null
-        val number = stopTime.tripShortName.trimStart('0').takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
+        val number = SncfTrains.number(stopTime.tripId, stopTime.tripShortName) ?: return null
         val departure = stopTime.place.scheduledDeparture
         val arrival = stopTime.place.scheduledArrival
         val journey =

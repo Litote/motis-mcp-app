@@ -62,7 +62,7 @@ class SncfTrainStoreTest {
 
         val patched =
             stopTimes.map { st ->
-                SncfTrains.number(st.tripShortName)?.let { items[attribute(it, SncfTrainItems.TRIP_UPDATES)] }?.let { TrainIndex(decodeGtfsRt(it)).patch(st) }
+                SncfTrains.number(st.tripId, st.tripShortName)?.let { items[attribute(it, SncfTrainItems.TRIP_UPDATES)] }?.let { TrainIndex(decodeGtfsRt(it)).patch(st) }
             }
 
         assertEquals(stopTimes.map(whole::patch), patched)
@@ -76,7 +76,7 @@ class SncfTrainStoreTest {
 
         val patched =
             tracksStopTimes.map { st ->
-                SncfTrains.number(st.tripShortName)?.let { items[attribute(it, SncfTrainItems.TRACKS)] }?.let { TrackIndex.decode(it).patch(st) }
+                SncfTrains.number(st.tripId, st.tripShortName)?.let { items[attribute(it, SncfTrainItems.TRACKS)] }?.let { TrackIndex.decode(it).patch(st) }
             }
 
         assertEquals(tracksStopTimes.map(tracks::patch), patched)
