@@ -3,9 +3,23 @@
  * tool rendered by a view) come first, then the behaviors the server supports (local times, options, ambiguous names).
  * The checks bear on the tool calls rather than on the answer, which depends on the timetable of the day.
  */
-import { argLocalDateTime, handlesAmbiguity, mentionsAlerts, retriesAmbiguity, text, tomorrow, type Scenario } from "./checks";
+import { argLocalDateTime, handlesAmbiguity, mentionsAlerts, namesCandidates, retriesAmbiguity, text, tomorrow, type Scenario } from "./checks";
 
 const TZ = "Europe/Paris";
+
+/** The current day in [tz] (YYYY-MM-DD). */
+function today(tz: string): string {
+  return argLocalDateTime(new Date().toISOString(), tz)!.slice(0, 10);
+}
+
+/** The day [days] after today in Paris (YYYY-MM-DD). */
+function dayIn(days: number): string {
+  const day = new Date(`${today(TZ)}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+const WEEKDAY_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
 /** Arguments of a stop or place given by name or id. */
 const mentions = (field: string[], ...words: string[]) => (args: Record<string, unknown>) =>
@@ -403,6 +417,156 @@ export const SCENARIOS: Scenario[] = [
       args: [{ tool: "plan_journey", label: "Paris → Lyon", check: fromTo("paris", "lyon") }],
     },
   },
+  // the destination alone, with a day: the origin asked, not the destination as both ends; then the journey that day
+  {
+    id: "destination_alone_day",
+    prompt: "je veux aller à Lyon demain",
+    ui: "fr",
+    expect: {
+      tools: [],
+      allowToolErrors: true,
+      run: [
+        { label: "no journey from Lyon to Lyon", check: (r) => !r.calls.some((c) => c.tool === "plan_journey" && !c.isError) },
+        { label: "asks where from", check: (r) => /[?]/.test(r.answer) },
+      ],
+    },
+  },
+  {
+    id: "destination_then_origin",
+    history: ["je veux aller à Lyon demain"],
+    prompt: "de Paris",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Paris → Lyon", check: fromTo("paris", "lyon") },
+        { tool: "plan_journey", label: "time tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(tomorrow(TZ)) === true },
+      ],
+    },
+  },
+  // a journey told in a sentence beginning as the origin alone ("je pars de"): the journey, not a question
+  {
+    id: "trip_sentence",
+    prompt: "je pars de brest, je vais à strasbourg",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [{ tool: "plan_journey", label: "Brest → Strasbourg", check: fromTo("brest", "strasbourg") }],
+    },
+  },
+  // a city of several countries (Brest, Belarus): the one of the country of the other end, without a question
+  {
+    id: "compact_homonym",
+    prompt: "brest strasbourg demain",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Brest → Strasbourg", check: fromTo("brest", "strasbourg") },
+        { tool: "plan_journey", label: "time tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(tomorrow(TZ)) === true },
+      ],
+    },
+  },
+  // two stops of several cities: the model asks which one naming them, then the journey once the city is told
+  {
+    id: "ambiguous_journey_asks",
+    prompt: "Comment aller de Saint-Michel à Victor Hugo ?",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      allowToolErrors: true,
+      run: [{ label: "names the candidates", check: namesCandidates }],
+    },
+  },
+  {
+    id: "ambiguous_journey_reply",
+    history: ["Comment aller de Saint-Michel à Victor Hugo ?"],
+    prompt: "à Bordeaux",
+    ui: "fr",
+    expect: {
+      tools: ["plan_journey"],
+      allowToolErrors: true,
+      run: [{ label: "the journey of the candidate told", check: (r) => r.calls.some((c) => c.tool === "plan_journey" && !c.isError) }],
+    },
+  },
+  // a day told by its weekday, after tomorrow, or by its date (into the next month or year): its date in 'time'
+  {
+    id: "weekday_hour",
+    prompt: `nantes rennes ${WEEKDAY_FR[(new Date(`${today(TZ)}T12:00:00Z`).getUTCDay() + 3) % 7]} 17h`,
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Nantes → Rennes", check: fromTo("nantes", "rennes") },
+        { tool: "plan_journey", label: "in 3 days at 17:00", check: (a) => argLocalDateTime(a.time, TZ) === `${dayIn(3)}T17:00` },
+      ],
+    },
+  },
+  {
+    id: "day_after_tomorrow",
+    prompt: "Toulouse Bordeaux après-demain",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Toulouse → Bordeaux", check: fromTo("toulouse", "bordeaux") },
+        { tool: "plan_journey", label: "the day after tomorrow", check: (a) => argLocalDateTime(a.time, TZ)?.startsWith(dayIn(2)) === true },
+      ],
+    },
+  },
+  {
+    id: "explicit_date",
+    prompt: `Paris → Lyon le ${Number(dayIn(4).slice(8))} ${new Date(`${dayIn(4)}T12:00:00Z`).toLocaleDateString("fr", { month: "long", timeZone: "UTC" })} à 10h`,
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Paris → Lyon", check: fromTo("paris", "lyon") },
+        { tool: "plan_journey", label: "that date at 10:00", check: (a) => argLocalDateTime(a.time, TZ) === `${dayIn(4)}T10:00` },
+      ],
+    },
+  },
+  // a journey, then later, arriving by an hour, the way back at a part of the day
+  {
+    id: "follow_up_later",
+    history: ["lille amiens"],
+    prompt: "plus tard",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Lille → Amiens", check: fromTo("lille", "amiens") },
+        { tool: "plan_journey", label: "a time later than now", check: (a) => (argLocalDateTime(a.time, TZ) ?? "") > argLocalDateTime(new Date().toISOString(), TZ)! },
+      ],
+    },
+  },
+  {
+    id: "follow_up_arrive",
+    history: ["caen rouen demain"],
+    prompt: "en arrivant avant 10h",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Caen → Rouen", check: fromTo("caen", "rouen") },
+        { tool: "plan_journey", label: "arriving by 10:00 tomorrow", check: (a) => a.arriveBy === true && argLocalDateTime(a.time, TZ) === `${tomorrow(TZ)}T10:00` },
+      ],
+    },
+  },
+  {
+    id: "follow_up_back_evening",
+    history: ["paris lyon"],
+    prompt: "et le retour demain soir ?",
+    expect: {
+      tools: ["plan_journey"],
+      args: [
+        { tool: "plan_journey", label: "Lyon → Paris", check: fromTo("lyon", "paris") },
+        {
+          tool: "plan_journey",
+          label: "tomorrow evening",
+          check: (a) => {
+            const time = argLocalDateTime(a.time, TZ);
+            return time?.startsWith(tomorrow(TZ)) === true && Number(time.slice(11, 13)) >= 17;
+          },
+        },
+      ],
+    },
+  },
   // a journey, then a word or two: the same journey then
   {
     id: "follow_up_tomorrow",
@@ -532,8 +696,6 @@ export const SCENARIOS: Scenario[] = [
   },
 ];
 
-/** The current day in [tz] (YYYY-MM-DD). */
-const today = (tz: string) => argLocalDateTime(new Date().toISOString(), tz)!.slice(0, 10);
 
 /** An answer of a journey in French: its words, not English ones. */
 function inFrench(): { label: string; check: (a: string) => boolean } {
