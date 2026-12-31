@@ -278,6 +278,20 @@ describe("scenarios", () => {
   });
 });
 
+describe("passes", () => {
+  it("the checks of a kind, those without kind as calls", async () => {
+    const { passes } = await import("./checks");
+    const checks = [
+      { label: "tools", ok: true, kind: "call" as const },
+      { label: "old", ok: true },
+      { label: "answered", ok: false, kind: "answer" as const },
+    ];
+    expect(passes(checks, "call")).toBe(true);
+    expect(passes(checks, "answer")).toBe(false);
+    expect(passes([{ label: "old", ok: false }], "call")).toBe(false);
+  });
+});
+
 describe("report", () => {
   it("tabulates the scenarios per model, then details the failed runs", async () => {
     const { report } = await import("./report");
@@ -297,6 +311,11 @@ describe("report", () => {
     expect(text).toContain("| Scenario | a | b |");
     expect(text).toContain("| departures | ✓ 9/9 · 2 steps · 4 s | ✗ 6/9 · 2 steps · 9 s |");
     expect(text).toContain("| **Total** | **1/1 scenarios** | **0/1 scenarios** |");
+    // the calls and the answer apart
+    expect(text).toContain("| Tool calls | 1/1 | 0/1 |");
+    expect(text).toContain("| Answer | 1/1 | 0/1 |");
+    expect(text).toContain("answered (answer)");
+    expect(text).toContain("no tool error (call)");
     expect(text).toContain("## ✗ departures — b");
     expect(text).toContain('- ✗ `departures` `{"stop":"X"}` → No place found');
     expect(text).toContain("> (none)");

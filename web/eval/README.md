@@ -37,6 +37,24 @@ The report is written to `web/eval/results/<date>.md` (and `.json`, git-ignored)
 passed, model calls, duration), then the tool calls and the answer of each failed run. Vitest also lists the failed
 checks of each scenario.
 
+### Tool calls and answer apart
+
+Each check measures either the **tool calls** (the tools, their arguments: what the MCP server is asked, and the calls
+after an ambiguous place) or the **answer** (written from their results: length, ids, days of the week, alerts, the
+candidates named). The report adds two rows to its total: the scenarios whose calls passed, and those whose answer
+passed; each failed check is followed by its kind.
+
+A wrong call fails the answer too (no results to answer from). To measure the answer alone, `EVAL_REFERENCE` gives
+results files of earlier evaluations (comma-separated): the calls of their runs whose calls passed are made in place of
+the model (their dates moved to today), and the model only writes the answer from their results:
+
+```bash
+EVAL_REFERENCE=eval/results/2026-12-31T08-12-40.json npm run eval
+```
+
+Only the scenarios with such calls are run; the report is `<date>-answers.md`, the scores of the models are not
+updated. In the fine-tuning (`finetune/ci.sh eval`), `ANSWERS=1` runs it after the runs, from their calls.
+
 ## Local models
 
 To evaluate a model running on this machine (e.g. a small model meant for the browser) with an OpenAI-compatible server

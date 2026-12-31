@@ -31,14 +31,23 @@ export interface Check<T> {
   check: (value: T) => boolean;
 }
 
+/**
+ * What a check measures: the tool calls (the tools, their arguments: what the MCP server is asked), or the answer
+ * written from their results. Two scores (report.ts), the answer measured apart too (EVAL_REFERENCE, reference.ts).
+ */
+export type CheckKind = "call" | "answer";
+
 export interface Expectation {
   /** Tools to call, in this order (other calls may come between them). */
   tools: string[];
   /** Checks of the arguments of the first successful call of a tool (of the first call when all failed). */
   args?: (Check<ToolArgs> & { tool: string })[];
   answer?: Check<string>[];
-  /** Checks of the whole run: the answer against the tool results (e.g. the alerts given by the tools). */
-  run?: Check<RunRecord>[];
+  /**
+   * Checks of the whole run: the calls after an ambiguous place, or the answer against the tool results (e.g. the
+   * alerts given by the tools), [kind] "call" by default.
+   */
+  run?: (Check<RunRecord> & { kind?: CheckKind })[];
   /** Tool errors expected (e.g. an ambiguous place): not counted as a failure. */
   allowToolErrors?: boolean;
   /** Maximum length of the answer: the views show the details, the model should not repeat them (default 1500). */
@@ -59,7 +68,12 @@ export interface Scenario {
 export interface CheckResult {
   label: string;
   ok: boolean;
+  /** "call" when absent (the results written before the kinds). */
+  kind?: CheckKind;
 }
+
+/** The checks of [checks] of [kind] all passed. */
+export const passes = (checks: readonly CheckResult[], kind: CheckKind) => checks.every((c) => (c.kind ?? "call") !== kind || c.ok);
 
 /** The record of a run from the parts of the answer of the agent. */
 export function toRecord(
@@ -98,30 +112,30 @@ export function inOrder(expected: string[], actual: string[]): boolean {
 export function evaluate(record: RunRecord, expectation: Expectation, question = ""): CheckResult[] {
   const tools = record.calls.map((call) => call.tool);
   const results: CheckResult[] = [
-    { label: "completed", ok: record.complete && !record.error },
-    { label: "answered", ok: record.answer.length > 0 },
-    { label: `tools ${expectation.tools.join(" → ")}`, ok: inOrder(expectation.tools, tools) },
+    { label: "completed", ok: record.complete && !record.error, kind: "call" },
+    { label: "answered", ok: record.answer.length > 0, kind: "answer" },
+    { label: `tools ${expectation.tools.join(" → ")}`, ok: inOrder(expectation.tools, tools), kind: "call" },
   ];
   if (!expectation.allowToolErrors) {
-    results.push({ label: "no tool error", ok: record.calls.every((call) => !call.isError) });
+    results.push({ label: "no tool error", ok: record.calls.every((call) => !call.isError), kind: "call" });
   }
   const maxChars = expectation.maxAnswerChars ?? 1500;
-  results.push({ label: `answer ≤ ${maxChars} chars`, ok: record.answer.length <= maxChars });
-  results.push({ label: "days of the week of the dates", ok: wrongWeekdays(record, new Date(), question).length === 0 });
-  results.push({ label: "no id in the answer", ok: technicalIds(record).length === 0 });
+  results.push({ label: `answer ≤ ${maxChars} chars`, ok: record.answer.length <= maxChars, kind: "answer" });
+  results.push({ label: "days of the week of the dates", ok: wrongWeekdays(record, new Date(), question).length === 0, kind: "answer" });
+  results.push({ label: "no id in the answer", ok: technicalIds(record).length === 0, kind: "answer" });
   for (const { tool, label, check } of expectation.args ?? []) {
     const calls = record.calls.filter((call) => call.tool === tool);
     const call = calls.find((c) => !c.isError) ?? calls[0];
     // with the tool errors allowed (an ambiguous place retried with the id of a candidate): any call of the tool, the
     // place as the user said it in the first one
     const ok = expectation.allowToolErrors ? calls.some((c) => safely(() => check(c.args))) : call !== undefined && safely(() => check(call.args));
-    results.push({ label: `${tool}: ${label}`, ok });
+    results.push({ label: `${tool}: ${label}`, ok, kind: "call" });
   }
   for (const { label, check } of expectation.answer ?? []) {
-    results.push({ label: `answer: ${label}`, ok: safely(() => check(record.answer)) });
+    results.push({ label: `answer: ${label}`, ok: safely(() => check(record.answer)), kind: "answer" });
   }
-  for (const { label, check } of expectation.run ?? []) {
-    results.push({ label, ok: safely(() => check(record)) });
+  for (const { label, check, kind = "call" } of expectation.run ?? []) {
+    results.push({ label, ok: safely(() => check(record)), kind });
   }
   return results;
 }
