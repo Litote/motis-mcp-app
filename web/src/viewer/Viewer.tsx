@@ -13,6 +13,7 @@ import { lazyRetry } from "../lazyRetry";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
 import { useTheme } from "../theme";
+import { DateTimeInput } from "./DateTimeInput";
 import { PlaceInput } from "./PlaceInput";
 import { toolErrorMessage } from "./toolErrors";
 import { VIEWS, carriedArguments, complete, expectsCall, imageUrl, localDateTime, opensWithForm, pageTitle, permalink, placeName, query, replacedField, resultTimeZone, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
@@ -225,8 +226,8 @@ function AmbiguousPlace({ value, onChoose }: Readonly<{ value: Ambiguity; onChoo
   );
 }
 
-/** Type of the input of a field (a checkbox and a place have their own input). */
-const INPUT_TYPES: Record<Exclude<FieldType, "checkbox" | "place">, string> = { number: "number", datetime: "datetime-local" };
+/** Type of the input of a field (the other types have their own input). */
+const INPUT_TYPES: Record<Exclude<FieldType, "checkbox" | "place" | "datetime">, string> = { number: "number" };
 
 function FieldInput({
   field,
@@ -235,7 +236,8 @@ function FieldInput({
   mcp,
   replaced,
   near,
-}: Readonly<{ field: Field; value: string; onChange(value: string, place?: string): void; mcp: McpServer | null; replaced: boolean; near?: string }>) {
+  tz,
+}: Readonly<{ field: Field; value: string; onChange(value: string, place?: string): void; mcp: McpServer | null; replaced: boolean; near?: string; tz?: string }>) {
   const id = `field-${field.name}`;
   if (field.type === "checkbox") {
     return (
@@ -254,6 +256,9 @@ function FieldInput({
         <PlaceInput id={id} name={field.name} required={required} value={value} onChange={onChange} mcp={mcp} types={field.placeTypes} near={near} />
       </div>
     );
+  }
+  if (field.type === "datetime") {
+    return <DateTimeInput id={id} name={field.name} label={t(field.label)} required={required} value={value} onChange={onChange} tz={tz} />;
   }
   return (
     <label className="viewer-field" htmlFor={id}>
@@ -904,6 +909,7 @@ export function Viewer() {
                 // given by an alternative of the URL (a stop id, the bounds of an area…): can stay empty
                 replaced={replacedField(field, params)}
                 value={values[field.name] ?? ""}
+                tz={timeZone}
                 // the destination of a journey near its origin: Bluff of New Zealand from Invercargill, not Red Bluff
                 near={originPosition(name, field, values.from, chosen.from, params)}
                 onChange={(value, place) => {

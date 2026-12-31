@@ -147,7 +147,8 @@ describe("Viewer", () => {
   it("shows a time given with its offset at the local time of the place of the result", async () => {
     mocks.callTool.mockResolvedValue({ ...result("board"), structuredContent: { stop: { tz: "Europe/Paris" } } });
     openWithForm("/v/departures?stop=Toulouse&time=2026-12-24T09:00%2B09:00");
-    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24T01:00"));
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24"));
+    expect(screen.getByLabelText<HTMLInputElement>("hour").value).toBe("01:00");
     // unchanged: the time of the URL
     fireEvent.submit(screen.getByText("Show").closest("form")!);
     await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));
@@ -683,7 +684,8 @@ describe("Viewer", () => {
     openWithForm("/v/departures?stop=Lille&via=Dunkerque");
     await screen.findByText(/view of departures/);
 
-    fireEvent.change(screen.getByLabelText("Date and time"), { target: { value: "2026-12-24T14:00" } });
+    fireEvent.change(screen.getByLabelText("Date and time"), { target: { value: "2026-12-24" } });
+    fireEvent.change(screen.getByLabelText("hour"), { target: { value: "14:00" } });
     fireEvent.click(screen.getByText("Show"));
     await waitFor(() => expect(window.location.search).toBe("?stop=Lille&via=Dunkerque&time=2026-12-24T14%3A00"));
 
@@ -769,12 +771,48 @@ describe("Viewer", () => {
     mocks.callTool.mockResolvedValue(result("3 departures"));
     openWithForm("/v/departures?stop=Lyon&time=2026-12-24T18:00:00%2B01:00");
     await screen.findByText(/view of departures/);
-    expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24T18:00");
+    expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24");
+    expect(screen.getByLabelText<HTMLInputElement>("hour").value).toBe("18:00");
 
     fireEvent.change(screen.getByLabelText("Stop or station"), { target: { value: "Grenoble" } });
     fireEvent.submit(screen.getByText("Show").closest("form")!);
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("time")).toBe("2026-12-24T18:00:00+01:00"));
     expect(new URLSearchParams(window.location.search).get("stop")).toBe("Grenoble");
+  });
+
+  it("takes a day chosen without its time at the current time", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    openWithForm("/v/departures?stop=Lyon");
+    await screen.findByText(/view of departures/);
+    const date = screen.getByLabelText<HTMLInputElement>("Date and time");
+    const time = screen.getByLabelText<HTMLInputElement>("hour");
+
+    fireEvent.change(date, { target: { value: "2027-03-05" } });
+    expect(time.value).toMatch(/^\d\d:\d\d$/);
+    // emptied, it stays so while the field is edited, then the current time again
+    fireEvent.change(time, { target: { value: "" } });
+    expect(time.value).toBe("");
+    fireEvent.blur(time);
+    expect(time.value).toMatch(/^\d\d:\d\d$/);
+    const chosen = time.value;
+    fireEvent.submit(screen.getByText("Show").closest("form")!);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("time")).toBe(`2027-03-05T${chosen}`));
+  });
+
+  it("takes a time chosen without its day today, and no time once the day is emptied", async () => {
+    mocks.callTool.mockResolvedValue(result("3 departures"));
+    openWithForm("/v/departures?stop=Lyon");
+    await screen.findByText(/view of departures/);
+    const date = screen.getByLabelText<HTMLInputElement>("Date and time");
+    const time = screen.getByLabelText<HTMLInputElement>("hour");
+
+    fireEvent.change(time, { target: { value: "08:30" } });
+    expect(date.value).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(time.value).toBe("08:30");
+    fireEvent.change(date, { target: { value: "" } });
+    expect(time.value).toBe("08:30");
+    fireEvent.blur(date);
+    expect(time.value).toBe("");
   });
 
   it("keeps what was typed before the server connected", async () => {

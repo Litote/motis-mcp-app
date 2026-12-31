@@ -31,7 +31,7 @@ describe("views without an assistant", () => {
     expect(toolArguments(departures, new URLSearchParams("stop=Bordeaux&stop=Nantes"))).toEqual({ stop: "Bordeaux" });
   });
 
-  it("shows a date-time of a URL in a datetime-local input", () => {
+  it("shows a date-time of a URL in the date and time field", () => {
     expect(localDateTime("2026-12-24T18:00:00+01:00")).toBe("2026-12-24T18:00");
     expect(localDateTime("2026-12-24T18:00 01:00")).toBe("2026-12-24T18:00");
     expect(localDateTime("2026-12-24T18:05")).toBe("2026-12-24T18:05");
