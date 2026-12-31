@@ -158,7 +158,7 @@ private const val NEARBY_SHAPES_RADIUS_KM: Double = 0.3
 
 /**
  * Points of the shapes kept by [MotisGateway] (8 bytes each, see [LineShape]): 64 MB, 15 to 30 large stations on rails
- * (300,000 to 600,000 points each), about 10% of the heap of a Lambda of 1024 MB (lambda/build.gradle.kts).
+ * (300,000 to 600,000 points each), about 6% of the heap of a Lambda of 1769 MB (infra/variables.tf).
  */
 private const val NEARBY_SHAPES_MAX_POINTS: Long = 8_000_000L
 
