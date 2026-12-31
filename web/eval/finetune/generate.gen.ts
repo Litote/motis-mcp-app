@@ -205,7 +205,7 @@ function hint(kind: Case["kind"], lang: Lang, expected: string[] | null): string
   if (kind === "trip_details") parts.push("Tell the departure time, the arrival at the destination and a few main stops.");
   if (kind === "reachability") parts.push("Tell a few places reachable in time: the map shows them all.");
   if (kind === "rentals") parts.push("Tell the providers and the nearest stations with vehicles, or that there are none.");
-  if (kind === "search_places") parts.push("Give the id of the main stop(s), or name the stations found.");
+  if (kind === "search_places") parts.push("Name the stops or stations found and where they are (city, area), without their ids.");
   if (kind === "data_sources") parts.push("Name the main data feeds or operators and their license.");
   if (kind === "server_info") parts.push("Answer the question with the version, real time and shared mobility as the result gives them.");
   if (TRIP_KINDS.includes(kind))
