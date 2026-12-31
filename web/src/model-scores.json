@@ -514,6 +514,16 @@
       "seconds": 3.9,
       "date": "2026-12-14"
     },
+    "ambiguous_journey_asks": {
+      "ok": true,
+      "seconds": 9.6,
+      "date": "2026-12-31"
+    },
+    "ambiguous_journey_reply": {
+      "ok": true,
+      "seconds": 27.1,
+      "date": "2026-12-31"
+    },
     "ar_departures": {
       "ok": true,
       "seconds": 37.8,
@@ -554,6 +564,11 @@
       "seconds": 29.8,
       "date": "2026-12-30"
     },
+    "compact_homonym": {
+      "ok": true,
+      "seconds": 14.7,
+      "date": "2026-12-31"
+    },
     "compact_hour": {
       "ok": true,
       "seconds": 14.4,
@@ -568,6 +583,11 @@
       "ok": true,
       "seconds": 12.8,
       "date": "2026-12-16"
+    },
+    "day_after_tomorrow": {
+      "ok": false,
+      "seconds": 8.4,
+      "date": "2026-12-31"
     },
     "de_departures": {
       "ok": true,
@@ -584,6 +604,16 @@
       "seconds": 11.6,
       "date": "2026-12-25"
     },
+    "destination_alone_day": {
+      "ok": true,
+      "seconds": 4.9,
+      "date": "2026-12-31"
+    },
+    "destination_then_origin": {
+      "ok": true,
+      "seconds": 13.7,
+      "date": "2026-12-31"
+    },
     "en_journey_fr_places": {
       "ok": true,
       "seconds": 26.9,
@@ -599,6 +629,11 @@
       "seconds": 14.3,
       "date": "2026-12-28"
     },
+    "explicit_date": {
+      "ok": true,
+      "seconds": 7.3,
+      "date": "2026-12-31"
+    },
     "explore_area": {
       "ok": true,
       "seconds": 26.7,
@@ -613,6 +648,11 @@
       "ok": true,
       "seconds": 53.6,
       "date": "2026-12-29"
+    },
+    "follow_up_later": {
+      "ok": true,
+      "seconds": 20.9,
+      "date": "2026-12-31"
     },
     "follow_up_morning": {
       "ok": true,
@@ -723,6 +763,16 @@
       "ok": true,
       "seconds": 29.2,
       "date": "2026-12-14"
+    },
+    "trip_sentence": {
+      "ok": true,
+      "seconds": 27.9,
+      "date": "2026-12-31"
+    },
+    "weekday_hour": {
+      "ok": true,
+      "seconds": 18.2,
+      "date": "2026-12-31"
     },
     "wheelchair": {
       "ok": true,
