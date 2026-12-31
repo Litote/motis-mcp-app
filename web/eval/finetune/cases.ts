@@ -268,7 +268,11 @@ const COMPACT_PERIOD: Record<Lang, string[]> = {
 };
 
 /** The questions of [cityPair] without words of a language: the language of the interface tells that of the answer. */
-const BARE = ["{from} {to}", "{from} → {to}", "{from} - {to}", "{from}-{to}?", "{from} {to} ?"];
+/**
+ * Two city names alone: separated by a space in 4 of 7 of them, as typed most often ("lille amiens"; tools11 took
+ * "Lille Amiens" for a stop, the stops of two words alone being departures: "Porto Campanhã").
+ */
+const BARE = ["{from} {to}", "{from} {to}", "{from} {to}", "{from} {to} ?", "{from} → {to}", "{from} - {to}", "{from}-{to}?"];
 
 /**
  * A trip told in two messages: the origin ("je pars de Paris"), the model asking the destination, then its name alone
@@ -820,7 +824,9 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // calls departures for "Lille Amiens")
     ["arrive_by", 0.06],
     ["depart_at", 0.06],
-    ["journey", 0.08],
+    // raised again with the kinds of #529 (trip_sentence, ask_trip, ambiguous_reply): tools11 called departures for
+    // "Lille Amiens", "Lyon Dijon"
+    ["journey", 0.14],
     ["wheelchair", 0.04],
     ["whole_day", 0.05],
     ["last_evening", 0.04],
@@ -842,7 +848,7 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     // a journey, then a question following it
     ["follow_up", 0.07],
     // the origin, then the destination when the model asks it (or the reverse)
-    ["ask_trip", 0.05],
+    ["ask_trip", 0.07],
     // a journey told in a sentence ("je pars de Brest, je vais à Strasbourg demain")
     ["trip_sentence", 0.07],
     // a journey between two stops of several cities: the model asks which one (naming them), then the journey
@@ -870,7 +876,7 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
     const now = new Date(monthEnd && rnd() < 0.3 ? monthEnd : pick(rnd, days));
     now.setUTCHours(6 + Math.floor(rnd() * 14), Math.floor(rnd() * 60), 0, 0);
     // half of the journeys at an hour or over a day asked in a few words, between two cities ("paris nantes demain");
-    // 7 of 10 of the journeys now (two city names alone in 6 of 10 of them, see BARE)
+    // 7 of 10 of the journeys now (two city names alone in 7 of 10 of them, see BARE)
     const compactShare = kind === "journey" ? 0.7 : 0.5;
     const compact =
       kind === "period" || kind === "ask_trip" || kind === "trip_sentence" || ((kind === "journey" || kind === "depart_at" || kind === "whole_day" || kind === "follow_up") && rnd() < compactShare)
@@ -916,7 +922,7 @@ export function cases(count: number, seed: number, start: Date = new Date()): Ca
       case "depart_at":
         return { id, kind, lang, now, prompt: fill(pick(rnd, compact ? COMPACT.depart_at[lang] : DEPART_AT[lang]), values), call: { tool: "plan_journey", args: { ...journeyArgs, time: `${dayIso}T${pad(hour)}:00` } } };
       case "journey": {
-        const bare = compact !== undefined && rnd() < 0.6;
+        const bare = compact !== undefined && rnd() < 0.7;
         const templates = bare ? BARE : compact ? COMPACT.journey[lang] : JOURNEY[lang];
         if (bare) {
           // in the language of the interface, French in 4 of 10 of them (the most common there); half of them typed in
