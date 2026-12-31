@@ -9,6 +9,9 @@
  * EVAL_DELAY_MS (pause between runs, for the rate limit of the free models), EVAL_MAX_CALLS (model calls at most,
  * default: no limit), EVAL_AUTO=1 (the scenarios without result, or expired, of the free models listed by OpenRouter,
  * plan.ts, instead of EVAL_MODELS and EVAL_SCENARIOS: the daily evaluation of .github/workflows/model-scores.yml).
+ * EVAL_REFERENCE: results files of earlier evaluations (eval/results/*.json, comma-separated): the answer evaluated
+ * apart from the calls, those of their runs whose calls passed made in place of the model (reference.ts), their dates
+ * moved to today.
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -19,6 +22,7 @@ import { planEvaluation, type PlannedRun } from "./plan";
 import { report, type Run } from "./report";
 import { SCENARIOS } from "./scenarios";
 import { mergeScores } from "./scores";
+import { daysBetween, movedCalls, referenceCalls, resultsDay, type ReferenceCall, type ResultRun } from "./reference";
 
 const env = process.env;
 /**
@@ -59,12 +63,20 @@ vi.mock("../src/config", () => ({
 // Node has no window: the chat completions send its origin as HTTP-Referer
 vi.stubGlobal("window", { location: new URL("http://localhost:5173/") });
 // counts the model calls of each run, refused over the budget [max]
-const streamChat = vi.hoisted(() => ({ calls: 0, max: Infinity }));
+// [replay]: the calls of the reference (EVAL_REFERENCE) made in place of the model, one per step, before it answers
+const streamChat = vi.hoisted(() => ({ calls: 0, max: Infinity, replay: [] as { tool: string; args: Record<string, unknown> }[], replayed: 0 }));
 vi.mock("../src/openrouter", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/openrouter")>();
   return {
     ...actual,
     streamChat: (...args: Parameters<typeof actual.streamChat>) => {
+      const reference = streamChat.replay.shift();
+      if (reference) {
+        const id = `reference-${++streamChat.replayed}`;
+        const delta = { text: "", toolCalls: [{ id, type: "function" as const, function: { name: reference.tool, arguments: JSON.stringify(reference.args) } }] };
+        args[3](delta);
+        return Promise.resolve(delta);
+      }
       // the run ends with an error, not counted in the scores
       if (streamChat.calls >= streamChat.max) return Promise.reject(new Error("EVAL_MAX_CALLS reached"));
       streamChat.calls++;
@@ -141,9 +153,26 @@ async function plannedRuns(apiKey: string): Promise<PlannedRun[]> {
   }
   const models = (env.EVAL_MODELS ?? recommendedModel([])).split(",").map((m) => m.trim()).filter(Boolean);
   const only = env.EVAL_SCENARIOS?.split(",").map((s) => s.trim());
-  const scenarios = SCENARIOS.filter((s) => !only || only.includes(s.id));
+  // with a reference: the scenarios it has calls for
+  const scenarios = SCENARIOS.filter((s) => (!only || only.includes(s.id)) && (!references || references.has(s.id)));
   return models.flatMap((model) => scenarios.map((s) => ({ model, scenario: s.id })));
 }
+
+/** The calls of the reference of each scenario (EVAL_REFERENCE), moved to today; null: the model calls the tools. */
+function loadReferences(files: string | undefined): Map<string, ReferenceCall[]> | null {
+  if (!files) return null;
+  // each run with the calls of its day moved to today
+  const runs = files.split(",").flatMap((file) => {
+    const day = resultsDay(file.trim());
+    const days = day ? daysBetween(day, today) : 0;
+    return (JSON.parse(readFileSync(file.trim(), "utf8")) as ResultRun[]).map((run) => ({
+      ...run,
+      record: { ...run.record, calls: run.record.calls.map((call) => ({ ...call, ...movedCalls([call], days)[0] })) },
+    }));
+  });
+  return referenceCalls(runs, env.EVAL_MODELS?.split(",")[0]?.trim());
+}
+const references = loadReferences(env.EVAL_REFERENCE);
 
 rmSync(ACCOUNT_ERROR_FILE, { force: true });
 streamChat.max = maxCalls;
@@ -185,6 +214,7 @@ async function run(model: string, scenario: Scenario): Promise<RunRecord> {
   const options = { messages: thread, abortSignal: new AbortController().signal } as unknown as ChatModelRunOptions;
   const before = streamChat.calls;
   last = undefined;
+  streamChat.replay = [...(references?.get(scenario.id) ?? [])];
   try {
     for await (const result of agent.run(options) as AsyncGenerator<ChatModelRunResult>) last = result;
     const steps = streamChat.calls - before;
@@ -200,6 +230,8 @@ async function run(model: string, scenario: Scenario): Promise<RunRecord> {
       accountProblem ??= accountError(e.status, e.message, remaining);
     }
     return toRecord(last?.content ?? [], false, streamChat.calls - before, e instanceof Error ? e.message : String(e));
+  } finally {
+    streamChat.replay = [];
   }
 }
 
@@ -232,12 +264,14 @@ describe.skipIf(!key)(`agent evaluation (MCP server ${mcpUrl})`, () => {
     }
     if (!runs.length) return;
     mkdirSync("eval/results", { recursive: true });
-    const name = `eval/results/${new Date().toISOString().replaceAll(":", "-").slice(0, 19)}`;
+    // the answers from the calls of a reference: apart, not read as a reference in turn (resultsDay)
+    const name = `eval/results/${new Date().toISOString().replaceAll(":", "-").slice(0, 19)}${references ? "-answers" : ""}`;
     writeFileSync(`${name}.json`, JSON.stringify(runs.map(({ scenario, ...run }) => ({ ...run, scenario: scenario.id })), null, 2));
-    writeFileSync(`${name}.md`, report(runs, mcpUrl));
+    writeFileSync(`${name}.md`, report(runs, mcpUrl, new Date(), references ? `Answers from the tool calls of ${env.EVAL_REFERENCE}` : undefined));
     console.log(`Report: web/${name}.md (${streamChat.calls} model calls)`);
     // the scores are those of the models of OpenRouter, from which the chat chooses: not of the local ones
-    if (baseUrl) return;
+    // nor of the answers from the calls of a reference
+    if (baseUrl || references) return;
     const scores = JSON.parse(readFileSync(SCORES_FILE, "utf8"));
     writeFileSync(SCORES_FILE, `${JSON.stringify(mergeScores(scores, runs, today, SCENARIOS.map((s) => s.id)), null, 2)}\n`);
     console.log(`Scores: web/${SCORES_FILE}`);

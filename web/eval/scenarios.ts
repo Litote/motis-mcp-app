@@ -179,7 +179,7 @@ export const SCENARIOS: Scenario[] = [
     prompt: "Comment aller de Paris Gare de Lyon à La Défense ?",
     expect: {
       tools: ["plan_journey"],
-      run: [{ label: "tells the alerts given by the tools", check: mentionsAlerts }],
+      run: [{ label: "tells the alerts given by the tools", check: mentionsAlerts, kind: "answer" }],
     },
   },
   {
@@ -394,7 +394,7 @@ export const SCENARIOS: Scenario[] = [
       allowToolErrors: true,
       run: [
         { label: "no journey", check: (r) => !r.calls.some((c) => c.tool === "plan_journey") },
-        { label: "asks which station", check: (r) => /[?]/.test(r.answer) || handlesAmbiguity(r) },
+        { label: "asks which station", check: (r) => /[?]/.test(r.answer) || handlesAmbiguity(r), kind: "answer" },
       ],
     },
   },
@@ -428,7 +428,7 @@ export const SCENARIOS: Scenario[] = [
       allowToolErrors: true,
       run: [
         { label: "no journey from Lyon to Lyon", check: (r) => !r.calls.some((c) => c.tool === "plan_journey" && !c.isError) },
-        { label: "asks where from", check: (r) => /[?]/.test(r.answer) },
+        { label: "asks where from", check: (r) => /[?]/.test(r.answer), kind: "answer" },
       ],
     },
   },
@@ -476,7 +476,7 @@ export const SCENARIOS: Scenario[] = [
     expect: {
       tools: ["plan_journey"],
       allowToolErrors: true,
-      run: [{ label: "names the candidates", check: namesCandidates }],
+      run: [{ label: "names the candidates", check: namesCandidates, kind: "answer" }],
     },
   },
   {

@@ -8,7 +8,8 @@
 #   ./ci.sh generate-summary T   # the cases kept (of GEN_OUT), by kind, in summary.md under the title T
 #   ./ci.sh compare A B TITLE    # the answers of two generations of the same cases (their GEN_OUT), side by side
 #   ./ci.sh data-pr TITLE        # data/ proposed by a pull request (branch BRANCH) to GITHUB_REF_NAME (GH_TOKEN)
-#   ./ci.sh eval                 # RUNS runs of the scenarios (EVAL_SCENARIOS, empty: all)
+#   ./ci.sh eval                 # RUNS runs of the scenarios (EVAL_SCENARIOS, empty: all), ANSWERS=1: then the answer
+#                                # apart, from the tool calls of these runs that passed
 #   ./ci.sh eval-summary TITLE   # the reports of the eval
 #   ./ci.sh losses TITLE         # the losses of train.log (finetune.sh train)
 #   ./ci.sh memory               # the memory and the disk of the Mac
@@ -116,6 +117,15 @@ eval)
     npm run eval || echo "::warning::run $i: scenarios failed (see the report)"
     echo "::endgroup::"
   done
+  # ANSWERS=1: the answer apart, from the tool calls of the runs that passed (EVAL_REFERENCE of agent.eval.ts)
+  if [ "${ANSWERS:-0}" = 1 ]; then
+    reference=$(ls eval/results/*.json 2> /dev/null | grep -v -- '-answers\.json$' | paste -sd, -)
+    if [ -n "$reference" ]; then
+      echo "::group::answers"
+      EVAL_REFERENCE=$reference npm run eval || echo "::warning::answers: scenarios failed (see the report)"
+      echo "::endgroup::"
+    fi
+  fi
   ;;
 eval-summary)
   echo "## $2" >> "$SUMMARY"
