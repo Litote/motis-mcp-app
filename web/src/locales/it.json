@@ -113,6 +113,7 @@
   "export.downloaded": "Scaricata ✓",
   "thinking": "Sto pensando…",
   "agent.tooManySteps": "Interrotto: troppi passaggi per una sola domanda.",
+  "agent.askPlace": "Non ho trovato questo luogo nel suo messaggio: da dove parte e dove va?",
   "agent.emptyAnswer": "Il modello non ha dato alcuna risposta: riprova o scegli un altro modello.",
   "model.fallbackOf": "ripiego di {requested}: non disponibile o limitato",
   "tool.running": "in corso…",

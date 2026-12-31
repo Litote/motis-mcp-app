@@ -113,6 +113,7 @@
   "export.downloaded": "Nedladdad ✓",
   "thinking": "Tänker…",
   "agent.tooManySteps": "Avbrutet: för många steg för en fråga.",
+  "agent.askPlace": "Jag hittade inte den här platsen i ditt meddelande: varifrån reser du, och vart ska du?",
   "agent.emptyAnswer": "Modellen gav inget svar: försök igen eller välj en annan modell.",
   "model.fallbackOf": "reserv för {requested}: otillgänglig eller begränsad",
   "tool.running": "körs…",

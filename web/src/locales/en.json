@@ -113,6 +113,7 @@
   "export.downloaded": "Downloaded ✓",
   "thinking": "Thinking…",
   "agent.tooManySteps": "Stopped: too many steps for one question.",
+  "agent.askPlace": "I did not find this place in your message: where do you leave from, and where are you going?",
   "agent.emptyAnswer": "The model gave no answer: retry, or choose another model.",
   "model.fallbackOf": "fallback of {requested}: unavailable or rate limited",
   "tool.running": "running…",

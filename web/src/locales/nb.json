@@ -113,6 +113,7 @@
   "export.downloaded": "Lastet ned ✓",
   "thinking": "Tenker…",
   "agent.tooManySteps": "Stoppet: for mange trinn for ett spørsmål.",
+  "agent.askPlace": "Jeg fant ikke dette stedet i meldingen din: hvor reiser du fra, og hvor skal du?",
   "agent.emptyAnswer": "Modellen ga ikke noe svar: prøv igjen, eller velg en annen modell.",
   "model.fallbackOf": "reserve for {requested}: utilgjengelig eller begrenset",
   "tool.running": "kjører…",

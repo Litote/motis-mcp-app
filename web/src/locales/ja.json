@@ -112,6 +112,7 @@
   "export.downloaded": "ダウンロードしました ✓",
   "thinking": "考え中…",
   "agent.tooManySteps": "停止：1 つの質問に対してステップが多すぎます。",
+  "agent.askPlace": "メッセージの中にこの場所が見つかりませんでした。出発地と目的地を教えてください。",
   "agent.emptyAnswer": "モデルが回答しませんでした：もう一度試すか、別のモデルを選んでください。",
   "model.fallbackOf": "{requested} の代替：利用できないかレート制限中",
   "tool.running": "実行中…",

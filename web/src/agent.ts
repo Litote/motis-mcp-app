@@ -11,6 +11,7 @@ import type {
 } from "@assistant-ui/react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { callTool, connectMcp, modelTools, resultText, withLanguage, type McpServer } from "./mcp";
+import { malformedCallError, unsaidPlace } from "./placeGuard";
 import { language, t } from "./i18n";
 import { viewContextTexts } from "./viewContext";
 import { currentPosition, formatPosition, type UserPosition } from "./location";
@@ -336,6 +337,9 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
         if (model && !models.includes(model)) models.push(model);
       };
       try {
+        // the refusals of the calls (see unsaidPlace): the same one twice, the model answers without tools (it asks the user)
+        const refusals = new Set<string>();
+        let refusedAgain = false;
         for (let step = 0; step < MAX_STEPS; step++) {
           let streamed: ThreadAssistantMessagePart[] = [];
           // ids of the tool calls without one (some providers), by index: the same while streaming and once complete
@@ -357,7 +361,7 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           const updates: ThreadAssistantMessagePart[][] = [];
           let wake: (() => void) | undefined;
           let finished = false;
-          const last = step === MAX_STEPS - 1;
+          const last = step === MAX_STEPS - 1 || refusedAgain;
           const onDelta = (delta: ChatDelta) => {
             addModel(delta.model);
             updates.push(parts(delta.text, last ? [] : delta.toolCalls));
@@ -404,14 +408,17 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           addModel(result.model);
           const toolCalls = withIds(result.toolCalls);
           if (!toolCalls.length) {
-            done.push(...parts(result.text, []));
+            // the last step: the calls written as text, as the chat without tools shows them (see withoutToolCalls)
+            const answered = last ? result.text.replace(/^\[tool call\].*$/gm, "").trim() : result.text;
+            done.push(...parts(refusedAgain && !answered ? t("agent.askPlace") : answered, []));
             noAnswerNotice(done);
             yield { content: done, status: { type: "complete", reason: "stop" }, metadata: metadata() };
             return;
           }
           if (last) {
-            // tool calls asked for anyway (in a provider specific format…)
-            done.push(...parts(result.text, []), { type: "text", text: `\n\n_${t("agent.tooManySteps")}_` });
+            // tool calls asked for anyway (in a provider specific format…); a place refused again: the user asked for it
+            const notice = refusedAgain ? t("agent.askPlace") : `_${t("agent.tooManySteps")}_`;
+            done.push(...parts(refusedAgain ? "" : result.text, []), { type: "text", text: refusedAgain ? notice : `\n\n${notice}` });
             yield { content: done, status: { type: "incomplete", reason: "other" }, metadata: metadata() };
             return;
           }
@@ -420,7 +427,17 @@ export function createAgent(settings: AgentSettings): ChatModelAdapter {
           const running = parts(result.text, toolCalls);
           yield { content: [...done, ...running], metadata: metadata() };
           const results = await Promise.all( // NOSONAR each step needs the tool results of the previous one
-            toolCalls.map((call) => callTool(mcp, call.function.name, withLanguage(mcp, call.function.name, { ...parseArguments(call.function.arguments) }, language()), abortSignal)),
+            toolCalls.map((call) => {
+              const args = { ...parseArguments(call.function.arguments) };
+              // a place the conversation does not tell (made up, an id copied wrong): the model asks the user instead
+              const unsaid = malformedCallError(args, [...mcp.tools.keys()]) ?? unsaidPlace(call.function.name, args, chat);
+              if (unsaid) {
+                if (refusals.has(unsaid)) refusedAgain = true;
+                refusals.add(unsaid);
+                return Promise.resolve<CallToolResult>({ content: [{ type: "text", text: unsaid }], isError: true });
+              }
+              return callTool(mcp, call.function.name, withLanguage(mcp, call.function.name, args, language()), abortSignal);
+            }),
           );
           results.forEach((toolResult, i) => {
             chat.push({ role: "tool", tool_call_id: toolCalls[i].id, content: truncate(model.resultText(toolResult)) });

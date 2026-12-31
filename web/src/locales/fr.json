@@ -113,6 +113,7 @@
   "export.downloaded": "Téléchargée ✓",
   "thinking": "Réflexion en cours…",
   "agent.tooManySteps": "Arrêté : trop d’étapes pour une seule question.",
+  "agent.askPlace": "Je n’ai pas trouvé ce lieu dans votre message : d’où partez-vous, et où allez-vous ?",
   "agent.emptyAnswer": "Le modèle n’a donné aucune réponse : réessayez ou choisissez un autre modèle.",
   "model.fallbackOf": "repli de {requested} : indisponible ou limité en débit",
   "tool.running": "en cours…",

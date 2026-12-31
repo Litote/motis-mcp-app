@@ -113,6 +113,7 @@
   "export.downloaded": "Ladattu ✓",
   "thinking": "Mietitään…",
   "agent.tooManySteps": "Keskeytetty: liian monta vaihetta yhteen kysymykseen.",
+  "agent.askPlace": "En löytänyt tätä paikkaa viestistäsi: mistä lähdet ja minne olet menossa?",
   "agent.emptyAnswer": "Malli ei antanut vastausta: yritä uudelleen tai valitse toinen malli.",
   "model.fallbackOf": "varamalli mallille {requested}: ei käytettävissä tai rajoitettu",
   "tool.running": "käynnissä…",

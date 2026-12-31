@@ -115,6 +115,7 @@
   "export.downloaded": "Pobrano ✓",
   "thinking": "Myślę…",
   "agent.tooManySteps": "Przerwano: zbyt wiele kroków jak na jedno pytanie.",
+  "agent.askPlace": "Nie znalazłem tego miejsca w Twojej wiadomości: skąd wyruszasz i dokąd jedziesz?",
   "agent.emptyAnswer": "Model nie udzielił odpowiedzi: spróbuj ponownie lub wybierz inny model.",
   "model.fallbackOf": "zastępstwo za {requested}: niedostępny lub ograniczony",
   "tool.running": "w toku…",

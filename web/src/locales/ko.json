@@ -112,6 +112,7 @@
   "export.downloaded": "다운로드됨 ✓",
   "thinking": "생각 중…",
   "agent.tooManySteps": "중지됨: 한 질문에 단계가 너무 많습니다.",
+  "agent.askPlace": "메시지에서 이 장소를 찾지 못했습니다. 어디에서 출발해서 어디로 가시나요?",
   "agent.emptyAnswer": "모델이 답변하지 않았습니다: 다시 시도하거나 다른 모델을 고르세요.",
   "model.fallbackOf": "{requested} 대체: 사용할 수 없거나 요청 한도 초과",
   "tool.running": "실행 중…",

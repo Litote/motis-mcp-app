@@ -113,6 +113,7 @@
   "export.downloaded": "Heruntergeladen ✓",
   "thinking": "Denkt nach…",
   "agent.tooManySteps": "Abgebrochen: zu viele Schritte für eine Frage.",
+  "agent.askPlace": "Diesen Ort habe ich in Ihrer Nachricht nicht gefunden: Von wo fahren Sie ab, und wohin?",
   "agent.emptyAnswer": "Das Modell hat nicht geantwortet: Versuchen Sie es erneut oder wählen Sie ein anderes Modell.",
   "model.fallbackOf": "Ersatz für {requested}: nicht verfügbar oder begrenzt",
   "tool.running": "läuft…",

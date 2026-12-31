@@ -130,6 +130,24 @@ export function parsePythonCalls(s: string): [string, Record<string, Value>][] {
   return new PythonReader(s).calls();
 }
 
+/**
+ * The argument of a call that could not be read ("[train(nantes angers)]"): its text, for the agent to tell the model
+ * (see malformedCallError) rather than the answer left empty.
+ */
+export const MALFORMED = "_malformed";
+
+/**
+ * The calls of [s] (see [parsePythonCalls]); one that cannot be read as the call of the name it starts with (else
+ * "unknown"), with its text in [MALFORMED].
+ */
+export function readPythonCalls(s: string): [string, Record<string, Value>][] {
+  try {
+    return parsePythonCalls(s);
+  } catch {
+    return [[/^\s*\[?\s*([A-Za-z_]\w*)\s*\(/.exec(s)?.[1] ?? "unknown", { [MALFORMED]: s.trim() }]];
+  }
+}
+
 const CALLS = /<\|tool_call_start\|>([\s\S]*?)<\|tool_call_end\|>/g;
 /** The start of the calls: the text streamed is shown up to it. */
 export const CALLS_START = "<|tool_call_start|>";
@@ -143,19 +161,13 @@ export function streamedText(output: string): string {
 }
 
 /**
- * The text and the tool calls of an output of the model: a malformed call left out, as llama-server does, and one not
- * closed too (cut by the token limit or by a loop).
+ * The text and the tool calls of an output of the model: a malformed call with its text (see [readPythonCalls]), one
+ * not closed left out (cut by the token limit or by a loop).
  */
 export function parseOutput(output: string): { text: string; toolCalls: ChatToolCall[] } {
   const toolCalls: ChatToolCall[] = [];
   for (const match of output.matchAll(CALLS)) {
-    let parsed: [string, Record<string, Value>][];
-    try {
-      parsed = parsePythonCalls(match[1]);
-    } catch {
-      continue;
-    }
-    for (const [name, args] of parsed) {
+    for (const [name, args] of readPythonCalls(match[1])) {
       toolCalls.push({ id: `call-${crypto.randomUUID()}`, type: "function", function: { name, arguments: JSON.stringify(args) } });
     }
   }

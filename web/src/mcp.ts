@@ -135,7 +135,7 @@ export async function callTool(
   meta?: Record<string, unknown>,
 ): Promise<CallToolResult> {
   if (!mcp.tools.has(name)) {
-    return { content: [{ type: "text", text: `Unknown tool: ${name}` }], isError: true };
+    return { content: [{ type: "text", text: `Unknown tool: ${name}. The tools: ${[...mcp.tools.keys()].join(", ")}.` }], isError: true };
   }
   try {
     return (await mcp.client.callTool({ name, arguments: args, ...(meta ? { _meta: meta } : {}) }, { signal })) as CallToolResult;
