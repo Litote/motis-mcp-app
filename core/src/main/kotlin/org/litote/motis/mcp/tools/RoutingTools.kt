@@ -1,9 +1,11 @@
 package org.litote.motis.mcp.tools
 
 import io.modelcontextprotocol.kotlin.sdk.server.Server
+import org.litote.motis.mcp.AmbiguousPlaceException
 import org.litote.motis.mcp.BikeOption
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisToolException
+import org.litote.motis.mcp.PlaceCandidate
 import org.litote.motis.mcp.PlanQuery
 import org.litote.motis.mcp.ResolvedPlace
 import org.litote.motis.mcp.TransferMargin
@@ -14,6 +16,7 @@ import org.litote.motis.mcp.cities.StationPairsCursor
 import org.litote.motis.mcp.dto.withTrains
 import org.litote.motis.mcp.dto.LocalizedNames
 import org.litote.motis.mcp.dto.Coordinates
+import org.litote.motis.mcp.dto.distanceKm
 import org.litote.motis.mcp.dto.ItineraryDto
 import org.litote.motis.mcp.dto.JourneyResult
 import org.litote.motis.mcp.dto.fromMainLineStations
@@ -118,14 +121,15 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
                     if (args.string("from") == null) "Invalid argument: 'from' or 'position' is required"
                     else "Invalid argument: 'from' is unknown (no position of the user): ask the user where they leave from",
                 )
-        val from =
-            gateway.resolvePlace(
-                start,
-                argument = if (origin != null) "from" else "position",
-                near = position,
-                language = language,
+        val destination = args.requireString("to")
+        // "je veux aller à Lyon": a model knowing no origin copies the destination
+        if (origin != null && normalizeName(origin) == normalizeName(destination)) {
+            throw MotisToolException(
+                "Invalid argument: 'from' and 'to' are the same place (\"$destination\"): ask the user where they leave " +
+                    "from, or where they go.",
             )
-        val to = gateway.resolvePlace(args.requireString("to"), "to", near = from.coordinates(), language = language)
+        }
+        val [from, to] = gateway.journeyEnds(start, origin != null, destination, position, language)
         // MOTIS rides a bike only from/to coordinates, not from/to stops
         val fromPlace = if (bike != BikeOption.NONE) from.coordinates() else from.id
         val toPlace = if (bike == BikeOption.ON_BOARD) to.coordinates() else to.id
@@ -181,6 +185,79 @@ fun Server.addRoutingTools(gateway: MotisGateway, cityJourneys: CityJourneys, vi
 }
 
 private fun ResolvedPlace.coordinates(): String = latLon(lat, lon)
+
+/**
+ * The origin ([start], the position of the user when not [named]) and the [destination] of a journey, resolved; one of
+ * them ambiguous told by the other one when it can be (see [candidateTold]).
+ */
+private suspend fun MotisGateway.journeyEnds(
+    start: String,
+    named: Boolean,
+    destination: String,
+    position: String?,
+    language: List<String>?,
+): Pair<ResolvedPlace, ResolvedPlace> {
+    val from =
+        try {
+            resolvePlace(start, argument = if (named) "from" else "position", near = position, language = language)
+        } catch (e: AmbiguousPlaceException) {
+            // "brest strasbourg": Brest, France, the only one in the country of the destination
+            val other =
+                try {
+                    resolvePlace(destination, "to", language = language)
+                } catch (_: MotisToolException) {
+                    throw e
+                }
+            candidateTold(e, other, language) ?: throw e
+        }
+    val to =
+        try {
+            resolvePlace(destination, "to", near = from.coordinates(), language = language)
+        } catch (e: AmbiguousPlaceException) {
+            candidateTold(e, from, language) ?: throw e
+        }
+    return from to to
+}
+
+/**
+ * The candidate of the ambiguous place [e] that [other], the other end of the journey, tells, resolved: the city rather
+ * than the stops of its name in the city of [other] (Rennes from Paris, not the station of its metro), else the only one
+ * in the country of [other]. Null when none or several are.
+ */
+private suspend fun MotisGateway.candidateTold(e: AmbiguousPlaceException, other: ResolvedPlace, language: List<String>?): ResolvedPlace? {
+    val told = cityRatherThanLocalStops(e.candidates, other) ?: candidateInCountryOf(e.candidates, other)
+    return told?.let { resolvePlace(it.place, e.argument, language = language) }
+}
+
+/**
+ * The only place of [candidates] not a stop, when [other] is a city and the stops are all in it: null else. From a
+ * position in Paris, its station Rennes may be the one meant: still ambiguous.
+ */
+private fun cityRatherThanLocalStops(candidates: List<PlaceCandidate>, other: ResolvedPlace): PlaceCandidate? {
+    if (!other.isCity) return null
+    val [stops, places] = candidates.partition { it.isStop }
+    val local = { candidate: PlaceCandidate ->
+        MotisGateway.parseNamedCoordinates(candidate.place)?.second?.let { [lat, lon] -> distanceKm(lat, lon, other.lat, other.lon) <= SAME_CITY_KM } == true
+    }
+    return places.singleOrNull()?.takeIf { stops.isNotEmpty() && stops.all(local) && !local(it) }
+}
+
+/** The stops of a city around its center (Rennes, a station of the metro of Paris: 3 km from its center). */
+private const val SAME_CITY_KM: Double = 15.0
+
+/**
+ * The candidate of [candidates] in the country of [other], the other end of the journey: null when none or several
+ * are, or when a country is unknown.
+ */
+private suspend fun MotisGateway.candidateInCountryOf(candidates: List<PlaceCandidate>, other: ResolvedPlace): PlaceCandidate? {
+    val country = country(other.lat, other.lon) ?: return null
+    val inCountry =
+        candidates.filter { candidate ->
+            val [lat, lon] = MotisGateway.parseNamedCoordinates(candidate.place)?.second ?: return null
+            (country(lat, lon) ?: return null) == country
+        }
+    return inCountry.singleOrNull()
+}
 
 /** Journeys of [query] from [from] to [to]: from station to station between two cities (see [CityJourneys]). */
 private suspend fun searchJourneys(
