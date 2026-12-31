@@ -25,6 +25,14 @@ class SncfTrainsTest {
     }
 
     @Test
+    fun `feedStation reads the UIC code of a stop`() {
+        assertEquals("8747300", SncfTrains.feedStation("StopArea:OCE87473009"))
+        assertEquals("8747300", SncfTrains.feedStation("StopPoint:OCETrain TER-87473009"))
+        assertNull(SncfTrains.feedStation(""))
+        assertNull(SncfTrains.feedStation("IDFM:71410"))
+    }
+
+    @Test
     fun `feedNumber is null for a trip id that is not an SNCF train`() {
         assertNull(SncfTrains.feedNumber("FR:ServiceJourney::BUS_42"))
         assertNull(SncfTrains.feedNumber("trip-123"))

@@ -5,6 +5,12 @@ import kotlin.test.assertEquals
 
 class StationNamesTest {
     @Test
+    fun `codesNear gives the UIC code of the station at a place`() {
+        assertEquals(setOf("8747300"), StationNames.default.codesNear(48.5076, -2.7651))
+        assertEquals(emptySet(), StationNames.default.codesNear(48.60, -2.90))
+    }
+
+    @Test
     fun `a name of stop with no word of its own is generic`() {
         assertEquals(true, isGenericStationName("Gare SNCF"))
         assertEquals(true, isGenericStationName("PEM Gare Routière"))

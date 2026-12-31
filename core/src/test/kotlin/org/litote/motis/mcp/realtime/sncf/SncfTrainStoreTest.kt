@@ -127,6 +127,16 @@ class SncfTrainStoreTest {
         assertEquals(items.keys, SncfTrainItems.alerts(feed).keys)
     }
 
+    @Test
+    fun `an alert of stations only is written with its id in the item of each station`() {
+        val stations = GtfsAlert(informedEntity = listOf("StopArea:OCE87473009", "StopArea:OCE87471086").map { EntitySelector(stopId = it) })
+        val feed = FeedMessage(entity = listOf(FeedEntity(id = "s1", alert = stations), FeedEntity(id = "t1", alert = alert("6201"))))
+
+        val items = SncfTrainItems.alerts(feed)
+
+        assertEquals(setOf("station#8747300", "station#8747108", "train#6201", "alert#s1", "alert#t1"), items.keys.map { it.key }.toSet())
+    }
+
     private fun items(vararg values: Pair<String, String>) = values.associate { [number, value] -> attribute(number, SncfTrainItems.TRIP_UPDATES) to value.encodeToByteArray() }
 
     private fun stored() = trains.attributes.mapValues { it.value.decodeToString() }

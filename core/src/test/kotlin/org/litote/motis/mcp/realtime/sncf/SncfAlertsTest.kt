@@ -15,6 +15,7 @@ import org.litote.motis.client.client.RoutingClient
 import org.litote.motis.client.client.TimetableClient
 import org.litote.motis.client.model.AlertCause
 import org.litote.motis.client.model.AlertEffect
+import org.litote.motis.client.model.Place
 import org.litote.motis.client.model.StopTime
 import org.litote.motis.mcp.MockMotis
 import org.litote.motis.mcp.MotisGateway
@@ -60,6 +61,14 @@ class SncfAlertsTest {
             effect = 8,
             headerText = header,
             descriptionText = translated("fr" to "<p>Les dernières voitures ne seront pas reçues à quai.</p>", "en" to "<p>The last coaches will not stop at the platform.</p>"),
+        )
+
+    /** Alert of the feed of the SNCF for the stations [codes] (UIC with check digit) only. */
+    private fun stationAlert(vararg codes: String) =
+        GtfsAlert(
+            informedEntity = codes.map { EntitySelector(stopId = "StopArea:OCE$it") },
+            effect = 8,
+            headerText = translated("fr" to "Équipement en gare hors-service"),
         )
 
     private fun feed(vararg alerts: GtfsAlert): ByteArray =
@@ -143,6 +152,61 @@ class SncfAlertsTest {
 
             assertEquals(listOf("Voitures hors quai"), alerts.addToStopTimes(listOf(stopTime), null).single().place.alerts?.map { it.headerText })
             assertEquals(listOf("Voitures hors quai"), alerts.addToItineraries(listOf(ter), null).single().legs[transit].alerts?.map { it.headerText })
+        }
+
+    @Test
+    fun `an alert of stations only is added to the SNCF trains there, not to the other ones`() =
+        runBlocking {
+            val stopTimes = stopTimes + stopTimes.first().copy(tripId = "20261031_08:07_fr-lyon-tcl_302")
+            val here = sncfAlerts { feed(stationAlert("87723197")) }.addToStopTimes(stopTimes, null)
+            val elsewhere = sncfAlerts { feed(stationAlert("87473009")) }.addToStopTimes(stopTimes, null)
+
+            here.forEach { st ->
+                val expected = if (SncfTrains.isSncfTrip(st.tripId)) listOf("Équipement en gare hors-service") else emptyList()
+                assertEquals(expected, st.place.alerts.orEmpty().map { it.headerText })
+            }
+            assertEquals(stopTimes, elsewhere)
+        }
+
+    @Test
+    fun `an alert of trains at some stations is not an alert of these stations`() =
+        runBlocking {
+            val alert = alert("999999").let { a -> a.copy(informedEntity = a.informedEntity.map { it.copy(stopId = "StopArea:OCE87723197") }) }
+
+            assertEquals(stopTimes, sncfAlerts { feed(alert) }.addToStopTimes(stopTimes, null))
+        }
+
+    @Test
+    fun `an alert of stations only is added to the ends of the legs, not to the legs passing there`() =
+        runBlocking {
+            val plan = json.decodeFromString<RoutingClient.PlanResponseBody>(javaClass.getResource("/motis/plan.json")!!.readText())
+            val itinerary = plan.itineraries.first()
+            val transit = itinerary.legs.indexOfFirst { it.tripId != null }
+            val lyon = stopTimes.first().place
+            // Saint-Brieuc
+            val brittany = lyon.copy(name = "Saint-Brieuc", lat = 48.50758, lon = -2.76500)
+            // Rennes
+            val rennes = lyon.copy(name = "Rennes", lat = 48.10352, lon = -1.67233)
+            fun itinerary(from: Place, to: Place, stops: List<Place>) =
+                itinerary.copy(
+                    legs =
+                        itinerary.legs.mapIndexed { i, leg ->
+                            if (i == transit) leg.copy(tripId = stopTimes.first().tripId, tripShortName = "886865", from = from, to = to, intermediateStops = stops) else leg
+                        },
+                )
+            val alerts = sncfAlerts { feed(stationAlert("87473009")) }
+
+            val [leaving, arriving, passing] =
+                alerts.addToItineraries(
+                    listOf(itinerary(brittany, rennes, emptyList()), itinerary(rennes, brittany, emptyList()), itinerary(lyon, rennes, listOf(brittany))),
+                    null,
+                ).map { it.legs[transit] }
+
+            assertEquals(1, leaving.from.alerts?.size)
+            assertTrue(leaving.to.alerts.isNullOrEmpty())
+            assertEquals(1, arriving.to.alerts?.size)
+            assertEquals(1, arriving.toDto().pendingAlerts.size)
+            assertEquals(itinerary(lyon, rennes, listOf(brittany)).legs[transit], passing)
         }
 
     @Test

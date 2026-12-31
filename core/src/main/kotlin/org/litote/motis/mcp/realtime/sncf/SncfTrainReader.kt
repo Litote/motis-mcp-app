@@ -47,14 +47,14 @@ class SncfTrainReader(
     private val timeout: Duration = TIMEOUT,
     private val backOff: Duration = BACK_OFF,
 ) {
-    /** A train decoded: its trip updates, its tracks, its alerts (those of their ids read). */
+    /** A train, or a station (its alerts only), decoded: its trip updates, its tracks, its alerts (those of their ids read). */
     private class Train(val tripUpdates: FeedMessage?, val tracks: TrackIndex?, val alerts: List<GtfsAlert>) {
         fun hasData(): Boolean = tripUpdates != null || tracks != null || alerts.isNotEmpty()
     }
 
     private class Cached<T>(val value: T, val at: TimeMark)
 
-    /** The trains read and the times of the feeds. */
+    /** The trains and stations read, by the key of their item, and the times of the feeds. */
     private class Read(val trains: Map<String, Train>, val feedTimes: Map<String, Instant>)
 
     private val trains: ConcurrentHashMap<String, SncfTrainReader.Cached<SncfTrainReader.Train>> = ConcurrentHashMap<String, Cached<Train>>()
@@ -65,53 +65,58 @@ class SncfTrainReader(
     @Volatile
     private var failedAt: TimeMark? = null
 
-    /** The real time of the trains of [numbers], null when not known (not read, nor cached). */
-    internal suspend fun read(numbers: Set<String>): SncfTrainRealtime? {
-        val missing = numbers.filter { n -> trains[n]?.takeIf { it.at.elapsedNow() < cacheTtl } == null }.toSet()
+    /** The real time of the trains of [numbers], and the alerts of the [stations] (UIC codes); null when not known (not read, nor cached). */
+    internal suspend fun read(numbers: Set<String>, stations: Set<String> = emptySet()): SncfTrainRealtime? {
+        val keys = numbers.map(SncfTrainItems::trainKey).toSet() + stations.map(SncfTrainItems::stationKey)
+        val missing = keys.filter { k -> trains[k]?.takeIf { it.at.elapsedNow() < cacheTtl } == null }.toSet()
         val times = feedTimes?.takeIf { it.at.elapsedNow() < cacheTtl }
         val read = if (missing.isEmpty() && times != null) Read(emptyMap(), times.value) else readNow(missing)
         // not read: the trains cached, even old, with the times of their feeds (fresh enough or not)
         val feedTimes = read?.feedTimes ?: this.feedTimes?.value ?: return null
-        val all = numbers.mapNotNull { n -> (read?.trains?.get(n) ?: trains[n]?.value)?.let { n to it } }.toMap()
-        return realtime(all, feedTimes)
+        fun known(key: String): Train? = read?.trains?.get(key) ?: trains[key]?.value
+        return realtime(
+            numbers.mapNotNull { n -> known(SncfTrainItems.trainKey(n))?.let { n to it } }.toMap(),
+            stations.mapNotNull { s -> known(SncfTrainItems.stationKey(s))?.let { s to it } }.toMap(),
+            feedTimes,
+        )
     }
 
-    /** The trains of [numbers] read from the store, cached; null when failed or too slow, or within the back-off. */
-    private suspend fun readNow(numbers: Set<String>): Read? {
+    /** The trains and stations of the items [keys] read from the store, cached; null when failed or too slow, or within the back-off. */
+    private suspend fun readNow(keys: Set<String>): Read? {
         if (failedAt?.let { it.elapsedNow() < backOff } == true) return null
         val start = timeSource.markNow()
         val read =
             try {
-                withTimeoutOrNull(timeout) { readTrains(numbers) } ?: error("not read within $timeout")
+                withTimeoutOrNull(timeout) { readTrains(keys) } ?: error("not read within $timeout")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 failedAt = timeSource.markNow()
-                logger.warn { "SNCF trains of ${numbers.size} numbers not read, none read for $backOff: $e" }
+                logger.warn { "SNCF trains of ${keys.size} items not read, none read for $backOff: $e" }
                 return null
             }
         val now = timeSource.markNow()
-        read.trains.forEach { (number, train) -> trains[number] = Cached(train, now) }
+        read.trains.forEach { (key, train) -> trains[key] = Cached(train, now) }
         feedTimes = Cached(read.feedTimes, now)
         trains.entries.removeIf { it.value.at.elapsedNow() > cacheTtl * EVICTION }
         logger.info {
-            "SNCF trains: ${read.trains.count { it.value.hasData() }} of ${numbers.size} numbers with real time" +
-                (if (read.trains.size < numbers.size) ", ${numbers.size - read.trains.size} not read" else "") +
+            "SNCF trains: ${read.trains.count { it.value.hasData() }} of ${keys.size} trains and stations with real time" +
+                (if (read.trains.size < keys.size) ", ${keys.size - read.trains.size} not read" else "") +
                 " in ${start.elapsedNow()}"
         }
         return read
     }
 
-    /** The trains of [numbers] and the times of the feeds; fails when `meta` is not read. */
-    private suspend fun readTrains(numbers: Set<String>): Read {
+    /** The trains and stations of the items [keys] and the times of the feeds; fails when `meta` is not read. */
+    private suspend fun readTrains(keys: Set<String>): Read {
         val now = clock.now()
-        val read = store.read(numbers.map(SncfTrainItems::trainKey) + SncfTrainItems.META, now)
+        val read = store.read(keys.toList() + SncfTrainItems.META, now)
         check(SncfTrainItems.META !in read.unread) { "meta not read (throttled)" }
-        val numbersRead = numbers.filter { SncfTrainItems.trainKey(it) !in read.unread }
-        fun attribute(number: String, name: String) = read.attributes[SncfTrainAttribute(SncfTrainItems.trainKey(number), name)]
+        val keysRead = keys.filter { it !in read.unread }
+        fun attribute(key: String, name: String) = read.attributes[SncfTrainAttribute(key, name)]
         val alertIds =
-            numbersRead.associateWith { number ->
-                attribute(number, SncfTrainItems.ALERT_IDS)?.let { decoded(number, SncfTrainItems.ALERT_IDS) { ProtoBuf.decodeFromByteArray(SncfTrainItems.AlertIds.serializer(), it).ids } }.orEmpty()
+            keysRead.associateWith { key ->
+                attribute(key, SncfTrainItems.ALERT_IDS)?.let { decoded(key, SncfTrainItems.ALERT_IDS) { ProtoBuf.decodeFromByteArray(SncfTrainItems.AlertIds.serializer(), it).ids } }.orEmpty()
             }
         val alertKeys = alertIds.values.flatten().distinct().map(SncfTrainItems::alertKey)
         // the alerts of a feed too old not read: not used
@@ -124,14 +129,14 @@ class SncfTrainReader(
                 .toMap()
         val unreadAlerts = alertsRead?.unread.orEmpty()
         val trains =
-            numbersRead
-                // a train with an alert not read (throttled) not kept: read again by the next call
-                .filter { number -> alertIds.getValue(number).none { SncfTrainItems.alertKey(it) in unreadAlerts } }
-                .associateWith { number ->
+            keysRead
+                // a train or station with an alert not read (throttled) not kept: read again by the next call
+                .filter { key -> alertIds.getValue(key).none { SncfTrainItems.alertKey(it) in unreadAlerts } }
+                .associateWith { key ->
                     Train(
-                        attribute(number, SncfTrainItems.TRIP_UPDATES)?.let { decoded(number, SncfTrainItems.TRIP_UPDATES) { decodeGtfsRt(it) } },
-                        attribute(number, SncfTrainItems.TRACKS)?.let { decoded(number, SncfTrainItems.TRACKS) { TrackIndex.decode(it) } },
-                        alertIds.getValue(number).mapNotNull { alerts[SncfTrainItems.alertKey(it)] },
+                        attribute(key, SncfTrainItems.TRIP_UPDATES)?.let { decoded(key, SncfTrainItems.TRIP_UPDATES) { decodeGtfsRt(it) } },
+                        attribute(key, SncfTrainItems.TRACKS)?.let { decoded(key, SncfTrainItems.TRACKS) { TrackIndex.decode(it) } },
+                        alertIds.getValue(key).mapNotNull { alerts[SncfTrainItems.alertKey(it)] },
                     )
                 }
         return Read(trains, read.feedTimes)
@@ -150,8 +155,8 @@ class SncfTrainReader(
     private fun fresh(feed: SncfFeed, feedTimes: Map<String, Instant>, now: Instant): Boolean =
         feedTimes[SncfTrainItems.attribute(feed) + "At"]?.let { now - it <= feed.maxAge } == true
 
-    /** The real time of [trains], of the feeds fresh enough by [feedTimes]. */
-    private fun realtime(trains: Map<String, Train>, feedTimes: Map<String, Instant>): SncfTrainRealtime {
+    /** The real time of [trains] and the alerts of [stations], by number and by code, of the feeds fresh enough by [feedTimes]. */
+    private fun realtime(trains: Map<String, Train>, stations: Map<String, Train>, feedTimes: Map<String, Instant>): SncfTrainRealtime {
         val now = clock.now()
         return SncfTrainRealtime(
             tripUpdates =
@@ -163,12 +168,14 @@ class SncfTrainReader(
             tracks = if (fresh(SncfFeed.TRACKS, feedTimes, now)) TrackIndex.merge(trains.values.mapNotNull { it.tracks }) else null,
             alerts =
                 if (fresh(SncfFeed.ALERTS, feedTimes, now)) {
-                    SncfAlertIndex(trains.filterValues { it.alerts.isNotEmpty() }.mapValues { it.value.alerts })
+                    SncfAlertIndex(trains.alerts(), stations.alerts())
                 } else {
                     null
                 },
         )
     }
+
+    private fun Map<String, Train>.alerts(): Map<String, List<GtfsAlert>> = filterValues { it.alerts.isNotEmpty() }.mapValues { it.value.alerts }
 
     companion object {
         /** Time a train read is kept: the real time of a call and its alerts read once, the calls close in time. */
@@ -195,9 +202,9 @@ class SncfTrainRealtimeOverlay(private val reader: SncfTrainReader) : RealtimeOv
     override suspend fun patch(stopTimes: List<StopTime>): Map<Int, StopTime> {
         val candidates = sncfWithoutRealTime(stopTimes)
         if (candidates.none { SncfTrains.number(it.value.tripId, it.value.tripShortName) != null }) return emptyMap()
-        // all the SNCF trains of the stop times, with real time in MOTIS too: their alerts then read with them
-        val numbers = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }.mapNotNull { SncfTrains.number(it.tripId, it.tripShortName) }.toSet()
-        val realtime = reader.read(numbers) ?: return emptyMap()
+        // all the SNCF trains of the stop times, with real time in MOTIS too, and their stations: their alerts then read with them
+        val sncf = stopTimes.filter { SncfTrains.isSncfTrip(it.tripId) }
+        val realtime = reader.read(sncf.trainNumbers(), sncf.stationCodes()) ?: return emptyMap()
         return patchSncf(candidates, realtime.tripUpdates, realtime.tracks)
     }
 
@@ -211,5 +218,5 @@ class SncfTrainRealtimeOverlay(private val reader: SncfTrainReader) : RealtimeOv
 
 /** Service alerts of the SNCF trains (see [SncfAlerts]) read train by train by the [reader]. */
 class SncfTrainAlerts(private val reader: SncfTrainReader) : SncfAlertSource() {
-    override suspend fun index(numbers: Set<String>): SncfAlertIndex? = reader.read(numbers)?.alerts
+    override suspend fun index(numbers: Set<String>, stations: Set<String>): SncfAlertIndex? = reader.read(numbers, stations)?.alerts
 }

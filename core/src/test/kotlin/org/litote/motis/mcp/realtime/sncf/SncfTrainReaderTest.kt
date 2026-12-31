@@ -279,6 +279,23 @@ class SncfTrainReaderTest {
         }
 
     @Test
+    fun `the alerts of the station of a board are read with its trains, in one read of the items`() =
+        runBlocking {
+            publisher.publish(SncfFeed.TRIP_UPDATES, SncfTrainItems.tripUpdates(recordedFeed), recordedFeed.feedTime())
+            val storm = GtfsAlert(informedEntity = listOf(EntitySelector(stopId = "StopArea:OCE87723197")), headerText = TranslatedString(listOf(Translation("Tempête", "fr"))))
+            publishAlerts("s1" to storm, "a1" to alert("Grève", "886865"))
+            val reads = mutableListOf<Collection<String>>()
+            val reader = SncfTrainReader(counting(trains, reads), clock, time)
+
+            SncfTrainRealtimeOverlay(reader).patch(stopTimes)
+            val result = SncfTrainAlerts(reader).addToStopTimes(stopTimes, null)
+
+            assertEquals(listOf("Grève", "Tempête"), result.first().place.alerts?.map { it.headerText })
+            // the trains and the station, then their alerts
+            assertEquals(2, reads.size)
+        }
+
+    @Test
     fun `the alerts are not read when their feed is too old`() =
         runBlocking {
             publishAlerts("a1" to alert("Grève", "886865"))
