@@ -289,7 +289,9 @@ describe("fine-tuning data", () => {
     const earlier: { kind: Case["kind"]; messages: Message[] }[] = [];
     for (const c of cases(count, seed, toolCache.start)) {
       const others = earlier.filter((e) => e.kind !== c.kind);
-      const history = !c.before && others.length && rnd() < 0.25 ? others[Math.floor(rnd() * others.length)].messages : [];
+      // two city names alone after another question in half of them ("Paris Nantes" after departures: a journey still)
+      const share = c.bare && c.call.tool === "plan_journey" ? 0.5 : 0.25;
+      const history = !c.before && others.length && rnd() < share ? others[Math.floor(rnd() * others.length)].messages : [];
       // drawn for each case, kept or not: the next cases the same whatever the model answers
       const file = rnd() < 0.1 ? "valid" : "train";
       asked = { tries: 0, ms: 0 };
