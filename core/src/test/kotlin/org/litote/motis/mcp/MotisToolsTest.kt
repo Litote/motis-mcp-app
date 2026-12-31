@@ -74,6 +74,9 @@ private fun CallToolResult.text(): String = (content.single() as TextContent).te
 
 private fun MockMotis.request(path: String) = requests.single { it.url.encodedPath == path }
 
+private val BREST: Pair<Double, Double> = 48.387184 to -4.482922
+private val QUIMPER: Pair<Double, Double> = 47.994225 to -4.090566
+
 class MotisToolsTest {
     @Test
     fun `search_places geocodes the text with the filters`() {
@@ -1094,6 +1097,73 @@ class MotisToolsTest {
             assertEquals(true, client.callTool("trip_details", mapOf("train" to "1234")).isError)
             assertEquals(true, client.callTool("trip_details", emptyMap()).isError)
         }
+    }
+
+    /** The coach 931 of BreizhGo from Brest to Quimper, its two ends named alike; [ends]: their positions, [reverse]: the answer of the geocoder. */
+    private fun coach(ends: Pair<Pair<Double, Double>, Pair<Double, Double>>, headsign: String, reverse: MockRequestHandleScope.(String) -> HttpResponseData): MockMotis {
+        val trip = json.parseToJsonElement(fixture("trip")).jsonObject
+        val leg = trip.getValue("legs").jsonArray.single().jsonObject
+
+        fun end(field: String, id: String, position: Pair<Double, Double>) =
+            JsonObject(
+                leg.getValue(field).jsonObject +
+                    mapOf(
+                        "name" to JsonPrimitive("Gare Routière SNCF"),
+                        "stopId" to JsonPrimitive(id),
+                        "lat" to JsonPrimitive(position.first),
+                        "lon" to JsonPrimitive(position.second),
+                    ),
+            )
+        val from = end("from", "BRE5C3", ends.first)
+        val to = end("to", "QPR1A3", ends.second)
+        val coach = leg + mapOf("mode" to JsonPrimitive("BUS"), "from" to from, "to" to to, "tripFrom" to from, "tripTo" to to, "headsign" to JsonPrimitive(headsign))
+        val body = JsonObject(trip + ("legs" to JsonArray(listOf(JsonObject(coach))))).toString()
+        return MockMotis { request ->
+            when (request.url.encodedPath) {
+                "/api/v6/trip" -> respondJson(body)
+                "/api/v1/reverse-geocode" -> reverse(request.url.parameters["place"].orEmpty())
+                else -> respondJson(fixture(FIXTURES.getValue(request.url.encodedPath)))
+            }
+        }
+    }
+
+    private fun MockRequestHandleScope.brestOrQuimper(place: String): HttpResponseData =
+        respondJson(fixture("reverse").replace("\"Lyon\"", if (place.startsWith("48.38")) "\"Brest\"" else "\"Quimper\""))
+
+    @Test
+    fun `trip_details gives the cities of the ends of a coach named alike in two cities`() {
+        withMcpClient(coach(BREST to QUIMPER, headsign = "Gare Routière SNCF") { brestOrQuimper(it) }) { client ->
+            // the names in French of the stations do not drop the name of the stop after its city
+            for (args in listOf(mapOf("tripId" to "931"), mapOf("tripId" to "931", "language" to "fr"))) {
+                val leg = client.callTool("trip_details", args).data(TripResult.serializer()).itinerary.legs.single()
+                assertEquals("Brest - Gare Routière SNCF", leg.from.name)
+                assertEquals("Quimper - Gare Routière SNCF", leg.to.name)
+                assertEquals("Quimper - Gare Routière SNCF", leg.headsign)
+            }
+        }
+    }
+
+    @Test
+    fun `trip_details keeps the headsign of a coach with ends named alike`() {
+        withMcpClient(coach(BREST to QUIMPER, headsign = "Quimper") { brestOrQuimper(it) }) { client ->
+            val leg = client.callTool("trip_details", mapOf("tripId" to "931")).data(TripResult.serializer()).itinerary.legs.single()
+            assertEquals("Quimper", leg.headsign)
+        }
+    }
+
+    @Test
+    fun `trip_details keeps the names of the ends of a loop, of one city, or when the geocoder fails`() {
+        fun names(motis: MockMotis) =
+            withMcpClient(motis) { client ->
+                val leg = client.callTool("trip_details", mapOf("tripId" to "931")).data(TripResult.serializer()).itinerary.legs.single()
+                assertEquals(listOf("Gare Routière SNCF", "Gare Routière SNCF"), listOf(leg.from.name, leg.to.name))
+            }
+        val loop = coach(BREST to (BREST.first + 0.0005 to BREST.second), headsign = "Brest") { brestOrQuimper(it) }
+        names(loop)
+        assertTrue(loop.requests.none { it.url.encodedPath == "/api/v1/reverse-geocode" })
+        names(coach(BREST to QUIMPER, headsign = "Quimper") { respondJson(fixture("reverse")) })
+        names(coach(BREST to QUIMPER, headsign = "Quimper") { respondJson("[]") })
+        names(coach(BREST to QUIMPER, headsign = "Quimper") { respondJson("", HttpStatusCode.BadRequest) })
     }
 
     @Test
