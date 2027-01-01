@@ -483,6 +483,23 @@ function copyParameters(names: string[], from: URLSearchParams, to: URLSearchPar
 /** Time zone of the place shown by the [call], undefined without a result. */
 const callTimeZone = (call: Call | null): string | undefined => (call && !call.result.isError ? resultTimeZone(call.result.structuredContent) : undefined);
 
+interface CallErrorProps {
+  call: Call;
+  /** Number of times this call was made again after an unavailable server. */
+  retried: number;
+  onChoose(argument: string, text: string, place: string): void;
+  onRetry(): void;
+}
+
+/** The error of a [call]: the candidates of an ambiguous place, the server unavailable, else its message. */
+function CallError({ call, retried, onChoose, onRetry }: Readonly<CallErrorProps>) {
+  const ambiguous = ambiguity(call.result);
+  if (ambiguous) return <AmbiguousPlace value={ambiguous} onChoose={onChoose} />;
+  const unavailable = unavailability(call.result);
+  if (unavailable) return <UnavailableServer key={call.id} value={unavailable} automatic={retried < AUTOMATIC_RETRIES} onRetry={onRetry} />;
+  return <div className="tool-error" role="alert">{toolErrorMessage(resultText(call.result))}</div>;
+}
+
 export function Viewer() {
   const shownLanguage = useLanguage();
   const [location, setLocation] = useState(() => ({ pathname: window.location.pathname, search: window.location.search }));
@@ -811,17 +828,9 @@ export function Viewer() {
     <>
       {error && <p className="message-error" role="alert">{error}</p>}
       {loading && !displayed && loader}
-      {call?.result.isError &&
-        (() => {
-          const ambiguous = ambiguity(call.result);
-          if (ambiguous) return <AmbiguousPlace value={ambiguous} onChoose={choose} />;
-          const unavailable = unavailability(call.result);
-          if (unavailable) {
-            const retried = retries.current.params === call.params ? retries.current.count : 0;
-            return <UnavailableServer key={call.id} value={unavailable} automatic={retried < AUTOMATIC_RETRIES} onRetry={retry} />;
-          }
-          return <div className="tool-error" role="alert">{toolErrorMessage(resultText(call.result))}</div>;
-        })()}
+      {call?.result.isError && (
+        <CallError call={call} retried={retries.current.params === call.params ? retries.current.count : 0} onChoose={choose} onRetry={retry} />
+      )}
       {displayed && !call?.result.isError && (
         <McpAppView
           key={displayed.id}
