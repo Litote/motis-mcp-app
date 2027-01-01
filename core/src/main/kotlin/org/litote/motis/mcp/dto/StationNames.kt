@@ -1,14 +1,9 @@
 package org.litote.motis.mcp.dto
 
-import io.github.oshai.kotlinlogging.KLogger
-import io.github.oshai.kotlinlogging.KotlinLogging
 import java.text.Normalizer
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.time.measureTimedValue
-
-private val logger: KLogger = KotlinLogging.logger {}
 
 /** Languages of the names of the stations (columns of `stations/stations.tsv`, in this order). */
 val STATION_LANGUAGES: List<String> = listOf("fr", "es", "en", "nl", "de", "it")
@@ -84,16 +79,14 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
     /** Number of stations. */
     val size: Int get() = stations.size
 
-
     /** The usual names of the large stations out of the table: "Edinburgh Waverley", "Edinburgh" in its feed. */
-    private val aliases: Map<List<String>, Known> by lazy {
+    private val aliases: Map<List<String>, Known> =
         aliasesTsv.lineSequence()
             .filter { it.isNotBlank() && !it.startsWith("#") }
             .map { it.split('\t') }
             .filter { it.size == 3 }
             .flatMap { (lat, lon, names) -> names.split('|').map { searchWords(it) to Known(it, lat.toDouble(), lon.toDouble(), namedAfterCity = false) } }
             .toMap()
-    }
 
     private class Station(
         val uic: String,
@@ -151,9 +144,8 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
         withCity.flatMap { s -> setOf(s.normalizedCity, s.baseCity).map { it to s } }.groupBy({ it.first }, { it.second })
 
     /** The stations by their names in all the languages, as searched ([searchWords]), without the word "station" before it. */
-    private val bySearch: Map<List<String>, List<Station>> by lazy {
+    private val bySearch: Map<List<String>, List<Station>> =
         stations.flatMap { s -> (s.names + s.name).map(::stationSearch).filter { it.isNotEmpty() }.distinct().map { it to s } }.groupBy({ it.first }, { it.second })
-    }
 
     /** A railway station known by its name: where it is, whether its name is only the one of its city, and whether it is its main one. */
     class Known(val name: String, val lat: Double, val lon: Double, val namedAfterCity: Boolean, val main: Boolean = false)
@@ -188,9 +180,8 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
     }
 
     /** The stations by the local name of their city, the one before a dash without it: "St-Raphaël – Valescure". */
-    private val byLocalCity: Map<List<String>, List<Station>> by lazy {
+    private val byLocalCity: Map<List<String>, List<Station>> =
         stations.groupBy { searchWords(it.city.ifEmpty { it.name.substringBefore(" – ") }) }
-    }
 
     /** The local name of the city [text] written in another language: "Varsovie" is "Warszawa". Null for the other names. */
     fun localCity(text: String): String? = cities.local(text)
@@ -320,18 +311,20 @@ class StationNames(tsv: String, private val cities: CityNames = CityNames(""), a
         /** Distance (m) between a stop of a city and one of its stations. */
         private const val CITY_RADIUS_M: Double = 15_000.0
 
-        /** The stations of the application, empty when the resource is missing. */
-        val default: StationNames by lazy {
-            val [names, elapsed] =
-                measureTimedValue {
-                    StationNames(resource("/stations/stations.tsv"), CityNames(resource("/stations/cities.tsv")), resource("/stations/station-aliases.tsv"))
-                }
-            // read once per process (a Lambda environment): its cost is part of the first request asking for a language
-            logger.debug { "Stations loaded: ${names.size} in ${elapsed.inWholeMilliseconds} ms" }
-            names
-        }
+        /** The stations of the application (see [Default]). */
+        val default: StationNames get() = Default.stations
 
         private fun resource(path: String): String =
-            StationNames::class.java.getResourceAsStream(path)?.use { String(it.readBytes(), Charsets.UTF_8) }.orEmpty()
+            checkNotNull(StationNames::class.java.getResourceAsStream(path)) { "$path is missing" }.use { String(it.readBytes(), Charsets.UTF_8) }
+    }
+
+    /**
+     * Built once, on the first use on a JVM, but when the native image of the Lambda is compiled (`--initialize-at-build-time`
+     * in lambda/build.gradle.kts): it took several hundred ms of the first request of each instance. Hence no logger in
+     * this file nor in the ones it uses: it would keep the level of the logs of the build.
+     */
+    private object Default {
+        val stations: StationNames =
+            StationNames(resource("/stations/stations.tsv"), CityNames(resource("/stations/cities.tsv")), resource("/stations/station-aliases.tsv"))
     }
 }
