@@ -1,9 +1,13 @@
 package org.litote.motis.mcp.dto
 
+import kotlin.math.floor
 import kotlin.time.Instant
 
 /** Distance between a vehicle parked at a station and the station. */
 private const val AT_STATION_KM: Double = 0.04
+
+/** Height of the rows of stations of [atStations], in degrees of latitude: more than [AT_STATION_KM] (0.00036°). */
+private const val STATION_ROW: Double = 0.0005
 
 /** Where a shared vehicle, or a station of its provider, is; [vehicles]: those available at the station. */
 class RentalPoint(val providerId: String, val lat: Double, val lon: Double, val vehicles: Int = 0)
@@ -12,14 +16,19 @@ class RentalPoint(val providerId: String, val lat: Double, val lon: Double, val 
  * Whether each of the [vehicles] is parked at one of the [stations] of its provider, and counted there already: a vehicle
  * within 40 m of a station, for as many vehicles as the station has. Some feeds give them twice, without telling the station
  * of the vehicle (Citiz in Lyon: 45 stations with 54 cars, and 57 cars, 52 of them there).
+ *
+ * A vehicle is compared to the stations of its row of latitude and of the two next to it: around Châtelet, comparing it to
+ * all of them (3.8 million pairs) took as long as decoding the 5 MB answer of MOTIS.
  */
 fun atStations(vehicles: List<RentalPoint>, stations: List<RentalPoint>): List<Boolean> {
-    val byProvider = stations.filter { it.vehicles > 0 }.groupBy { it.providerId }
+    fun row(point: RentalPoint) = floor(point.lat / STATION_ROW).toInt()
+    val byRow = stations.filter { it.vehicles > 0 }.groupBy { it.providerId to row(it) }
     val left = HashMap<RentalPoint, Int>()
     return vehicles.map { vehicle ->
+        val row = row(vehicle)
         val station =
-            byProvider[vehicle.providerId]
-                .orEmpty()
+            (row - 1..row + 1)
+                .flatMap { byRow[vehicle.providerId to it].orEmpty() }
                 .filter { (left[it] ?: it.vehicles) > 0 && distanceKm(it.lat, it.lon, vehicle.lat, vehicle.lon) <= AT_STATION_KM }
                 .minByOrNull { distanceKm(it.lat, it.lon, vehicle.lat, vehicle.lon) }
         if (station != null) left[station] = (left[station] ?: station.vehicles) - 1

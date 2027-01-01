@@ -21,6 +21,20 @@ class SamplesTest {
     }
 
     @Test
+    fun `a vehicle is at the closest station within 40 m, whatever their latitudes`() {
+        val stations = listOf(RentalPoint("dott", 48.86000, 2.3400, vehicles = 1), RentalPoint("dott", 48.86050, 2.3400, vehicles = 1))
+        for (i in -20..20) {
+            val vehicle = RentalPoint("dott", 48.86025 + i * 0.00005, 2.3400)
+            val near = stations.any { distanceKm(it.lat, it.lon, vehicle.lat, vehicle.lon) <= 0.04 }
+            assertEquals(listOf(near), atStations(listOf(vehicle), stations), "${vehicle.lat}")
+        }
+        // the closest one each, not twice the first
+        assertEquals(listOf(true, true, false), atStations(List(3) { RentalPoint("dott", 48.86025, 2.3400) }, stations))
+        // south of the equator
+        assertEquals(listOf(true), atStations(listOf(RentalPoint("dott", 0.0001, 0.0)), listOf(RentalPoint("dott", -0.0001, 0.0, vehicles = 1))))
+    }
+
+    @Test
     fun `a sample has the first and the last elements`() {
         assertEquals(listOf(1, 4, 7, 10), (1..10).toList().sampled(4))
         assertEquals(listOf(1, 2), listOf(1, 2).sampled(4))
