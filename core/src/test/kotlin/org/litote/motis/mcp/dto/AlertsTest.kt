@@ -138,6 +138,17 @@ class AlertsTest {
     }
 
     @Test
+    fun `a long description is given entirely, only an abnormal one is cut`() {
+        fun description(text: String): String? = alert(""""headerText": "Tempête", "descriptionText": "$text"""").toDto()?.description
+        val storm = "Train ELBA départ 06h08. ".repeat(80).trim()
+
+        assertEquals(storm, description(storm))
+        val cut = description("a".repeat(10_000))!!
+        assertEquals(4000, cut.length)
+        assertTrue(cut.endsWith("…"))
+    }
+
+    @Test
     fun `a long header is cut, and given entirely as description`() {
         val text = "Bus 18 en 21 rijden om vanaf halte Haarlemmerplein. Details: gvb.nl -- Bus 18 and 21 run a diverted route from Haarlemmerplein. Details: gvb.nl"
         val dto = alert(""""headerText": "$text"""").toDto()!!

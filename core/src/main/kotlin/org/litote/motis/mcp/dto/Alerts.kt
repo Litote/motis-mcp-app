@@ -15,9 +15,14 @@ const val MAX_ALERTS: Int = 5
 /** Alerts of a result (table referenced by the legs and stop times). */
 const val MAX_RESULT_ALERTS: Int = 30
 
-/** Longest header and description of an alert. */
+/** Longest header of an alert. */
 private const val MAX_HEADER_CHARS: Int = 140
-private const val MAX_DESCRIPTION_CHARS: Int = 800
+
+/**
+ * Longest description of an alert, a guard against an abnormal text only: the views show it entirely, the trains still
+ * running are at the end of those of a storm (1,800 characters for the RER C).
+ */
+private const val MAX_DESCRIPTION_CHARS: Int = 4000
 
 /** Effects and causes telling nothing. */
 private val UNKNOWN_EFFECTS: Set<AlertEffect> = setOf(AlertEffect.UNKNOWN_EFFECT, AlertEffect.OTHER_EFFECT, AlertEffect.UNKNOWN_)
