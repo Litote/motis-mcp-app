@@ -13,6 +13,7 @@ import org.litote.motis.mcp.apps.AppViews
 import org.litote.motis.mcp.ServerStores
 import org.litote.motis.mcp.createEndpointServer
 import org.litote.motis.mcp.createMotisMcpServer
+import org.litote.motis.mcp.render.PageServer
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
 import kotlin.test.Test
@@ -86,6 +87,25 @@ class McpLambdaTest {
         assertTrue(head.body.isNullOrEmpty(), head.body)
         val cacheControl = { response: FunctionUrlResponse -> response.headers.entries.single { it.key.equals("cache-control", true) }.value }
         assertEquals(cacheControl(get), cacheControl(head))
+    }
+
+    @Test
+    fun `the HTML of the view is kept for good at its version, as a text, another version is not found`() {
+        val config = MotisMcpConfig(contact = "https://example.org/tests")
+        val view = AppView("<html>the view</html>")
+        val server = createMotisMcpServer(MotisGateway(config.clientConfiguration()), config, view, ServerStores())
+        val lambda = McpLambda(null, null, ViewPages("Errance", server = PageServer(server, view))) { error("no MCP call for a page") }
+        val header = { response: FunctionUrlResponse, name: String -> response.headers.entries.single { it.key.equals(name, true) }.value }
+        val kept = call("GET", path = "/v/app/${view.version}.html", lambda = lambda)
+        assertEquals(200, kept.statusCode)
+        assertEquals(view.html, kept.body)
+        assertEquals("public, max-age=31536000, immutable", header(kept, "cache-control"))
+        assertEquals("text/plain; charset=utf-8", header(kept, "content-type").lowercase())
+        val other = call("GET", path = "/v/app/000000000000.html", lambda = lambda)
+        assertEquals(404, other.statusCode)
+        assertEquals("no-store", header(other, "cache-control"))
+        // the page of a view stays one
+        assertTrue("/v/app/${view.version}.html" in call("GET", path = "/v/departures", lambda = lambda).body!!)
     }
 
     @Test

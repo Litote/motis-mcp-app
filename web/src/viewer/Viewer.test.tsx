@@ -158,8 +158,9 @@ describe("Viewer", () => {
   it("shows a time given with its offset at the local time of the place of the result", async () => {
     mocks.callTool.mockResolvedValue({ ...result("board"), structuredContent: { stop: { tz: "Europe/Paris" } } });
     openWithForm("/v/departures?stop=Toulouse&time=2026-12-24T09:00%2B09:00");
-    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24"));
-    expect(screen.getByLabelText<HTMLInputElement>("hour").value).toBe("01:00");
+    // the hour awaited: the date is the same before the result
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("hour").value).toBe("01:00"));
+    expect(screen.getByLabelText<HTMLInputElement>("Date and time").value).toBe("2026-12-24");
     // unchanged: the time of the URL
     fireEvent.submit(screen.getByText("Show").closest("form")!);
     await waitFor(() => expect(mocks.callTool).toHaveBeenCalledTimes(2));

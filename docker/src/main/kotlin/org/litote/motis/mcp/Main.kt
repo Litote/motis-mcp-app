@@ -23,6 +23,7 @@ import kotlinx.io.asSource
 import kotlinx.io.buffered
 import org.litote.motis.mastodon.enrollCommand
 import org.litote.motis.mcp.apps.AppViews
+import org.litote.motis.mcp.render.PageServer
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
@@ -214,10 +215,11 @@ internal fun serve(
             mcpStatelessStreamableHttp(path = MCP_ROUTE, allowedHosts = config.allowedHosts?.plus(listOf("localhost", "127.0.0.1"))) {
                 createEndpointServer(gateway, config, views, stores)
             }
-            val images = SharedImages.of(create(), Resvg.load(), config)
+            val server = create()
+            val images = SharedImages.of(server, Resvg.load(), config)
             sharedImages(images)
             mastodonBots(env, images::attachment, config.publicUrl, MotisTrainTracker(gateway))
-            viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl))
+            viewPages(ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl, PageServer(server, views[null])))
         }.start(wait = true)
     } else {
         runBlocking { serveStdio(create(), config.baseUrl, input, output) }

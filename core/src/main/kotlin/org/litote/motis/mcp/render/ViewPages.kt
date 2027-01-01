@@ -43,6 +43,8 @@ class ViewPages(
     private val source: String? = "Transitous",
     /** The public origin of the web app (MOTIS_PUBLIC_URL), else the one of each request. */
     private val publicOrigin: String? = null,
+    /** What the viewer asks the MCP server before calling the tool, given by the page; null: the viewer asks it. */
+    internal val server: PageServer? = null,
     private val clock: () -> Instant = Instant::now,
 ) {
     /** A view: its tool (for the web viewer), its title, what it shows (from the arguments) and its image, if any. */
@@ -130,6 +132,7 @@ class ViewPages(
                 }
                 Preview("$origin$IMAGES_PATH/$view.png?${arguments.formUrlEncode()}", 1200, 630, heading)
             } ?: Preview("$origin/social-preview.png", 1280, 640, DEFAULT_IMAGE_ALT)
+        val viewer = if (view in HELP_PAGES) "" else server?.let { viewerHead(it, parameters) }.orEmpty()
         val html =
             """
             |<!doctype html>
@@ -152,7 +155,7 @@ class ViewPages(
             |    <meta property="og:image:height" content="${image.height}" />
             |    <meta property="og:image:alt" content="${escape(image.alt)}" />
             |    <meta name="twitter:card" content="summary_large_image" />
-            |    <script type="module" src="/viewer/viewer.js"></script>
+            |$viewer    <script type="module" src="/viewer/viewer.js"></script>
             |  </head>
             |  <body>
             |    <div id="root"><noscript><h1>${escape(heading)}</h1><img src="${escape(image.url)}" alt="${escape(image.alt)}" width="600" /></noscript></div>
@@ -161,6 +164,15 @@ class ViewPages(
             |
             """.trimMargin()
         return SharedImages.Answer(HttpStatusCode.OK, ContentType.Text.Html.withParameter("charset", "utf-8"), html.toByteArray(), PAGE_CACHE_SECONDS)
+    }
+
+    /**
+     * The head of a page for its viewer: what it knows of the [server], and the HTML of the view downloaded from the start when
+     * the URL has a search, whose result is shown in it.
+     */
+    private fun viewerHead(server: PageServer, parameters: Parameters): String {
+        val preload = if (parameters.names().all { it in DISPLAY_PARAMETERS }) "" else """    <link rel="preload" href="${server.viewPath}" as="fetch" crossorigin />""" + "\n"
+        return preload + """    <script type="application/json" id="mcp-server">${server.json}</script>""" + "\n"
     }
 
     /** The page of an unknown view (`/v/DEPARTURES`): a link to the web app, not a blank page. */
@@ -215,6 +227,12 @@ class ViewPages(
 
         private const val MAX_SUBJECT: Int = 120
 
+        /** The pages without a view: they do not call the MCP server. */
+        private val HELP_PAGES: Set<String> = setOf("embed", "bot", "bot-install")
+
+        /** Parameters of the display of a page, without a search. */
+        private val DISPLAY_PARAMETERS: Set<String> = setOf("lang", "theme", "embed", "share", "form")
+
         private const val DEFAULT_IMAGE_ALT: String = "A journey from Paris to Frankfurt: the connections, the map and the itinerary"
 
         private fun escape(text: String): String =
@@ -240,6 +258,19 @@ private fun Parameters.placeName(name: String): String? = get(name)?.let { Motis
 /** The pages of [pages] at `/v/<view>`, by GET and HEAD (allowed by CloudFront, and by link checkers). */
 fun Application.viewPages(pages: ViewPages) {
     routing {
+        pages.server?.let { server ->
+            // the HTML of the view, for the viewer: no longer there once another version is deployed
+            get("$VIEWS_PATH/app/{file}") {
+                val answer = server.view(call.parameters["file"].orEmpty().removeSuffix(".html"))
+                if (answer == null) {
+                    call.response.header(HttpHeaders.CacheControl, "no-store")
+                    call.respondBytes(ByteArray(0), status = HttpStatusCode.NotFound)
+                } else {
+                    call.response.header(HttpHeaders.CacheControl, PageServer.VIEW_CACHE_CONTROL)
+                    call.respondBytes(answer.body, answer.contentType, answer.status)
+                }
+            }
+        }
         // with a slash after the view too, added by some tools copying a link
         listOf("$VIEWS_PATH/{view}", "$VIEWS_PATH/{view}/").forEach { path ->
             route(path) {
