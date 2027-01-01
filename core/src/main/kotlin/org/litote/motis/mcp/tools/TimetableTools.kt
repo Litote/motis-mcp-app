@@ -366,10 +366,12 @@ private suspend fun departuresOf(gateway: MotisGateway, args: Args): DeparturesR
 /**
  * The board of the tab the view of this [DeparturesResult] opens on, when its station has tabs and [args] ask neither its
  * modes nor its lines: the departures of the result are those of all the tabs, too few of the first one to fill it. Null when
- * it cannot be loaded, or not in [FIRST_TAB_TIMEOUT]: the view asks it then.
+ * it cannot be loaded, or not in [FIRST_TAB_TIMEOUT]: the view asks it then. Null too without a language in [args]: the
+ * names would be those of the feeds, whereas the view asks them in its own language, unknown here.
  */
 private suspend fun DeparturesResult.firstTab(gateway: MotisGateway, args: Args): TabBoard? {
     if (args.stringList("modes") != null || args.stringList("lines") != null) return null
+    if (args.stringList("language") == null) return null
     val tab = StationTabs.first(stationLines.orEmpty()) ?: return null
     val tabArguments =
         buildMap {

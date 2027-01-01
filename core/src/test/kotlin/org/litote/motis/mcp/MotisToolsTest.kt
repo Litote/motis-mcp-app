@@ -770,15 +770,24 @@ class MotisToolsTest {
     @Test
     fun `departures of a station with tabs give the board of the first one to the view only`() {
         withMcpClient(stationWithBuses()) { client ->
-            val result = client.callTool("departures", mapOf("stopId" to "stop"))
+            val result = client.callTool("departures", mapOf("stopId" to "stop", "language" to "fr"))
             assertNull(result.structuredContent!!["firstTab"])
             val tab = Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result)!!).firstTab
             assertNotNull(tab)
             assertEquals(listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN"), tab.modes)
             // the same as the tool called with the arguments of the tab, as the view did
-            val asked = client.callTool("departures", mapOf("stopId" to "stop", "station" to true, "modes" to tab.modes))
+            val asked = client.callTool("departures", mapOf("stopId" to "stop", "station" to true, "modes" to tab.modes, "language" to "fr"))
             assertEquals(Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(asked)!!), tab.board)
             assertNull(Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(asked)!!).firstTab)
+        }
+    }
+
+    @Test
+    fun `departures asked without language leave the board of the first tab to the view, which asks it in its own`() {
+        withMcpClient(stationWithBuses()) { client ->
+            val result = client.callTool("departures", mapOf("stopId" to "stop"))
+            assertEquals(2, result.data(DeparturesResult.serializer()).stationLines?.size)
+            assertNull(ToolOutput.viewData(result)?.get("firstTab"))
         }
     }
 
@@ -786,7 +795,7 @@ class MotisToolsTest {
     fun `departures of a station are given without the board of its first tab when it fails`() {
         withMcpClient(stationWithBuses(failing = true)) { client ->
             // all the stops of the station: its trains around it, of several families too, are not asked
-            val result = client.callTool("departures", mapOf("stopId" to "stop", "station" to true))
+            val result = client.callTool("departures", mapOf("stopId" to "stop", "station" to true, "language" to "fr"))
             assertNotEquals(true, result.isError)
             val data = Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result)!!)
             assertTrue(data.stopTimes.isNotEmpty() && data.stationLines!!.size == 2)
