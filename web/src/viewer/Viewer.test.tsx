@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CallToolResult, Tool } from "@modelcontextprotocol/client";
 
@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   onShowForm: undefined as (() => void) | undefined,
   // the user shows the form as soon as the view is shown
   showsForm: false,
+  /** Number of views mounted. */
+  viewsMounted: 0,
 }));
 
 vi.mock("../mcp", async (importOriginal) => ({
@@ -29,6 +31,8 @@ vi.mock("../McpAppView", () => ({
   McpAppView: ({
     toolName,
     args,
+    result,
+    loadingLabel,
     page,
     onShared,
     formHidden,
@@ -36,6 +40,8 @@ vi.mock("../McpAppView", () => ({
   }: {
     toolName: string;
     args: Record<string, unknown>;
+    result?: CallToolResult;
+    loadingLabel?: string;
     page?: boolean;
     onShared?: typeof mocks.onShared;
     formHidden?: boolean;
@@ -46,6 +52,11 @@ vi.mock("../McpAppView", () => ({
     useLayoutEffect(() => {
       if (mocks.showsForm && formHidden) onShowForm?.();
     }, [formHidden, onShowForm]);
+    useEffect(() => {
+      mocks.viewsMounted += 1;
+    }, []);
+    // loaded while its tool runs, under its loader
+    if (!result) return <output aria-label={loadingLabel} />;
     return (
     <p>
       view of {toolName} {JSON.stringify(args)} {page ? "on its page" : "embedded"}{formHidden ? " without its form" : ""}
@@ -898,6 +909,25 @@ describe("Viewer", () => {
     answer(result("3 departures"));
     expect(await screen.findByText(/view of departures/)).toBeDefined();
     expect(screen.queryByRole("status", { name: "Loading…" })).toBeNull();
+  });
+
+  it("loads the view while the tool runs, the same one given the result, removed by an error", async () => {
+    let answer: (value: CallToolResult) => void = () => undefined;
+    mocks.callTool.mockImplementation(() => new Promise<CallToolResult>((resolve) => (answer = resolve)));
+    const before = mocks.viewsMounted;
+    const { unmount } = open("/v/departures?stop=Lyon");
+    await waitFor(() => expect(mocks.viewsMounted).toBe(before + 1));
+    expect(screen.queryByText(/view of/)).toBeNull();
+    await act(async () => answer(result("12:04")));
+    expect(screen.getByText(/view of departures/)).toBeDefined();
+    expect(mocks.viewsMounted).toBe(before + 1);
+    unmount();
+
+    open("/v/departures?stop=Nowhere");
+    await waitFor(() => expect(mocks.viewsMounted).toBe(before + 2));
+    await act(async () => answer({ ...result("No stop"), isError: true }));
+    expect(screen.queryByText(/view of/)).toBeNull();
+    expect(screen.getByText("No stop")).toBeDefined();
   });
 
   it("shows no loader without the arguments its tool needs", async () => {

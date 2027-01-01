@@ -118,6 +118,29 @@ describe("McpAppView", () => {
     expect(bridge.sendToolResult).toHaveBeenCalledWith(RESULT);
   });
 
+  it("loads the view while its tool runs, its height followed from the result", async () => {
+    const view = (result?: typeof RESULT) => <McpAppView toolCallId="call-1" toolName="departures" args={{ stop: "Lyon" }} result={result} onMessage={vi.fn()} />;
+    const { rerender } = render(view());
+    await waitFor(() => expect(frame().src).not.toBe(""));
+    window.dispatchEvent(new MessageEvent("message", { source: frame().contentWindow, data: { method: "ui/notifications/sandbox-proxy-ready" } }));
+    await waitFor(() => expect(mocks.bridges.at(-1)?.sendSandboxResourceReady).toHaveBeenCalled());
+    const bridge = mocks.bridges.at(-1)!;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    expect(bridge.sendToolInput).not.toHaveBeenCalled();
+    // the height of the view while it loads
+    act(() => void bridge.onsizechange!({ height: 60 }));
+    expect(frame().style.height).toBe("");
+    expect(document.querySelector(".view-loading")).not.toBeNull();
+
+    rerender(view(RESULT));
+    await waitFor(() => expect(document.querySelector(".view-loading")).toBeNull());
+    expect(bridge.sendToolInput).toHaveBeenCalledExactlyOnceWith({ arguments: { stop: "Lyon" } });
+    expect(bridge.sendToolResult).toHaveBeenCalledExactlyOnceWith(RESULT);
+    expect(mocks.bridges).toHaveLength(1);
+    act(() => void bridge.onsizechange!({ height: 700 }));
+    expect(frame().style.height).toBe("700px");
+  });
+
   it("handles the requests of the view", async () => {
     const onMessage = vi.fn();
     const open = vi.fn();
