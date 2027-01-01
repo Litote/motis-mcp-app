@@ -131,6 +131,10 @@ The page `/v/<view>` is written by the MCP server (`core/…/render/ViewPages.kt
 (`web/src/viewer/`, built at the stable path `/viewer/viewer.js`). The viewer connects to the MCP endpoint, calls the
 tool, and shows its view in the sandbox of the chat (`McpAppView`).
 
+The page also tells its viewer what it would ask the MCP server first (`core/…/render/PageServer.kt`): its tools and its view.
+The tool is then called without handshake, and the HTML of the view is read at `/v/app/<version>.html`, kept by the browser for
+good. The viewer and the MCP server of the page must be the same instance (`MCP_URL`, `MCP_UPSTREAM`).
+
 | Deployment                     | Pages `/v` and images `/img`                                                       |
 |--------------------------------|------------------------------------------------------------------------------------|
 | AWS ([infra/](../infra/))      | CloudFront to the Lambda, cached a minute by query string (`infra/web.tf`)          |

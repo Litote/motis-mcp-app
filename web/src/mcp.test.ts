@@ -43,6 +43,57 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("on a page telling its server", () => {
+  const VIEW = { uri: "ui://motis/v1/app.html", url: "/v/app/v1.html" };
+  const discover = { supportedVersions: ["2026-07-28"], capabilities: { tools: {} } };
+  const csp = { resourceDomains: ["https://tiles"] };
+  const page = {
+    discover,
+    tools: [tool("departures", { ui: { resourceUri: VIEW.uri } })],
+    resources: [{ uri: VIEW.uri, name: "app", _meta: { ui: { csp } } }],
+    view: VIEW,
+  };
+  const config = { mcpUrl: "https://mcp.example/mcp", sandboxUrl: "", hostOrigins: [] };
+  const tell = (text: string) => vi.stubGlobal("document", { getElementById: (id: string) => (id === "mcp-server" ? { textContent: text } : null) });
+  const serve = (view: () => Response) => vi.stubGlobal("fetch", vi.fn(async (url: string | URL) => (String(url) === VIEW.url ? view() : Response.json(config))));
+
+  it("connects without asking the server anything, and reads the view by its URL", async () => {
+    tell(JSON.stringify(page));
+    serve(() => new Response("<html>view</html>", { headers: { "content-type": "text/plain; charset=utf-8" } }));
+    const { connectMcp, toolView } = await import("./mcp");
+    const server = await connectMcp();
+    expect(client.connect).toHaveBeenCalledExactlyOnceWith(expect.anything(), { prior: { kind: "modern", discover } });
+    expect(client.listTools).not.toHaveBeenCalled();
+    expect(client.listResources).not.toHaveBeenCalled();
+    expect([...server.tools.keys()]).toEqual(["departures"]);
+    expect(await toolView(server, "departures")).toEqual({ html: "<html>view</html>", csp, permissions: undefined });
+    expect(client.readResource).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no longer there", () => new Response("", { status: 404 })],
+    ["replaced by a page", () => new Response("<html>", { headers: { "content-type": "text/html" } })],
+    ["unreachable", () => { throw new TypeError("Failed to fetch"); }],
+  ])("reads the view from the server when its URL is %s", async (_, view) => {
+    tell(JSON.stringify(page));
+    serve(view);
+    client.readResource.mockResolvedValue({ contents: [{ uri: VIEW.uri, mimeType: "text/html;profile=mcp-app", text: "<html>read</html>" }] });
+    const { connectMcp, toolView } = await import("./mcp");
+    expect(await toolView(await connectMcp(), "departures")).toEqual({ html: "<html>read</html>", csp, permissions: undefined });
+  });
+
+  it.each([
+    ["is not readable", "{", 0],
+    ["has another protocol", JSON.stringify(page), 1],
+  ])("asks the server when what the page tells %s", async (_, text, refused) => {
+    tell(text);
+    if (refused) client.connect.mockRejectedValueOnce(new Error("no mutual protocol version"));
+    const { connectMcp } = await import("./mcp");
+    expect([...(await connectMcp()).tools.keys()]).toHaveLength(TOOLS.length);
+    expect(client.listTools).toHaveBeenCalledOnce();
+  });
+});
+
 describe("connectMcp", () => {
   it("connects once to the configured server", async () => {
     const { connectMcp } = await import("./mcp");

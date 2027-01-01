@@ -14,6 +14,7 @@ import org.litote.motis.mcp.createEndpointServer
 import org.litote.motis.mcp.createMotisMcpServer
 import org.litote.motis.mcp.lambda.aws.AwsConfig
 import org.litote.motis.mcp.apps.AppViews
+import org.litote.motis.mcp.render.PageServer
 import org.litote.motis.mcp.render.Resvg
 import org.litote.motis.mcp.render.SharedImages
 import org.litote.motis.mcp.render.ViewPages
@@ -85,8 +86,10 @@ fun createMcpLambda(): McpLambda {
     gateway.warmUp()
     val views = AppViews(config)
     // the image and the text alternative of a URL, two requests perhaps served by two instances: the same result
-    val images = SharedImages.of(createMotisMcpServer(gateway, config, views[null], stores), Resvg.load(), config, stores.sharedCache)
-    return McpLambda(RequestGuard.fromEnv(System.getenv()), images, ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl)) {
+    val server = createMotisMcpServer(gateway, config, views[null], stores)
+    val images = SharedImages.of(server, Resvg.load(), config, stores.sharedCache)
+    val pages = ViewPages(config.identity.title, images.drawsImages, images.source, config.publicUrl, PageServer(server, views[null]))
+    return McpLambda(RequestGuard.fromEnv(System.getenv()), images, pages) {
         createEndpointServer(gateway, config, views, stores)
     }
 }

@@ -64,6 +64,13 @@ private fun instructions(serverInfo: Boolean): String =
         "Dates are ISO-8601, with offset or in the local time of the place; default is now.",
     ).joinToString("\n")
 
+/** What the server offers, also told by the pages `/v` to their viewer ([org.litote.motis.mcp.render.PageServer]). */
+internal val SERVER_CAPABILITIES: ServerCapabilities =
+    ServerCapabilities(
+        tools = ServerCapabilities.Tools(listChanged = false),
+        resources = ServerCapabilities.Resources(listChanged = false, subscribe = false),
+    )
+
 /**
  * Creates the MCP server: tools calling MOTIS, and the MCP App view as a `ui://` resource.
  *
@@ -98,11 +105,7 @@ fun createMotisMcpServer(
             ),
         options =
             ServerOptions(
-                capabilities =
-                    ServerCapabilities(
-                        tools = ServerCapabilities.Tools(listChanged = false),
-                        resources = ServerCapabilities.Resources(listChanged = false, subscribe = false),
-                    ),
+                capabilities = SERVER_CAPABILITIES,
                 discoverTtlMs = DISCOVER_TTL.inWholeMilliseconds,
                 discoverCacheScope = CacheScope.Public,
             ),

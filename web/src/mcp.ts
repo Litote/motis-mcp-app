@@ -14,6 +14,7 @@ import {
 import { instanceTitle, loadConfig } from "./config";
 import { RESOURCE_MIME_TYPE, isAppOnlyTool, toolUiResourceUri } from "./mcp-apps";
 import type { ChatTool } from "./openrouter";
+import { fetchView, pageServer, type PageServer } from "./pageServer";
 
 export interface McpServer {
   client: Client;
@@ -76,9 +77,9 @@ export function connectMcp(): Promise<McpServer> {
   server ??= (async () => {
     const { mcpUrl } = await loadConfig();
     const implementation: Implementation = { name: await instanceTitle(), version: "1.0.0" };
-    const client = new Client(implementation);
-    await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl), { fetch: withoutNotifications(retryingFetch()) }));
-    const [{ tools }, { resources }] = await Promise.all([client.listTools(), client.listResources()]);
+    const transport = () => new StreamableHTTPClientTransport(new URL(mcpUrl), { fetch: withoutNotifications(retryingFetch()) });
+    const page = pageServer();
+    const { client, tools, resources } = (page && (await adopt(page, implementation, transport()))) ?? (await ask(implementation, transport()));
     return {
       client,
       implementation,
@@ -89,6 +90,31 @@ export function connectMcp(): Promise<McpServer> {
   })();
   server.catch(() => (server = undefined));
   return server;
+}
+
+interface Connection {
+  client: Client;
+  tools: Tool[];
+  resources: Resource[];
+}
+
+/** The connection to the server told by the [page], without any request; undefined when this client does not speak its protocol. */
+async function adopt({ discover, tools, resources }: PageServer, implementation: Implementation, transport: StreamableHTTPClientTransport): Promise<Connection | undefined> {
+  try {
+    const client = new Client(implementation);
+    await client.connect(transport, { prior: { kind: "modern", discover } });
+    return { client, tools, resources };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The connection to a server not known yet: its handshake, then its tools and resources. */
+async function ask(implementation: Implementation, transport: StreamableHTTPClientTransport): Promise<Connection> {
+  const client = new Client(implementation);
+  await client.connect(transport);
+  const [{ tools }, { resources }] = await Promise.all([client.listTools(), client.listResources()]);
+  return { client, tools, resources };
 }
 
 /** Tools offered to the model: the ones reserved to the views (visibility app-only) are excluded. */
@@ -167,13 +193,18 @@ export function toolView(mcp: McpServer, toolName: string): Promise<ViewResource
   return view;
 }
 
+type UiMeta = { ui?: { csp?: McpUiResourceCsp; permissions?: McpUiResourcePermissions } };
+
 async function readView(mcp: McpServer, uri: string): Promise<ViewResource> {
+  const listed = (mcp.resources.get(uri)?._meta as UiMeta | undefined)?.ui;
+  const given = pageServer()?.view;
+  const kept = given?.uri === uri ? await fetchView(given.url) : undefined;
+  if (kept !== undefined) return { html: kept, csp: listed?.csp, permissions: listed?.permissions };
   const { contents } = await mcp.client.readResource({ uri });
   const content = contents[0];
   if (content?.mimeType !== RESOURCE_MIME_TYPE) throw new Error(`Not an MCP App view: ${uri}`);
   const html = "blob" in content ? atob(content.blob) : content.text;
   // _meta of the content first, of the resource listing otherwise
-  type UiMeta = { ui?: { csp?: McpUiResourceCsp; permissions?: McpUiResourcePermissions } };
-  const ui = (content._meta as UiMeta | undefined)?.ui ?? (mcp.resources.get(uri)?._meta as UiMeta | undefined)?.ui;
+  const ui = (content._meta as UiMeta | undefined)?.ui ?? listed;
   return { html, csp: ui?.csp, permissions: ui?.permissions };
 }
