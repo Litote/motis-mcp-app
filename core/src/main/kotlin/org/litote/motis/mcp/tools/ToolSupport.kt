@@ -267,6 +267,9 @@ class SchemaBuilder {
 
 /** Typed access to the tool arguments. Invalid values, out of their [bounds] included, are reported to the caller. */
 class Args(private val arguments: JsonObject, private val bounds: Map<String, LongRange> = emptyMap()) {
+    /** These arguments with [others], which replace those of the same name. */
+    internal fun with(others: Map<String, JsonElement>): Args = Args(JsonObject(arguments + others), bounds)
+
     private fun primitive(name: String): JsonPrimitive? =
         (arguments[name] as? JsonPrimitive)?.takeUnless { it.contentOrNull.isNullOrBlank() }
 

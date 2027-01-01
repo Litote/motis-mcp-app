@@ -7,7 +7,7 @@ import { arrowLeft, chevronLeft, chevronRight, trainFront } from "./shared/icons
 import { TRAIN_MODES, legDirection } from "./shared/sncf";
 import { countryBoard, countryBoardsCss, mountCountryBoards, theoreticalMark } from "./boards";
 import { inTab, stationTabs, tabOf, type StationTab } from "./shared/stationTabs";
-import type { AlertDto, DeparturesResult, LegDto, PlaceDto, StopTimeDto, TripResult } from "./shared/types";
+import type { AlertDto, DeparturesResult, LegDto, PlaceDto, StopTimeDto, TripResult, TabBoard } from "./shared/types";
 
 type BoardData = DeparturesResult | TripResult;
 
@@ -101,7 +101,7 @@ const app = startView("MOTIS departures", {
     current = inResult;
     destinationsByTab.set(tabKey(), stationsOf(inResult));
     // the tab chosen for the board of the host: not a change of the user
-    const tabShown = selectTab(activeTab, {}, true);
+    const tabShown = selectTab(activeTab, {}, true, givenBoard(departures.firstTab, activeTab));
     const reloads = lastReload;
     void tabShown.then((shown) => {
       // the departures of the result: still the call of the host, unless the user asked another board meanwhile
@@ -272,12 +272,13 @@ async function loadStationTabs(board: DeparturesResult, args: Args, rendering: n
 
 /**
  * Shows the departures of the station on the lines of [tab] (with the [changes] of the arguments, if any); false when
- * they could not be loaded. [resolved]: the tab chosen by the view for the board of the host, not by the user.
+ * they could not be loaded. [resolved]: the tab chosen by the view for the board of the host, not by the user. [given]: its
+ * board, given with the one of the host.
  */
-function selectTab(tab: StationTab, changes: Args = {}, resolved = false): Promise<boolean> {
+function selectTab(tab: StationTab, changes: Args = {}, resolved = false, given?: LoadedBoard): Promise<boolean> {
   activeTab = tab;
   pagingModes = false;
-  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel(), resolved);
+  const board = reload({ ...changes, station: true, modes: tab.modes, lines: tab.lines, pageCursor: undefined }, false, tabPanel(), resolved, given);
   void loadOpposite();
   return board;
 }
@@ -826,8 +827,26 @@ let lastReload = 0;
 /** How long a board loaded is shown again without being asked again (a tab clicked back), in ms. */
 const BOARD_CACHE_MS = 60_000;
 
+/** A board and when it was loaded. */
+interface LoadedBoard {
+  data: DeparturesResult;
+  at: number;
+}
+
 /** Boards loaded, by the arguments of their request, for [BOARD_CACHE_MS]: emptied by a new result of the host. */
-const boardCache = new Map<string, { data: DeparturesResult; at: number }>();
+const boardCache = new Map<string, LoadedBoard>();
+
+/**
+ * The board of [tab] given by the server with the one of the host, which saves a call: undefined for the board of another tab,
+ * or loaded more than [BOARD_CACHE_MS] ago (a conversation opened again: the board of now is asked), by the clock of the
+ * device (a wrong one only costs the call).
+ */
+function givenBoard(given: TabBoard | undefined, tab: StationTab): LoadedBoard | undefined {
+  const sameLines = (a?: string[], b?: string[]) => JSON.stringify(a) === JSON.stringify(b);
+  if (!given || !sameLines(given.modes, tab.modes) || !sameLines(given.lines, tab.lines)) return undefined;
+  const at = Date.parse(given.loadedAt);
+  return Math.abs(Date.now() - at) < BOARD_CACHE_MS ? { data: given.board, at } : undefined;
+}
 
 /** Key of the arguments of a request in [boardCache]: the same whatever the order of the arguments. */
 const cacheKey = (args: Args) =>
@@ -836,9 +855,10 @@ const cacheKey = (args: Args) =>
 /**
  * Shows the board of the arguments of the board with [changes]: the one loaded less than [BOARD_CACHE_MS] ago, unless
  * [fresh]; false when it could not be loaded. Loading, the board is shown busy in [loadingIn] if given, else in the status
- * bar. [resolved]: the board of the call of the host, completed by the view (its tab), not a change of the user.
+ * bar. [resolved]: the board of the call of the host, completed by the view (its tab), not a change of the user. [given]:
+ * the board of these arguments, when it is already known.
  */
-async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null, resolved = false): Promise<boolean> {
+async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | null = null, resolved = false, given?: LoadedBoard): Promise<boolean> {
   const { pageCursor, ...rest } = changes;
   const page = typeof pageCursor === "string" ? pageCursor : undefined;
   const stop = current?.kind === "departures" ? current.stop : undefined;
@@ -847,6 +867,7 @@ async function reload(changes: Args, fresh = false, loadingIn: HTMLElement | nul
   const request = ++lastReload;
   const args = { ...boardArgs, pageCursor };
   const key = cacheKey(args);
+  if (given) boardCache.set(key, given);
   const cached = boardCache.get(key);
   if (!fresh && cached && Date.now() - cached.at < BOARD_CACHE_MS) {
     boardPage = page;

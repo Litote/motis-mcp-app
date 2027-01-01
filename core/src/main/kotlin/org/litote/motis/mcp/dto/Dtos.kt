@@ -242,6 +242,24 @@ data class DeparturesResult(
      * 'via': what the request could have asked instead (a name misspelled, a line of another stop).
      */
     val unmatched: UnmatchedDto? = null,
+    /** The board of the first tab of a railway station, which its view opens on: for the views only ([DEPARTURES_VIEW_FIELDS]). */
+    val firstTab: TabBoard? = null,
+)
+
+/** Fields of a [DeparturesResult] for the views only, not given to the model. */
+val DEPARTURES_VIEW_FIELDS: Set<String> = setOf("firstTab")
+
+/**
+ * The [board] of a tab of a railway station, as given by the departures tool called with its [modes] and [lines] (and
+ * station true): the view shows it without calling the tool.
+ */
+@Serializable
+data class TabBoard(
+    val modes: List<String>,
+    val lines: List<String>? = null,
+    /** When it was loaded: a host shows again the result of an old conversation, whose view asks the board of now. */
+    val loadedAt: String,
+    val board: DeparturesResult,
 )
 
 /** Destinations (origins of arrivals) and lines of the stop times read, when none matched the request. */

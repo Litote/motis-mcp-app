@@ -4,6 +4,10 @@ import io.modelcontextprotocol.kotlin.sdk.server.Server
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.litote.motis.client.model.Mode
 import org.litote.motis.mcp.MotisGateway
 import org.litote.motis.mcp.MotisToolException
@@ -13,6 +17,7 @@ import org.litote.motis.mcp.UnknownStopException
 import org.litote.motis.mcp.apps.AppView
 import org.litote.motis.mcp.dto.withTrains
 import org.litote.motis.mcp.dto.LocalizedNames
+import org.litote.motis.mcp.dto.DEPARTURES_VIEW_FIELDS
 import org.litote.motis.mcp.dto.DeparturesResult
 import org.litote.motis.mcp.dto.ItineraryDto
 import org.litote.motis.mcp.dto.PlaceDto
@@ -20,6 +25,7 @@ import org.litote.motis.mcp.dto.STATION_RADIUS
 import org.litote.motis.mcp.dto.StationLineDto
 import org.litote.motis.mcp.dto.StopTimeDto
 import org.litote.motis.mcp.dto.StopTimesCursor
+import org.litote.motis.mcp.dto.TabBoard
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.UnmatchedDto
 import org.litote.motis.mcp.dto.lineName
@@ -35,6 +41,10 @@ import org.litote.motis.mcp.dto.via
 import org.litote.motis.mcp.dto.withAlerts
 import org.litote.motis.mcp.dto.withNearbyTrains
 import org.litote.motis.mcp.dto.withRealTimeOf
+import org.litote.motis.mcp.render.StationTabs
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private val RAIL_LABELS: List<String> = TRAIN_MODES.map { it.label() } + Mode.RAIL.label()
@@ -343,6 +353,43 @@ private class DeparturesRequest(private val gateway: MotisGateway, private val a
     }
 }
 
+/** How long the answer waits for the board of the first tab: beyond, the view asks it. */
+private val FIRST_TAB_TIMEOUT: Duration = 3.seconds
+
+/** The departures asked by [args], as given to the view: their names in the language asked, their alerts and trains. */
+private suspend fun departuresOf(gateway: MotisGateway, args: Args): DeparturesResult =
+    DeparturesRequest(gateway, args).departures()
+        .let { r -> LocalizedNames.of(args.stringList("language"))?.departures(r) ?: r }
+        .withAlerts()
+        .withTrains()
+
+/**
+ * The board of the tab the view of this [DeparturesResult] opens on, when its station has tabs and [args] ask neither its
+ * modes nor its lines: the departures of the result are those of all the tabs, too few of the first one to fill it. Null when
+ * it cannot be loaded, or not in [FIRST_TAB_TIMEOUT]: the view asks it then. Null too without a language in [args]: the
+ * names would be those of the feeds, whereas the view asks them in its own language, unknown here.
+ */
+private suspend fun DeparturesResult.firstTab(gateway: MotisGateway, args: Args): TabBoard? {
+    if (args.stringList("modes") != null || args.stringList("lines") != null) return null
+    if (args.stringList("language") == null) return null
+    val tab = StationTabs.first(stationLines.orEmpty()) ?: return null
+    val tabArguments =
+        buildMap {
+            stop.stopId?.let { put("stopId", JsonPrimitive(it)) }
+            put("station", JsonPrimitive(true))
+            put("modes", JsonArray(tab.modes.map(::JsonPrimitive)))
+            tab.lines?.let { lines -> put("lines", JsonArray(lines.map(::JsonPrimitive))) }
+        }
+    val loadedAt = Clock.System.now()
+    val board =
+        try {
+            withTimeoutOrNull(FIRST_TAB_TIMEOUT) { departuresOf(gateway, args.with(tabArguments)) }
+        } catch (_: MotisToolException) {
+            null
+        }
+    return board?.let { TabBoard(tab.modes, tab.lines, loadedAt.toString(), it) }
+}
+
 fun Server.addTimetableTools(gateway: MotisGateway, view: AppView) {
     motisTool(
         name = "departures",
@@ -360,7 +407,7 @@ fun Server.addTimetableTools(gateway: MotisGateway, view: AppView) {
             (explore_area).
             $ALERTS_DESCRIPTION
             """.trimIndent(),
-        output = OutputSchema(DeparturesResult.serializer()),
+        output = OutputSchema(DeparturesResult.serializer(), viewFields = DEPARTURES_VIEW_FIELDS),
         view = view,
         schema = {
             string("stopId", "Exact stop id, when known (e.g. from a previous result): used rather than 'stop'.")
@@ -378,12 +425,13 @@ fun Server.addTimetableTools(gateway: MotisGateway, view: AppView) {
             string("language", LANGUAGE_DESCRIPTION)
         },
     ) { args ->
-        val result =
-            DeparturesRequest(gateway, args).departures()
-                .let { r -> LocalizedNames.of(args.stringList("language"))?.departures(r) ?: r }
-                .withAlerts()
-                .withTrains()
-        ToolOutput.of(result.summary(args.string("via")?.takeIf { it.isNotBlank() }), DeparturesResult.serializer(), result)
+        val result = departuresOf(gateway, args).let { it.copy(firstTab = it.firstTab(gateway, args)) }
+        ToolOutput.of(
+            result.summary(args.string("via")?.takeIf { it.isNotBlank() }),
+            DeparturesResult.serializer(),
+            result,
+            viewFields = DEPARTURES_VIEW_FIELDS,
+        )
     }
 
     motisTool(

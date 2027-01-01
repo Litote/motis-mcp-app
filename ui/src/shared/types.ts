@@ -116,6 +116,16 @@ export interface DeparturesResult {
   alerts?: AlertDto[];
   /** Board of the station like the ones of its country (sncf, db…), for a railway station of one of them. */
   board?: string;
+  /** The board of the first tab of a railway station, shown without asking it (see TabBoard in core/.../Dtos.kt). */
+  firstTab?: TabBoard;
+}
+
+/** The board of a tab, as the departures tool gives it for its modes and lines, loaded at [loadedAt]. */
+export interface TabBoard {
+  modes: string[];
+  lines?: string[];
+  loadedAt: string;
+  board: DeparturesResult;
 }
 
 /** Line with departures at a station: train brand ("TGV INOUI") for the long-distance trains. */
