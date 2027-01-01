@@ -28,7 +28,8 @@ export interface McpAppViewProps {
   /** Text of the loader shown until the view has its result, for the screen readers. */
   loadingLabel?: string;
   args: Record<string, unknown>;
-  result: CallToolResult;
+  /** Undefined while the tool runs: the view is loaded meanwhile, and given the result when it comes. */
+  result?: CallToolResult;
   /** A message sent by the view on behalf of the user (ui/message). */
   onMessage(text: string): void;
   /** The view is on its own page (/v), which has its share panel: the view hides its share button. */
@@ -112,6 +113,8 @@ export function isWebLink(url: string): boolean {
 /** Display mode of a view, driven by the host (Close, Escape) or requested by the view (ui/request-display-mode). */
 interface DisplayMode {
   isFullscreen(): boolean;
+  /** The view has its result: before, its height is the one of its own loader, not followed. */
+  isReady(): boolean;
   set(fullscreen: boolean): void;
 }
 
@@ -210,7 +213,7 @@ function createBridge(
   bridge.onsizechange = ({ height }) => {
     // fullscreen, the frame fills the window: the height of the content applies once back inline
     if (height !== undefined) iframe.dataset.inlineHeight = `${height}px`;
-    if (height !== undefined && !display.isFullscreen()) iframe.style.height = `${height}px`;
+    if (height !== undefined && display.isReady() && !display.isFullscreen()) iframe.style.height = `${height}px`;
   };
   bridge.onrequestdisplaymode = ({ mode }) => {
     display.set(mode === "fullscreen");
@@ -239,6 +242,9 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
   const [error, setError] = useState<string | null>(null);
   // the view has its result: until then its frame is blank, long on a slow connection
   const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
+  // the view initialized, awaiting its arguments and its result
+  const [initialized, setInitialized] = useState<AppBridge | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenRef = useRef(false);
   const bridgeRef = useRef<AppBridge | undefined>(undefined);
@@ -300,6 +306,12 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
     };
   }, [fullscreen, setDisplayMode]);
 
+  const fail = useCallback((e: unknown) => {
+    setError(e instanceof Error ? e.message : String(e));
+    // no view, so no button to show the form of its page
+    if (propsRef.current.page && propsRef.current.formHidden) propsRef.current.onShowForm?.();
+  }, []);
+
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
@@ -313,30 +325,50 @@ export function McpAppView(props: Readonly<McpAppViewProps>) {
       if (cancelled) return;
       bridge = createBridge(mcp, iframe, propsRef.current, {
         isFullscreen: () => fullscreenRef.current,
+        isReady: () => readyRef.current,
         set: setDisplayMode,
       });
       bridgeRef.current = bridge;
-      const initialized = new Promise<void>((resolve) => (bridge!.oninitialized = () => resolve()));
+      const viewInitialized = new Promise<void>((resolve) => (bridge!.oninitialized = () => resolve()));
       await bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!));
       await bridge.sendSandboxResourceReady({ html: view.html, csp: view.csp, permissions: view.permissions });
-      await initialized;
-      if (cancelled) return;
-      await bridge.sendToolInput({ arguments: propsRef.current.args });
-      await bridge.sendToolResult(propsRef.current.result);
-      if (!cancelled) setReady(true);
+      await viewInitialized;
+      if (!cancelled) setInitialized(bridge);
     })().catch((e) => {
-      if (cancelled) return;
-      setError(e instanceof Error ? e.message : String(e));
-      // no view, so no button to show the form of its page
-      if (propsRef.current.page && propsRef.current.formHidden) propsRef.current.onShowForm?.();
+      if (!cancelled) fail(e);
     });
     return () => {
       cancelled = true;
       setViewContext(props.toolCallId, null);
       bridgeRef.current = undefined;
+      readyRef.current = false;
+      setInitialized(null);
+      setReady(false);
       void bridge?.close();
     };
-  }, [props.toolCallId, props.toolName, setDisplayMode]);
+  }, [props.toolCallId, props.toolName, setDisplayMode, fail]);
+
+  // the arguments and the result, once: when the view is initialized and the tool has answered, whichever comes last
+  const answered = props.result !== undefined;
+  useEffect(() => {
+    const { args, result } = propsRef.current;
+    if (!initialized || !answered || !result) return;
+    let cancelled = false;
+    (async () => {
+      await initialized.sendToolInput({ arguments: args });
+      // from now on, the height of the view is the one of its result
+      readyRef.current = true;
+      const iframe = iframeRef.current;
+      if (iframe?.dataset.inlineHeight && !fullscreenRef.current) iframe.style.height = iframe.dataset.inlineHeight;
+      await initialized.sendToolResult(result);
+      if (!cancelled) setReady(true);
+    })().catch((e) => {
+      if (!cancelled) fail(e);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialized, answered, fail]);
 
   // the language chosen in the chat, also in the views already shown (no change sent before the bridge is set up)
   useEffect(() => {

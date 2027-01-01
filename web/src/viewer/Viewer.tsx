@@ -4,12 +4,12 @@
  * iframe of another site: its height is sent to the parent page (`errance:resize`). Opened by a URL with a search, the page
  * shows the view only too, its result at once: a button of the view shows the form (see [opensWithForm]).
  */
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { DEFAULT_TITLE, loadConfig } from "../config";
 import { language, resolveLanguage, t, useLanguage } from "../i18n";
 import { LanguagePicker } from "../LanguagePicker";
-import { lazyRetry } from "../lazyRetry";
+import { McpAppView } from "../McpAppView";
 import { callTool, connectMcp, resultText, type McpServer } from "../mcp";
 import { ThemeButton } from "../ThemeButton";
 import { useTheme } from "../theme";
@@ -17,10 +17,6 @@ import { DateTimeInput } from "./DateTimeInput";
 import { PlaceInput } from "./PlaceInput";
 import { toolErrorMessage } from "./toolErrors";
 import { VIEWS, carriedArguments, complete, expectsCall, imageUrl, localDateTime, opensWithForm, pageTitle, permalink, placeName, query, replacedField, resultTimeZone, shareableArguments, subject, viewArguments, viewName, viewOfTool, withQuery, withoutViewArguments, type Field, type FieldType, type ViewDefinition } from "./views";
-
-const loadView = () => import("../McpAppView").then((module) => module.McpAppView);
-// the page may be reloaded: the search of the view shown is in its URL
-const McpAppView = lazyRetry(loadView, { reload: true });
 
 /** Parameter of the URL of a page opened without its form nor its options (`form=0`), or with them (`form=1`): see [opensWithForm]. */
 export const FORM_PARAMETER = "form";
@@ -87,14 +83,18 @@ export function pageUrl(view: string, params: URLSearchParams): string {
   return `${window.location.pathname}?${dev}`;
 }
 
-interface Call {
+/** A call of the tool of a view, its result awaited: its view is loaded meanwhile. */
+interface PendingCall {
   id: string;
   /** The view of the call: a call of another view (before the back button of the browser) is not shown. */
   view: string;
   args: Record<string, unknown>;
-  result: CallToolResult;
   /** The query of the URL the call was made from. */
   params: string;
+}
+
+interface Call extends PendingCall {
+  result: CallToolResult;
 }
 
 /** What the view of a call shows now, told by the view (another destination, a line opened…): the page shares it. */
@@ -503,7 +503,8 @@ export function Viewer() {
   chosenRef.current = chosen;
   const [lastCall, setLastCall] = useState<Call | null>(null);
   const call = lastCall?.view === name ? lastCall : null;
-  const [running, setRunning] = useState(false);
+  const [pending, setPending] = useState<PendingCall | null>(null);
+  const running = pending !== null;
   // the calls made again by themselves after an unavailable server, by URL (see AUTOMATIC_RETRIES)
   const retries = useRef<{ params: string; count: number }>({ params: "", count: 0 });
   // the call in progress: aborted by the next one, so that its result is not shown in another view
@@ -528,10 +529,6 @@ export function Viewer() {
   const state = useRef({ call, name, params, mcp });
   state.current = { call, name, params, mcp };
   useParentResize(embedded);
-  // downloaded without waiting for the first result; a failure is left to the new attempts of McpAppView
-  useEffect(() => {
-    loadView().catch(() => undefined);
-  }, []);
   const source = useDataSource(mcp, embedded);
 
   const runRef = useRef<((server: McpServer, callView: string, definition: ViewDefinition, urlParams: URLSearchParams) => Promise<void>) | null>(null);
@@ -574,20 +571,21 @@ export function Viewer() {
       const toolArgs = withoutViewArguments(definition, args);
       if (!tool || !complete(definition, tool, toolArgs)) {
         inFlight.current = false;
-        setRunning(false);
+        setPending(null);
         setLastCall(null);
         return;
       }
       const withLanguage = "language" in (tool.inputSchema.properties ?? {}) && toolArgs.language === undefined ? { ...toolArgs, language: language() } : toolArgs;
-      setRunning(true);
+      calls.current += 1;
+      const started: PendingCall = { id: `viewer-${calls.current}`, view: callView, args, params: urlParams.toString() };
+      setPending(started);
       setError(null);
       inFlight.current = true;
       const result = await callTool(server, definition.tool, withLanguage, controller.signal);
       if (controller.signal.aborted) return;
       inFlight.current = false;
-      setRunning(false);
-      calls.current += 1;
-      setLastCall({ id: `viewer-${calls.current}`, view: callView, args, result, params: urlParams.toString() });
+      setPending(null);
+      setLastCall({ ...started, result });
     },
     [],
   );
@@ -799,6 +797,10 @@ export function Viewer() {
 
   // the call of the view, running or awaiting the connection to the server
   const loading = !call && !error && (running || (!mcp && expectsCall(view, params)));
+  // the view of the call: loaded from its start, under its own loader until the result; the view of the call before stays
+  // shown while it is refreshed
+  const awaited = pending?.view === name && !error ? pending : null;
+  const displayed = call ?? awaited;
   const loader = <output className="view view-loading" aria-label={t("viewer.running")} />;
 
   // the page of the same URL, without embed
@@ -808,7 +810,7 @@ export function Viewer() {
   const viewPart = (
     <>
       {error && <p className="message-error" role="alert">{error}</p>}
-      {loading && loader}
+      {loading && !displayed && loader}
       {call?.result.isError &&
         (() => {
           const ambiguous = ambiguity(call.result);
@@ -820,25 +822,23 @@ export function Viewer() {
           }
           return <div className="tool-error" role="alert">{toolErrorMessage(resultText(call.result))}</div>;
         })()}
-      {call && !call.result.isError && (
-        <Suspense fallback={loader}>
-          <McpAppView
-            key={call.id}
-            toolCallId={call.id}
-            toolName={view.tool}
-            title={heading}
-            loadingLabel={t("viewer.running")}
-            args={call.args}
-            result={call.result}
-            onMessage={() => undefined}
-            // embedded in another site, the view shares its page
-            page={!embedded}
-            onShared={follow}
-            formHidden={formHidden}
-            onShowForm={showForm}
-            embeddedFullPageUrl={embedded ? fullPageUrl : undefined}
-          />
-        </Suspense>
+      {displayed && !call?.result.isError && (
+        <McpAppView
+          key={displayed.id}
+          toolCallId={displayed.id}
+          toolName={view.tool}
+          title={heading}
+          loadingLabel={t("viewer.running")}
+          args={displayed.args}
+          result={call?.result}
+          onMessage={() => undefined}
+          // embedded in another site, the view shares its page
+          page={!embedded}
+          onShared={follow}
+          formHidden={formHidden}
+          onShowForm={showForm}
+          embeddedFullPageUrl={embedded ? fullPageUrl : undefined}
+        />
       )}
     </>
   );
