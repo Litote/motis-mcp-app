@@ -28,6 +28,7 @@ import org.litote.motis.mcp.dto.StopCallDto
 import org.litote.motis.mcp.dto.TripResult
 import org.litote.motis.mcp.dto.hasNonLatinLetters
 import org.litote.motis.mcp.tools.STRICT_ARGUMENTS_META
+import org.litote.motis.mcp.tools.ToolOutput
 import org.litote.motis.mcp.tools.feedOf
 import org.litote.motis.mcp.tools.isUnknownOrigin
 import kotlin.test.Test
@@ -749,6 +750,47 @@ class MotisToolsTest {
                 result.data(DeparturesResult.serializer()).stationLines?.map { it.copy(routeColor = null, routeTextColor = null) },
             )
             assertTrue(result.text().endsWith("- HIGHSPEED_RAIL: TGV INOUI (SNCF VOYAGEURS)"), result.text())
+        }
+    }
+
+    /** A station with the trains of the fixture and a bus line; [failing]: its departures of several families fail. */
+    private fun stationWithBuses(failing: Boolean = false): MockMotis =
+        MockMotis { request ->
+            val path = request.url.encodedPath
+            val modes = request.url.parameters["mode"]?.split(",")
+            when {
+                path != "/api/v6/stoptimes" -> respondJson(fixture(FIXTURES.getValue(path)))
+                failing && modes != null && modes.size > 3 -> respondJson("{}", HttpStatusCode.BadRequest)
+                modes == listOf("BUS", "COACH") -> respondJson(fixture("stoptimes").replace("\"HIGHSPEED_RAIL\"", "\"BUS\"").replace("\"TGV INOUI\"", "\"24\""))
+                modes != null && "HIGHSPEED_RAIL" !in modes -> respondJson(JsonObject(Json.parseToJsonElement(fixture("stoptimes")).jsonObject + ("stopTimes" to JsonArray(emptyList()))).toString())
+                else -> respondJson(fixture("stoptimes"))
+            }
+        }
+
+    @Test
+    fun `departures of a station with tabs give the board of the first one to the view only`() {
+        withMcpClient(stationWithBuses()) { client ->
+            val result = client.callTool("departures", mapOf("stopId" to "stop"))
+            assertNull(result.structuredContent!!["firstTab"])
+            val tab = Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result)!!).firstTab
+            assertNotNull(tab)
+            assertEquals(listOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN"), tab.modes)
+            // the same as the tool called with the arguments of the tab, as the view did
+            val asked = client.callTool("departures", mapOf("stopId" to "stop", "station" to true, "modes" to tab.modes))
+            assertEquals(Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(asked)!!), tab.board)
+            assertNull(Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(asked)!!).firstTab)
+        }
+    }
+
+    @Test
+    fun `departures of a station are given without the board of its first tab when it fails`() {
+        withMcpClient(stationWithBuses(failing = true)) { client ->
+            // all the stops of the station: its trains around it, of several families too, are not asked
+            val result = client.callTool("departures", mapOf("stopId" to "stop", "station" to true))
+            assertNotEquals(true, result.isError)
+            val data = Json.decodeFromJsonElement(DeparturesResult.serializer(), ToolOutput.viewData(result)!!)
+            assertTrue(data.stopTimes.isNotEmpty() && data.stationLines!!.size == 2)
+            assertNull(data.firstTab)
         }
     }
 

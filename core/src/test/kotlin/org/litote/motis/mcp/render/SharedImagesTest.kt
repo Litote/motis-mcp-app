@@ -88,6 +88,9 @@ class SharedImagesTest {
             assertEquals(HttpStatusCode.OK, answer.status, answer.text)
             val rows = answer.text.lines().drop(1)
             assertTrue(rows.isNotEmpty() && rows.all { "TGV" in it }, answer.text)
+            // the trains around the stop, then the tab, given with the first result: not asked again
+            val boards = motis.requests.filter { it.url.encodedPath == "/api/v6/stoptimes" && it.url.parameters["fetchStops"] != "false" && it.url.parameters["pageCursor"] == null }
+            assertEquals(2, boards.count { "HIGHSPEED_RAIL" in it.url.parameters["mode"].orEmpty() && "SUBURBAN" in it.url.parameters["mode"].orEmpty() && it.url.parameters["radius"] == "200" })
             // the URL choosing its modes: drawn as asked
             val rer = images(motis).answer("departures", "txt", parameters("stopId" to "stop", "at" to "2026-10-12T08:00:00Z", "modes" to "REGIONAL_RAIL"))
             assertTrue(rer.text.lines().drop(1).none { "TGV" in it }, rer.text)

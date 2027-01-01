@@ -44,6 +44,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.litote.motis.mcp.MotisMcpConfig
 import org.litote.motis.mcp.PlaceCandidate
 import org.litote.motis.mcp.TtlCache
@@ -133,6 +134,8 @@ class SharedImages(
         val image: (Drawing) -> SharedImage,
         /** True when a local `time` of the URL (without offset) fixes the time of the image, as `at` does. */
         val localTime: Boolean = false,
+        /** The result to draw given within the first one, without another call (the first tab of a station). */
+        val within: (CallToolResult) -> CallToolResult? = { null },
         /**
          * The arguments of a second call of the tool, when its first result (of the given arguments) cannot fill the
          * image; null to draw the first result.
@@ -228,6 +231,12 @@ class SharedImages(
                             via = d.parameters.text("via"),
                             theme = d.theme,
                         )
+                    },
+                    // the board of the first tab, asked again (retry) only when the tool could not load it
+                    within = { result ->
+                        departures(result).firstTab?.let { tab ->
+                            CallToolResult(result.content, structuredContent = json.encodeToJsonElement(DeparturesResult.serializer(), tab.board).jsonObject)
+                        }
                     },
                     // unless the URL chooses its modes or lines: the first tab of a railway station, as the view opens on
                     // it (its trains, not its RER drawn among them); else, when the board of the country of the station
@@ -451,6 +460,7 @@ class SharedImages(
                         val first = withContext(error) { callTool(shared.tool, arguments) }
                         // a failed second call: the first result is drawn
                         first.takeIf { it.isError == true }
+                            ?: shared.within(first)
                             ?: shared.retry(first, parameters, layout, arguments)?.let { retried -> callTool(shared.tool, retried).takeIf { it.isError != true } }
                             ?: first
                     }

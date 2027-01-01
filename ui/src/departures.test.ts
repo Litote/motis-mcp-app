@@ -63,6 +63,41 @@ describe("departures view", () => {
 
   const tabs = () => [...document.querySelectorAll<HTMLButtonElement>("button[role=tab]")];
 
+  describe("with the board of its first tab in the result", () => {
+    const modes = ["HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN"];
+    const withTab = (loadedAt: string, lines = ["TGV INOUI"]): DeparturesResult => ({ ...station(), firstTab: { modes, lines, loadedAt, board: sncfBoard() } });
+
+    it("shows it at once, without asking it", async () => {
+      const app = await loadView("departures");
+      await app.toolResult({ stopId: "IDFM:73626" }, withTab("2026-10-12T11:59:30+02:00"));
+      expect(trains()).toHaveLength(3);
+      expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
+      expect(app.callServerTool).not.toHaveBeenCalled();
+
+      // another tab is asked, the first one clicked back is not
+      app.answer(sncfBoard());
+      tabs()[2].click();
+      await flush();
+      expect(app.callServerTool).toHaveBeenCalledOnce();
+      tabs()[0].click();
+      await flush();
+      expect(app.callServerTool).toHaveBeenCalledOnce();
+      expect(trains()).toHaveLength(3);
+    });
+
+    it.each([
+      ["loaded long ago (a conversation opened again)", withTab("2026-10-12T09:50:00Z")],
+      ["of another tab", withTab("2026-10-12T10:00:00Z", ["TER"])],
+    ])("asks the board when the one given is %s", async (_, result) => {
+      const app = await loadView("departures");
+      app.answer(sncfBoard());
+      await app.toolResult({ stopId: "IDFM:73626" }, result);
+      await flush();
+      expect(app.callServerTool).toHaveBeenCalledOnce();
+      expect(trains()).toHaveLength(3);
+    });
+  });
+
   it("shows the departures of a station by tab, the trains first", async () => {
     const app = await loadView("departures");
     const longDistance = sncfBoard();
